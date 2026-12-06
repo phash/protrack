@@ -30,10 +30,18 @@ data class MeasurementResult(
             if (value !in allowed) v += "$field must be one of $allowed but was '$value'"
         }
 
+        fun finite(
+            field: String,
+            value: Double,
+        ) {
+            if (!value.isFinite()) v += "$field must be a finite number but was $value"
+        }
+
         oneOf("schemaVersion", schemaVersion, setOf(1))
         oneOf("suite", suite, SUITES)
         oneOf("task", task, TASKS)
         if (!COMMIT.matches(gitCommit)) v += "gitCommit must be 40 lowercase hex characters but was '$gitCommit'"
+        finite("durationSec", durationSec)
         if (durationSec < 0) v += "durationSec must be at least 0 but was $durationSec"
         oneOf("hardwareProfile", hardwareProfile, PROFILES)
         oneOf("state", state, STATES)
@@ -56,8 +64,13 @@ data class MeasurementResult(
             if (op.unit != "ms") v += "operations[$i].unit must be 'ms' but was '${op.unit}'"
             if (op.samples < 1) v += "operations[$i].samples must be at least 1 but was ${op.samples}"
             if (op.errors < 0) v += "operations[$i].errors must be at least 0 but was ${op.errors}"
+            listOf("min" to op.min, "p50" to op.p50, "p95" to op.p95, "p99" to op.p99, "max" to op.max)
+                .forEach { (name, value) -> finite("operations[$i].$name", value) }
         }
-        gauges.forEachIndexed { i, g -> oneOf("gauges[$i].unit", g.unit, GAUGE_UNITS) }
+        gauges.forEachIndexed { i, g ->
+            oneOf("gauges[$i].unit", g.unit, GAUGE_UNITS)
+            finite("gauges[$i].value", g.value)
+        }
         return v
     }
 

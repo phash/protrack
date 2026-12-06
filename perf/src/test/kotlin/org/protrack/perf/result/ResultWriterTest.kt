@@ -131,4 +131,29 @@ class ResultWriterTest {
             assertThat(violations[0]).contains("environment.budgetsSha256")
         }
     }
+
+    @Test
+    fun `measured values must be finite numbers`() {
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { bad ->
+            val op = sample().operations[0]
+            val broken =
+                sample().copy(
+                    durationSec = bad,
+                    operations = listOf(op.copy(min = bad, p50 = bad, p95 = bad, p99 = bad, max = bad)),
+                    gauges = listOf(Gauge("db.total.bytes", "bytes", bad)),
+                )
+
+            val text = broken.violations().joinToString("\n")
+
+            listOf(
+                "durationSec",
+                "operations[0].min",
+                "operations[0].p50",
+                "operations[0].p95",
+                "operations[0].p99",
+                "operations[0].max",
+                "gauges[0].value",
+            ).forEach { assertThat(text).describedAs("$bad").contains(it) }
+        }
+    }
 }
