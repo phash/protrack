@@ -82,7 +82,19 @@ class TableWorkflowRuntime(
         workItemId: UUID,
         target: WorkflowModel,
         statusMapping: Map<StatusKey, StatusKey>,
-    ): MigrationOutcome = TODO()
+    ): MigrationOutcome =
+        inTx {
+            val current = store.read(workItemId, forUpdate = true) ?: throw missingState(workItemId)
+            val currentDefinitionId = registry.byVersion(current.definitionVersionId).definitionId
+            require(target.definitionId == currentDefinitionId) {
+                "Target definition ${target.definitionId} differs from definition $currentDefinitionId of work item $workItemId"
+            }
+            if (current.definitionVersionId == target.definitionVersionId) return@inTx MigrationOutcome.UNCHANGED
+            val targetKey = statusMapping[current.status.key] ?: current.status.key
+            val targetStatus = target.status(targetKey) ?: return@inTx MigrationOutcome.BLOCKED_STATUS_MISSING
+            projector.project(workItemId, targetStatus, target.definitionVersionId, current.processInstanceId, current.revision)
+            MigrationOutcome.MIGRATED
+        }
 
     private fun conditionHolds(
         model: WorkflowModel,

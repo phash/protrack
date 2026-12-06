@@ -4251,7 +4251,7 @@ Zu prüfende API (Jar `flowable-engine-8.0.0.jar`):
 
 | Zweck | Angenommener Aufruf | Klasse | Belegt |
 |---|---|---|---|
-| Instanz auf andere Prozessdefinition umstellen | `processMigrationService.createProcessInstanceMigrationBuilder().migrateToProcessDefinition(definitionId).addActivityMigrationMapping(ActivityMigrationMapping.createMappingFor("status_<from>", "status_<to>")).migrate(processInstanceId)` | `org.flowable.engine.ProcessMigrationService`, `org.flowable.engine.migration.ProcessInstanceMigrationBuilder`, `org.flowable.engine.migration.ActivityMigrationMapping` | |
+| Instanz auf andere Prozessdefinition umstellen | `processMigrationService.createProcessInstanceMigrationBuilder().migrateToProcessDefinition(definitionId).addActivityMigrationMapping(ActivityMigrationMapping.createMappingFor("status_<from>", "status_<to>")).migrate(processInstanceId)` | `org.flowable.engine.ProcessMigrationService`, `org.flowable.engine.migration.ProcessInstanceMigrationBuilder`, `org.flowable.engine.migration.ActivityMigrationMapping` | ja, `javap` 2026-12-06: `createProcessInstanceMigrationBuilder()`, `migrateToProcessDefinition(String)`, `addActivityMigrationMapping(ActivityMigrationMapping)`, `migrate(String)`; `createMappingFor(String, String)` ist statisch und liefert `ActivityMigrationMapping$OneToOneMapping` |
 
 Festlegungen zu `WorkflowRuntime.migrate`, in dieser Reihenfolge geprüft, alles in einer Transaktion je Ticket, die Engine-Aufruf und Projektion umschließt:
 

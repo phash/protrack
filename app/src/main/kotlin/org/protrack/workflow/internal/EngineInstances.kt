@@ -1,9 +1,12 @@
 package org.protrack.workflow.internal
 
 import org.flowable.engine.ManagementService
+import org.flowable.engine.ProcessMigrationService
 import org.flowable.engine.RepositoryService
 import org.flowable.engine.RuntimeService
 import org.flowable.engine.TaskService
+import org.flowable.engine.migration.ActivityMigrationMapping
+import org.protrack.workflow.StatusKey
 import org.protrack.workflow.TransitionKey
 import org.protrack.workflow.WorkflowModel
 import org.springframework.stereotype.Component
@@ -16,6 +19,7 @@ class EngineInstances(
     private val taskService: TaskService,
     private val repositoryService: RepositoryService,
     @Suppress("unused") private val managementService: ManagementService,
+    private val processMigrationService: ProcessMigrationService,
 ) {
     /** Flowable-ID der Prozessdefinition; Deployment-Key = definitionVersionId. */
     @Synchronized
@@ -66,4 +70,21 @@ class EngineInstances(
 
     fun exists(processInstanceId: String): Boolean =
         runtimeService.createProcessInstanceQuery().processInstanceId(processInstanceId).count() > 0
+
+    /**
+     * Stellt die Instanz auf die Prozessdefinition von [target] um. Gleiche Activity-IDs ordnet Flowable selbst zu;
+     * ein Mapping entsteht nur, wenn der Status wechselt.
+     */
+    fun migrate(
+        processInstanceId: String,
+        target: WorkflowModel,
+        from: StatusKey,
+        to: StatusKey,
+    ) {
+        val builder = processMigrationService.createProcessInstanceMigrationBuilder().migrateToProcessDefinition(ensureDeployed(target))
+        if (from != to) {
+            builder.addActivityMigrationMapping(ActivityMigrationMapping.createMappingFor("status_${from.value}", "status_${to.value}"))
+        }
+        builder.migrate(processInstanceId)
+    }
 }

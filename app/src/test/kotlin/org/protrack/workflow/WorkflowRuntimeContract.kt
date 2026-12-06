@@ -240,4 +240,70 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         ).isEqualTo(1L)
         assertConsistent(id)
     }
+
+    private fun simpleV2(): WorkflowModel = WorkflowTestModels.simpleV2(model).also { register(it) }
+
+    /** Startet das Ticket und feuert start_work und to_review; danach Revision 3. */
+    private fun moveToReview(workItemId: UUID) {
+        runtime.start(workItemId, model)
+        runtime.fire(workItemId, key("start_work"), 1, ctx)
+        runtime.fire(workItemId, key("to_review"), 2, ctx)
+    }
+
+    @Test fun `migrate moves an open ticket to the new version and keeps its status`() {
+        val v2 = simpleV2()
+        runtime.start(id, model)
+        runtime.fire(id, key("start_work"), 1, ctx)
+        assertThat(runtime.migrate(id, v2, emptyMap())).isEqualTo(MigrationOutcome.MIGRATED)
+        val s = runtime.state(id)!!
+        assertThat(s.definitionVersionId).isEqualTo(v2.definitionVersionId)
+        assertThat(s.status.key.value).isEqualTo("in_progress")
+        assertThat(s.revision).isEqualTo(3L)
+        assertConsistent(id)
+        assertThat(
+            runtime
+                .fire(id, key("finish"), 3, ctx)
+                .status.key.value,
+        ).isEqualTo("done")
+        assertConsistent(id)
+    }
+
+    @Test fun `migrate blocks a ticket whose status is missing in the target`() {
+        val v2 = simpleV2()
+        moveToReview(id)
+        assertThat(runtime.migrate(id, v2, emptyMap())).isEqualTo(MigrationOutcome.BLOCKED_STATUS_MISSING)
+        val s = runtime.state(id)!!
+        assertThat(s.definitionVersionId).isEqualTo(model.definitionVersionId)
+        assertThat(s.status.key.value).isEqualTo("review")
+        assertThat(s.revision).isEqualTo(3L)
+        assertConsistent(id)
+    }
+
+    @Test fun `migrate applies the status mapping`() {
+        val v2 = simpleV2()
+        moveToReview(id)
+        val outcome = runtime.migrate(id, v2, mapOf(StatusKey("review") to StatusKey("in_progress")))
+        assertThat(outcome).isEqualTo(MigrationOutcome.MIGRATED)
+        assertThat(
+            runtime
+                .state(id)!!
+                .status.key.value,
+        ).isEqualTo("in_progress")
+        assertConsistent(id)
+    }
+
+    @Test fun `migrate blocks when the mapping points to a status the target lacks`() {
+        val v2 = simpleV2()
+        moveToReview(id)
+        val outcome = runtime.migrate(id, v2, mapOf(StatusKey("review") to StatusKey("review")))
+        assertThat(outcome).isEqualTo(MigrationOutcome.BLOCKED_STATUS_MISSING)
+        assertConsistent(id)
+    }
+
+    @Test fun `migrate to the current version is unchanged`() {
+        runtime.start(id, model)
+        assertThat(runtime.migrate(id, model, emptyMap())).isEqualTo(MigrationOutcome.UNCHANGED)
+        assertThat(runtime.state(id)!!.revision).isEqualTo(1L)
+        assertConsistent(id)
+    }
 }
