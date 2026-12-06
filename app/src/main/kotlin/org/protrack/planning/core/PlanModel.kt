@@ -7,7 +7,10 @@ import java.util.UUID
 enum class DependencyType { FS, SS, FF, SF }
 
 /** Aufgabe des Netzes; Dauer in Arbeitsminuten, 0 ist ein Meilenstein. */
-data class PlanTask(val id: UUID, val durationMin: Long)
+data class PlanTask(
+    val id: UUID,
+    val durationMin: Long,
+)
 
 /** Abhängigkeit zwischen zwei Aufgaben; Versatz in Arbeitsminuten. */
 data class PlanDependency(
@@ -38,11 +41,19 @@ data class PlannedTask(
 )
 
 sealed interface PlanResult {
-    data class Planned(val tasks: List<PlannedTask>, val projectEnd: Instant) : PlanResult
+    data class Planned(
+        val tasks: List<PlannedTask>,
+        val projectEnd: Instant,
+    ) : PlanResult
 
-    data class Cycle(val path: List<UUID>) : PlanResult
+    data class Cycle(
+        val path: List<UUID>,
+    ) : PlanResult
 
-    data class Invalid(val reason: Reason, val taskId: UUID?) : PlanResult {
+    data class Invalid(
+        val reason: Reason,
+        val taskId: UUID?,
+    ) : PlanResult {
         enum class Reason {
             UNKNOWN_TASK,
             DUPLICATE_TASK,

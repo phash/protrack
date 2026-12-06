@@ -1,8 +1,13 @@
 package org.protrack.planning.core
 
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.function.ThrowingSupplier
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.protrack.planning.core.Calendars.berlin
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -12,10 +17,17 @@ class PlanCalculatorTest {
 
     private fun id(n: Int): UUID = UUID(0, n.toLong())
 
-    private fun task(n: Int, dur: Long) = PlanTask(id(n), dur)
+    private fun task(
+        n: Int,
+        dur: Long,
+    ) = PlanTask(id(n), dur)
 
-    private fun dep(a: Int, b: Int, lag: Long = 0, type: DependencyType = DependencyType.FS) =
-        PlanDependency(id(a), id(b), type, lag)
+    private fun dep(
+        a: Int,
+        b: Int,
+        lag: Long = 0,
+        type: DependencyType = DependencyType.FS,
+    ) = PlanDependency(id(a), id(b), type, lag)
 
     private fun plan(
         tasks: List<PlanTask>,
@@ -124,7 +136,49 @@ class PlanCalculatorTest {
         assertThat(Calendars.office().workMinutesBetween(projectStart, result.projectEnd)).isEqualTo(3_000_000L)
     }
 
+    @Test
+    fun `invalid inputs are reported with reason and task`() {
+        assertThat(plan(listOf(task(1, 60), task(1, 30)))).isEqualTo(PlanResult.Invalid(R.DUPLICATE_TASK, id(1)))
+        assertThat(plan(listOf(task(1, -1)))).isEqualTo(PlanResult.Invalid(R.NEGATIVE_DURATION, id(1)))
+        assertThat(plan(listOf(task(1, 60)), listOf(dep(1, 9)))).isEqualTo(PlanResult.Invalid(R.UNKNOWN_TASK, id(9)))
+        assertThat(plan(listOf(task(1, 60), task(2, 60)), listOf(dep(1, 2, lag = -1))))
+            .isEqualTo(PlanResult.Invalid(R.NEGATIVE_LAG, id(2)))
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DependencyType::class, names = ["SS", "FF", "SF"])
+    fun `dependency types other than FS are not calculated in stage 0`(type: DependencyType) {
+        assertThat(plan(listOf(task(1, 60), task(2, 60)), listOf(dep(1, 2, type = type))))
+            .isEqualTo(PlanResult.Invalid(R.UNSUPPORTED_DEPENDENCY_TYPE, id(2)))
+    }
+
+    @Test
+    fun `a calendar without work time is invalid and returns at once`() {
+        val none = ProjectCalendar(Calendars.BERLIN, emptyMap(), emptySet())
+        val compute = ThrowingSupplier { plan(listOf(task(1, 60)), calendar = none) }
+        val result = assertTimeoutPreemptively(Duration.ofSeconds(1), compute)
+        assertThat(result).isEqualTo(PlanResult.Invalid(R.CALENDAR_WITHOUT_WORK_TIME, null))
+    }
+
+    @Test
+    fun `cycles are reported as a path starting at the earliest task of the input`() {
+        assertThat(plan(listOf(task(1, 60), task(2, 60)), listOf(dep(1, 2), dep(2, 1))))
+            .isEqualTo(PlanResult.Cycle(listOf(id(1), id(2))))
+        assertThat(plan(listOf(task(1, 60)), listOf(dep(1, 1)))).isEqualTo(PlanResult.Cycle(listOf(id(1))))
+        assertThat(plan((1..4).map { task(it, 60) }, listOf(dep(1, 2), dep(2, 3), dep(3, 4), dep(4, 2))))
+            .isEqualTo(PlanResult.Cycle(listOf(id(2), id(3), id(4))))
+    }
+
+    @Test
+    fun `a cycle at the end of a chain of 50 000 tasks is found without stack overflow`() {
+        val tasks = (1..CHAIN).map { task(it, 60) }
+        val deps = (1 until CHAIN).map { dep(it, it + 1) } + dep(CHAIN, CHAIN - 1)
+        assertThat(plan(tasks, deps)).isEqualTo(PlanResult.Cycle(listOf(id(49_999), id(50_000))))
+    }
+
     private companion object {
         const val CHAIN = 50_000
     }
 }
+
+private typealias R = PlanResult.Invalid.Reason
