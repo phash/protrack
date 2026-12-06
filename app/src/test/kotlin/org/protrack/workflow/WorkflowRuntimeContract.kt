@@ -1,0 +1,242 @@
+package org.protrack.workflow
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.protrack.common.RevisionConflictException
+import org.protrack.testsupport.PostgresTestBase
+import org.protrack.workflow.expression.MapConditionContext
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.support.TransactionOperations
+import java.time.Duration
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** Contract of [WorkflowRuntime]; every case runs against variant A and variant B (Prüfschwerpunkt 2). */
+abstract class WorkflowRuntimeContract : PostgresTestBase() {
+    @Autowired lateinit var runtime: WorkflowRuntime
+
+    @Autowired lateinit var registry: WorkflowModelRegistry
+
+    @Autowired lateinit var tx: TransactionOperations
+
+    protected lateinit var fixtures: WorkflowFixtures
+    protected lateinit var model: WorkflowModel
+    protected lateinit var id: UUID
+    protected lateinit var ctx: MapConditionContext
+
+    protected abstract val expectedVariant: RuntimeVariant
+
+    /** Prüft, dass Tabelle und Laufzeit denselben Zustand zeigen. */
+    protected abstract fun assertConsistent(workItemId: UUID)
+
+    protected fun register(model: WorkflowModel) = registry.register(model, bpmnXml(model))
+
+    protected open fun bpmnXml(model: WorkflowModel): String = "<definitions/>"
+
+    @BeforeEach
+    fun registerModelAndCreateWorkItem() {
+        fixtures = WorkflowFixtures(jdbc)
+        model = WorkflowTestModels.simple()
+        register(model)
+        id = fixtures.newWorkItem()
+        ctx = MapConditionContext(mapOf("estimate_min" to 30L), setOf("reviewer"))
+    }
+
+    private fun key(value: String) = TransitionKey(value)
+
+    private fun refused(block: () -> Unit): TransitionNotAllowedException = assertThrows<TransitionNotAllowedException> { block() }
+
+    @Test fun `variant matches the configured property`() {
+        assertThat(runtime.variant).isEqualTo(expectedVariant)
+        assertConsistent(id)
+    }
+
+    @Test fun `state of an unknown ticket is null`() {
+        assertThat(runtime.state(UUID.randomUUID())).isNull()
+        assertConsistent(id)
+    }
+
+    @Test fun `start sets the initial status with revision 1`() {
+        val s = runtime.start(id, model)
+        assertThat(s.status.key.value).isEqualTo("open")
+        assertThat(s.revision).isEqualTo(1L)
+        assertThat(s.definitionVersionId).isEqualTo(model.definitionVersionId)
+        assertThat(runtime.state(id)).isEqualTo(s)
+        assertConsistent(id)
+    }
+
+    @Test fun `starting a ticket twice fails and leaves one consistent state`() {
+        runtime.start(id, model)
+        val e = assertThrows<RevisionConflictException> { runtime.start(id, model) }
+        assertThat(e.expected).isEqualTo(0L)
+        assertThat(runtime.state(id)!!.revision).isEqualTo(1L)
+        assertConsistent(id)
+    }
+
+    @Test fun `available transitions are the direct successors in model order`() {
+        runtime.start(id, model)
+        assertThat(runtime.availableTransitions(id, ctx).map { it.key.value }).containsExactly("start_work", "discard")
+        assertConsistent(id)
+    }
+
+    @Test fun `available transitions hide a transition whose condition is false`() {
+        runtime.start(id, model)
+        runtime.fire(id, key("start_work"), 1, ctx)
+        val zero = MapConditionContext(mapOf("estimate_min" to 0L), setOf("reviewer"))
+        assertThat(runtime.availableTransitions(id, zero).map { it.key.value }).containsExactly("back")
+        assertThat(runtime.availableTransitions(id, ctx).map { it.key.value }).containsExactly("to_review", "back")
+        assertConsistent(id)
+    }
+
+    @Test fun `fire moves along the path open, in_progress, review, done`() {
+        runtime.start(id, model)
+        assertThat(
+            runtime
+                .fire(id, key("start_work"), 1, ctx)
+                .status.key.value,
+        ).isEqualTo("in_progress")
+        assertThat(
+            runtime
+                .fire(id, key("to_review"), 2, ctx)
+                .status.key.value,
+        ).isEqualTo("review")
+        val end = runtime.fire(id, key("approve"), 3, ctx)
+        assertThat(end.status.key.value).isEqualTo("done")
+        assertThat(end.revision).isEqualTo(4L)
+        assertThat(end.processInstanceId).isNull()
+        assertThat(runtime.state(id)).isEqualTo(end)
+        assertConsistent(id)
+    }
+
+    @Test fun `fire with a stale revision fails before any other check`() {
+        val before = runtime.start(id, model)
+        val e = assertThrows<RevisionConflictException> { runtime.fire(id, key("nope"), 7, ctx) }
+        assertThat(e.resource).isEqualTo("work_item_workflow")
+        assertThat(e.id).isEqualTo(id)
+        assertThat(e.expected).isEqualTo(7L)
+        assertThat(runtime.state(id)).isEqualTo(before)
+        assertConsistent(id)
+    }
+
+    @Test fun `fire of an unknown key is refused`() {
+        runtime.start(id, model)
+        val e = refused { runtime.fire(id, key("nope"), 1, ctx) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.UNKNOWN_TRANSITION)
+        assertThat(e.workItemId).isEqualTo(id)
+        assertThat(e.transition.value).isEqualTo("nope")
+        assertConsistent(id)
+    }
+
+    @Test fun `fire from the wrong status is refused`() {
+        runtime.start(id, model)
+        val e = refused { runtime.fire(id, key("approve"), 1, ctx) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.NOT_FROM_CURRENT_STATUS)
+        assertThat(runtime.state(id)!!.revision).isEqualTo(1L)
+        assertConsistent(id)
+    }
+
+    @Test fun `fire with a false condition is refused`() {
+        runtime.start(id, model)
+        runtime.fire(id, key("start_work"), 1, ctx)
+        val zero = MapConditionContext(mapOf("estimate_min" to 0L), setOf("reviewer"))
+        val e = refused { runtime.fire(id, key("to_review"), 2, zero) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.CONDITION_FALSE)
+        val s = runtime.state(id)!!
+        assertThat(s.status.key.value).isEqualTo("in_progress")
+        assertThat(s.revision).isEqualTo(2L)
+        assertConsistent(id)
+    }
+
+    @Test fun `fire without the required role is refused`() {
+        runtime.start(id, model)
+        runtime.fire(id, key("start_work"), 1, ctx)
+        runtime.fire(id, key("to_review"), 2, ctx)
+        val noRoles = MapConditionContext(mapOf("estimate_min" to 30L), emptySet())
+        val e = refused { runtime.fire(id, key("approve"), 3, noRoles) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.CONDITION_FALSE)
+        assertThat(
+            runtime
+                .state(id)!!
+                .status.key.value,
+        ).isEqualTo("review")
+        assertConsistent(id)
+    }
+
+    @Test fun `nothing can be fired from an end status`() {
+        runtime.start(id, model)
+        runtime.fire(id, key("discard"), 1, ctx)
+        val e = refused { runtime.fire(id, key("start_work"), 2, ctx) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.NOT_FROM_CURRENT_STATUS)
+        assertConsistent(id)
+    }
+
+    @Test fun `fire on a ticket without workflow state fails`() {
+        assertThrows<IllegalStateException> { runtime.fire(id, key("start_work"), 1, ctx) }
+        assertConsistent(id)
+    }
+
+    @Test fun `two concurrent transitions on one ticket - exactly one wins`() {
+        repeat(50) {
+            val ticket = fixtures.newWorkItem()
+            runtime.start(ticket, model)
+            val go = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            val results =
+                listOf("start_work", "discard").map { key ->
+                    pool.submit<Result<WorkflowState>> {
+                        go.await()
+                        runCatching { runtime.fire(ticket, TransitionKey(key), 1, ctx) }
+                    }
+                }
+            go.countDown()
+            val done = results.map { it.get(10, TimeUnit.SECONDS) }
+            pool.shutdown()
+            assertThat(done.count { it.isSuccess }).isEqualTo(1)
+            assertThat(done.single { it.isFailure }.exceptionOrNull()).isInstanceOf(RevisionConflictException::class.java)
+            val winner = done.single { it.isSuccess }.getOrThrow()
+            assertThat(runtime.state(ticket)).isEqualTo(winner)
+            assertThat(winner.revision).isEqualTo(2L)
+            assertConsistent(ticket)
+        }
+    }
+
+    @Test fun `a transition neither waits for a lock on the schedule row nor writes it`() {
+        runtime.start(id, model)
+        fixtures.newScheduleRow(id)
+        val locked = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder =
+            thread {
+                tx.execute {
+                    jdbc
+                        .sql("SELECT 1 FROM work_item_schedule WHERE work_item_id = ? FOR UPDATE")
+                        .param(id)
+                        .query(Int::class.java)
+                        .single()
+                    locked.countDown()
+                    release.await(20, TimeUnit.SECONDS)
+                }
+            }
+        locked.await()
+        try {
+            assertTimeoutPreemptively(Duration.ofSeconds(5)) { runtime.fire(id, TransitionKey("start_work"), 1, ctx) }
+        } finally {
+            release.countDown()
+            holder.join()
+        }
+        assertThat(
+            jdbc
+                .sql("SELECT revision FROM work_item_schedule WHERE work_item_id = ?")
+                .param(id)
+                .query(Long::class.java)
+                .single(),
+        ).isEqualTo(1L)
+        assertConsistent(id)
+    }
+}
