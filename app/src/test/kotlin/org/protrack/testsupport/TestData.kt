@@ -132,6 +132,81 @@ class TestData(
         )
     }
 
+    /** Legt Definition und Version 1 an, falls sie fehlen, und dazu den Status; liefert (statusId, definitionVersionId). */
+    fun workflowStatus(
+        definitionKey: String = "default",
+        statusKey: String = "open",
+        category: String = "open",
+        isEnd: Boolean = false,
+    ): Pair<UUID, UUID> {
+        jdbc
+            .sql("INSERT INTO workflow_definition (id, key) VALUES (:id, :key) ON CONFLICT (key) DO NOTHING")
+            .param("id", UuidV7.generate())
+            .param("key", definitionKey)
+            .update()
+        val definitionId =
+            jdbc
+                .sql("SELECT id FROM workflow_definition WHERE key = :key")
+                .param("key", definitionKey)
+                .query(UUID::class.java)
+                .single()
+        jdbc
+            .sql(
+                """
+                INSERT INTO workflow_definition_version (id, definition_id, version, bpmn_xml, needs_engine)
+                VALUES (:id, :definitionId, 1, '', false) ON CONFLICT (definition_id, version) DO NOTHING
+                """.trimIndent(),
+            ).param("id", UuidV7.generate())
+            .param("definitionId", definitionId)
+            .update()
+        val versionId =
+            jdbc
+                .sql("SELECT id FROM workflow_definition_version WHERE definition_id = :definitionId AND version = 1")
+                .param("definitionId", definitionId)
+                .query(UUID::class.java)
+                .single()
+        val statusId =
+            insert(
+                "INSERT INTO workflow_status (id, definition_id, key, category, is_end) " +
+                    "VALUES (:id, :definitionId, :key, :category, :isEnd)",
+                "definitionId" to definitionId,
+                "key" to statusKey,
+                "category" to category,
+                "isEnd" to isEnd,
+            )
+        return statusId to versionId
+    }
+
+    fun workflowRow(
+        workItemId: UUID,
+        statusId: UUID,
+        definitionVersionId: UUID,
+    ) {
+        jdbc
+            .sql(
+                "INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) " +
+                    "VALUES (:workItemId, :statusId, :definitionVersionId)",
+            ).param("workItemId", workItemId)
+            .param("statusId", statusId)
+            .param("definitionVersionId", definitionVersionId)
+            .update()
+    }
+
+    fun scheduleRow(workItemId: UUID) {
+        jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:workItemId)").param("workItemId", workItemId).update()
+    }
+
+    fun agileRow(
+        workItemId: UUID,
+        rank: String,
+    ) {
+        jdbc
+            .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:workItemId, :rank)")
+            .param("workItemId", workItemId)
+            .param("rank", rank)
+            .update()
+    }
+
     private fun insert(
         sql: String,
         vararg params: Pair<String, Any?>,
