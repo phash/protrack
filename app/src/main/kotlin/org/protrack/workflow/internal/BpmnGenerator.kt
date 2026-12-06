@@ -9,7 +9,8 @@ import javax.xml.stream.XMLStreamWriter
  * Generates BPMN 2.0 XML for Flowable from a [WorkflowModel] (concept 5.1, 5.4).
  *
  * Conditions of transitions never reach the BPMN; the only expression is the selector
- * `${protrack_transition == '<key>'}` on each flow leaving a status gateway.
+ * `${protrack_transition == '<key>'}` on each flow leaving a status gateway. A transition with `timerAfter` is an
+ * interrupting boundary timer `timer_<key>` on its source status with the fixed ISO 8601 duration and a flow `tr_<key>`.
  */
 object BpmnGenerator {
     const val NAMESPACE = "https://protrack.org/bpmn"
@@ -42,6 +43,21 @@ object BpmnGenerator {
             w.writeEmptyElement(BPMN, if (status.isEnd) "endEvent" else "userTask")
             w.writeAttribute("id", statusId(key))
             w.writeAttribute(NAMESPACE, "status", key)
+
+            for (t in model.transitionsFrom(status.key).filter { it.timerAfter != null }) {
+                val timerId = "timer_${t.key.value}"
+                w.writeStartElement(BPMN, "boundaryEvent")
+                w.writeAttribute("id", timerId)
+                w.writeAttribute("attachedToRef", statusId(key))
+                w.writeAttribute("cancelActivity", "true")
+                w.writeStartElement(BPMN, "timerEventDefinition")
+                w.writeStartElement(BPMN, "timeDuration")
+                w.writeCharacters(t.timerAfter.toString())
+                w.writeEndElement()
+                w.writeEndElement()
+                w.writeEndElement()
+                w.flow("tr_${t.key.value}", timerId, statusId(t.to.value))
+            }
 
             val outgoing = model.transitionsFrom(status.key).filter { it.timerAfter == null }
             if (outgoing.isEmpty()) continue

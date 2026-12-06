@@ -12,7 +12,9 @@ import javax.xml.parsers.DocumentBuilderFactory
 class BpmnGeneratorTest {
     private val m = WorkflowTestModels.simple(UUID.fromString("0193a5e0-0000-7000-8000-000000000001"))
     private val xml = BpmnGenerator.toBpmnXml(m)
-    private val doc: Document =
+    private val doc: Document = parse(xml)
+
+    private fun parse(xml: String): Document =
         DocumentBuilderFactory
             .newInstance()
             .apply { isNamespaceAware = true }
@@ -24,7 +26,9 @@ class BpmnGeneratorTest {
         return (0 until nodes.length).map { nodes.item(it) as Element }
     }
 
-    private fun byId(id: String): Element = doc.documentElement.allElements().single { it.getAttribute("id") == id }
+    private fun byId(id: String): Element = doc.byId(id)
+
+    private fun Document.byId(id: String): Element = documentElement.allElements().single { it.getAttribute("id") == id }
 
     private fun Element.allElements(): List<Element> {
         val children = (0 until childNodes.length).mapNotNull { childNodes.item(it) as? Element }
@@ -75,5 +79,26 @@ class BpmnGeneratorTest {
 
     private companion object {
         const val BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
+    }
+
+    @Test fun `a timer transition is an interrupting boundary timer on its source status`() {
+        val t = WorkflowTestModels.withTimer(m)
+        val d = parse(BpmnGenerator.toBpmnXml(t))
+        val b = d.byId("timer_auto_close")
+        assertThat(b.localName).isEqualTo("boundaryEvent")
+        assertThat(b.getAttribute("attachedToRef")).isEqualTo("status_waiting")
+        assertThat(b.getAttribute("cancelActivity")).isEqualTo("true")
+        assertThat(
+            b
+                .getElementsByTagNameNS("*", "timeDuration")
+                .item(0)
+                .textContent
+                .trim(),
+        ).isEqualTo("PT48H")
+        val f = d.byId("tr_auto_close")
+        assertThat(f.getAttribute("sourceRef")).isEqualTo("timer_auto_close")
+        assertThat(f.getAttribute("targetRef")).isEqualTo("status_done")
+        assertThat(f.textContent.trim()).isEmpty()
+        assertThat(d.byId("gw_waiting")).isNotNull() // answer ist eine Transition ohne Timer
     }
 }
