@@ -1,0 +1,24 @@
+# Hardware profile M of measuring rule 2 (PostgreSQL part). Started only through perf/scripts/db.sh; never run S and M at once.
+name: protrack-perf-m
+services:
+  postgres:
+    image: ${PROTRACK_POSTGRES_IMAGE:?set by perf/scripts/db.sh}
+    cpus: "2"
+    mem_limit: 5g
+    command: postgres -c shared_buffers=1280MB
+    environment:
+      POSTGRES_DB: protrack
+      POSTGRES_USER: protrack
+      POSTGRES_PASSWORD: protrack
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "protrack", "-d", "protrack"]
+      interval: 2s
+      retries: 30
+volumes:
+  data:
+    external: true
+    name: protrack-perf-${PERF_SUITE:?set by perf/scripts/db.sh}
