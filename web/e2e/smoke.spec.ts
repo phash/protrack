@@ -9,5 +9,7 @@ test('Seite lädt ohne Konsolenfehler und zeigt die main-Landmarke', async ({ pa
   await page.goto('/');
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.getByRole('heading', { level: 1, name: 'ProTrack' })).toBeVisible();
+  await expect(page).toHaveTitle('ProTrack');
   expect(problems).toEqual([]);
 });
