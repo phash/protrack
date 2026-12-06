@@ -19,6 +19,9 @@ import org.protrack.workflow.expression.MapConditionContext
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @TestPropertySource(properties = ["protrack.workflow.runtime=a", "flowable.async-executor-activate=false"])
 class EngineWorkflowRuntimeTest : PostgresTestBase() {
@@ -115,5 +118,27 @@ class EngineWorkflowRuntimeTest : PostgresTestBase() {
         assertThat(repositoryService.createDeploymentQuery().deploymentKey(model.definitionVersionId.toString()).count()).isEqualTo(1L)
         assertThat(repositoryService.createDeploymentQuery().deploymentKey(v2.definitionVersionId.toString()).count()).isEqualTo(1L)
         assertThat(runtime.state(second)!!.definitionVersionId).isEqualTo(v2.definitionVersionId)
+    }
+
+    @Test fun `parallel first starts of a new version share one deployment`() {
+        repeat(5) {
+            val fresh = WorkflowTestModels.simple()
+            registry.register(fresh, BpmnGenerator.toBpmnXml(fresh))
+            val tickets = List(2) { fixtures.newWorkItem() }
+            val go = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            val results =
+                tickets.map { t ->
+                    pool.submit<Result<String?>> {
+                        go.await()
+                        runCatching { runtime.start(t, fresh).processInstanceId }
+                    }
+                }
+            go.countDown()
+            val done = results.map { it.get(30, TimeUnit.SECONDS) }
+            pool.shutdown()
+            assertThat(done).allMatch { it.isSuccess }
+            assertThat(repositoryService.createDeploymentQuery().deploymentKey(fresh.definitionVersionId.toString()).count()).isEqualTo(1L)
+        }
     }
 }

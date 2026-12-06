@@ -10,6 +10,9 @@ import org.protrack.workflow.StatusKey
 import org.protrack.workflow.TransitionKey
 import org.protrack.workflow.WorkflowModel
 import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 
 /** Kapselt alle Aufrufe der Engine. Keine Prozessvariablen mit Ticket-Daten; die Transition reist als transiente Variable. */
@@ -20,23 +23,35 @@ class EngineInstances(
     private val repositoryService: RepositoryService,
     private val managementService: ManagementService,
     private val processMigrationService: ProcessMigrationService,
+    transactionManager: PlatformTransactionManager,
 ) {
+    /**
+     * Search and deploy run in their own transaction that commits before the monitor is released. Inside the caller's
+     * transaction a second thread would not see the uncommitted deployment and would deploy the same version again.
+     */
+    private val ownTransaction =
+        TransactionTemplate(transactionManager).apply {
+            propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
+        }
+
     /** Flowable-ID der Prozessdefinition; Deployment-Key = definitionVersionId. */
     @Synchronized
     fun ensureDeployed(model: WorkflowModel): String {
         val deploymentKey = model.definitionVersionId.toString()
         val deploymentId =
-            repositoryService
-                .createDeploymentQuery()
-                .deploymentKey(deploymentKey)
-                .singleResult()
-                ?.id
-                ?: repositoryService
-                    .createDeployment()
-                    .key(deploymentKey)
-                    .addString("${BpmnGenerator.processKey(model)}.bpmn20.xml", BpmnGenerator.toBpmnXml(model))
-                    .deploy()
-                    .id
+            ownTransaction.execute {
+                repositoryService
+                    .createDeploymentQuery()
+                    .deploymentKey(deploymentKey)
+                    .singleResult()
+                    ?.id
+                    ?: repositoryService
+                        .createDeployment()
+                        .key(deploymentKey)
+                        .addString("${BpmnGenerator.processKey(model)}.bpmn20.xml", BpmnGenerator.toBpmnXml(model))
+                        .deploy()
+                        .id
+            }!!
         return repositoryService
             .createProcessDefinitionQuery()
             .deploymentId(deploymentId)
