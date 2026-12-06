@@ -4130,12 +4130,12 @@ Zu prüfende API (Jar `flowable-engine-8.0.0.jar`, sofern nicht anders genannt):
 
 | Zweck | Angenommener Aufruf | Klasse | Belegt |
 |---|---|---|---|
-| Instanz starten | `runtimeService.createProcessInstanceBuilder().processDefinitionId(id).businessKey(key).start()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ProcessInstanceBuilder` | |
-| Task mit transienter Variable schließen | `taskService.complete(taskId, null, mapOf("protrack_transition" to key))`; der dritte Parameter sind transiente Variablen | `org.flowable.engine.TaskService` | |
-| Deployment mit Schlüssel | `repositoryService.createDeployment().key(k).addString(name, xml).deploy()`, `createDeploymentQuery().deploymentKey(k)` | `org.flowable.engine.repository.DeploymentBuilder`, `DeploymentQuery` | |
-| Kind-Token zählen | `runtimeService.createExecutionQuery().processInstanceId(pid).onlyChildExecutions()` | `org.flowable.engine.runtime.ExecutionQuery` | |
-| History-Level lesen | `processEngineConfiguration.historyLevel == HistoryLevel.NONE` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` | |
-| Eigenschaften | `flowable.history-level`, `flowable.check-process-definitions`, `flowable.async-executor-activate` | `org.flowable.spring.boot.FlowableProperties` im Jar `flowable-spring-boot-autoconfigure-8.0.0.jar` | |
+| Instanz starten | `runtimeService.createProcessInstanceBuilder().processDefinitionId(id).businessKey(key).start()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ProcessInstanceBuilder` | ja, `javap` 2026-12-06: `createProcessInstanceBuilder()`, `processDefinitionId(String)`, `businessKey(String)`, `start()` |
+| Task mit transienter Variable schließen | `taskService.complete(taskId, null, mapOf("protrack_transition" to key))`; der dritte Parameter sind transiente Variablen | `org.flowable.engine.TaskService` | ja, mit Einschränkung: `complete(String, Map, Map)` besteht; daneben `complete(String, String, Map)` (Benutzer-ID), deshalb ist `null` in Kotlin mehrdeutig und wird als `null as Map<String, Any>?` geschrieben. Dass der dritte Parameter transient ist, belegt der Test `an open ticket costs one token, …` (0 Zeilen `act_ru_variable`) |
+| Deployment mit Schlüssel | `repositoryService.createDeployment().key(k).addString(name, xml).deploy()`, `createDeploymentQuery().deploymentKey(k)` | `org.flowable.engine.repository.DeploymentBuilder`, `DeploymentQuery` | ja, `javap`: `key(String)`, `addString(String, String)`, `deploy()`, `deploymentKey(String)` |
+| Kind-Token zählen | `runtimeService.createExecutionQuery().processInstanceId(pid).onlyChildExecutions()` | `org.flowable.engine.runtime.ExecutionQuery` | ja, `javap`: `processInstanceId(String)`, `onlyChildExecutions()` |
+| History-Level lesen | `processEngineConfiguration.historyLevel == HistoryLevel.NONE` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` | ja, `getHistoryLevel()` ist in der Oberklasse `org.flowable.engine.ProcessEngineConfiguration` deklariert; `HistoryLevel` liegt in `org.flowable.common.engine.impl.history` (Jar `flowable-engine-common-8.0.0.jar`) |
+| Eigenschaften | `flowable.history-level`, `flowable.check-process-definitions`, `flowable.async-executor-activate` | `org.flowable.spring.boot.FlowableProperties` im Jar `flowable-spring-boot-autoconfigure-8.0.0.jar` | ja, `javap`: Felder `historyLevel`, `checkProcessDefinitions`, `asyncExecutorActivate` mit Getter und Setter |
 
 Festlegungen zur BPMN-Form (5.1, 5.4), verbindlich für beide Varianten:
 
