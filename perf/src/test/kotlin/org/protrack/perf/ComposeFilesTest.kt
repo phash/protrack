@@ -22,8 +22,12 @@ class ComposeFilesTest {
     fun `compose files carry the limits of measuring rule 2`() {
         val s = Files.readString(compose("s"))
         val m = Files.readString(compose("m"))
-        assertThat(s).contains("cpus: \"1\"", "mem_limit: 2g", "shared_buffers=512MB", "\${PROTRACK_POSTGRES_IMAGE", "protrack-perf-\${PERF_SUITE")
-        assertThat(m).contains("cpus: \"2\"", "mem_limit: 5g", "shared_buffers=1280MB", "\${PROTRACK_POSTGRES_IMAGE", "protrack-perf-\${PERF_SUITE")
+        assertThat(
+            s,
+        ).contains("cpus: \"1\"", "mem_limit: 2g", "shared_buffers=512MB", "\${PROTRACK_POSTGRES_IMAGE", "protrack-perf-\${PERF_SUITE")
+        assertThat(
+            m,
+        ).contains("cpus: \"2\"", "mem_limit: 5g", "shared_buffers=1280MB", "\${PROTRACK_POSTGRES_IMAGE", "protrack-perf-\${PERF_SUITE")
         listOf(s, m).forEach { assertThat(it).doesNotContainPattern("postgres:\\d") }
     }
 
