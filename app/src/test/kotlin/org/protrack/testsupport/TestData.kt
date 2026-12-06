@@ -79,6 +79,59 @@ class TestData(
             .update()
     }
 
+    fun type(
+        key: String,
+        capabilities: Set<String> = emptySet(),
+    ): UUID =
+        insert(
+            "INSERT INTO work_item_type (id, key, capabilities) VALUES (:id, :key, string_to_array(:capabilities, ','))",
+            "key" to key,
+            "capabilities" to capabilities.joinToString(","),
+        )
+
+    /** Legt nur die Zeile in work_item an. number aus work_item_number_seq, path aus dem Pfad des Elternteils plus number. */
+    fun workItem(
+        projectId: UUID,
+        typeId: UUID,
+        securityLevelId: UUID,
+        parentId: UUID? = null,
+        title: String = "item",
+    ): UUID {
+        val number =
+            jdbc
+                .sql(
+                    """
+                    INSERT INTO work_item_number_seq (project_id, next_number) VALUES (:projectId, 2)
+                    ON CONFLICT (project_id) DO UPDATE SET next_number = work_item_number_seq.next_number + 1
+                    RETURNING next_number - 1
+                    """.trimIndent(),
+                ).param("projectId", projectId)
+                .query(Long::class.java)
+                .single()
+        val parentPath =
+            parentId?.let {
+                jdbc
+                    .sql("SELECT path::text FROM work_item WHERE id = :id")
+                    .param("id", it)
+                    .query(String::class.java)
+                    .single()
+            }
+        val path = if (parentPath == null) "$number" else "$parentPath.$number"
+        return insert(
+            """
+            INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id, parent_id)
+            VALUES (:id, :projectId, :number, :typeId, :title, CAST(:path AS ltree), :securityLevelId, :parentId)
+            """.trimIndent(),
+            "projectId" to projectId,
+            "number" to number,
+            "typeId" to typeId,
+            "title" to title,
+            "path" to path,
+            "securityLevelId" to securityLevelId,
+            "parentId" to parentId,
+        )
+    }
+
     private fun insert(
         sql: String,
         vararg params: Pair<String, Any?>,
