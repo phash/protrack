@@ -1,5 +1,21 @@
 # ProTrack
 
+Selbst gehostetes Projekt- und Ticket-Werkzeug: Tickets, Kanban, Scrum (Backlog und Sprints) und klassische Terminplanung (GANTT) auf **einer** Datenbasis, mit konfigurierbaren Workflows.
+*Self-hosted project and issue tracker: issues, Kanban, Scrum and classic scheduling (GANTT) on one shared data model, with configurable workflows.*
+
+> **Status: Stufe 0, frühe Entwicklung, nicht benutzbar.** Bisher stehen nur Nachweise und das Gerüst: Build mit erzwungenen Modulgrenzen, Rechenkern, Ausdrucksprüfer und Weboberflächen-Gerüst. Konten, Tickets und Ansichten (Tabelle, Kanban, Sprints) kommen in Stufe 1 und 2 der [Roadmap](docs/roadmap.md).
+
+## Architektur
+
+- Modularer Monolith in **Kotlin** auf **Spring Boot 4** (Spring Modulith). Jedes Fachmodul besitzt eigene Tabellen. Über Modulgrenzen wird nur über versionierte SQL-Leseviews gelesen, der Build bricht bei Verstößen.
+- **PostgreSQL** ist die einzige Datenbank. Rechte und Sichtbarkeit werden in SQL geprüft, vor Sortierung und Paginierung.
+- **Flowable** läuft eingebettet als Workflow-Laufzeit hinter einer eigenen Schnittstelle. Ob Variante A (Engine je Ticket) oder B (Tabellen) gilt, entscheidet eine Messung in Stufe 0.
+- Weboberfläche mit **React**, TypeScript und Vite. Alle Texte stehen im Übersetzungskatalog (i18next), erste Sprache ist Deutsch.
+
+Details: [Technisches Konzept](docs/konzept-v3.md) · [Roadmap](docs/roadmap.md) · [Architekturentscheidungen](docs/adr/) · [Ausführungsplan Stufe 0](docs/superpowers/plans/)
+
+## Entwicklung
+
 Modularer Monolith (Kotlin, Spring Boot, Flowable, PostgreSQL). Voraussetzungen: Temurin 25, Docker; für `web/` Node 26.14.0 und pnpm 12.26.0.
 
 - Bauen: `./gradlew build`
@@ -15,3 +31,9 @@ Modularer Monolith (Kotlin, Spring Boot, Flowable, PostgreSQL). Voraussetzungen:
   - Mit `PROTRACK_CI_DRY_RUN=1` zeigt `ci.sh` nur die Befehle an.
 - Regel: Vor jeder Stufe und bei jedem Abhängigkeits-Update `./ci.sh versions` ausführen und den Bericht mit der Abweichungstabelle in ADR 0001 abgleichen (`docs/adr/0001-versionskombination.md`); jede Zeile `veraltet`, die dort fehlt, geht als Befund an den Auftraggeber.
 - Plan und Vorgehen: `docs/superpowers/plans/`, Entscheidungen: `docs/adr/`
+
+## Lizenz
+
+ProTrack steht unter der **GNU Affero General Public License v3.0** (`AGPL-3.0-only`), siehe [LICENSE](LICENSE). Wer eine geänderte Fassung als Netzdienst anbietet, muss den Quelltext dieser Fassung den Nutzern zugänglich machen.
+
+Alle verwendeten Bibliotheken stehen unter Lizenzen, die mit der AGPL-3.0 verträglich sind: Apache-2.0, MIT, BSD, EPL-2.0 mit Classpath-Ausnahme bzw. LGPL-2.1 als Wahl, EDL-1.0. Hinweise zu Drittkomponenten stehen in [NOTICE](NOTICE) und [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

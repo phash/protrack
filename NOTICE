@@ -1,0 +1,17 @@
+ProTrack
+Copyright (C) 2026 The ProTrack contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License version 3 as published by
+the Free Software Foundation (AGPL-3.0-only). See the file LICENSE.
+
+This repository contains or uses third-party software:
+
+- gradle/wrapper/gradle-wrapper.jar, gradlew, gradlew.bat: Gradle Wrapper,
+  Copyright Gradle, Inc., licensed under the Apache License, Version 2.0.
+
+Binary distributions of ProTrack bundle further third-party libraries under
+their own licenses (Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause/EDL-1.0,
+EPL-2.0 with GPL-2.0 Classpath Exception, EPL-2.0/LGPL-2.1 dual-licensed).
+Their NOTICE files must be reproduced in any binary distribution.
+See THIRD-PARTY-NOTICES.md.
