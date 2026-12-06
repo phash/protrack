@@ -17,4 +17,30 @@ export default defineConfig([
     files: ['perf/node/**', 'scripts/**', '*.config.*'],
     languageOptions: { globals: globals.node },
   },
+  {
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['@svar-ui/*'], message: 'Only src/gantt/GanttChart.tsx may import SVAR.' },
+            { group: ['wx-react-gantt'], message: 'wx-react-gantt is deprecated and GPL.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/gantt/GanttChart.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { group: ['wx-react-gantt'], message: 'wx-react-gantt is deprecated and GPL.' },
+          ],
+        },
+      ],
+    },
+  },
 ]);
