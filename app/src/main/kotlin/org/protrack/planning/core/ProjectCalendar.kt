@@ -10,7 +10,7 @@ import java.time.ZoneId
 data class WorkWindow(val startMinuteOfDay: Int, val endMinuteOfDay: Int) {
     init {
         require(startMinuteOfDay in 0 until endMinuteOfDay && endMinuteOfDay <= MINUTES_PER_DAY) {
-            "Arbeitsfenster muss 0 <= Beginn < Ende <= $MINUTES_PER_DAY erfüllen: $startMinuteOfDay bis $endMinuteOfDay"
+            "Work window must satisfy 0 <= start < end <= $MINUTES_PER_DAY: $startMinuteOfDay to $endMinuteOfDay"
         }
     }
 
@@ -31,7 +31,7 @@ data class ProjectCalendar(
     init {
         week.forEach { (day, windows) ->
             require(windows.zipWithNext().all { (a, b) -> a.endMinuteOfDay <= b.startMinuteOfDay }) {
-                "Fenster am $day müssen aufsteigend sein und dürfen sich nicht überlappen: $windows"
+                "Windows on $day must be ascending and must not overlap: $windows"
             }
         }
     }
@@ -40,7 +40,7 @@ data class ProjectCalendar(
 
     fun addWorkMinutes(from: Instant, minutes: Long): Instant {
         requireWholeMinute(from)
-        require(minutes >= 0) { "Minuten dürfen nicht negativ sein: $minutes" }
+        require(minutes >= 0) { "Minutes must not be negative: $minutes" }
         if (minutes == 0L) return from
         checkWorkTime()
         var remaining = minutes
@@ -59,7 +59,7 @@ data class ProjectCalendar(
 
     fun subtractWorkMinutes(from: Instant, minutes: Long): Instant {
         requireWholeMinute(from)
-        require(minutes >= 0) { "Minuten dürfen nicht negativ sein: $minutes" }
+        require(minutes >= 0) { "Minutes must not be negative: $minutes" }
         if (minutes == 0L) return from
         checkWorkTime()
         var remaining = minutes
@@ -124,10 +124,10 @@ data class ProjectCalendar(
 
     private fun minutesBetween(start: Instant, end: Instant): Long = Duration.between(start, end).toMinutes()
 
-    private fun checkWorkTime() = check(hasWorkTime) { "Der Kalender hat an keinem Wochentag ein Arbeitsfenster" }
+    private fun checkWorkTime() = check(hasWorkTime) { "The calendar has no work window on any day of the week" }
 
     private fun requireWholeMinute(instant: Instant) =
         require(Math.floorMod(instant.epochSecond, 60L) == 0L && instant.nano == 0) {
-            "Zeitpunkt darf keinen Sekunden- oder Nanosekundenanteil haben: $instant"
+            "Instant must not have a seconds or nanoseconds part: $instant"
         }
 }
