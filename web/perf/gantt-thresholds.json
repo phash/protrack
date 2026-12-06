@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "adr": "0005",
+  "decidedAt": "JJJJ-MM-TT",
+  "dataset": { "name": "gantt-5000", "tasks": 5000, "links": 7500, "seed": 1 },
+  "runs": { "cold": 3, "warm": 3 },
+  "maxInvalidSeries": 2,
+  "idleFrameMs": { "min": 16.0, "max": 17.5 },
+  "operations": {
+    "gantt.initial_render": { "minSamples": 10, "p95Ms": 2000, "maxMs": 3000 },
+    "gantt.scroll_frame": { "minSamples": 1800, "p95Ms": 34, "p99Ms": 51, "maxMs": 250 },
+    "gantt.drag_frame": { "minSamples": 1000, "p95Ms": 34, "p99Ms": 51, "maxMs": 250 }
+  }
+}
