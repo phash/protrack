@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.function.ThrowingSupplier
 import org.protrack.common.RevisionConflictException
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workflow.expression.MapConditionContext
@@ -25,6 +26,8 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
     @Autowired lateinit var registry: WorkflowModelRegistry
 
     @Autowired lateinit var tx: TransactionOperations
+
+    @Autowired lateinit var job: WorkflowMigrationJob
 
     protected lateinit var fixtures: WorkflowFixtures
     protected lateinit var model: WorkflowModel
@@ -304,6 +307,42 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         runtime.start(id, model)
         assertThat(runtime.migrate(id, model, emptyMap())).isEqualTo(MigrationOutcome.UNCHANGED)
         assertThat(runtime.state(id)!!.revision).isEqualTo(1L)
+        assertConsistent(id)
+    }
+
+    private fun versionOf(workItemId: UUID): UUID = runtime.state(workItemId)!!.definitionVersionId
+
+    @Test fun `job migrates all open tickets in batches and reports blockers`() {
+        val v2 = simpleV2()
+        val open = List(1_201) { fixtures.newWorkItem().also { runtime.start(it, model) } }
+        val inReview = fixtures.newWorkItem().also { moveToReview(it) }
+        val closed = fixtures.newWorkItem().also { runtime.start(it, model) }
+        runtime.fire(closed, key("discard"), 1, ctx)
+        val report = job.run(model.definitionVersionId, v2, emptyMap(), batchSize = 500)
+        assertThat(report.total).isEqualTo(1_202)
+        assertThat(report.byOutcome).isEqualTo(
+            mapOf(MigrationOutcome.MIGRATED to 1_201, MigrationOutcome.BLOCKED_STATUS_MISSING to 1),
+        )
+        assertThat(report.blocked).containsExactly(inReview)
+        assertThat(report.failed).isEmpty()
+        assertThat(open).allMatch { versionOf(it) == v2.definitionVersionId }
+        assertThat(versionOf(inReview)).isEqualTo(model.definitionVersionId)
+        assertThat(versionOf(closed)).isEqualTo(model.definitionVersionId)
+        assertConsistent(open.first())
+        assertConsistent(inReview)
+        assertConsistent(closed)
+    }
+
+    @Test fun `job terminates when blocked tickets stay on the old version`() {
+        val v2 = simpleV2()
+        repeat(5) { fixtures.newWorkItem().also { moveToReview(it) } }
+        val report =
+            assertTimeoutPreemptively(
+                Duration.ofSeconds(30),
+                ThrowingSupplier { job.run(model.definitionVersionId, v2, emptyMap(), batchSize = 2) },
+            )
+        assertThat(report.total).isEqualTo(5)
+        assertThat(report.blocked).hasSize(5)
         assertConsistent(id)
     }
 }
