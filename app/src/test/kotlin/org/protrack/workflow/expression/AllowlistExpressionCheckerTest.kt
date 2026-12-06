@@ -3,6 +3,7 @@ package org.protrack.workflow.expression
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
 
 class AllowlistExpressionCheckerTest {
@@ -50,19 +51,17 @@ class AllowlistExpressionCheckerTest {
         assertThat(checker.check("field.a == '" + "x".repeat(487) + "'")).isInstanceOf(CheckResult.Accepted::class.java)
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(name = "[{0}] -> {1}@{2}")
     @MethodSource("cases")
-    fun rejects(case: Case) {
-        assertThat(checker.check(case.source)).isEqualTo(CheckResult.Rejected(case.reason, case.position))
+    fun rejects(source: String, reason: RejectionReason, position: Int) {
+        assertThat(checker.check(source)).isEqualTo(CheckResult.Rejected(reason, position))
     }
 
     @Test fun `every rejection reason is covered`() {
         assertThat(cases.map { it.reason }.toSet()).isEqualTo(RejectionReason.entries.toSet())
     }
 
-    data class Case(val source: String, val reason: RejectionReason, val position: Int) {
-        override fun toString() = "[$source] -> $reason@$position"
-    }
+    data class Case(val source: String, val reason: RejectionReason, val position: Int)
 
     companion object {
         private fun c(source: String, reason: RejectionReason, position: Int) = Case(source, reason, position)
@@ -106,6 +105,6 @@ class AllowlistExpressionCheckerTest {
         )
 
         @JvmStatic
-        fun cases() = cases
+        fun cases(): List<Arguments> = cases.map { Arguments.of(it.source, it.reason, it.position) }
     }
 }
