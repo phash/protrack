@@ -8,5 +8,6 @@
 | 5 | S0-1 | 0.01 | 2026-12-06 |
 | 3 | S0-1 | 0.03 | 2026-12-06 |
 | 6 | S0-1 | 0.01 | 2026-12-06 |
+| 11 | S0-4 | 0.01 | 2026-12-06 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
