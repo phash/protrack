@@ -890,6 +890,8 @@ Die Datenträgerart steht in ADR 0002. Der Nachweisbericht wird erzeugt (`GateRe
 
 ## Stand am 2026-12-06
 
+**Nachtrag 2026-12-06, 20:07 Uhr:** ADR 0001 ist angenommen (Versionen des BOM, Kotlin 2.4.21). E1, E2 (b), E6, E7 und E9 stehen in `docs/vorlagen/entscheidungen-vor-beginn.md`, die Antwort zu E2 auch in `docs/vorlagen/g1-bedingung-3.md` (Zusage im Chat, eingetragen durch Claude im Auftrag des Auftraggebers). Die Wartepunkte 1 und 4 sind damit erledigt; Angaben „mündlich zugesagt" in diesem Abschnitt sind überholt. Welle 2 beginnt.
+
 Dieser Abschnitt hält den Fortschritt fest. Er ändert keine Aufgabe, keine Vorbedingung und keine Entscheidung. Quellen: `git log` auf `main` (Stand `5e9f6dc`), `docs/nachweise/stufe-0-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md`, `docs/nachweise/fremdpruefung-welle-1.md`, `docs/adr/`.
 
 Welle 1 ist umgesetzt und in `main` zusammengeführt. Sie lief in vier Spuren, jede in einem eigenen Git-Worktree: Spur a (Aufgaben 2, 3, 5, 6, 11, Merge `09485e8`), Spur c1 (18, 25, 26, Merge `26ac0af`), Spur c2 (28 bis 30, Merge `2171029`), Spur d (32 bis 35, Merge `6a4bd75`). Die Aufgaben 1 und 4 liegen davor, Aufgabe 27 danach direkt auf `main`.
@@ -898,11 +900,11 @@ Welle 1 ist umgesetzt und in `main` zusammengeführt. Sie lief in vier Spuren, j
 |---|---|---|---|---|
 | 1 | S0-1 | fertig | `26cfe81` | E1 schriftlich (Vorbedingung von Aufgabe 1; bisher nur mündlich zugesagt) |
 | 2 | S0-1 | fertig | `d5af717` | – |
-| 3 | S0-1 | fertig bis auf Schritt 14; die beiden Belegzeilen aus Schritt 14 sind nachgetragen; ADR 0001 steht auf „vorgeschlagen" | `c140fff`, `8cbc628` | Schritt 14: Annahme von ADR 0001 (E6, E7) |
+| 3 | S0-1 | fertig; ADR 0001 am 2026-12-06 angenommen (BOM-Versionen, Kotlin 2.4.21) | `c140fff`, `8cbc628` | Schritt 14: Annahme von ADR 0001 (E6, E7) |
 | 4 | S0-1 | fertig | `2b966dd`, `25efa9c` | – |
 | 5 | S0-1 | fertig | `b985c7d` | – |
 | 6 | S0-1 | fertig | `d09fb2f` | – |
-| 7 bis 10 | S0-2 | offen | – | Aufgabe 7: Annahme von ADR 0001 (E6) |
+| 7 bis 10 | S0-2 | offen, freigegeben (Welle 2) | – | – |
 | 11 | S0-4 | fertig, vor Aufgabe 10 (E9 mündlich zugesagt) | `f9f4fae`, `a952b25`, `a441294`, `ab91a16`, `98f0107` | – |
 | 12 bis 14 | S0-4 | offen | – | Aufgabe 12: Aufgabe 10 |
 | 15 | S0-5 | offen | – | Aufgabe 14; E2 bis E4 |

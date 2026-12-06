@@ -13,4 +13,4 @@
 >
 > **Empfehlung des Auftragnehmers:** (b) oder (c). Bei (a) entscheidet eine Zählung am Schreibtisch, was das Konzept durch Messung entscheiden will, und der Aufwand für Variante A dient nur noch dem Beleg. Wer A grundsätzlich ausschließen will, sollte das mit (a) ausdrücklich tun.
 >
-> **Antwort:** ( ) a  ( ) b  ( ) c – Datum, Name.
+> **Antwort:** ( ) a  (x) b  ( ) c – 2026-12-06, MR (Auftraggeber) (Zusage im Chat, eingetragen durch Claude).

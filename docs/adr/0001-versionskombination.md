@@ -1,9 +1,9 @@
 # ADR 0001: Versionskombination aus Flowable, Spring Boot, JDK und PostgreSQL
 
-- Status: vorgeschlagen
+- Status: angenommen
 - Datum: 2026-12-06
 - Aufgabe: S0-1
-- Geprüft von:
+- Geprüft von: MR (Auftraggeber), angenommen am 2026-12-06 im Chat, eingetragen durch Claude in seinem Auftrag
 
 ## Kontext
 
@@ -93,7 +93,7 @@ Ergebnisse der Gegenproben (Aufgabe 3, Schritt 10, 2026-12-06): siehe „Belege"
 
 - **TypeScript** (aus Commit `f4320bd`, Aufgabe 32, Schritt 20): 2026-12-06, Commit `4691be7`: `pnpm install --frozen-lockfile` ohne Peer-Meldung (zusätzlich `pnpm peers check`: „No peer dependency issues found"), `pnpm run ci` grün auf testbox (Peer-Prüfung, Lint, Typprüfung, 5 Vitest-Tests, Build, 1 Playwright-Test); Gegenprobe mit der neuesten TypeScript-Version 7.0.2 endet mit der Peer-Meldung von typescript-eslint („unmet peer typescript", Wanted „>=4.8.4 <6.1.0" von `typescript-eslint@8.74.0`), Exit 1.
 - **Voller Integrationslauf:** 2026-12-06, Stand `d6c76fe`, `./gradlew :app:integrationTest` auf testbox: BUILD SUCCESSFUL mit `FlywayStartIT`, `FlowableSmokeIT`, `RestartOnExistingDatabaseIT` und `EngineEvaluatesNothingTest` (Fremdprüfung Welle 1, `docs/nachweise/fremdpruefung-welle-1.md`). Damit ist `FlywayStartIT` nach `EngineAfterFlywayPostProcessor` auch ohne Testfilter belegt.
-- **Auftraggeber:** mündliche Zusage zu E6 und E7 („ja, wie Plan") vom 2026-12-06; schriftliche Übertragung in `docs/vorlagen/entscheidungen-vor-beginn.md` und Annahme dieses ADR stehen aus.
+- **Auftraggeber:** Annahme am 2026-12-06 durch MR (Auftraggeber), schriftlich im Chat: „ADR 0001 angenommen, bleib bei BOM-Versionen. kotlin 2.4.21 ist ok. Rest passt.“ Damit gelten alle Zeilen der Abweichungstabelle wie festgelegt (Kotlin 2.4.21, PostgreSQL-Image 18.7, `org.postgresql:postgresql` 42.7.14 aus dem BOM, Flyway 12.11.0, `jackson-module-kotlin` 3.1.8, TypeScript 6.0.3, ohne `eslint-plugin-jsx-a11y`) und die Entscheidungen des Plans unter (3) (E6, E7). Der Katalog bleibt unverändert. Eingetragen hat das Claude im Auftrag des Auftraggebers; Übertrag in `docs/vorlagen/entscheidungen-vor-beginn.md`.
 
 ## Folgen
 
