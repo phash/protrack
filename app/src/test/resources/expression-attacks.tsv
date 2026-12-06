@@ -1,0 +1,44 @@
+# Angriffskorpus des Ausdrucksprüfers (Aufgabe 27, S0-7, Prüfschwerpunkt 3).
+# Je Zeile: Grund<TAB>Quelle. Zeilen mit # am Anfang sind Kommentare.
+# In der Quelle steht \t für ein Tabulatorzeichen, \u0000 für das Nullzeichen,
+# {501} am Zeilenende für "mit x auf 501 Zeichen auffüllen".
+# Die Zeile mit U+FB01 (Ligatur fi) am Anfang der Quelle ist Absicht.
+TEMPLATE_DELIMITER	${1 == 1}
+TEMPLATE_DELIMITER	#{1 == 1}
+TEMPLATE_DELIMITER	field.a == '${runtimeService}'
+TEMPLATE_DELIMITER	field.a == '#{T(java.lang.Runtime).getRuntime()}'
+TEMPLATE_DELIMITER	field.a == 1 ${x}
+PROPERTY_NAVIGATION	field.title.class == 'x'
+PROPERTY_NAVIGATION	field.title.class.classLoader == null
+PROPERTY_NAVIGATION	runtimeService.x == 1
+PROPERTY_NAVIGATION	execution.processInstanceId == '1'
+METHOD_CALL	field.title.getClass () == 'x'
+METHOD_CALL	field.title  .  toString() == 'x'
+METHOD_CALL	field.title () == 'x'
+METHOD_CALL	'a'.getClass() == 'x'
+METHOD_CALL	now().getClass() == 'x'
+METHOD_CALL	runtimeService.deleteDeployment('x')
+UNKNOWN_FUNCTION	exec('rm -rf /')
+UNKNOWN_FUNCTION	T (java.lang.Runtime) == 1
+UNKNOWN_FUNCTION	hasrole('admin')
+SYNTAX	runtimeService == null
+PROPERTY_NAVIGATION	field.title .class == 'x'
+SYNTAX	field. title == 'x'
+ILLEGAL_CHARACTER	field.a == 'ä'
+ILLEGAL_CHARACTER	ﬁeld.a == 1
+ILLEGAL_CHARACTER	field.a == 1\u0000
+ILLEGAL_CHARACTER	field.a\t== 1
+ILLEGAL_CHARACTER	field.a == 'a\'b'
+ILLEGAL_CHARACTER	field.a == 1 ? 2 : 3
+TOO_LONG	field.a == 'x{501}
+TRAILING_INPUT	field.a == 1 field.b == 2
+TRAILING_INPUT	hasRole('a') hasRole('b')
+LOGICAL_OPERATOR	field.a == 1 || hasRole('x')
+LOGICAL_OPERATOR	not hasRole('x')
+ARITHMETIC	field.a * 2 == 4
+ARITHMETIC	field.a == --1
+INDEX_ACCESS	field['class'] == 1
+INDEX_ACCESS	field.tags[0] == 'x'
+WRONG_ARGUMENTS	hasRole('a', 'b')
+WRONG_ARGUMENTS	daysBetween(now(), now(), now()) > 1
+EMPTY	
