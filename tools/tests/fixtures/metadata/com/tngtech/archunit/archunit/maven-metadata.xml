@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>com.tngtech.archunit</groupId>
+  <artifactId>archunit</artifactId>
+  <versioning>
+    <versions>
+      <version>1.5.1</version>
+      <version>1.6.0-RC1</version>
+    </versions>
+  </versioning>
+</metadata>
