@@ -1303,9 +1303,9 @@ Der Rauchtest ist die vorab festgelegte Erwartung zu den Verträglichkeitsfragen
 
   | Annahme | Fundstelle |
   |---|---|
-  | `@PackageInfo` und `ApplicationModule.Type.OPEN` | `spring-modulith-api`, Paket `org.springframework.modulith` |
-  | `ApplicationModules.verify()` wirft `org.springframework.modulith.core.Violations`; die Meldung nennt die beteiligten Typen und bei einem Zyklus das Wort `Cycle` | `spring-modulith-core`, `ApplicationModules.detectViolations` und `Violations` |
-  | `ApplicationModule.getIdentifier().toString()` liefert den Paketnamen des Moduls | `spring-modulith-core`, `ApplicationModuleIdentifier` |
+  | `@PackageInfo` und `ApplicationModule.Type.OPEN` | `spring-modulith-api`, Paket `org.springframework.modulith` – belegt (2.2.0-sources): `PackageInfo.java` Z. 30–32 `@Target({ ElementType.TYPE }) public @interface PackageInfo {}`; `ApplicationModule.java` Z. 80–96 `enum Type { CLOSED, OPEN }` |
+  | `ApplicationModules.verify()` wirft `org.springframework.modulith.core.Violations`; die Meldung nennt die beteiligten Typen und bei einem Zyklus das Wort `Cycle` | `spring-modulith-core`, `ApplicationModules.detectViolations` und `Violations` – belegt (2.2.0-sources): `ApplicationModules.java` Z. 434–455 `verify()` ruft `detectViolations(options)` und `violations.throwIfPresent()`; Z. 611–618 `assertNoCyclesFor` mit ArchUnit `slices().assignedFrom(…).should().beFreeOfCycles()` (Meldung „Cycle detected“); `Violations.java` Z. 34 `class Violations extends RuntimeException`, Z. 101–105 `throwIfPresent()`; `ApplicationModule.java` Z. 1391 `"Module '%s' depends on non-exposed type %s within module '%s'!"` plus Zeilenumbruch und ArchUnit-Beschreibung der Abhängigkeit (nennt Quelltyp) |
+  | `ApplicationModule.getIdentifier().toString()` liefert den Paketnamen des Moduls | `spring-modulith-core`, `ApplicationModuleIdentifier` – belegt mit Einschränkung (2.2.0-sources): `ApplicationModuleIdentifier.java` Z. 69–71 `toString()` gibt `identifier` zurück; `ApplicationModuleSource.java` Z. 90–92 setzt ihn ohne `@ApplicationModule(id)` auf `rootPackage.getTrailingName(pkg)`, also den Paketnamen relativ zum Wurzelpaket (`identity`, nicht `org.protrack.identity`) |
 
   Gibt es `@PackageInfo` nicht, tritt an die Stelle jeder `ModuleMetadata.kt` eine Datei `app/src/main/java/org/protrack/<modul>/package-info.java` mit derselben `@ApplicationModule`-Annotation. Abweichende Meldungstexte werden in Schritt 8 und 12 eingesetzt. ADR 0001 erhält dazu je eine Zeile unter „Belege".
 
