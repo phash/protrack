@@ -15,7 +15,8 @@
     "test": "vitest run",
     "e2e": "playwright test --project=chromium",
     "perf:gantt": "playwright test --config playwright.perf.config.ts",
-    "ci": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run e2e"
+    "peers": "sh scripts/check-peers.sh",
+    "ci": "pnpm run peers && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run e2e"
   },
   "dependencies": {
     "@svar-ui/react-gantt": "2.8.4",
