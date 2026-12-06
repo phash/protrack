@@ -28,6 +28,15 @@ test('Literal als JSX-Ausdruck wird gemeldet, auch in Zweigen', () => {
   expect(rules("<p>{p.ok ? 'Ja' : 'Nein'}</p>")).toEqual(['jsx-expression', 'jsx-expression']);
 });
 
+test('Literal in Verkettung und Template-Einschub wird gemeldet', () => {
+  expect(rules("<p>{'Speichern' + p.n}</p>")).toEqual(['jsx-expression']);
+  expect(rules("<p>{p.n + ' Stück'}</p>")).toEqual(['jsx-expression']);
+  expect(rules("<p>{`${'Speichern'}`}</p>")).toEqual(['jsx-expression']);
+  expect(rules("<img alt={'Logo ' + p.n} />")).toEqual(['jsx-attribute']);
+  expect(rules('<p>{p.n + 1}</p>')).toEqual([]);
+  expect(rules("<p>{`${p.t('common:app.title')}`}</p>")).toEqual([]);
+});
+
 test('Textattribute werden gemeldet', () => {
   expect(rules('<img alt="Logo" />')).toEqual(['jsx-attribute']);
   expect(rules("<button aria-label={'Schließen'} />")).toEqual(['jsx-attribute']);

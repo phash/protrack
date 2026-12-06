@@ -39,7 +39,11 @@ function lineAt(source: string, position: number): number {
   return line;
 }
 
-/** Literale mit Text in einem Ausdruck, einschließlich der Zweige von ?:, &&, || und ??. */
+/**
+ * Literale mit Text in einem Ausdruck, einschließlich der Zweige von ?:, &&, || und ??,
+ * der Teile einer Verkettung mit + und der Einschübe eines Templates. Funktionsargumente
+ * bleiben ausgenommen (Übersetzungsschlüssel).
+ */
 function literalsWithText(expression: ts.Expression): ts.Expression[] {
   if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) {
     return LETTER.test(expression.text) ? [expression] : [];
@@ -47,7 +51,8 @@ function literalsWithText(expression: ts.Expression): ts.Expression[] {
   if (ts.isTemplateExpression(expression)) {
     const literalText =
       expression.head.text + expression.templateSpans.map((span) => span.literal.text).join('');
-    return LETTER.test(literalText) ? [expression] : [];
+    if (LETTER.test(literalText)) return [expression];
+    return expression.templateSpans.flatMap((span) => literalsWithText(span.expression));
   }
   if (ts.isParenthesizedExpression(expression)) {
     return literalsWithText(expression.expression);
@@ -60,7 +65,8 @@ function literalsWithText(expression: ts.Expression): ts.Expression[] {
     if (
       operator === ts.SyntaxKind.AmpersandAmpersandToken ||
       operator === ts.SyntaxKind.BarBarToken ||
-      operator === ts.SyntaxKind.QuestionQuestionToken
+      operator === ts.SyntaxKind.QuestionQuestionToken ||
+      operator === ts.SyntaxKind.PlusToken
     ) {
       return [...literalsWithText(expression.left), ...literalsWithText(expression.right)];
     }
