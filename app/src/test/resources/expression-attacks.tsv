@@ -39,6 +39,9 @@ ARITHMETIC	field.a * 2 == 4
 ARITHMETIC	field.a == --1
 INDEX_ACCESS	field['class'] == 1
 INDEX_ACCESS	field.tags[0] == 'x'
+# Gegenbeispiel des Property-Tests (Seed 20261204): eckige Klammer in einem Textliteral wurde angenommen.
+INDEX_ACCESS	field.a == 'x[x'
+INDEX_ACCESS	field.a == 'x]x'
 WRONG_ARGUMENTS	hasRole('a', 'b')
 WRONG_ARGUMENTS	daysBetween(now(), now(), now()) > 1
 EMPTY	

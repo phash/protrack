@@ -68,6 +68,7 @@ class AllowlistExpressionChecker : ExpressionChecker {
                     if (close < 0) throw Reject(RejectionReason.SYNTAX, i)
                     for (j in i + 1 until close) {
                         if (src[j] == '\\') throw Reject(RejectionReason.ILLEGAL_CHARACTER, j)
+                        if (src[j] == '[' || src[j] == ']') throw Reject(RejectionReason.INDEX_ACCESS, j)
                     }
                     tokens += Token(Kind.TEXT, i, close + 1, src.substring(i, close + 1), src.substring(i + 1, close))
                     i = close + 1
