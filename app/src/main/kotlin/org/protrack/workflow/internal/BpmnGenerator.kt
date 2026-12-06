@@ -9,7 +9,8 @@ import javax.xml.stream.XMLStreamWriter
  * Generates BPMN 2.0 XML for Flowable from a [WorkflowModel] (concept 5.1, 5.4).
  *
  * Conditions of transitions never reach the BPMN; the only expression is the selector
- * `${protrack_transition == '<key>'}` on each flow leaving a status gateway. A transition with `timerAfter` is an
+ * `${protrack_transition == '<key>'}` on each flow leaving a status gateway with more than one flow; the only flow
+ * leaving a gateway has no condition. A transition with `timerAfter` is an
  * interrupting boundary timer `timer_<key>` on its source status with the fixed ISO 8601 duration and a flow `tr_<key>`.
  */
 object BpmnGenerator {
@@ -68,10 +69,13 @@ object BpmnGenerator {
                 w.writeAttribute("id", "tr_${t.key.value}")
                 w.writeAttribute("sourceRef", "gw_$key")
                 w.writeAttribute("targetRef", statusId(t.to.value))
-                w.writeStartElement(BPMN, "conditionExpression")
-                w.writeAttribute(XSI, "type", "tFormalExpression")
-                w.writeCharacters("\${$SELECTOR_VARIABLE == '${t.key.value}'}")
-                w.writeEndElement()
+                // Flowable rejects a condition on the only flow leaving an exclusive gateway.
+                if (outgoing.size > 1) {
+                    w.writeStartElement(BPMN, "conditionExpression")
+                    w.writeAttribute(XSI, "type", "tFormalExpression")
+                    w.writeCharacters("\${$SELECTOR_VARIABLE == '${t.key.value}'}")
+                    w.writeEndElement()
+                }
                 w.writeEndElement()
             }
         }

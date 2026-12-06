@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionOperations
 import java.util.UUID
 
-/** Variante B: Zustand nur in work_item_workflow; eine Engine-Instanz erst für Modelle mit Timer (Aufgabe 24). */
+/** Variante B: Zustand in work_item_workflow; eine Engine-Instanz nur für Modelle mit Timer (`needsEngine`, Aufgabe 24). */
 @Component
 @ConditionalOnProperty(name = ["protrack.workflow.runtime"], havingValue = "b", matchIfMissing = true)
 class TableWorkflowRuntime(
@@ -30,6 +30,7 @@ class TableWorkflowRuntime(
     private val conditions: ConditionCompiler,
     private val evaluator: ExpressionEvaluator,
     private val tx: TransactionOperations,
+    private val engine: EngineInstances,
 ) : WorkflowRuntime {
     override val variant = RuntimeVariant.B_ENGINE_ON_DEMAND
 
@@ -39,8 +40,9 @@ class TableWorkflowRuntime(
     ): WorkflowState =
         inTx {
             val initial = model.status(model.initial)!!
-            val revision = projector.project(workItemId, initial, model.definitionVersionId, null, null)
-            WorkflowState(workItemId, initial, model.definitionVersionId, null, revision)
+            val processInstanceId = if (model.needsEngine) engine.start(workItemId, model) else null
+            val revision = projector.project(workItemId, initial, model.definitionVersionId, processInstanceId, null)
+            WorkflowState(workItemId, initial, model.definitionVersionId, processInstanceId, revision)
         }
 
     override fun state(workItemId: UUID): WorkflowState? = tx.execute { store.read(workItemId, forUpdate = false) }
@@ -73,9 +75,20 @@ class TableWorkflowRuntime(
             if (def.from != current.status.key) throw TransitionNotAllowedException(workItemId, transition, Reason.NOT_FROM_CURRENT_STATUS)
             if (def.timerAfter != null) throw TransitionNotAllowedException(workItemId, transition, Reason.TIMER_ONLY)
             if (!conditionHolds(model, def, context)) throw TransitionNotAllowedException(workItemId, transition, Reason.CONDITION_FALSE)
+            val processInstanceId =
+                if (model.needsEngine) {
+                    val pid =
+                        current.processInstanceId
+                            ?: throw IllegalStateException("Work item $workItemId of a timer workflow has no process instance")
+                    engine.complete(pid, transition)
+                    pid
+                } else {
+                    null
+                }
             val target = model.status(def.to)!!
-            val revision = projector.project(workItemId, target, model.definitionVersionId, null, expectedRevision)
-            WorkflowState(workItemId, target, model.definitionVersionId, null, revision)
+            val newInstanceId = if (target.isEnd) null else processInstanceId
+            val revision = projector.project(workItemId, target, model.definitionVersionId, newInstanceId, expectedRevision)
+            WorkflowState(workItemId, target, model.definitionVersionId, newInstanceId, revision)
         }
 
     override fun migrate(

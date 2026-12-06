@@ -1,6 +1,9 @@
 package org.protrack.workflow
 
 import org.assertj.core.api.Assertions.assertThat
+import org.flowable.engine.ManagementService
+import org.flowable.engine.RuntimeService
+import org.flowable.engine.TaskService
 import org.junit.jupiter.api.Assertions.assertTimeoutPreemptively
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -13,6 +16,7 @@ import org.protrack.workflow.internal.BpmnGenerator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Duration
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -29,6 +33,12 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
 
     @Autowired lateinit var job: WorkflowMigrationJob
 
+    @Autowired lateinit var runtimeService: RuntimeService
+
+    @Autowired lateinit var taskService: TaskService
+
+    @Autowired lateinit var managementService: ManagementService
+
     protected lateinit var fixtures: WorkflowFixtures
     protected lateinit var model: WorkflowModel
     protected lateinit var id: UUID
@@ -40,6 +50,65 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
     protected abstract fun assertConsistent(workItemId: UUID)
 
     protected fun register(model: WorkflowModel) = registry.register(model, bpmnXml(model))
+
+    private data class Row(
+        val statusKey: String,
+        val isEnd: Boolean,
+        val processInstanceId: String?,
+        val definitionVersionId: UUID,
+    )
+
+    /**
+     * Zustand mit Instanz (Variante A immer, Variante B bei Modellen mit Timer): offener Status → genau eine Instanz zum
+     * Business-Key mit genau einem Task `status_<key>` und genau einem Kind-Token, deren ID in der Zeile steht;
+     * End-Status oder keine Zeile → keine Instanz und keine ID in der Zeile.
+     *
+     * Flowable 8.0.0 führt je wartendem Boundary-Timer ein weiteres Kind-Token und einen Timer-Job; erwartet sind deshalb
+     * 1 + Zahl der Timer-Transitionen aus dem Status (Befund in docs/nachweise/migration-fehlerfaelle.md, Abschnitt (c)).
+     */
+    protected fun assertEngineConsistent(workItemId: UUID) {
+        val row =
+            jdbc
+                .sql(
+                    """
+                    SELECT s.key, s.is_end, w.process_instance_id, w.definition_version_id FROM work_item_workflow w
+                    JOIN workflow_status s ON s.id = w.status_id WHERE w.work_item_id = ?
+                    """.trimIndent(),
+                ).param(workItemId)
+                .query { rs, _ -> Row(rs.getString(1), rs.getBoolean(2), rs.getString(3), rs.getObject(4, UUID::class.java)) }
+                .optional()
+                .orElse(null)
+        val instances = runtimeService.createProcessInstanceQuery().processInstanceBusinessKey(workItemId.toString()).list()
+        if (row == null || row.isEnd) {
+            assertThat(instances).isEmpty()
+            assertThat(row?.processInstanceId).isNull()
+            return
+        }
+        assertThat(instances).hasSize(1)
+        val pid = instances.single().id
+        assertThat(row.processInstanceId).isEqualTo(pid)
+        assertThat(
+            taskService
+                .createTaskQuery()
+                .processInstanceId(pid)
+                .list()
+                .map { it.taskDefinitionKey },
+        ).containsExactly("status_" + row.statusKey)
+        val timers =
+            registry
+                .byVersion(row.definitionVersionId)
+                .transitionsFrom(StatusKey(row.statusKey))
+                .count { it.timerAfter != null }
+                .toLong()
+        assertThat(
+            runtimeService
+                .createExecutionQuery()
+                .processInstanceId(pid)
+                .onlyChildExecutions()
+                .count(),
+        ).isEqualTo(1L + timers)
+        assertThat(managementService.createTimerJobQuery().processInstanceId(pid).count()).isEqualTo(timers)
+    }
 
     protected open fun bpmnXml(model: WorkflowModel): String = BpmnGenerator.toBpmnXml(model)
 
@@ -343,6 +412,49 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
             )
         assertThat(report.total).isEqualTo(5)
         assertThat(report.blocked).hasSize(5)
+        assertConsistent(id)
+    }
+
+    private fun timed(): WorkflowModel = WorkflowTestModels.withTimer(WorkflowTestModels.simple()).also { register(it) }
+
+    @Test fun `a ticket of a timer workflow has an engine instance in both variants`() {
+        val timed = timed()
+        assertThat(runtime.start(id, timed).processInstanceId).isNotNull()
+        assertConsistent(id)
+    }
+
+    @Test fun `timer transitions are not offered and cannot be fired by a user`() {
+        val timed = timed()
+        runtime.start(id, timed)
+        runtime.fire(id, key("ask"), 1, ctx)
+        assertThat(runtime.availableTransitions(id, ctx).map { it.key.value }).containsExactly("answer")
+        val e = refused { runtime.fire(id, key("auto_close"), 2, ctx) }
+        assertThat(e.reason).isEqualTo(TransitionNotAllowedException.Reason.TIMER_ONLY)
+        assertConsistent(id)
+    }
+
+    @Test fun `leaving the status by hand cancels its timer`() {
+        val timed = timed()
+        val pid = runtime.start(id, timed).processInstanceId!!
+        runtime.fire(id, key("ask"), 1, ctx)
+        runtime.fire(id, key("answer"), 2, ctx)
+        assertThat(managementService.createTimerJobQuery().processInstanceId(pid).count()).isEqualTo(0L)
+        assertConsistent(id)
+    }
+
+    @Test fun `a fired timer is a transition - status, revision and instance follow`() {
+        val timed = timed()
+        val pid = runtime.start(id, timed).processInstanceId!!
+        runtime.fire(id, TransitionKey("ask"), 1, ctx)
+        val job = managementService.createTimerJobQuery().processInstanceId(pid).singleResult()
+        assertThat(Duration.between(Instant.now(), job.duedate.toInstant()).toHours()).isBetween(47L, 48L)
+        managementService.moveTimerToExecutableJob(job.id)
+        managementService.executeJob(job.id)
+        val s = runtime.state(id)!!
+        assertThat(s.status.key.value).isEqualTo("done")
+        assertThat(s.revision).isEqualTo(3L)
+        assertThat(s.processInstanceId).isNull()
+        assertThat(runtimeService.createProcessInstanceQuery().processInstanceId(pid).count()).isEqualTo(0)
         assertConsistent(id)
     }
 }

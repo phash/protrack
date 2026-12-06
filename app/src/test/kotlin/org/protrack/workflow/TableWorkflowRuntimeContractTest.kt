@@ -1,19 +1,30 @@
 package org.protrack.workflow
 
 import org.assertj.core.api.Assertions.assertThat
-import org.flowable.engine.RuntimeService
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.test.context.TestPropertySource
 import java.util.UUID
 
 @TestPropertySource(properties = ["protrack.workflow.runtime=b", "flowable.async-executor-activate=false"])
 class TableWorkflowRuntimeContractTest : WorkflowRuntimeContract() {
-    @Autowired private lateinit var runtimeService: RuntimeService
-
     override val expectedVariant = RuntimeVariant.B_ENGINE_ON_DEMAND
 
-    /** Variante B ohne Timer: keine Instanz zum Business-Key, processInstanceId der Zeile ist null. */
+    /**
+     * Variante B: Modell mit Timer → wie Variante A (assertEngineConsistent). Ohne Timer oder ohne Zeile: keine Instanz
+     * zum Business-Key, processInstanceId der Zeile ist null.
+     */
     override fun assertConsistent(workItemId: UUID) {
+        val needsEngine =
+            jdbc
+                .sql(
+                    """
+                    SELECT v.needs_engine FROM work_item_workflow w
+                    JOIN workflow_definition_version v ON v.id = w.definition_version_id WHERE w.work_item_id = ?
+                    """.trimIndent(),
+                ).param(workItemId)
+                .query(Boolean::class.java)
+                .optional()
+                .orElse(false)
+        if (needsEngine) return assertEngineConsistent(workItemId)
         assertThat(runtimeService.createProcessInstanceQuery().processInstanceBusinessKey(workItemId.toString()).count()).isEqualTo(0L)
         val instanceIds =
             jdbc

@@ -101,4 +101,13 @@ class BpmnGeneratorTest {
         assertThat(f.textContent.trim()).isEmpty()
         assertThat(d.byId("gw_waiting")).isNotNull() // answer ist eine Transition ohne Timer
     }
+
+    @Test fun `the only flow leaving a gateway carries no condition`() { // Flowable 8.0.0 lehnt sonst das Deployment ab
+        val d = parse(BpmnGenerator.toBpmnXml(WorkflowTestModels.withTimer(m)))
+        val f = d.byId("tr_answer")
+        assertThat(f.getAttribute("sourceRef")).isEqualTo("gw_waiting")
+        assertThat(f.getAttribute("targetRef")).isEqualTo("status_open")
+        assertThat(f.getElementsByTagNameNS("*", "conditionExpression").length).isEqualTo(0)
+        assertThat(d.byId("tr_ask").textContent.trim()).isEqualTo("\${protrack_transition == 'ask'}")
+    }
 }

@@ -173,5 +173,5 @@ class MigrationErrorCasesVariantATest : MigrationErrorCases() {
 @TestPropertySource(properties = ["protrack.workflow.runtime=b", "flowable.async-executor-activate=false"])
 class MigrationErrorCasesVariantBTest : MigrationErrorCases() {
     override fun buildRuntime(projector: StatusProjector): WorkflowRuntime =
-        TableWorkflowRuntime(store, registry, projector, conditions, evaluator, tx)
+        TableWorkflowRuntime(store, registry, projector, conditions, evaluator, tx, engine)
 }
