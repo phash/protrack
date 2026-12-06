@@ -1,0 +1,278 @@
+package org.protrack.perf.load
+
+import org.protrack.common.UuidV7
+import org.protrack.perf.data.PerfWorkflowCatalog
+import org.protrack.query.AccessPredicate
+import org.protrack.query.KeysetPage
+import org.protrack.query.WorkItemFilter
+import org.protrack.query.WorkItemPage
+import org.protrack.query.WorkItemQueries
+import org.protrack.query.WorkItemSort
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+/** The eight kernel operations of the baseline without engine (plan, task 13). No reading operation runs without the access predicate. */
+class KernelOperations(
+    private val jdbc: JdbcClient,
+    private val queries: WorkItemQueries,
+    private val tx: TransactionTemplate,
+    private val workload: Workload,
+) {
+    private val taskTypeId: UUID = single("SELECT id FROM v_workitem_type_v1 WHERE key = 'task'")
+    private val simpleVersionId: UUID =
+        single(
+            """SELECT v.id FROM workflow_definition_version v JOIN workflow_definition d ON d.id = v.definition_id
+               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND v.version = 1""",
+        )
+    private val simpleOpenStatusId: UUID =
+        single(
+            """SELECT s.id FROM workflow_status s JOIN workflow_definition d ON d.id = s.definition_id
+               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND s.key = 'open'""",
+        )
+    private val publicLevels = ConcurrentHashMap<UUID, UUID>()
+
+    private fun single(sql: String): UUID = jdbc.sql(sql).query(UUID::class.java).single()
+
+    fun all(): List<Operation> =
+        listOf(
+            op("workitem.get") { get(it, workload.randomItem(it)) },
+            op("workitem.list") { list(it) },
+            op("workitem.count") { count(it) },
+            op("workitem.create") { create(it) },
+            UpdateTitle(),
+            op("board.load") { boardLoad(it) },
+            Rerank(),
+            op("gantt.load") { ganttLoad(it) },
+        )
+
+    fun get(
+        user: VirtualUser,
+        id: UUID,
+    ): Map<String, Any?>? {
+        val acc = AccessPredicate.workItem("w", user.userId)
+        return jdbc
+            .sql(
+                """
+                SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min,
+                       s.revision AS schedule_revision, a.rank, a.revision AS agile_revision
+                  FROM v_workitem_item_v1 w
+                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+                  JOIN v_planning_schedule_v1 s ON s.work_item_id = w.id
+                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+                 WHERE w.id = :id AND ${acc.sql}
+                """.trimIndent(),
+            ).params(acc.params)
+            .param("id", id)
+            .query()
+            .listOfRows()
+            .firstOrNull()
+    }
+
+    fun list(user: VirtualUser): WorkItemPage {
+        val after = if (user.random.nextBoolean()) null else user.listCursor
+        val page = queries.list(user.userId, WorkItemFilter(projectId = user.projectId), WorkItemSort.NUMBER_ASC, KeysetPage(50, after))
+        user.listCursor = page.next
+        return page
+    }
+
+    fun count(user: VirtualUser): Long = queries.count(user.userId, WorkItemFilter(projectId = user.projectId, statusCategory = "open"))
+
+    /** Spalten id, number, title, status_key, rank. */
+    fun boardLoad(user: VirtualUser): List<Map<String, Any?>> {
+        val acc = AccessPredicate.workItem("w", user.userId)
+        return jdbc
+            .sql(
+                """
+                SELECT w.id, w.number, w.title, wf.status_key, a.rank
+                  FROM v_workitem_item_v1 w
+                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+                 WHERE w.project_id = :hot AND wf.status_category <> 'done' AND ${acc.sql}
+                 ORDER BY wf.status_key, a.rank
+                 LIMIT 500
+                """.trimIndent(),
+            ).params(acc.params)
+            .param("hot", workload.hotProjectId)
+            .query()
+            .listOfRows()
+    }
+
+    /** Planzeilen, Abhängigkeiten. */
+    fun ganttLoad(user: VirtualUser): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>> {
+        val acc = AccessPredicate.workItem("w", user.userId)
+        val acc2 = AccessPredicate.workItem("w2", user.userId)
+        val plan =
+            jdbc
+                .sql(
+                    """
+                    SELECT s.*
+                      FROM v_planning_schedule_v1 s
+                      JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
+                     WHERE w.project_id = :hot AND s.start_at IS NOT NULL AND ${acc.sql}
+                    """.trimIndent(),
+                ).params(acc.params)
+                .param("hot", workload.hotProjectId)
+                .query()
+                .listOfRows()
+        val dependencies =
+            jdbc
+                .sql(
+                    """
+                    SELECT d.*
+                      FROM v_planning_dependency_v1 d
+                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+                     WHERE d.project_id = :hot AND ${acc.sql} AND ${acc2.sql}
+                    """.trimIndent(),
+                ).params(acc.params + acc2.params)
+                .param("hot", workload.hotProjectId)
+                .query()
+                .listOfRows()
+        return plan to dependencies
+    }
+
+    /** Arbeitspaket mit Nummer aus dem Zähler und drei Teilzeilen in einer Transaktion. */
+    fun create(user: VirtualUser): UUID {
+        val levelId =
+            publicLevels.computeIfAbsent(user.projectId) { project ->
+                jdbc
+                    .sql("SELECT id FROM v_project_security_level_v1 WHERE project_id = ? AND rank = 0")
+                    .param(project)
+                    .query(UUID::class.java)
+                    .single()
+            }
+        return checkNotNull(
+            tx.execute {
+                val number =
+                    jdbc
+                        .sql(
+                            "UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = :p RETURNING next_number - 1",
+                        ).param("p", user.projectId)
+                        .query(Long::class.java)
+                        .single()
+                val id = UuidV7.generate()
+                jdbc
+                    .sql(
+                        """
+                        INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id)
+                        VALUES (:id, :p, :number, :type, :title, CAST(:path AS ltree), :user, :user, 3, :level)
+                        """.trimIndent(),
+                    ).param("id", id)
+                    .param("p", user.projectId)
+                    .param("number", number)
+                    .param("type", taskTypeId)
+                    .param("title", "Created item $number")
+                    .param("path", number.toString())
+                    .param("user", user.userId)
+                    .param("level", levelId)
+                    .update()
+                jdbc
+                    .sql("INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:id, :status, :version)")
+                    .param("id", id)
+                    .param("status", simpleOpenStatusId)
+                    .param("version", simpleVersionId)
+                    .update()
+                jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:id)").param("id", id).update()
+                jdbc
+                    .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:id, :rank)")
+                    .param("id", id)
+                    .param("rank", number.toString(36).padStart(8, '0'))
+                    .update()
+                id
+            },
+        )
+    }
+
+    fun updateTitle(
+        id: UUID,
+        title: String,
+        expectedRevision: Long,
+    ): Boolean =
+        jdbc
+            .sql("UPDATE work_item SET title = :title, revision = revision + 1 WHERE id = :id AND revision = :expected")
+            .param("title", title)
+            .param("id", id)
+            .param("expected", expectedRevision)
+            .update() == 1
+
+    fun rerank(
+        id: UUID,
+        rank: String,
+        expectedRevision: Long,
+    ): Boolean =
+        jdbc
+            .sql("UPDATE work_item_agile SET rank = :rank, revision = revision + 1 WHERE work_item_id = :id AND revision = :expected")
+            .param("rank", rank)
+            .param("id", id)
+            .param("expected", expectedRevision)
+            .update() == 1
+
+    private fun op(
+        name: String,
+        body: (VirtualUser) -> Unit,
+    ): Operation =
+        object : Operation {
+            override val name = name
+
+            override fun run(user: VirtualUser) = body(user)
+        }
+
+    /** Reads the expected revision outside the timed part; a revision conflict is not an error. */
+    private inner class UpdateTitle : Operation {
+        override val name = "workitem.update_title"
+        private val pending = ConcurrentHashMap<Int, Pair<UUID, Long>>()
+
+        override fun prepare(user: VirtualUser) {
+            val id = workload.randomItem(user)
+            pending[user.index] =
+                id to
+                jdbc
+                    .sql("SELECT revision FROM v_workitem_item_v1 WHERE id = ?")
+                    .param(id)
+                    .query(Long::class.java)
+                    .single()
+        }
+
+        override fun run(user: VirtualUser) {
+            val (id, revision) = checkNotNull(pending.remove(user.index)) { "update_title ran without prepare" }
+            updateTitle(id, "Item updated by ${user.index} at revision $revision", revision)
+        }
+    }
+
+    /** New rank: rank of a second random work item plus one random character of 0-9a-z; read outside the timed part. */
+    private inner class Rerank : Operation {
+        override val name = "agile.rerank"
+        private val pending = ConcurrentHashMap<Int, Triple<UUID, String, Long>>()
+
+        override fun prepare(user: VirtualUser) {
+            val id = workload.randomItem(user)
+            val other = workload.randomItem(user)
+            val revision =
+                jdbc
+                    .sql(
+                        "SELECT revision FROM v_agile_item_v1 WHERE work_item_id = ?",
+                    ).param(id)
+                    .query(Long::class.java)
+                    .single()
+            val otherRank =
+                jdbc
+                    .sql(
+                        "SELECT rank FROM v_agile_item_v1 WHERE work_item_id = ?",
+                    ).param(other)
+                    .query(String::class.java)
+                    .single()
+            pending[user.index] = Triple(id, otherRank + RANK_CHARS[user.random.nextInt(RANK_CHARS.length)], revision)
+        }
+
+        override fun run(user: VirtualUser) {
+            val (id, rank, revision) = checkNotNull(pending.remove(user.index)) { "rerank ran without prepare" }
+            rerank(id, rank, revision)
+        }
+    }
+
+    private companion object {
+        const val RANK_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
+    }
+}
