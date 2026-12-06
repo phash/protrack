@@ -915,9 +915,9 @@ Welle 1 ist umgesetzt und in `main` zusammengeführt. Sie lief in vier Spuren, j
 | 31 | S0-8 | offen | – | Aufgabe 15 (ADR 0002) |
 | 32 bis 34 | S0-3 | fertig; Aufgabe 32 vor Aufgabe 6 (E9 mündlich zugesagt) | `13a37cf` bis `14e0602`, `08095bd` | – |
 | 35 | S0-9 | fertig bis auf die Schritte 5 und 6; ADR 0005 steht auf „vorgeschlagen" | `e5a6787` | Schritt 5: Annahme von ADR 0005 (E5) |
-| 36 | S0-9 | offen | – | nichts (Vorbedingung 32 ist erfüllt) |
+| 36 | S0-9 | fertig (Welle 2, Spur d2, Merge `bec51c1`) | `0f4500e`, `0cc9b37` | – |
 | 37, 38 | S0-9 | offen | – | Aufgabe 37: Annahme von ADR 0005 |
-| 39 | S0-10 | offen | – | Schritte 1 bis 5: nichts; Schritt 6: E8 |
+| 39 | S0-10 | Schritte 1 bis 5 fertig (Welle 2, Spur e, Merge `eb58738`); Schritt 6 offen | `52f1549` | Schritt 6: E8 (Beauftragen durch den Auftraggeber) |
 | 40 | Abschluss | offen | – | Aufgaben 1 bis 39 |
 
 Hinweise zum Stand:
@@ -937,7 +937,7 @@ Hinweise zum Stand:
 6. Kleinfragen 1, 2, 4 und 5 aus der Fremdprüfung (Kotlin-Flag, Suche nach `peer` in `check-peers.sh`, Lizenzregel nur für direkte Abhängigkeiten, Patch-Updates). Jede ändert Plan, Version oder Regel.
 7. Die Stellen in diesem Plan, die als „Vorschlag, Entscheidung des Auftraggebers" markiert sind: Lizenzregel und Ist-Aufwand (Globale Vorgaben), Kotlin-Flag (Versionen), `minSamples` in ADR 0005 (Aufgabe 35), E9 in der Abschlussprüfung (Abschluss von Stufe 0).
 
-Ohne den Auftraggeber können nur Aufgabe 36 und die Schritte 1 bis 5 von Aufgabe 39 weiterlaufen. Alle anderen offenen Aufgaben hängen mittelbar an ADR 0001 oder ADR 0005. Die Reihenfolge der offenen Aufgaben steht im Abschnitt „Ausführung in Wellen".
+Aufgabe 36 und die Schritte 1 bis 5 von Aufgabe 39 sind seit Welle 2 erledigt. Ohne den Auftraggeber kann damit keine Aufgabe mehr weiterlaufen. Alle anderen offenen Aufgaben hängen mittelbar an ADR 0001 oder ADR 0005. Die Reihenfolge der offenen Aufgaben steht im Abschnitt „Ausführung in Wellen".
 
 ## Aufgabenübersicht
 
