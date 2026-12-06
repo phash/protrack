@@ -1,0 +1,69 @@
+package org.protrack.workflow.internal
+
+import org.flowable.engine.ManagementService
+import org.flowable.engine.RepositoryService
+import org.flowable.engine.RuntimeService
+import org.flowable.engine.TaskService
+import org.protrack.workflow.TransitionKey
+import org.protrack.workflow.WorkflowModel
+import org.springframework.stereotype.Component
+import java.util.UUID
+
+/** Kapselt alle Aufrufe der Engine. Keine Prozessvariablen mit Ticket-Daten; die Transition reist als transiente Variable. */
+@Component
+class EngineInstances(
+    private val runtimeService: RuntimeService,
+    private val taskService: TaskService,
+    private val repositoryService: RepositoryService,
+    @Suppress("unused") private val managementService: ManagementService,
+) {
+    /** Flowable-ID der Prozessdefinition; Deployment-Key = definitionVersionId. */
+    @Synchronized
+    fun ensureDeployed(model: WorkflowModel): String {
+        val deploymentKey = model.definitionVersionId.toString()
+        val deploymentId =
+            repositoryService
+                .createDeploymentQuery()
+                .deploymentKey(deploymentKey)
+                .singleResult()
+                ?.id
+                ?: repositoryService
+                    .createDeployment()
+                    .key(deploymentKey)
+                    .addString("${BpmnGenerator.processKey(model)}.bpmn20.xml", BpmnGenerator.toBpmnXml(model))
+                    .deploy()
+                    .id
+        return repositoryService
+            .createProcessDefinitionQuery()
+            .deploymentId(deploymentId)
+            .singleResult()
+            ?.id
+            ?: throw IllegalStateException("Deployment $deploymentId of workflow version $deploymentKey has no process definition")
+    }
+
+    /** processInstanceId; Business-Key = workItemId.toString(). */
+    fun start(
+        workItemId: UUID,
+        model: WorkflowModel,
+    ): String =
+        runtimeService
+            .createProcessInstanceBuilder()
+            .processDefinitionId(ensureDeployed(model))
+            .businessKey(workItemId.toString())
+            .start()
+            .id
+
+    /** Schließt den einen offenen Task der Instanz; der Gateway wählt den Fluss tr_<transition> über die transiente Variable. */
+    fun complete(
+        processInstanceId: String,
+        transition: TransitionKey,
+    ) {
+        val task =
+            taskService.createTaskQuery().processInstanceId(processInstanceId).singleResult()
+                ?: throw IllegalStateException("Process instance $processInstanceId has no open task")
+        taskService.complete(task.id, null as Map<String, Any>?, mapOf(BpmnGenerator.SELECTOR_VARIABLE to transition.value))
+    }
+
+    fun exists(processInstanceId: String): Boolean =
+        runtimeService.createProcessInstanceQuery().processInstanceId(processInstanceId).count() > 0
+}

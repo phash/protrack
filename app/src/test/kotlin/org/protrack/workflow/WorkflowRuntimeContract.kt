@@ -8,6 +8,7 @@ import org.junit.jupiter.api.assertThrows
 import org.protrack.common.RevisionConflictException
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workflow.expression.MapConditionContext
+import org.protrack.workflow.internal.BpmnGenerator
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.support.TransactionOperations
 import java.time.Duration
@@ -37,7 +38,7 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
 
     protected fun register(model: WorkflowModel) = registry.register(model, bpmnXml(model))
 
-    protected open fun bpmnXml(model: WorkflowModel): String = "<definitions/>"
+    protected open fun bpmnXml(model: WorkflowModel): String = BpmnGenerator.toBpmnXml(model)
 
     @BeforeEach
     fun registerModelAndCreateWorkItem() {

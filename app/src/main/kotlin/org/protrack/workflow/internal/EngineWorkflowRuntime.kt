@@ -1,0 +1,107 @@
+package org.protrack.workflow.internal
+
+import org.protrack.common.RevisionConflictException
+import org.protrack.workflow.MigrationOutcome
+import org.protrack.workflow.RuntimeVariant
+import org.protrack.workflow.StatusKey
+import org.protrack.workflow.StatusProjector
+import org.protrack.workflow.TransitionDef
+import org.protrack.workflow.TransitionKey
+import org.protrack.workflow.TransitionNotAllowedException
+import org.protrack.workflow.TransitionNotAllowedException.Reason
+import org.protrack.workflow.WorkflowModel
+import org.protrack.workflow.WorkflowModelRegistry
+import org.protrack.workflow.WorkflowRuntime
+import org.protrack.workflow.WorkflowState
+import org.protrack.workflow.expression.ConditionContext
+import org.protrack.workflow.expression.ExpressionEvaluator
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionOperations
+import java.util.UUID
+
+/** Variante A: je offenem Ticket eine Flowable-Instanz mit genau einem Task; status_id schreibt nur der StatusProjector. */
+@Component
+@ConditionalOnProperty(name = ["protrack.workflow.runtime"], havingValue = "a")
+class EngineWorkflowRuntime(
+    private val store: WorkflowStateStore,
+    private val registry: WorkflowModelRegistry,
+    private val projector: StatusProjector,
+    private val conditions: ConditionCompiler,
+    private val evaluator: ExpressionEvaluator,
+    private val tx: TransactionOperations,
+    private val engine: EngineInstances,
+) : WorkflowRuntime {
+    override val variant = RuntimeVariant.A_ALWAYS_ENGINE
+
+    override fun start(
+        workItemId: UUID,
+        model: WorkflowModel,
+    ): WorkflowState =
+        inTx {
+            val initial = model.status(model.initial)!!
+            val processInstanceId = engine.start(workItemId, model)
+            val revision = projector.project(workItemId, initial, model.definitionVersionId, processInstanceId, null)
+            WorkflowState(workItemId, initial, model.definitionVersionId, processInstanceId, revision)
+        }
+
+    override fun state(workItemId: UUID): WorkflowState? = tx.execute { store.read(workItemId, forUpdate = false) }
+
+    override fun availableTransitions(
+        workItemId: UUID,
+        context: ConditionContext,
+    ): List<TransitionDef> =
+        inTx {
+            val current = store.read(workItemId, forUpdate = false) ?: throw missingState(workItemId)
+            val model = registry.byVersion(current.definitionVersionId)
+            model
+                .transitionsFrom(current.status.key)
+                .filter { it.timerAfter == null && conditionHolds(model, it, context) }
+        }
+
+    override fun fire(
+        workItemId: UUID,
+        transition: TransitionKey,
+        expectedRevision: Long,
+        context: ConditionContext,
+    ): WorkflowState =
+        inTx {
+            val current = store.read(workItemId, forUpdate = true) ?: throw missingState(workItemId)
+            if (current.revision != expectedRevision) throw RevisionConflictException(RESOURCE, workItemId, expectedRevision)
+            val model = registry.byVersion(current.definitionVersionId)
+            val def =
+                model.transitions.firstOrNull { it.key == transition }
+                    ?: throw TransitionNotAllowedException(workItemId, transition, Reason.UNKNOWN_TRANSITION)
+            if (def.from != current.status.key) throw TransitionNotAllowedException(workItemId, transition, Reason.NOT_FROM_CURRENT_STATUS)
+            if (def.timerAfter != null) throw TransitionNotAllowedException(workItemId, transition, Reason.TIMER_ONLY)
+            if (!conditionHolds(model, def, context)) throw TransitionNotAllowedException(workItemId, transition, Reason.CONDITION_FALSE)
+            val processInstanceId =
+                current.processInstanceId
+                    ?: throw IllegalStateException("Work item $workItemId in open status has no process instance")
+            engine.complete(processInstanceId, transition)
+            val target = model.status(def.to)!!
+            val newInstanceId = if (target.isEnd) null else processInstanceId
+            val revision = projector.project(workItemId, target, model.definitionVersionId, newInstanceId, expectedRevision)
+            WorkflowState(workItemId, target, model.definitionVersionId, newInstanceId, revision)
+        }
+
+    override fun migrate(
+        workItemId: UUID,
+        target: WorkflowModel,
+        statusMapping: Map<StatusKey, StatusKey>,
+    ): MigrationOutcome = TODO()
+
+    private fun conditionHolds(
+        model: WorkflowModel,
+        transition: TransitionDef,
+        context: ConditionContext,
+    ): Boolean = conditions.compiled(model, transition)?.let { evaluator.evaluate(it, context) } ?: true
+
+    private fun <T : Any> inTx(block: () -> T): T = tx.execute { block() }
+
+    private fun missingState(workItemId: UUID) = IllegalStateException("Work item $workItemId has no workflow state")
+
+    private companion object {
+        const val RESOURCE = "work_item_workflow"
+    }
+}
