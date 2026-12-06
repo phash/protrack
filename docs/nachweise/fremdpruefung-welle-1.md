@@ -8,7 +8,8 @@ Stand: 2026-12-06. **Diese Prüfung ersetzt keine menschliche Prüfung nach Plan
   - agy/Gemini: Im Headless-Modus durfte es keine Befehle ausführen (`a tool required the "command" permission that headless mode cannot prompt for`).
   - Mammouth/DeepSeek v4 pro: Das Ausgabenlimit war erreicht (`ExceededBudget: you reached your 3-hour spend limit across all of your API keys: $1.03 spent of $1.00`).
 - **Runde 2:** agy mit allen relevanten Dateien im Prompt (ohne Werkzeuge), Modell Gemini 4 Hydrogen. Den Ausdrucksprüfer haben zwei Läufe geprüft, Stufe medium und xhigh. DeepSeek ist nicht gelaufen, weil das Mammouth-Limit erst ab etwa 19:41 Uhr wieder Budget freigibt.
-- Kosten: agy 0 $, Mammouth 0 $.
+- **Runde 3 (ab 19:44 Uhr):** Mammouth, Modell `deepseek-v4-pro`, mit Lesezugriff auf das Repository (Stand `e175b73`). Ausdrucksprüfer und ADR 0005 mit Ergebnis. Die Läufe zu ADR 0001 und zu den Kleinfragen brachen mit Exit 1 ohne Ergebnis ab; eine Ursache hat das Werkzeug nicht gemeldet.
+- Kosten: agy 0 $; Mammouth Runde 1 und 2: 0 $, Runde 3: 0,27 $ (Ausdrucksprüfer 0,08 $, ADR 0005 0,12 $, ADR 0001 abgebrochen 0,07 $, Kleinfragen 0 $).
 - Jeden Befund hat Claude am Plan und am Code nachgeprüft.
 
 ## Ausdrucksprüfer (Aufgabe 27)
@@ -26,6 +27,16 @@ Beide Läufe melden **keine Befunde**. Geprüft wurden:
 - `ProTrackExpressionManager`: kein JUEL, `getElContext` wirft, leere Beans.
 
 Bewertung: Das stützt die vorhandenen 41 Angriffsfälle. Ein Freispruch ist es nicht, denn die menschliche Prüfung steht aus. Kein Code geändert.
+
+### Runde 3: DeepSeek
+
+DeepSeek fand keine Umgehung der Positivliste und keinen Weg, auf dem die Engine einen Ausdruck selbst auswertet. Es meldet drei Befunde der Stufe low.
+
+| Befund (DeepSeek) | Schwere | Urteil |
+|---|---|---|
+| Der Rollenname in `hasRole('…')` ist ein beliebiger Text bis zur Längengrenze; andere Schlüssel sind auf `[a-z][a-z0-9_]{0,39}` beschränkt | low | stimmt, entspricht aber der Grammatik im Plan (`roleCheck := "hasRole(" 'text' ")"`). Eine Beschränkung wäre eine Härtung; Frage für die Prüfstunde |
+| `field.x == null` wirft, wenn das Feld einen nicht erlaubten Typ hat (zum Beispiel `Double`, Liste) | low | so gewollt: `DefaultExpressionEvaluatorTest` verlangt die Ausnahme. Kein Fehler |
+| `ProTrackExpressionManager` nimmt jeden Text ohne `$`, `#`, `{` und `}` als festen Wert an, auch wenn er wie eine Bedingung aussieht | low | so gewollt (feste Werte wie Timer-Dauern). Es wird nichts ausgewertet; die BPMN erzeugt ProTrack selbst. Kein Fehler |
 
 ## ADR 0001
 
@@ -56,6 +67,24 @@ Vorschläge von Gemini:
 - `scroll_frame` und `drag_frame`: `p50Ms` 18, `maxMs` 100.
 - Neu: `drag_drop` mit `maxMs` 200, `toggle_collapse` mit 200, `zoom` mit 400.
 
+### Runde 3: DeepSeek
+
+DeepSeek bestätigt die Befunde von Gemini, ohne die Arbeit von Gemini zu kennen:
+
+- `minSamples` 10 macht das 95. Perzentil zum Maximum. Vorschlag: 20, `p95Ms` 2000 und `maxMs` 3000 bleiben.
+- `maxMs` 250 beim Scrollen und Ziehen ist zu lax. Vorschlag: 100 ms.
+- Ablegen fehlt (`drag_drop`, Vorschlag `p95Ms` 200, `maxMs` 500, `minSamples` ≥ 100), ebenso Auf- und Zuklappen (`toggle_collapse`, `p95Ms` 200, `maxMs` 500) und optional Zoom (`p95Ms` 400).
+- „Kalt“ gilt praktisch nur für die erste Darstellung.
+
+Neu gegenüber Gemini:
+
+| Befund (DeepSeek) | Schwere | Urteil |
+|---|---|---|
+| `initial_render` endet am zweiten Bild nach dem ersten Balken und der ersten Tabellenzeile. Das misst „etwas ist sichtbar“, nicht „bedienbar“. Vorschlag: Endpunkt schärfen oder zusätzliche Operation `initial_interactive` | mittel | stimmt in der Sache (ADR 0005, Zahlen; Aufgabe 38, Init-Skript). Fachliche Frage für den Auftraggeber |
+| Was nach dem zweiten ungültigen Wiederholen (`maxInvalidSeries` 2) gilt, steht nicht im ADR. Vorschlag: dann Messung vertagt und Vorlage beim Auftraggeber, Abbruchregel greift nicht | niedrig | stimmt: Weder ADR 0005 noch Aufgabe 38 nennen die Folge |
+| `idleFrameMs` 16.0 bis 17.5 ist auf einem geteilten Rechner eng. Vorschlag: höchstens 18.5 ms | niedrig | fachliche Frage; testbox wird während der Messung allein genutzt (Plan, „Ausführung in Wellen“) |
+| Begründungen fehlen im ADR: warum 2000 ms für die erste Darstellung, und dass 34/51 ms bewusst streng sind | mittel | stimmt: Der Kontext begründet die Zahlen nicht |
+
 ## Kleinfragen
 
 1. **Kotlin-Flag `-Xannotation-default-target=param-property`:** Ab Kotlin 2.4 ist das ohnehin Standard. Empfehlung: entfernen. Das ist eine Planänderung, der Auftraggeber entscheidet.
@@ -68,7 +97,8 @@ Vorschläge von Gemini:
 
 - [ ] Ausdrucksprüfer: eigene Prüfstunde, Vermerk in `docs/nachweise/sicherheitspruefungen.md`
 - [ ] ADR 0001: annehmen. Dabei klären: Kotlin 2.5.0 und JDBC 42.7.15 übernehmen (Gegenprobe grün) oder bei der BOM bleiben? Low-Befunde einarbeiten lassen?
-- [ ] ADR 0005: `minSamples` für `initial_render` korrigieren; über `maxMs`, `p50Ms` und neue Operationen entscheiden; danach annehmen
+- [ ] ADR 0005: `minSamples` für `initial_render` korrigieren; über `maxMs`, `p50Ms`, neue Operationen, den Endpunkt der ersten Darstellung und die Folge nach `maxInvalidSeries` entscheiden; Begründung der Zahlen ergänzen lassen; danach annehmen
 - [ ] E1, E2 (b), E6, E7, E9 schriftlich eintragen; E8 (Lizenzprüfung bpmn-js) besetzen
 - [ ] Kleinfragen 1, 2, 4, 5: Plan oder Regel ändern?
-- [ ] Optional: DeepSeek-Lauf nachholen, wenn das Mammouth-Limit wieder frei ist (ab etwa 19:41 Uhr), oder das 3-Stunden-Limit in den Mammouth-API-Einstellungen anheben
+- [ ] Prüfstunde Ausdrucksprüfer: Rollenname in `hasRole` auf das Schlüsselmuster beschränken (Härtung, DeepSeek)?
+- [ ] Optional: DeepSeek-Läufe zu ADR 0001 und zu den Kleinfragen wiederholen (Runde 3 brach ab)
