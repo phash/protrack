@@ -7,7 +7,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Arbeitsfenster eines Tages in Minuten ab Mitternacht, Beginn eingeschlossen, Ende ausgeschlossen. */
-data class WorkWindow(val startMinuteOfDay: Int, val endMinuteOfDay: Int) {
+data class WorkWindow(
+    val startMinuteOfDay: Int,
+    val endMinuteOfDay: Int,
+) {
     init {
         require(startMinuteOfDay in 0 until endMinuteOfDay && endMinuteOfDay <= MINUTES_PER_DAY) {
             "Work window must satisfy 0 <= start < end <= $MINUTES_PER_DAY: $startMinuteOfDay to $endMinuteOfDay"
@@ -38,7 +41,10 @@ data class ProjectCalendar(
 
     private val hasWorkTime: Boolean = week.values.any { it.isNotEmpty() }
 
-    fun addWorkMinutes(from: Instant, minutes: Long): Instant {
+    fun addWorkMinutes(
+        from: Instant,
+        minutes: Long,
+    ): Instant {
         requireWholeMinute(from)
         require(minutes >= 0) { "Minutes must not be negative: $minutes" }
         if (minutes == 0L) return from
@@ -57,7 +63,10 @@ data class ProjectCalendar(
         }
     }
 
-    fun subtractWorkMinutes(from: Instant, minutes: Long): Instant {
+    fun subtractWorkMinutes(
+        from: Instant,
+        minutes: Long,
+    ): Instant {
         requireWholeMinute(from)
         require(minutes >= 0) { "Minutes must not be negative: $minutes" }
         if (minutes == 0L) return from
@@ -76,7 +85,10 @@ data class ProjectCalendar(
         }
     }
 
-    fun workMinutesBetween(from: Instant, to: Instant): Long {
+    fun workMinutesBetween(
+        from: Instant,
+        to: Instant,
+    ): Long {
         requireWholeMinute(from)
         requireWholeMinute(to)
         if (from > to) return -workMinutesBetween(to, from)
@@ -108,12 +120,16 @@ data class ProjectCalendar(
 
     private fun windowsOn(date: LocalDate): List<Pair<Instant, Instant>> {
         if (date in holidays) return emptyList()
-        return week[date.dayOfWeek].orEmpty()
+        return week[date.dayOfWeek]
+            .orEmpty()
             .map { instantOf(date, it.startMinuteOfDay) to instantOf(date, it.endMinuteOfDay) }
             .filter { (start, end) -> start < end }
     }
 
-    private fun instantOf(date: LocalDate, minuteOfDay: Int): Instant =
+    private fun instantOf(
+        date: LocalDate,
+        minuteOfDay: Int,
+    ): Instant =
         if (minuteOfDay == WorkWindow.MINUTES_PER_DAY) {
             date.plusDays(1).atStartOfDay(zone).toInstant()
         } else {
@@ -122,7 +138,10 @@ data class ProjectCalendar(
 
     private fun localDate(instant: Instant): LocalDate = instant.atZone(zone).toLocalDate()
 
-    private fun minutesBetween(start: Instant, end: Instant): Long = Duration.between(start, end).toMinutes()
+    private fun minutesBetween(
+        start: Instant,
+        end: Instant,
+    ): Long = Duration.between(start, end).toMinutes()
 
     private fun checkWorkTime() = check(hasWorkTime) { "The calendar has no work window on any day of the week" }
 

@@ -13,13 +13,22 @@ import java.time.LocalDate
 class WorkCalendarTest {
     private val cal = Calendars.office()
 
-    private fun ProjectCalendar.add(from: String, minutes: Long): Instant = addWorkMinutes(berlin(from), minutes)
+    private fun ProjectCalendar.add(
+        from: String,
+        minutes: Long,
+    ): Instant = addWorkMinutes(berlin(from), minutes)
 
-    private fun ProjectCalendar.sub(from: String, minutes: Long): Instant = subtractWorkMinutes(berlin(from), minutes)
+    private fun ProjectCalendar.sub(
+        from: String,
+        minutes: Long,
+    ): Instant = subtractWorkMinutes(berlin(from), minutes)
 
     private fun ProjectCalendar.next(at: String): Instant = nextWorkStart(berlin(at))
 
-    private fun ProjectCalendar.between(from: String, to: String): Long = workMinutesBetween(berlin(from), berlin(to))
+    private fun ProjectCalendar.between(
+        from: String,
+        to: String,
+    ): Long = workMinutesBetween(berlin(from), berlin(to))
 
     @Test
     fun `a full work day ends at closing time, one minute more lands on the next morning`() {

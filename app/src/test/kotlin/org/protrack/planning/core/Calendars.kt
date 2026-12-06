@@ -15,8 +15,9 @@ object Calendars {
     /** Montag bis Freitag 8 bis 12 und 13 bis 17 Uhr, Samstag und Sonntag ohne Eintrag. */
     fun office(holidays: Set<LocalDate> = emptySet()): ProjectCalendar {
         val day = listOf(WorkWindow(480, 720), WorkWindow(780, 1020))
-        val week = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
-            .associateWith { day }
+        val week =
+            listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
+                .associateWith { day }
         return ProjectCalendar(BERLIN, week, holidays)
     }
 }
