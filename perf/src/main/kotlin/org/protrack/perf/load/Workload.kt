@@ -51,7 +51,8 @@ class Workload(
                     } else {
                         projects.firstOrNull { it != hotProjectId } ?: error("user $login has no project besides the hot project")
                     }
-                VirtualUser(i, userId, projectId, SplittableRandom(seed + i))
+                // split(): a stream of its own; SplittableRandom(seed + i) itself is the stream of the user's OperationPicker.
+                VirtualUser(i, userId, projectId, SplittableRandom(seed + i).split())
             }
         items =
             users.map { it.projectId }.distinct().associateWith { project ->

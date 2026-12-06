@@ -225,6 +225,17 @@ class KernelOperationsTest {
     }
 
     @Test
+    fun `each virtual user draws from its own stream, not from the stream of its operation picker`() {
+        val fresh = Workload(ds, LoadProfile("T", 4, 0.8, 10, 1, 1, LoadProfile.BASELINE_MIX), 1)
+        fresh.users.forEach { user ->
+            val picker = SplittableRandom(1L + user.index) // stream of OperationPicker(mix, seed + index) in LoadDriver
+            assertThat(List(20) { user.random.nextLong() })
+                .describedAs("user ${user.index}")
+                .isNotEqualTo(List(20) { picker.nextLong() })
+        }
+    }
+
+    @Test
     fun `gauges report an idle engine`() {
         val gauges = DbGauges.read(jdbc)
         assertThat(gauges.map { it.name })
