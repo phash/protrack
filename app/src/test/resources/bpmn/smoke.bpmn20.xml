@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             targetNamespace="http://protrack.org/bpmn/smoke">
+  <process id="smoke" name="smoke" isExecutable="true">
+    <startEvent id="start" />
+    <sequenceFlow id="flow_start_to_open" sourceRef="start" targetRef="status_open" />
+    <userTask id="status_open" name="status_open" />
+    <sequenceFlow id="flow_open_to_end" sourceRef="status_open" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

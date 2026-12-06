@@ -18,6 +18,8 @@ dependencies {
     implementation(libs.kotlin.reflect)
     implementation(platform(libs.spring.modulith.bom))
     implementation(libs.spring.modulith.starter.core)
+    implementation(platform(libs.flowable.bom))
+    implementation(libs.flowable.starter.process)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.spring.boot.starter.test)

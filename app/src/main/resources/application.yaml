@@ -7,3 +7,12 @@ spring:
     password: ${PROTRACK_DB_PASSWORD:protrack}
   flyway:
     locations: classpath:db/migration
+
+flowable:
+  database-schema-update: true
+  history-level: none
+  check-process-definitions: false
+  idm:
+    enabled: false
+  eventregistry:
+    enabled: false
