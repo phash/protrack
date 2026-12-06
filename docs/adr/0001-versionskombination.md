@@ -54,7 +54,7 @@ Die Startreihenfolge stellt `org.protrack.workflow.internal.EngineAfterFlywayPos
 | TypeScript | 6.0.3 | 7.0.2 | `typescript-eslint` 8.74.0 erlaubt als Peer nur `>=4.8.4 <6.1.0`. | Aufgabe 32, Schritt 13 (`check-peers.sh` mit 7.0.2 endet mit der Peer-Meldung) |
 | `eslint-plugin-jsx-a11y` | nicht eingebaut | 6.10.2 | Lässt ESLint 10 nicht zu. | keine; erneute Prüfung vor Stufe 1 |
 
-Ergebnisse der Gegenproben (Aufgabe 3, Schritt 10, 2026-12-06): siehe „Belege". Kein Ergebnis ändert den Katalog; das entscheidet der Auftraggeber (E6).
+Ergebnisse der Gegenproben (Aufgabe 3, Schritt 10, 2026-12-06): siehe „Belege". Kein Ergebnis ändert den Katalog; das entscheidet der Auftraggeber (E6). Die Planzeile zu Kotlin ist seit 2026-12-06 berichtigt: Lauf 1 war mit Boot 4.2.0, ktlint 1.8.0 und Kotest 6.2.7 grün; für 2.4.21 spricht nur noch die Treue zum BOM.
 
 ### (3) Entscheidungen des Plans
 
@@ -73,7 +73,7 @@ Ergebnisse der Gegenproben (Aufgabe 3, Schritt 10, 2026-12-06): siehe „Belege"
   - `dependencyInsight --dependency tools.jackson.core:jackson-databind`: `tools.jackson.core:jackson-databind:3.1.8`
   - `dependencyInsight --dependency org.springframework:spring-core`: `org.springframework:spring-core:7.1.0 (by constraint)`
   - `dependencyInsight --dependency org.postgresql:postgresql`: `org.postgresql:postgresql:42.7.14 (by constraint)`
-  - Tabellen der Engine im Schema `public` (32): `act_evt_log, act_ge_bytearray, act_ge_property, act_hi_actinst, act_hi_attachment, act_hi_comment, act_hi_detail, act_hi_entitylink, act_hi_identitylink, act_hi_procinst, act_hi_taskinst, act_hi_tsk_log, act_hi_varinst, act_procdef_info, act_re_deployment, act_re_model, act_re_procdef, act_ru_actinst, act_ru_deadletter_job, act_ru_entitylink, act_ru_event_subscr, act_ru_execution, act_ru_external_job, act_ru_history_job, act_ru_identitylink, act_ru_job, act_ru_suspended_job, act_ru_task, act_ru_timer_job, act_ru_variable, flw_ru_batch, flw_ru_batch_part`. Die Tabellen `act_hi_*` legt die Engine auch bei History-Level `none` an; sie bleiben leer (`FlowableSmokeIT`).
+  - Tabellen der Engine im Schema `public` (32): `act_evt_log, act_ge_bytearray, act_ge_property, act_hi_actinst, act_hi_attachment, act_hi_comment, act_hi_detail, act_hi_entitylink, act_hi_identitylink, act_hi_procinst, act_hi_taskinst, act_hi_tsk_log, act_hi_varinst, act_procdef_info, act_re_deployment, act_re_model, act_re_procdef, act_ru_actinst, act_ru_deadletter_job, act_ru_entitylink, act_ru_event_subscr, act_ru_execution, act_ru_external_job, act_ru_history_job, act_ru_identitylink, act_ru_job, act_ru_suspended_job, act_ru_task, act_ru_timer_job, act_ru_variable, flw_ru_batch, flw_ru_batch_part`. Die Tabellen `act_hi_*` legt die Engine auch bei History-Level `none` an. `FlowableSmokeIT` prüft über den `HistoryService`, dass `act_hi_procinst` und `act_hi_taskinst` leer bleiben; für die übrigen `act_hi_*`-Tabellen folgt das aus History-Level `none` und ist nicht eigens getestet.
 - **Namen aus Schritt 1 und 5** (Fundstellen in der Plandatei, Aufgabe 3, Schritt 1):
   - `flowable.database-schema-update`, `flowable.history-level`, `flowable.check-process-definitions`: `org.flowable.spring.boot.FlowableProperties`, wie angenommen.
   - `flowable.idm.enabled`, `flowable.eventregistry.enabled`: `FlowableIdmProperties`, `FlowableEventRegistryProperties`, wie angenommen. Der Starter `flowable-spring-boot-starter-process` bringt IDM- und Event-Registry-Engine ohnehin nicht mit.
@@ -91,6 +91,8 @@ Ergebnisse der Gegenproben (Aufgabe 3, Schritt 10, 2026-12-06): siehe „Belege"
   | 2 | 2026-12-06 | `postgres-image = "19.0"` | grün; `FlywayStartIT` und `FlowableSmokeIT` gegen `postgres:19.0`; Flyway warnt: „Using PostgreSQL 19.0 which is newer than the version Flyway has been verified with. The latest verified version of PostgreSQL is 18." |
   | 3 | 2026-12-06 | `runtimeOnly("org.postgresql:postgresql:42.7.15")` | grün; `dependencyInsight` zeigt `org.postgresql:postgresql:42.7.15` |
 
+- **TypeScript** (aus Commit `f4320bd`, Aufgabe 32, Schritt 20): 2026-12-06, Commit `4691be7`: `pnpm install --frozen-lockfile` ohne Peer-Meldung (zusätzlich `pnpm peers check`: „No peer dependency issues found"), `pnpm run ci` grün auf testbox (Peer-Prüfung, Lint, Typprüfung, 5 Vitest-Tests, Build, 1 Playwright-Test); Gegenprobe mit der neuesten TypeScript-Version 7.0.2 endet mit der Peer-Meldung von typescript-eslint („unmet peer typescript", Wanted „>=4.8.4 <6.1.0" von `typescript-eslint@8.74.0`), Exit 1.
+- **Voller Integrationslauf:** 2026-12-06, Stand `d6c76fe`, `./gradlew :app:integrationTest` auf testbox: BUILD SUCCESSFUL mit `FlywayStartIT`, `FlowableSmokeIT`, `RestartOnExistingDatabaseIT` und `EngineEvaluatesNothingTest` (Fremdprüfung Welle 1, `docs/nachweise/fremdpruefung-welle-1.md`). Damit ist `FlywayStartIT` nach `EngineAfterFlywayPostProcessor` auch ohne Testfilter belegt.
 - **Auftraggeber:** mündliche Zusage zu E6 und E7 („ja, wie Plan") vom 2026-12-06; schriftliche Übertragung in `docs/vorlagen/entscheidungen-vor-beginn.md` und Annahme dieses ADR stehen aus.
 
 ## Folgen

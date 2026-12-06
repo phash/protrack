@@ -8,7 +8,7 @@ Stand: 2026-12-06. **Diese Prüfung ersetzt keine menschliche Prüfung nach Plan
   - agy/Gemini: Im Headless-Modus durfte es keine Befehle ausführen (`a tool required the "command" permission that headless mode cannot prompt for`).
   - Mammouth/DeepSeek v4 pro: Das Ausgabenlimit war erreicht (`ExceededBudget: you reached your 3-hour spend limit across all of your API keys: $1.03 spent of $1.00`).
 - **Runde 2:** agy mit allen relevanten Dateien im Prompt (ohne Werkzeuge), Modell Gemini 4 Hydrogen. Den Ausdrucksprüfer haben zwei Läufe geprüft, Stufe medium und xhigh. DeepSeek ist nicht gelaufen, weil das Mammouth-Limit erst ab etwa 19:41 Uhr wieder Budget freigibt.
-- **Runde 3 (ab 19:44 Uhr):** Mammouth, Modell `deepseek-v4-pro`, mit Lesezugriff auf das Repository (Stand `e175b73`). Ausdrucksprüfer und ADR 0005 mit Ergebnis. Die Läufe zu ADR 0001 und zu den Kleinfragen brachen mit Exit 1 ohne Ergebnis ab; eine Ursache hat das Werkzeug nicht gemeldet.
+- **Runde 3 (ab 19:44 Uhr):** Mammouth, Modell `deepseek-v4-pro`, mit Lesezugriff auf das Repository (Stand `e175b73`). Ausdrucksprüfer und ADR 0005 mit Ergebnis. Die Läufe zu ADR 0001 und zu den Kleinfragen brachen mit Exit 1 ohne Ergebnis ab. Eine Wiederholung um 19:51 Uhr zeigte die Ursache: `ExceededBudget: User=643240 over budget. Spend=3.000322662399999, Budget=3.0`. Das Gesamtbudget des Mammouth-Testkontos ist damit verbraucht.
 - Kosten: agy 0 $; Mammouth Runde 1 und 2: 0 $, Runde 3: 0,27 $ (Ausdrucksprüfer 0,08 $, ADR 0005 0,12 $, ADR 0001 abgebrochen 0,07 $, Kleinfragen 0 $).
 - Jeden Befund hat Claude am Plan und am Code nachgeprüft.
 
@@ -101,4 +101,4 @@ Neu gegenüber Gemini:
 - [ ] E1, E2 (b), E6, E7, E9 schriftlich eintragen; E8 (Lizenzprüfung bpmn-js) besetzen
 - [ ] Kleinfragen 1, 2, 4, 5: Plan oder Regel ändern?
 - [ ] Prüfstunde Ausdrucksprüfer: Rollenname in `hasRole` auf das Schlüsselmuster beschränken (Härtung, DeepSeek)?
-- [ ] Optional: DeepSeek-Läufe zu ADR 0001 und zu den Kleinfragen wiederholen (Runde 3 brach ab)
+- [ ] Optional: Mammouth-Budget erhöhen, wenn die DeepSeek-Läufe zu ADR 0001 und zu den Kleinfragen nachgeholt werden sollen (Gesamtbudget 3 $ verbraucht)

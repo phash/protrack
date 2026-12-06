@@ -898,7 +898,7 @@ Welle 1 ist umgesetzt und in `main` zusammengeführt. Sie lief in vier Spuren, j
 |---|---|---|---|---|
 | 1 | S0-1 | fertig | `26cfe81` | E1 schriftlich (Vorbedingung von Aufgabe 1; bisher nur mündlich zugesagt) |
 | 2 | S0-1 | fertig | `d5af717` | – |
-| 3 | S0-1 | fertig bis auf Schritt 14; ADR 0001 steht auf „vorgeschlagen" | `c140fff`, `8cbc628` | Schritt 14: Annahme von ADR 0001 (E6, E7) |
+| 3 | S0-1 | fertig bis auf Schritt 14; die beiden Belegzeilen aus Schritt 14 sind nachgetragen; ADR 0001 steht auf „vorgeschlagen" | `c140fff`, `8cbc628` | Schritt 14: Annahme von ADR 0001 (E6, E7) |
 | 4 | S0-1 | fertig | `2b966dd`, `25efa9c` | – |
 | 5 | S0-1 | fertig | `b985c7d` | – |
 | 6 | S0-1 | fertig | `d09fb2f` | – |
