@@ -1,0 +1,120 @@
+package org.protrack.workflow.internal
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.protrack.testsupport.PostgresTestBase
+import org.protrack.workflow.InvalidWorkflowModelException
+import org.protrack.workflow.ModelRule
+import org.protrack.workflow.ModelViolation
+import org.protrack.workflow.StatusKey
+import org.protrack.workflow.WorkflowModelRegistry
+import org.protrack.workflow.WorkflowTestModels
+import org.springframework.beans.factory.annotation.Autowired
+import java.util.UUID
+
+class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
+    @Autowired private lateinit var registry: WorkflowModelRegistry
+
+    private fun count(
+        tail: String,
+        arg: Any,
+    ): Long =
+        jdbc
+            .sql("SELECT count(*) FROM $tail")
+            .param(arg)
+            .query(Long::class.java)
+            .single()
+
+    private fun keyOf(definitionId: UUID) = "wf_" + definitionId.toString().replace("-", "")
+
+    @Test
+    fun `register writes definition, version and statuses and is repeatable`() {
+        val m = WorkflowTestModels.simple()
+        registry.register(m, "<definitions/>")
+        registry.register(m, "<definitions/>")
+
+        assertThat(count("workflow_definition WHERE id = ? AND key = '${keyOf(m.definitionId)}'", m.definitionId)).isEqualTo(1L)
+        assertThat(
+            count("workflow_definition_version WHERE id = ? AND version = 1 AND needs_engine = false", m.definitionVersionId),
+        ).isEqualTo(1L)
+        assertThat(count("workflow_status WHERE definition_id = ?", m.definitionId)).isEqualTo(4L)
+        assertThat(
+            count("workflow_status WHERE definition_id = ? AND key = 'done' AND category = 'done' AND is_end", m.definitionId),
+        ).isEqualTo(1L)
+        assertThat(registry.byVersion(m.definitionVersionId)).isEqualTo(m)
+    }
+
+    @Test
+    fun `second version reuses status rows and adds new ones`() {
+        val v1 = WorkflowTestModels.simple()
+        val v3 = WorkflowTestModels.withTimer(v1)
+        registry.register(v1, "<definitions/>")
+        registry.register(v3, "<definitions/>")
+
+        assertThat(count("workflow_status WHERE definition_id = ?", v1.definitionId)).isEqualTo(5L)
+        assertThat(count("workflow_definition_version WHERE id = ? AND needs_engine", v3.definitionVersionId)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `register rejects a version that changes the id of an existing status`() {
+        val v1 = WorkflowTestModels.simple()
+        registry.register(v1, "<definitions/>")
+        val v2 = WorkflowTestModels.simpleV2(v1)
+        val changed =
+            v2.copy(statuses = v2.statuses.map { if (it.key == StatusKey("open")) it.copy(id = UUID.randomUUID()) else it })
+
+        val e = assertThrows<InvalidWorkflowModelException> { registry.register(changed, "<definitions/>") }
+
+        assertThat(e.violations).containsExactly(ModelViolation(ModelRule.STATUS_ID_CHANGED, "open"))
+        assertThat(count("workflow_definition_version WHERE id = ?", changed.definitionVersionId)).isEqualTo(0L)
+    }
+
+    @Test
+    fun `register adopts rows that exist already and leaves key and bpmn_xml untouched`() {
+        val m = WorkflowTestModels.simple()
+        jdbc
+            .sql("INSERT INTO workflow_definition (id, key) VALUES (?, 'perf_simple')")
+            .param(m.definitionId)
+            .update()
+        jdbc
+            .sql("INSERT INTO workflow_definition_version (id, definition_id, version, bpmn_xml, needs_engine) VALUES (?, ?, 1, '', false)")
+            .param(m.definitionVersionId)
+            .param(m.definitionId)
+            .update()
+        m.statuses.forEach { s ->
+            jdbc
+                .sql("INSERT INTO workflow_status (id, definition_id, key, category, is_end) VALUES (?, ?, ?, ?, ?)")
+                .param(s.id)
+                .param(m.definitionId)
+                .param(s.key.value)
+                .param(s.category.name.lowercase())
+                .param(s.isEnd)
+                .update()
+        }
+
+        registry.register(m, "<definitions/>")
+
+        assertThat(
+            jdbc
+                .sql("SELECT key FROM workflow_definition WHERE id = ?")
+                .param(m.definitionId)
+                .query(String::class.java)
+                .single(),
+        ).isEqualTo("perf_simple")
+        assertThat(
+            jdbc
+                .sql("SELECT bpmn_xml FROM workflow_definition_version WHERE id = ?")
+                .param(m.definitionVersionId)
+                .query(String::class.java)
+                .single(),
+        ).isEqualTo("")
+        assertThat(count("workflow_status WHERE definition_id = ?", m.definitionId)).isEqualTo(4L)
+        assertThat(registry.byVersion(m.definitionVersionId)).isEqualTo(m)
+    }
+
+    @Test
+    fun `byVersion fails for an unknown version`() {
+        assertThrows<IllegalStateException> { registry.byVersion(UUID.randomUUID()) }
+    }
+}
