@@ -1,102 +1,74 @@
-# Fremdprüfung Welle 1 (Gemini und DeepSeek)
+# Fremdprüfung Welle 1 (Gemini, DeepSeek)
 
-Stand: 2026-12-06, Repo-Stand `d6c76fe` (main)
+Stand: 2026-12-06. **Diese Prüfung ersetzt keine menschliche Prüfung nach Plan**, also weder Aufgabe 27 Schritt 16 (mindestens eine Stunde eigene Umgehungsversuche am Ausdrucksprüfer) noch die Annahme von ADR 0001 und ADR 0005 durch den Auftraggeber. Sie liefert Kandidaten für diese Prüfung.
 
-> **Hinweis:** Eine Prüfung durch Fremdmodelle ersetzt nicht die menschliche Prüfung nach Plan
-> (Aufgabe 27 Schritt 16, Annahme der ADRs durch Manuel). Sie ist nur eine zusätzliche Zweitmeinung.
+## Ablauf und Ausfälle
 
-## Ergebnis in Kürze
+- **Runde 1:** beide Modelle ohne Ergebnis.
+  - agy/Gemini: Im Headless-Modus durfte es keine Befehle ausführen (`a tool required the "command" permission that headless mode cannot prompt for`).
+  - Mammouth/DeepSeek v4 pro: Das Ausgabenlimit war erreicht (`ExceededBudget: you reached your 3-hour spend limit across all of your API keys: $1.03 spent of $1.00`).
+- **Runde 2:** agy mit allen relevanten Dateien im Prompt (ohne Werkzeuge), Modell Gemini 4 Hydrogen. Den Ausdrucksprüfer haben zwei Läufe geprüft, Stufe medium und xhigh. DeepSeek ist nicht gelaufen, weil das Mammouth-Limit erst ab etwa 19:41 Uhr wieder Budget freigibt.
+- Kosten: agy 0 $, Mammouth 0 $.
+- Jeden Befund hat Claude am Plan und am Code nachgeprüft.
 
-In dieser Runde hat **keines der beiden Fremdmodelle eine inhaltliche Prüfung geliefert**. Es gibt
-deshalb keine bestätigten und keine widerlegten Befunde. Es wurde nichts geändert, kein Test geschrieben
-und kein Code committet. Alle vier Prüfpunkte sind weiterhin **nicht extern geprüft**.
+## Ausdrucksprüfer (Aufgabe 27)
 
-| Prüfpunkt | Gemini (agy) | DeepSeek (Mammouth, `mm-zweit`) |
+Beide Läufe melden **keine Befunde**. Geprüft wurden:
+
+- Zeichensatz: nur druckbares ASCII, höchstens 500 Zeichen.
+- `${` und `#{` überall verboten, auch in Textliteralen.
+- Kein Escape in Textliteralen; `[`, `]` und `\` sind abgelehnt.
+- Grammatik: genau ein Vergleich oder `hasRole`.
+- `rejectMemberAccess` nach jedem Operanden.
+- Rekursionstiefe von `daysBetween`: höchstens etwa 33 Ebenen, kein Stack-Overflow.
+- Zahlen mit höchstens 18 Ziffern, kein `Long`-Überlauf.
+- Typgleichheit in `isEqual` und `order`.
+- `ProTrackExpressionManager`: kein JUEL, `getElContext` wirft, leere Beans.
+
+Bewertung: Das stützt die vorhandenen 41 Angriffsfälle. Ein Freispruch ist es nicht, denn die menschliche Prüfung steht aus. Kein Code geändert.
+
+## ADR 0001
+
+Gemini hält die Pflichtinhalte für vollständig und die Belege für die Kernkombination für tragfähig.
+
+| Befund (Gemini) | Schwere | Urteil | Maßnahme |
+|---|---|---|---|
+| `FlywayStartIT bleibt grün` ist nur mit einem gefilterten Lauf belegt | medium | stimmt für den Beleg im ADR | Voller Lauf `./gradlew :app:integrationTest` auf `d6c76fe`, 2026-12-06 auf testbox: BUILD SUCCESSFUL, mit `FlywayStartIT`, `FlowableSmokeIT`, `RestartOnExistingDatabaseIT`, `EngineEvaluatesNothingTest`. Kann als Beleg ins ADR. |
+| „`act_hi_*` bleiben leer“ ist nur für `act_hi_procinst` und `act_hi_taskinst` getestet | low | stimmt | Aussage abschwächen oder den Test erweitern (Entscheidung Auftraggeber) |
+| Tabelle nennt `dependencyInsight` auch für Kotest (nur Test-Classpath); „Temurin“ ist nicht durch den Test belegt | low | stimmt | Formulierung präzisieren |
+| Begründung für Kotlin 2.4.21 („2.5.0 nicht belegt“) widerspricht der grünen Gegenprobe Lauf 1 | low | stimmt | Begründung auf „BOM-Treue“ umstellen oder 2.5.0 übernehmen |
+| Mündliche Zusage zu E6/E7 als Beleg | low | stimmt | Schriftlich in `docs/vorlagen/entscheidungen-vor-beginn.md` eintragen |
+
+## ADR 0005 (GANTT-Schwellen)
+
+| Befund (Gemini) | Schwere | Urteil |
 |---|---|---|
-| Ausdrucksprüfer (Aufgabe 27, Schritt 16) | ausgefallen (Rechte im Headless-Modus) | ausgefallen (exit 1, keine Ausgabe) |
-| ADR 0001 Versionskombination | ausgefallen (Rechte im Headless-Modus) | ausgefallen (exit 1, keine Ausgabe) |
-| ADR 0005 GANTT-Schwellen | ausgefallen (Rechte im Headless-Modus) | ausgefallen (exit 1, keine Ausgabe) |
-| Kleinfragen aus Welle 1 | ausgefallen (Rechte im Headless-Modus) | abgebrochen während der Recherche (exit 1) |
+| `gantt.initial_render`: Bei `minSamples` 10 je Lauf ist das 95. Perzentil nach Nearest Rank gleich dem Maximum (`ceil(0.95·10) = 10`). `maxMs` 3000 kann deshalb nie allein greifen. | hoch | **bestätigt** (Plan, Aufgabe 38: `percentile` nach Nearest Rank, je Lauf 10 Ladevorgänge) |
+| „Kalt“ gilt praktisch nur für die erste Darstellung; Scrollen und Ziehen laufen im schon geladenen Browser | hoch | **bestätigt** (Messablauf Aufgabe 38) |
+| Die 7 500 Abhängigkeiten werden nicht geprüft | hoch | **größtenteils widerlegt**: Aufgabe 37 prüft, dass alle Links gezeichnet sind. Richtig ist nur, dass die Messdatei die Zahl der Links nicht ausweist. |
+| `maxMs` 250 beim Scrollen und Ziehen zu lax (RAIL 100 ms) | hoch | fachliche Frage für den Auftraggeber |
+| Kein `p50Ms`, Operationen Ablegen (INP ≤ 200 ms), Auf- und Zuklappen und Zoom fehlen | mittel | fachliche Frage für den Auftraggeber |
+| Im ADR fehlen die Nearest-Rank-Definition, die Hardware-Eckdaten von testbox und die Definition von `errors` | mittel | stimmt |
 
-## Ausfallursachen
+Vorschläge von Gemini:
 
-### Gemini über agy
+- `initial_render`: `minSamples` 20 (oder 90. statt 95. Perzentil); kalt 2000/2500 ms, warm 1000/1500 ms.
+- `scroll_frame` und `drag_frame`: `p50Ms` 18, `maxMs` 100.
+- Neu: `drag_drop` mit `maxMs` 200, `toggle_collapse` mit 200, `zoom` mit 400.
 
-Alle vier Läufe lieferten nur diese Meldung (Rückgabewert trotzdem 0):
+## Kleinfragen
 
-```
-jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.
-```
+1. **Kotlin-Flag `-Xannotation-default-target=param-property`:** Ab Kotlin 2.4 ist das ohnehin Standard. Empfehlung: entfernen. Das ist eine Planänderung, der Auftraggeber entscheidet.
+2. **`pnpm peers check` in `web/scripts/check-peers.sh`:** sinnvoll. Das zusätzliche `grep -qi peer` kann falsch-positiv werden. Empfehlung: einschränken oder streichen.
+3. **TypeScript 6 prüft schon ohne Einstellung strikt:** Die Annahme in Aufgabe 32, Schritt 9 ist falsch. `"strict": true` bleibt trotzdem ausdrücklich stehen.
+4. **Lizenzen:** Logback (LGPL-2.1 gewählt), EDL-1.0 und EPL-2.0 mit Classpath-Ausnahme sind mit AGPL-3.0 verträglich. Die Plan-Regel „nur Apache-2.0, MIT oder BSD“ ist zu eng, weil sie schon am Classpath von Spring Boot scheitert. Vorschlag: Die Regel gilt nur für **direkte** Laufzeitabhängigkeiten. Transitive Abhängigkeiten sind zulässig, wenn sie mit AGPL-3.0 verträglich und in `THIRD-PARTY-NOTICES.md` dokumentiert sind.
+5. **Patches `@svar-ui/react-gantt` 2.8.5 und `i18next` 27.2.11:** Empfehlung: übernehmen, nach Changelog-Prüfung. Das ist eine Versionsänderung, der Auftraggeber entscheidet.
 
-agy wollte einen Shell-Befehl ausführen (vermutlich zum Lesen von Repo-Dateien). Im nicht-interaktiven
-Modus wurde das automatisch abgelehnt. Am Kontingent lag es nicht (kein `RESOURCE_EXHAUSTED`).
+## Offene Entscheidungen für den Auftraggeber
 
-### DeepSeek über Mammouth (`mammouth-ai/deepseek-v4-pro`)
-
-- Ausdrucksprüfer, ADR 0001, ADR 0005: leere Ausgabe, exit 1, auf stderr nur `[mm-zweit] cost: $0`
-  und `[tb-run] fertig: slot … frei (exit 1)`. Das Modell ist verfügbar (`tb-mammouth --models` listet es).
-  Kosten von $0 deuten darauf hin, dass schon die Anfrage oder die Aufrufkette davor scheiterte
-  (`mm-zweit`, `tb-mammouth`, Repo-Synchronisation). Die Ursache ist nicht geklärt.
-- Kleinfragen: Die Ausgabe enthält nur angekündigte Rechercheschritte (z. B. „Let me read Aufgabe 32…“),
-  dann Abbruch mit exit 1. Zu den Fragen (1) bis (5) steht keine Aussage darin.
-
-## Je Prüfpunkt
-
-### Ausdrucksprüfer (Aufgabe 27, Schritt 16)
-
-- Bestätigte Befunde: keine
-- Widerlegte Befunde: keine
-- Stand: nicht extern geprüft. Ein eigener Red-Team-Durchgang wurde bewusst nicht gemacht (Auftrag war,
-  fremde Befunde zu prüfen, nicht eigene zu erfinden).
-
-### ADR 0001 Versionskombination
-
-- Bestätigte Befunde: keine
-- Widerlegte Befunde: keine
-- Stand: Zur Annahme von ADR 0001 liegt von den Fremdmodellen weder Beleg noch Gegenbeleg vor.
-  `docs/adr/0001-versionskombination.md` ist unverändert.
-
-### ADR 0005 GANTT-Schwellen
-
-- Bestätigte Befunde: keine
-- Widerlegte Befunde: keine
-- Stand: Ob die `gantt.*`-Schwellen fachlich passen (erste Darstellung, Scrollen und Ziehen bei
-  5000 Arbeitspaketen, gemessen an RAIL und INP), hat kein Fremdmodell geprüft. ADR 0005 und
-  `web/perf/gantt-thresholds.json` sind unverändert.
-
-### Kleinfragen aus Welle 1
-
-- Bestätigte Befunde: keine
-- Widerlegte Befunde: keine
-- Offen bleiben alle fünf Fragen:
-  1. Kotlin-Flag `-Xannotation-default-target=param-property`
-  2. `pnpm peers check` in `web/scripts/check-peers.sh`
-  3. TypeScript 6.0 ohne `strict`
-  4. Lizenzregel gegenüber EPL/LGPL/EDL/CPE unter AGPL-3.0
-  5. Patch-Updates für `@svar-ui/react-gantt` 2.8.5 und `i18next` 27.2.11
-
-## Kosten
-
-| Modell | Kosten |
-|---|---|
-| Gemini über agy | keine Angabe (keine Ausgabe) |
-| DeepSeek über Mammouth, Ausdrucksprüfer / ADR 0001 / ADR 0005 | je $0 |
-| DeepSeek über Mammouth, Kleinfragen | $0.0689 |
-| **Summe** | **$0.0689** |
-
-## Offene Entscheidungen für Manuel
-
-- [ ] **agy-Rechte:** Soll agy für reine Lese-Zweitmeinungen Shell-Befehle ausführen dürfen? Möglich sind
-  eine `permissions.allow`-Regel nur für lesende Befehle in den agy-Einstellungen oder ein Lauf ohne
-  Rechteabfrage (`--dangerously-skip-permissions`). Ohne deine Freigabe wurde keins von beidem gemacht.
-  Alternative ohne Rechteänderung: die zu prüfenden Dateien direkt in den Prompt einfügen.
-- [ ] **DeepSeek-Ausfall klären:** `mm-zweit` einmal ohne `-q` laufen lassen und den tb-run-Log auf
-  testbox ansehen. Danach entscheiden: DeepSeek erneut versuchen oder auf ein anderes Modell wechseln
-  (Standard `mammouth-ai/gpt-6.1-sol`, oder `mammouth-ai/deepseek-v4.1-flash`).
-- [ ] **Kleinfragen neu stellen:** mit dem Hinweis „ohne weitere Tool-Recherche direkt antworten“, damit
-  der Lauf nicht in der Recherche abbricht.
-- [ ] **Wiederholung von Welle 1:** Sollen alle vier Prüfpunkte nach Behebung der Werkzeugfehler mit
-  Fremdmodellen wiederholt werden, bevor du ADR 0001 und ADR 0005 annimmst?
-- [ ] **Menschliche Prüfung:** Ausdrucksprüfer (Aufgabe 27 Schritt 16), ADR 0001 und ADR 0005 nach Plan
-  selbst prüfen und annehmen bzw. ablehnen. Diese Prüfung ist unabhängig von den Fremdmodellen fällig.
-- [ ] **Kleinfragen (1) bis (5)** entscheiden oder an eine spätere Welle verweisen.
+- [ ] Ausdrucksprüfer: eigene Prüfstunde, Vermerk in `docs/nachweise/sicherheitspruefungen.md`
+- [ ] ADR 0001: annehmen. Dabei klären: Kotlin 2.5.0 und JDBC 42.7.15 übernehmen (Gegenprobe grün) oder bei der BOM bleiben? Low-Befunde einarbeiten lassen?
+- [ ] ADR 0005: `minSamples` für `initial_render` korrigieren; über `maxMs`, `p50Ms` und neue Operationen entscheiden; danach annehmen
+- [ ] E1, E2 (b), E6, E7, E9 schriftlich eintragen; E8 (Lizenzprüfung bpmn-js) besetzen
+- [ ] Kleinfragen 1, 2, 4, 5: Plan oder Regel ändern?
+- [ ] Optional: DeepSeek-Lauf nachholen, wenn das Mammouth-Limit wieder frei ist (ab etwa 19:41 Uhr), oder das 3-Stunden-Limit in den Mammouth-API-Einstellungen anheben
