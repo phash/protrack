@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: protrack
+  datasource:
+    url: ${PROTRACK_DB_URL:jdbc:postgresql://localhost:5432/protrack}
+    username: ${PROTRACK_DB_USER:protrack}
+    password: ${PROTRACK_DB_PASSWORD:protrack}
+  flyway:
+    locations: classpath:db/migration
