@@ -1,0 +1,193 @@
+package org.protrack.perf.data
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.protrack.perf.testsupport.PerfPostgres
+import org.protrack.query.AccessPredicate
+import org.springframework.jdbc.core.simple.JdbcClient
+import java.util.UUID
+import javax.sql.DataSource
+
+@Tag("integration")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class CopyDataGeneratorTest {
+    private lateinit var db: DataSource
+    private lateinit var jdbc: JdbcClient
+
+    @BeforeAll
+    fun generateOnce() {
+        db = PerfPostgres.freshDatabase("gen_a")
+        CopyDataGenerator().generate(DatasetProfile.CI_SMALL, db)
+        jdbc = JdbcClient.create(db)
+    }
+
+    private fun count(sql: String): Long = jdbc.sql(sql).query(Long::class.java).single()
+
+    @Test
+    fun `row counts match the profile`() {
+        val expected =
+            mapOf(
+                "app_user" to 50L,
+                "project" to 5L,
+                "security_level" to 15L,
+                "project_role" to 15L,
+                "work_item" to 11_000L,
+                "work_item_workflow" to 11_000L,
+                "work_item_schedule" to 11_000L,
+                "work_item_agile" to 11_000L,
+                "dependency" to 750L,
+            )
+        assertThat(expected.mapValues { (table, _) -> count("SELECT count(*) FROM $table") }).isEqualTo(expected)
+        assertThat(count("SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'")).isEqualTo(10_000)
+    }
+
+    @Test
+    fun `hot project holds 2000 open items and a network of 500 tasks`() {
+        assertThat(count("SELECT count(*) FROM work_item w JOIN project p ON p.id = w.project_id WHERE p.key = 'P000'")).isEqualTo(2_000)
+        assertThat(
+            count(
+                """SELECT count(*) FROM work_item_schedule s JOIN work_item w ON w.id = s.work_item_id
+                   JOIN project p ON p.id = w.project_id WHERE p.key = 'P000' AND s.start_at IS NOT NULL""",
+            ),
+        ).isEqualTo(500)
+        assertThat(count("SELECT count(*) FROM dependency d JOIN project p ON p.id = d.project_id WHERE p.key <> 'P000'")).isEqualTo(0)
+    }
+
+    @Test
+    fun `dependencies point from the smaller to the larger number, so the network has no cycle`() {
+        assertThat(
+            count(
+                """SELECT count(*) FROM dependency d JOIN work_item a ON a.id = d.predecessor_id
+                   JOIN work_item b ON b.id = d.successor_id WHERE a.number >= b.number""",
+            ),
+        ).isEqualTo(0)
+    }
+
+    @Test
+    fun `number counter continues after the highest number`() {
+        assertThat(
+            count(
+                """SELECT count(*) FROM work_item_number_seq q
+                   WHERE q.next_number <> (SELECT max(w.number) + 1 FROM work_item w WHERE w.project_id = q.project_id)""",
+            ),
+        ).isEqualTo(0)
+    }
+
+    @Test
+    fun `no child is more restrictive than its parent`() {
+        assertThat(
+            count(
+                """SELECT count(*) FROM work_item c JOIN security_level cl ON cl.id = c.security_level_id
+                   JOIN work_item p ON p.id = c.parent_id JOIN security_level pl ON pl.id = p.security_level_id
+                   WHERE cl.rank > pl.rank""",
+            ),
+        ).isEqualTo(0)
+        assertThat(count("SELECT count(*) FROM work_item WHERE parent_id IS NOT NULL")).isGreaterThan(5_000)
+    }
+
+    @Test
+    fun `migration groups hold exactly 500 open items on version 1`() {
+        val perGroup =
+            jdbc
+                .sql(
+                    """SELECT count(*) FROM work_item_workflow ww
+                       JOIN workflow_definition_version v ON v.id = ww.definition_version_id
+                       JOIN workflow_definition d ON d.id = v.definition_id
+                       WHERE d.key LIKE 'perf\_mig\_%' AND v.version = 1
+                       GROUP BY d.key ORDER BY d.key""",
+                ).query(Long::class.java)
+                .list()
+        assertThat(perGroup).containsExactly(500L, 500L, 500L, 500L)
+    }
+
+    @Test
+    fun `same seed produces the same rows`() {
+        val other = PerfPostgres.freshDatabase("gen_b")
+        CopyDataGenerator().generate(DatasetProfile.CI_SMALL, other)
+        val digest = "SELECT md5(string_agg(w::text, ',' ORDER BY w.id)) FROM work_item w"
+        assertThat(
+            JdbcClient
+                .create(other)
+                .sql(digest)
+                .query(String::class.java)
+                .single(),
+        ).isEqualTo(jdbc.sql(digest).query(String::class.java).single())
+    }
+
+    @Test
+    fun `generator refuses a filled database`() {
+        assertThatThrownBy { CopyDataGenerator().generate(DatasetProfile.CI_SMALL, db) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessage("database is not empty")
+    }
+
+    @Test
+    fun `access predicate hides rows by clearance`() {
+        val hot = jdbc.sql("SELECT id FROM project WHERE key = 'P000'").query(UUID::class.java).single()
+
+        fun visible(login: String): Long {
+            val user =
+                jdbc
+                    .sql("SELECT id FROM app_user WHERE login = ?")
+                    .param(login)
+                    .query(UUID::class.java)
+                    .single()
+            val f = AccessPredicate.workItem("w", user)
+            return jdbc
+                .sql("SELECT count(*) FROM v_workitem_item_v1 w WHERE w.project_id = :p AND ${f.sql}")
+                .params(f.params)
+                .param("p", hot)
+                .query(Long::class.java)
+                .single()
+        }
+        val viewer = visible("user00010")
+        val member = visible("user00000")
+        val lead = visible("user00011")
+        assertThat(lead).isEqualTo(2_000)
+        assertThat(viewer).isBetween(1_450L, 1_800L) // rund 82 Prozent: Kinder erben höchstens den Rang des Elternteils
+        assertThat(member).isGreaterThan(viewer).isLessThan(lead)
+        assertThat(visible("user00049")).isEqualTo(0)
+    }
+
+    @Test
+    fun `the open workflow writer sees committed definitions, statuses and work items`() {
+        val db = PerfPostgres.freshDatabase("gen_c")
+        val seen = mutableMapOf<String, Long>()
+        val writer =
+            OpenWorkflowWriter { items, dataSource ->
+                dataSource.connection.use { c ->
+                    // neue Verbindung: sieht nur, was der Generator committet hat
+                    for (t in listOf(
+                        "workflow_definition",
+                        "workflow_definition_version",
+                        "workflow_status",
+                        "work_item",
+                        "work_item_workflow",
+                    )) {
+                        c.createStatement().use { s ->
+                            s.executeQuery("SELECT count(*) FROM $t").use {
+                                it.next()
+                                seen[t] = it.getLong(1)
+                            }
+                        }
+                    }
+                }
+                seen["items"] = items.count().toLong()
+            }
+        CopyDataGenerator(writer).generate(DatasetProfile.CI_SMALL, db)
+        assertThat(seen).containsExactlyInAnyOrderEntriesOf(
+            mapOf(
+                "workflow_definition" to 5L, // perf_simple und vier Migrationsgruppen
+                "workflow_definition_version" to 9L,
+                "workflow_status" to 24L,
+                "work_item" to 11_000L,
+                "work_item_workflow" to 1_000L, // nur die geschlossenen
+                "items" to 10_000L,
+            ),
+        )
+    }
+}
