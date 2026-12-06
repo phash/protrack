@@ -44,7 +44,10 @@ object PerfPostgres {
                 jdbcUrl = url
                 username = container.username
                 password = container.password
-                maximumPoolSize = 20
+                // All test databases share one container (max_connections 100); idle pools must not hold connections.
+                maximumPoolSize = 10
+                minimumIdle = 0
+                idleTimeout = 10_000
             }
         return DbAccess(url, container.username, container.password, dataSource)
     }
