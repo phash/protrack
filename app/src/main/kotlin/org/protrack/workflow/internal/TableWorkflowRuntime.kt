@@ -105,8 +105,32 @@ class TableWorkflowRuntime(
             if (current.definitionVersionId == target.definitionVersionId) return@inTx MigrationOutcome.UNCHANGED
             val targetKey = statusMapping[current.status.key] ?: current.status.key
             val targetStatus = target.status(targetKey) ?: return@inTx MigrationOutcome.BLOCKED_STATUS_MISSING
-            projector.project(workItemId, targetStatus, target.definitionVersionId, current.processInstanceId, current.revision)
-            MigrationOutcome.MIGRATED
+            if (current.processInstanceId?.let(engine::hasActiveJobs) == true) return@inTx MigrationOutcome.BLOCKED_ACTIVE_JOBS
+            val currentInstanceId = current.processInstanceId
+            when {
+                currentInstanceId != null && target.needsEngine -> {
+                    engine.migrate(currentInstanceId, target, current.status.key, targetStatus.key)
+                    projector.project(workItemId, targetStatus, target.definitionVersionId, currentInstanceId, current.revision)
+                    MigrationOutcome.MIGRATED
+                }
+
+                currentInstanceId != null -> {
+                    throw UnsupportedOperationException(
+                        "Migrating work item $workItemId from a timer workflow to one without timers is not supported",
+                    )
+                }
+
+                target.needsEngine -> {
+                    val processInstanceId = engine.startAt(workItemId, target, targetStatus.key)
+                    projector.project(workItemId, targetStatus, target.definitionVersionId, processInstanceId, current.revision)
+                    MigrationOutcome.MIGRATED_INSTANCE_CREATED
+                }
+
+                else -> {
+                    projector.project(workItemId, targetStatus, target.definitionVersionId, null, current.revision)
+                    MigrationOutcome.MIGRATED
+                }
+            }
         }
 
     private fun conditionHolds(

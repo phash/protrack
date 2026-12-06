@@ -18,7 +18,7 @@ class EngineInstances(
     private val runtimeService: RuntimeService,
     private val taskService: TaskService,
     private val repositoryService: RepositoryService,
-    @Suppress("unused") private val managementService: ManagementService,
+    private val managementService: ManagementService,
     private val processMigrationService: ProcessMigrationService,
 ) {
     /** Flowable-ID der Prozessdefinition; Deployment-Key = definitionVersionId. */
@@ -87,4 +87,28 @@ class EngineInstances(
         }
         builder.migrate(processInstanceId)
     }
+
+    /** Instanz, deren Token auf status_<status> steht: Start am Anfangsstatus, dann gegebenenfalls Versetzen des Tokens. */
+    fun startAt(
+        workItemId: UUID,
+        model: WorkflowModel,
+        status: StatusKey,
+    ): String {
+        val processInstanceId = start(workItemId, model)
+        if (status != model.initial) {
+            runtimeService
+                .createChangeActivityStateBuilder()
+                .processInstanceId(processInstanceId)
+                .moveActivityIdTo("status_${model.initial.value}", "status_${status.value}")
+                .changeState()
+        }
+        return processInstanceId
+    }
+
+    /** Nur ausführbare Jobs der Instanz; wartende Timer zählen nicht. */
+    fun hasActiveJobs(processInstanceId: String): Boolean =
+        managementService
+            .createJobQuery()
+            .processInstanceId(processInstanceId)
+            .count() > 0
 }

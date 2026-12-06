@@ -41,3 +41,24 @@ Gemessen in `EngineWorkflowRuntimeTest` (Aufgabe 21, Variante A, Flowable 8.0.0,
 | `act_hi_procinst`, `act_hi_taskinst` | 0 | 0 |
 
 Befund zur Engine: Flowable führt `act_ru_actinst` auch bei History-Level `none`. Je durchlaufenem Element entsteht eine Zeile. Nach `start` sind es 3 (`start`, `start_flow`, `status_open`), nach der Transition 7 (dazu `to_gw_open`, `gw_open`, `tr_start_work`, `status_in_progress`). Jede weitere Transition eines offenen Tickets fügt in diesem Modell 4 Zeilen hinzu (Fluss zum Gateway, Gateway, Fluss der Transition, Ziel). Die Zeilen bleiben, solange die Instanz läuft. Bei einem End-Status sind Instanz und Executions weg (Test `an end status ends the instance and clears the instance id`). Die Zahl geht in Bedingung (2) der Regel aus 5.5 ein. Sie ist nicht fest je Ticket, sondern wächst mit der Zahl der Transitionen. Die Schätzung `engine.tables.rows` in Aufgabe 15 (drei Zeilen je offenem Ticket) rechnet damit nicht.
+
+Befund zur Engine (Aufgabe 24, Modelle mit Timer): Wartet ein Ticket in einem Status mit Timer-Transition (im Testmodell `waiting` mit `auto_close` nach `PT48H`), führt Flowable zusätzlich zum Token des Tasks ein Kind-Token für das Boundary-Event und einen Timer-Job in `act_ru_timer_job`. Je Timer-Transition aus dem aktuellen Status kommen also ein Kind-Token und ein Job hinzu (`WorkflowRuntimeContract.assertEngineConsistent` prüft `1 + Zahl der Timer` Kind-Token und ebenso viele Timer-Jobs). Die Vorgabe „höchstens eine Execution und ein Task je offenem Ticket" (5.5) gilt damit nur für Status ohne Timer. Verlässt das Ticket den Status von Hand, sind Token und Job wieder weg (Test `leaving the status by hand cancels its timer`).
+
+Befund zur BPMN-Erzeugung (Aufgabe 24): Flowable 8.0.0 lehnt das Deployment ab, wenn der einzige Fluss aus einem exklusiven Gateway eine Bedingung trägt (`flowable-exclusive-gateway-condition-not-allowed-on-single-seq-flow`). Das trat zuerst im Timer-Modell auf (`waiting` hat nur `answer` ohne Timer). `BpmnGenerator` schreibt die Auswahlbedingung seitdem nur, wenn ein Gateway mehr als einen Fluss hat (Test `the only flow leaving a gateway carries no condition`). Ob die Transition erlaubt ist, prüft weiter die Laufzeit vor `EngineInstances.complete`.
+
+## (d) Wechsel zu Timern
+
+Belegt durch `app/src/test/kotlin/org/protrack/workflow/TimerSwitchTest.kt` (`TimerSwitchVariantATest`, `TimerSwitchVariantBTest`, je 4 Fälle, grün am 2026-12-06 auf testbox). Ausgang `WorkflowTestModels.simple()`, Ziel `withTimer(v1)`.
+
+| | Variante A | Variante B |
+|---|---|---|
+| Ergebnis je offenem Ticket | `MIGRATED` (Instanz besteht schon) | `MIGRATED_INSTANCE_CREATED` (Instanz entsteht) |
+| Engine-Aufrufe je Ticket | eine Abfrage `hasActiveJobs` und eine Instanz-Migration (`ProcessInstanceMigrationBuilder.migrate`) | ein Start der Instanz; steht das Ticket nicht im Anfangsstatus, dazu ein Versetzen des Tokens (`ChangeActivityStateBuilder.changeState`) |
+| Engine-Aufrufe je Zielversion | ein Deployment (`ensureDeployed`, danach aus der Abfrage) | ebenso |
+| Ticket im End-Status | bleibt auf der alten Version, keine Instanz | ebenso |
+| Ticket mit ausführbarem Job | `BLOCKED_ACTIVE_JOBS`, bleibt auf der alten Version | ebenso |
+| Fehler an einem Ticket (Projektion scheitert) | `FAILED`; Instanz-Migration rollt mit zurück; weder Instanz ohne Zeile noch Zeile ohne Instanz | `FAILED`; die neue Instanz rollt mit zurück; ebenso keine Waise |
+
+Nach dem Wechsel läuft ein umgestelltes Ticket in seinen Timer: `ask`, Timer von Hand feuern, Status `done` (Test `after the switch a migrated ticket runs into its timer`). Der Rückwechsel von einem Modell mit Timer auf eines ohne gehört nicht zu Stufe 0; Variante B wirft dafür `UnsupportedOperationException`, was der Auftrag als `FAILED` zählt.
+
+Die Zählung aus Abschnitt (a) ändert sich nicht, weil sie nur Modelle ohne Timer betrifft.
