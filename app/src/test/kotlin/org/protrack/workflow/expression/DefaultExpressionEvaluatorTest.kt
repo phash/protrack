@@ -13,8 +13,10 @@ import java.time.ZoneId
 class DefaultExpressionEvaluatorTest {
     private val evaluator: ExpressionEvaluator = DefaultExpressionEvaluator()
 
-    private fun eval(src: String, ctx: ConditionContext): Boolean =
-        evaluator.evaluate((AllowlistExpressionChecker().check(src) as CheckResult.Accepted).expr, ctx)
+    private fun eval(
+        src: String,
+        ctx: ConditionContext,
+    ): Boolean = evaluator.evaluate((AllowlistExpressionChecker().check(src) as CheckResult.Accepted).expr, ctx)
 
     /** Test double: records every call of [field] and [hasRole] with its argument. */
     class RecordingContext(
@@ -38,7 +40,10 @@ class DefaultExpressionEvaluatorTest {
 
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("cases")
-    fun `evaluates against the default context`(source: String, expected: Boolean) {
+    fun `evaluates against the default context`(
+        source: String,
+        expected: Boolean,
+    ) {
         assertThat(eval(source, RecordingContext())).isEqualTo(expected)
     }
 
@@ -59,41 +64,43 @@ class DefaultExpressionEvaluatorTest {
     }
 
     companion object {
-        val DEFAULT_FIELDS: Map<String, Any?> = mapOf(
-            "priority" to 3L,
-            "count" to 3,
-            "title" to "Bug",
-            "blocked" to false,
-            "owner_id" to null,
-            "created_at" to Instant.parse("2026-11-01T10:00:00Z"),
-            "due_at" to LocalDate.parse("2026-12-10"),
-        )
+        val DEFAULT_FIELDS: Map<String, Any?> =
+            mapOf(
+                "priority" to 3L,
+                "count" to 3,
+                "title" to "Bug",
+                "blocked" to false,
+                "owner_id" to null,
+                "created_at" to Instant.parse("2026-11-01T10:00:00Z"),
+                "due_at" to LocalDate.parse("2026-12-10"),
+            )
 
         @JvmStatic
-        fun cases(): List<Arguments> = listOf(
-            "field.priority >= 3" to true,
-            "field.priority > 3" to false,
-            "field.count == 3" to true,
-            "field.title == 'Bug'" to true,
-            "field.title == 'bug'" to false,
-            "field.title < 'Car'" to true,
-            "field.blocked == false" to true,
-            "field.owner_id == null" to true,
-            "field.owner_id != null" to false,
-            "field.missing == null" to true,
-            "field.priority == '3'" to false,
-            "field.priority != '3'" to true,
-            "field.priority < 'x'" to false,
-            "field.owner_id < 1" to false,
-            "field.blocked < true" to false,
-            "hasRole('reviewer')" to true,
-            "hasRole('admin')" to false,
-            "field.created_at < now()" to true,
-            "field.due_at > today()" to true,
-            "daysBetween(field.created_at, now()) == 33" to true,
-            "daysBetween(today(), field.due_at) == 6" to true,
-            "daysBetween(field.title, now()) == null" to true,
-            "daysBetween(field.title, now()) > 0" to false,
-        ).map { (src, expected) -> Arguments.of(src, expected) }
+        fun cases(): List<Arguments> =
+            listOf(
+                "field.priority >= 3" to true,
+                "field.priority > 3" to false,
+                "field.count == 3" to true,
+                "field.title == 'Bug'" to true,
+                "field.title == 'bug'" to false,
+                "field.title < 'Car'" to true,
+                "field.blocked == false" to true,
+                "field.owner_id == null" to true,
+                "field.owner_id != null" to false,
+                "field.missing == null" to true,
+                "field.priority == '3'" to false,
+                "field.priority != '3'" to true,
+                "field.priority < 'x'" to false,
+                "field.owner_id < 1" to false,
+                "field.blocked < true" to false,
+                "hasRole('reviewer')" to true,
+                "hasRole('admin')" to false,
+                "field.created_at < now()" to true,
+                "field.due_at > today()" to true,
+                "daysBetween(field.created_at, now()) == 33" to true,
+                "daysBetween(today(), field.due_at) == 6" to true,
+                "daysBetween(field.title, now()) == null" to true,
+                "daysBetween(field.title, now()) > 0" to false,
+            ).map { (src, expected) -> Arguments.of(src, expected) }
     }
 }

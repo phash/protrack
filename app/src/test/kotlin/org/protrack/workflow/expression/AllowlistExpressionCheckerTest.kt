@@ -8,8 +8,11 @@ import org.junit.jupiter.params.provider.MethodSource
 
 class AllowlistExpressionCheckerTest {
     private val checker: ExpressionChecker = AllowlistExpressionChecker()
+
     private fun accepted(src: String) = (checker.check(src) as CheckResult.Accepted).expr
+
     private fun f(n: String) = Operand.Field(n)
+
     private fun lit(v: Any?) = Operand.Literal(v)
 
     @Test fun `field comparison with integer`() {
@@ -34,9 +37,18 @@ class AllowlistExpressionCheckerTest {
     }
 
     @Test fun `date functions`() {
-        assertThat(accepted("field.due_at < today()")).isEqualTo(Expr.Comparison(f("due_at"), Op.LT, Operand.DateFunction(DateFn.TODAY, emptyList())))
-        assertThat(accepted("daysBetween(field.created_at, now()) > 30")).isEqualTo(
-            Expr.Comparison(Operand.DateFunction(DateFn.DAYS_BETWEEN, listOf(f("created_at"), Operand.DateFunction(DateFn.NOW, emptyList()))), Op.GT, lit(30L)))
+        assertThat(
+            accepted("field.due_at < today()"),
+        ).isEqualTo(Expr.Comparison(f("due_at"), Op.LT, Operand.DateFunction(DateFn.TODAY, emptyList())))
+        assertThat(
+            accepted("daysBetween(field.created_at, now()) > 30"),
+        ).isEqualTo(
+            Expr.Comparison(
+                Operand.DateFunction(DateFn.DAYS_BETWEEN, listOf(f("created_at"), Operand.DateFunction(DateFn.NOW, emptyList()))),
+                Op.GT,
+                lit(30L),
+            ),
+        )
     }
 
     @Test fun `whitespace around tokens is ignored`() {
@@ -53,7 +65,11 @@ class AllowlistExpressionCheckerTest {
 
     @ParameterizedTest(name = "[{0}] -> {1}@{2}")
     @MethodSource("cases")
-    fun rejects(source: String, reason: RejectionReason, position: Int) {
+    fun rejects(
+        source: String,
+        reason: RejectionReason,
+        position: Int,
+    ) {
         assertThat(checker.check(source)).isEqualTo(CheckResult.Rejected(reason, position))
     }
 
@@ -61,48 +77,57 @@ class AllowlistExpressionCheckerTest {
         assertThat(cases.map { it.reason }.toSet()).isEqualTo(RejectionReason.entries.toSet())
     }
 
-    data class Case(val source: String, val reason: RejectionReason, val position: Int)
+    data class Case(
+        val source: String,
+        val reason: RejectionReason,
+        val position: Int,
+    )
 
     companion object {
-        private fun c(source: String, reason: RejectionReason, position: Int) = Case(source, reason, position)
+        private fun c(
+            source: String,
+            reason: RejectionReason,
+            position: Int,
+        ) = Case(source, reason, position)
 
-        val cases = listOf(
-            c("", RejectionReason.EMPTY, 0),
-            c("   ", RejectionReason.EMPTY, 0),
-            c("field.a == '" + "x".repeat(488) + "'", RejectionReason.TOO_LONG, 500),
-            c("field.a == '\u00e4'", RejectionReason.ILLEGAL_CHARACTER, 12),
-            c("field.a\t== 1", RejectionReason.ILLEGAL_CHARACTER, 7),
-            c("field.a == \"x\"", RejectionReason.ILLEGAL_CHARACTER, 11),
-            c("field.a == 1;", RejectionReason.ILLEGAL_CHARACTER, 12),
-            c("\${field.a == 1}", RejectionReason.TEMPLATE_DELIMITER, 0),
-            c("field.a == '#{x}'", RejectionReason.TEMPLATE_DELIMITER, 12),
-            c("field.title.class == 'x'", RejectionReason.PROPERTY_NAVIGATION, 11),
-            c("someBean.value == 1", RejectionReason.PROPERTY_NAVIGATION, 8),
-            c("field.a == 1.5", RejectionReason.PROPERTY_NAVIGATION, 12),
-            c("field.title.getClass() == 'x'", RejectionReason.METHOD_CALL, 11),
-            c("field.title () == 'x'", RejectionReason.METHOD_CALL, 12),
-            c("exec('rm')", RejectionReason.UNKNOWN_FUNCTION, 0),
-            c("NOW() > field.a", RejectionReason.UNKNOWN_FUNCTION, 0),
-            c("now(1) > field.a", RejectionReason.WRONG_ARGUMENTS, 0),
-            c("daysBetween(now()) > 1", RejectionReason.WRONG_ARGUMENTS, 0),
-            c("hasRole(field.a)", RejectionReason.WRONG_ARGUMENTS, 0),
-            c("field.a == 1 && field.b == 2", RejectionReason.LOGICAL_OPERATOR, 13),
-            c("field.a == 1 and field.b == 2", RejectionReason.LOGICAL_OPERATOR, 13),
-            c("!hasRole('admin')", RejectionReason.LOGICAL_OPERATOR, 0),
-            c("field.a + 1 == 2", RejectionReason.ARITHMETIC, 8),
-            c("field.a -1 == 2", RejectionReason.ARITHMETIC, 8),
-            c("field.tags[0] == 'x'", RejectionReason.INDEX_ACCESS, 10),
-            c("field.a == 1 field.b", RejectionReason.TRAILING_INPUT, 13),
-            c("hasRole('a') == true", RejectionReason.TRAILING_INPUT, 13),
-            c("field.a", RejectionReason.SYNTAX, 7),
-            c("field.a = 1", RejectionReason.SYNTAX, 8),
-            c("(field.a == 1)", RejectionReason.SYNTAX, 0),
-            c("field.Title == 1", RejectionReason.SYNTAX, 6),
-            c("field.a == 'abc", RejectionReason.SYNTAX, 11),
-            c("someBean == 1", RejectionReason.SYNTAX, 0),
-            c("hasRole ('a')", RejectionReason.SYNTAX, 7),
-            c("field.a == 1234567890123456789", RejectionReason.SYNTAX, 11),
-        )
+        val cases =
+            listOf(
+                c("", RejectionReason.EMPTY, 0),
+                c("   ", RejectionReason.EMPTY, 0),
+                c("field.a == '" + "x".repeat(488) + "'", RejectionReason.TOO_LONG, 500),
+                c("field.a == '\u00e4'", RejectionReason.ILLEGAL_CHARACTER, 12),
+                c("field.a\t== 1", RejectionReason.ILLEGAL_CHARACTER, 7),
+                c("field.a == \"x\"", RejectionReason.ILLEGAL_CHARACTER, 11),
+                c("field.a == 1;", RejectionReason.ILLEGAL_CHARACTER, 12),
+                c("\${field.a == 1}", RejectionReason.TEMPLATE_DELIMITER, 0),
+                c("field.a == '#{x}'", RejectionReason.TEMPLATE_DELIMITER, 12),
+                c("field.title.class == 'x'", RejectionReason.PROPERTY_NAVIGATION, 11),
+                c("someBean.value == 1", RejectionReason.PROPERTY_NAVIGATION, 8),
+                c("field.a == 1.5", RejectionReason.PROPERTY_NAVIGATION, 12),
+                c("field.title.getClass() == 'x'", RejectionReason.METHOD_CALL, 11),
+                c("field.title () == 'x'", RejectionReason.METHOD_CALL, 12),
+                c("exec('rm')", RejectionReason.UNKNOWN_FUNCTION, 0),
+                c("NOW() > field.a", RejectionReason.UNKNOWN_FUNCTION, 0),
+                c("now(1) > field.a", RejectionReason.WRONG_ARGUMENTS, 0),
+                c("daysBetween(now()) > 1", RejectionReason.WRONG_ARGUMENTS, 0),
+                c("hasRole(field.a)", RejectionReason.WRONG_ARGUMENTS, 0),
+                c("field.a == 1 && field.b == 2", RejectionReason.LOGICAL_OPERATOR, 13),
+                c("field.a == 1 and field.b == 2", RejectionReason.LOGICAL_OPERATOR, 13),
+                c("!hasRole('admin')", RejectionReason.LOGICAL_OPERATOR, 0),
+                c("field.a + 1 == 2", RejectionReason.ARITHMETIC, 8),
+                c("field.a -1 == 2", RejectionReason.ARITHMETIC, 8),
+                c("field.tags[0] == 'x'", RejectionReason.INDEX_ACCESS, 10),
+                c("field.a == 1 field.b", RejectionReason.TRAILING_INPUT, 13),
+                c("hasRole('a') == true", RejectionReason.TRAILING_INPUT, 13),
+                c("field.a", RejectionReason.SYNTAX, 7),
+                c("field.a = 1", RejectionReason.SYNTAX, 8),
+                c("(field.a == 1)", RejectionReason.SYNTAX, 0),
+                c("field.Title == 1", RejectionReason.SYNTAX, 6),
+                c("field.a == 'abc", RejectionReason.SYNTAX, 11),
+                c("someBean == 1", RejectionReason.SYNTAX, 0),
+                c("hasRole ('a')", RejectionReason.SYNTAX, 7),
+                c("field.a == 1234567890123456789", RejectionReason.SYNTAX, 11),
+            )
 
         @JvmStatic
         fun cases(): List<Arguments> = cases.map { Arguments.of(it.source, it.reason, it.position) }

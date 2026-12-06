@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component
  */
 @Component
 class AllowlistExpressionChecker : ExpressionChecker {
-
     override fun check(source: String): CheckResult =
         try {
             checkWholeInput(source)
@@ -21,7 +20,10 @@ class AllowlistExpressionChecker : ExpressionChecker {
             CheckResult.Rejected(e.reason, e.position)
         }
 
-    private class Reject(val reason: RejectionReason, val position: Int) : RuntimeException(null, null, false, false)
+    private class Reject(
+        val reason: RejectionReason,
+        val position: Int,
+    ) : RuntimeException(null, null, false, false)
 
     // Phase 1 -----------------------------------------------------------------------------------
 
@@ -40,7 +42,13 @@ class AllowlistExpressionChecker : ExpressionChecker {
 
     private enum class Kind { TEXT, INT, NAME, DOT, LPAREN, RPAREN, COMMA, OP }
 
-    private class Token(val kind: Kind, val start: Int, val end: Int, val text: String, val value: Any? = null) {
+    private class Token(
+        val kind: Kind,
+        val start: Int,
+        val end: Int,
+        val text: String,
+        val value: Any? = null,
+    ) {
         val isOperandEnd: Boolean get() = kind == Kind.TEXT || kind == Kind.INT || kind == Kind.NAME || kind == Kind.RPAREN
     }
 
@@ -51,7 +59,10 @@ class AllowlistExpressionChecker : ExpressionChecker {
             val c = src[i]
             val next = src.getOrNull(i + 1)
             when {
-                c == ' ' -> i++
+                c == ' ' -> {
+                    i++
+                }
+
                 c == '\'' -> {
                     val close = src.indexOf('\'', i + 1)
                     if (close < 0) throw Reject(RejectionReason.SYNTAX, i)
@@ -61,17 +72,37 @@ class AllowlistExpressionChecker : ExpressionChecker {
                     tokens += Token(Kind.TEXT, i, close + 1, src.substring(i, close + 1), src.substring(i + 1, close))
                     i = close + 1
                 }
-                c in ILLEGAL_OUTSIDE_TEXT -> throw Reject(RejectionReason.ILLEGAL_CHARACTER, i)
-                c == '[' || c == ']' -> throw Reject(RejectionReason.INDEX_ACCESS, i)
-                c == '+' || c == '*' || c == '/' || c == '%' -> throw Reject(RejectionReason.ARITHMETIC, i)
+
+                c in ILLEGAL_OUTSIDE_TEXT -> {
+                    throw Reject(RejectionReason.ILLEGAL_CHARACTER, i)
+                }
+
+                c == '[' || c == ']' -> {
+                    throw Reject(RejectionReason.INDEX_ACCESS, i)
+                }
+
+                c == '+' || c == '*' || c == '/' || c == '%' -> {
+                    throw Reject(RejectionReason.ARITHMETIC, i)
+                }
+
                 c == '-' -> {
                     val afterOperand = tokens.lastOrNull()?.isOperandEnd == true
                     if (next == null || !next.isAsciiDigit() || afterOperand) throw Reject(RejectionReason.ARITHMETIC, i)
                     i = readInt(src, i, i + 1, tokens)
                 }
-                c.isAsciiDigit() -> i = readInt(src, i, i, tokens)
-                c == '&' || c == '|' -> throw Reject(RejectionReason.LOGICAL_OPERATOR, i)
-                c == '!' && next != '=' -> throw Reject(RejectionReason.LOGICAL_OPERATOR, i)
+
+                c.isAsciiDigit() -> {
+                    i = readInt(src, i, i, tokens)
+                }
+
+                c == '&' || c == '|' -> {
+                    throw Reject(RejectionReason.LOGICAL_OPERATOR, i)
+                }
+
+                c == '!' && next != '=' -> {
+                    throw Reject(RejectionReason.LOGICAL_OPERATOR, i)
+                }
+
                 c.isNameStart() -> {
                     var j = i + 1
                     while (j < src.length && src[j].isNamePart()) j++
@@ -81,30 +112,56 @@ class AllowlistExpressionChecker : ExpressionChecker {
                     tokens += Token(Kind.NAME, i, j, word)
                     i = j
                 }
-                c == '.' -> { tokens += Token(Kind.DOT, i, i + 1, "."); i++ }
-                c == '(' -> { tokens += Token(Kind.LPAREN, i, i + 1, "("); i++ }
-                c == ')' -> { tokens += Token(Kind.RPAREN, i, i + 1, ")"); i++ }
-                c == ',' -> { tokens += Token(Kind.COMMA, i, i + 1, ","); i++ }
+
+                c == '.' -> {
+                    tokens += Token(Kind.DOT, i, i + 1, ".")
+                    i++
+                }
+
+                c == '(' -> {
+                    tokens += Token(Kind.LPAREN, i, i + 1, "(")
+                    i++
+                }
+
+                c == ')' -> {
+                    tokens += Token(Kind.RPAREN, i, i + 1, ")")
+                    i++
+                }
+
+                c == ',' -> {
+                    tokens += Token(Kind.COMMA, i, i + 1, ",")
+                    i++
+                }
+
                 c == '=' || c == '!' || c == '<' || c == '>' -> {
                     val two = next == '='
-                    val op = when (c) {
-                        '=' -> if (two) Op.EQ else throw Reject(RejectionReason.SYNTAX, i)
-                        '!' -> Op.NE
-                        '<' -> if (two) Op.LE else Op.LT
-                        else -> if (two) Op.GE else Op.GT
-                    }
+                    val op =
+                        when (c) {
+                            '=' -> if (two) Op.EQ else throw Reject(RejectionReason.SYNTAX, i)
+                            '!' -> Op.NE
+                            '<' -> if (two) Op.LE else Op.LT
+                            else -> if (two) Op.GE else Op.GT
+                        }
                     val end = if (two) i + 2 else i + 1
                     tokens += Token(Kind.OP, i, end, src.substring(i, end), op)
                     i = end
                 }
-                else -> throw Reject(RejectionReason.ILLEGAL_CHARACTER, i)
+
+                else -> {
+                    throw Reject(RejectionReason.ILLEGAL_CHARACTER, i)
+                }
             }
         }
         return tokens
     }
 
     /** Reads an integer starting at [start] (sign included) whose digits begin at [digitsStart]. */
-    private fun readInt(src: String, start: Int, digitsStart: Int, tokens: MutableList<Token>): Int {
+    private fun readInt(
+        src: String,
+        start: Int,
+        digitsStart: Int,
+        tokens: MutableList<Token>,
+    ): Int {
         var j = digitsStart
         while (j < src.length && src[j].isAsciiDigit()) j++
         if (j - digitsStart > MAX_DIGITS) throw Reject(RejectionReason.SYNTAX, digitsStart)
@@ -115,19 +172,31 @@ class AllowlistExpressionChecker : ExpressionChecker {
 
     // Phase 3 -----------------------------------------------------------------------------------
 
-    private class Parser(private val src: String, private val tokens: List<Token>) {
+    private class Parser(
+        private val src: String,
+        private val tokens: List<Token>,
+    ) {
         private var pos = 0
 
         private fun peek(offset: Int = 0): Token? = tokens.getOrNull(pos + offset)
+
         private fun here(): Int = peek()?.start ?: src.length
-        private fun reject(reason: RejectionReason, at: Int): Nothing = throw Reject(reason, at)
+
+        private fun reject(
+            reason: RejectionReason,
+            at: Int,
+        ): Nothing = throw Reject(reason, at)
+
         private fun syntax(at: Int = here()): Nothing = reject(RejectionReason.SYNTAX, at)
 
         fun parseExpression(): CheckResult {
             val first = peek() ?: syntax()
             val expr =
-                if (first.kind == Kind.NAME && first.text == "hasRole" && peek(1)?.kind == Kind.LPAREN) parseRoleCheck()
-                else parseComparison()
+                if (first.kind == Kind.NAME && first.text == "hasRole" && peek(1)?.kind == Kind.LPAREN) {
+                    parseRoleCheck()
+                } else {
+                    parseComparison()
+                }
             peek()?.let { reject(RejectionReason.TRAILING_INPUT, it.start) }
             return CheckResult.Accepted(expr)
         }
@@ -150,11 +219,21 @@ class AllowlistExpressionChecker : ExpressionChecker {
 
         private fun parseOperand(): Operand {
             val t = peek() ?: syntax()
-            val operand = when (t.kind) {
-                Kind.TEXT, Kind.INT -> { pos++; Operand.Literal(t.value) }
-                Kind.NAME -> parseNameOperand(t)
-                else -> syntax(t.start)
-            }
+            val operand =
+                when (t.kind) {
+                    Kind.TEXT, Kind.INT -> {
+                        pos++
+                        Operand.Literal(t.value)
+                    }
+
+                    Kind.NAME -> {
+                        parseNameOperand(t)
+                    }
+
+                    else -> {
+                        syntax(t.start)
+                    }
+                }
             rejectMemberAccess()
             return operand
         }
@@ -162,10 +241,24 @@ class AllowlistExpressionChecker : ExpressionChecker {
         private fun parseNameOperand(t: Token): Operand {
             if (peek(1)?.kind == Kind.LPAREN) return parseFunction(t)
             when (t.text) {
-                "true" -> { pos++; return Operand.Literal(true) }
-                "false" -> { pos++; return Operand.Literal(false) }
-                "null" -> { pos++; return Operand.Literal(null) }
-                "field" -> if (peek(1)?.kind == Kind.DOT) return parseField(t)
+                "true" -> {
+                    pos++
+                    return Operand.Literal(true)
+                }
+
+                "false" -> {
+                    pos++
+                    return Operand.Literal(false)
+                }
+
+                "null" -> {
+                    pos++
+                    return Operand.Literal(null)
+                }
+
+                "field" -> {
+                    if (peek(1)?.kind == Kind.DOT) return parseField(t)
+                }
             }
             if (peek(1)?.kind == Kind.DOT) {
                 pos++
@@ -187,16 +280,29 @@ class AllowlistExpressionChecker : ExpressionChecker {
         }
 
         private fun parseFunction(name: Token): Operand {
-            val fn = when (name.text) {
-                "now" -> DateFn.NOW
-                "today" -> DateFn.TODAY
-                "daysBetween" -> DateFn.DAYS_BETWEEN
-                "hasRole" -> {
-                    if (peek(1)!!.start != name.end) syntax(name.end)
-                    syntax(name.start) // hasRole(...) as an operand
+            val fn =
+                when (name.text) {
+                    "now" -> {
+                        DateFn.NOW
+                    }
+
+                    "today" -> {
+                        DateFn.TODAY
+                    }
+
+                    "daysBetween" -> {
+                        DateFn.DAYS_BETWEEN
+                    }
+
+                    "hasRole" -> {
+                        if (peek(1)!!.start != name.end) syntax(name.end)
+                        syntax(name.start) // hasRole(...) as an operand
+                    }
+
+                    else -> {
+                        reject(RejectionReason.UNKNOWN_FUNCTION, name.start)
+                    }
                 }
-                else -> reject(RejectionReason.UNKNOWN_FUNCTION, name.start)
-            }
             openCall()
             if (fn != DateFn.DAYS_BETWEEN) {
                 if (peek()?.kind != Kind.RPAREN) reject(RejectionReason.WRONG_ARGUMENTS, name.start)
@@ -231,12 +337,18 @@ class AllowlistExpressionChecker : ExpressionChecker {
         private fun rejectMemberAccess() {
             val t = peek() ?: return
             when (t.kind) {
-                Kind.LPAREN -> reject(RejectionReason.METHOD_CALL, t.start)
+                Kind.LPAREN -> {
+                    reject(RejectionReason.METHOD_CALL, t.start)
+                }
+
                 Kind.DOT -> {
                     val call = peek(1)?.kind == Kind.NAME && peek(2)?.kind == Kind.LPAREN
                     reject(if (call) RejectionReason.METHOD_CALL else RejectionReason.PROPERTY_NAVIGATION, t.start)
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -254,7 +366,9 @@ class AllowlistExpressionChecker : ExpressionChecker {
         val LOGICAL_WORDS = setOf("and", "or", "not")
 
         fun Char.isAsciiDigit() = this in '0'..'9'
+
         fun Char.isNameStart() = this in 'a'..'z' || this in 'A'..'Z' || this == '_'
+
         fun Char.isNamePart() = isNameStart() || isAsciiDigit()
     }
 }

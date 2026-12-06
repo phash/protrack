@@ -14,20 +14,22 @@ object WorkflowTestModels {
             definitionVersionId = UUID.randomUUID(),
             version = 1,
             initial = StatusKey("open"),
-            statuses = listOf(
-                status("open", OPEN),
-                status("in_progress", IN_PROGRESS),
-                status("review", IN_PROGRESS),
-                status("done", DONE, isEnd = true),
-            ),
-            transitions = listOf(
-                transition("start_work", "open", "in_progress"),
-                transition("discard", "open", "done"),
-                transition("to_review", "in_progress", "review", condition = "field.estimate_min > 0"),
-                transition("back", "in_progress", "open"),
-                transition("approve", "review", "done", condition = "hasRole('reviewer')"),
-                transition("rework", "review", "in_progress"),
-            ),
+            statuses =
+                listOf(
+                    status("open", OPEN),
+                    status("in_progress", IN_PROGRESS),
+                    status("review", IN_PROGRESS),
+                    status("done", DONE, isEnd = true),
+                ),
+            transitions =
+                listOf(
+                    transition("start_work", "open", "in_progress"),
+                    transition("discard", "open", "done"),
+                    transition("to_review", "in_progress", "review", condition = "field.estimate_min > 0"),
+                    transition("back", "in_progress", "open"),
+                    transition("approve", "review", "done", condition = "hasRole('reviewer')"),
+                    transition("rework", "review", "in_progress"),
+                ),
         )
 
     fun simpleV2(v1: WorkflowModel): WorkflowModel {
@@ -39,8 +41,9 @@ object WorkflowTestModels {
             version = 2,
             initial = v1.initial,
             statuses = v1.statuses.filter { it.key != removedStatus },
-            transitions = v1.transitions.filter { it.key !in removedTransitions } +
-                transition("finish", "in_progress", "done"),
+            transitions =
+                v1.transitions.filter { it.key !in removedTransitions } +
+                    transition("finish", "in_progress", "done"),
         )
     }
 
@@ -51,15 +54,20 @@ object WorkflowTestModels {
             version = 3,
             initial = v1.initial,
             statuses = v1.statuses + status("waiting", IN_PROGRESS),
-            transitions = v1.transitions + listOf(
-                transition("ask", "open", "waiting"),
-                transition("answer", "waiting", "open"),
-                transition("auto_close", "waiting", "done", timerAfter = Duration.ofHours(48)),
-            ),
+            transitions =
+                v1.transitions +
+                    listOf(
+                        transition("ask", "open", "waiting"),
+                        transition("answer", "waiting", "open"),
+                        transition("auto_close", "waiting", "done", timerAfter = Duration.ofHours(48)),
+                    ),
         )
 
-    private fun status(key: String, category: StatusCategory, isEnd: Boolean = false) =
-        StatusDef(UUID.randomUUID(), StatusKey(key), category, isEnd)
+    private fun status(
+        key: String,
+        category: StatusCategory,
+        isEnd: Boolean = false,
+    ) = StatusDef(UUID.randomUUID(), StatusKey(key), category, isEnd)
 
     private fun transition(
         key: String,

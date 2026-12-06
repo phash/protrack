@@ -6,14 +6,18 @@ import java.util.UUID
 private val KEY_PATTERN = Regex("^[a-z][a-z0-9_]{0,39}$")
 
 @JvmInline
-value class StatusKey(val value: String) {
+value class StatusKey(
+    val value: String,
+) {
     init {
         require(KEY_PATTERN.matches(value)) { "Invalid status key: '$value'" }
     }
 }
 
 @JvmInline
-value class TransitionKey(val value: String) {
+value class TransitionKey(
+    val value: String,
+) {
     init {
         require(KEY_PATTERN.matches(value)) { "Invalid transition key: '$value'" }
     }
@@ -21,7 +25,12 @@ value class TransitionKey(val value: String) {
 
 enum class StatusCategory { OPEN, IN_PROGRESS, DONE }
 
-data class StatusDef(val id: UUID, val key: StatusKey, val category: StatusCategory, val isEnd: Boolean)
+data class StatusDef(
+    val id: UUID,
+    val key: StatusKey,
+    val category: StatusCategory,
+    val isEnd: Boolean,
+)
 
 data class TransitionDef(
     val key: TransitionKey,
