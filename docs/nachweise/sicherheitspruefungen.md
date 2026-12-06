@@ -5,4 +5,4 @@ Menschliche Prüfung der sicherheitskritischen Teile vor dem Merge. Prüfer und 
 | Teil | Commit | Prüfer | Datum | Ergebnis |
 |---|---|---|---|---|
 | Ausdrucksprüfer | f905b3f | ausstehend | | Prüfung ausstehend (Aufgabe 27, Schritt 16); Korpus 41 Zeilen; Ergebnis „keine offene Umgehung" oder „Umgehung offen" trägt der Prüfer ein |
-| Vererbung der Sichtbarkeit (Trigger) | dieser Commit, Hash folgt im nächsten Commit | ausstehend | | Prüfung ausstehend (Aufgabe 8, Schritt 12); Prüfer liest V0006 und SecurityInheritanceIT und bestätigt die drei Ablehnungsregeln |
+| Vererbung der Sichtbarkeit (Trigger) | cbcd402 | ausstehend | | Prüfung ausstehend (Aufgabe 8, Schritt 12); Prüfer liest V0006 und SecurityInheritanceIT und bestätigt die drei Ablehnungsregeln |
