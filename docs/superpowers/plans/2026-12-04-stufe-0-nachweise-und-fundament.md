@@ -892,7 +892,7 @@ Die Datenträgerart steht in ADR 0002. Der Nachweisbericht wird erzeugt (`GateRe
 
 **Nachtrag 2026-12-06, 20:07 Uhr:** ADR 0001 ist angenommen (Versionen des BOM, Kotlin 2.4.21). E1, E2 (b), E6, E7 und E9 stehen in `docs/vorlagen/entscheidungen-vor-beginn.md`, die Antwort zu E2 auch in `docs/vorlagen/g1-bedingung-3.md` (Zusage im Chat, eingetragen durch Claude im Auftrag des Auftraggebers). Die Wartepunkte 1 und 4 sind damit erledigt; Angaben „mündlich zugesagt" in diesem Abschnitt sind überholt. Welle 2 beginnt.
 
-**Nachtrag 2026-12-06, 20:45 Uhr:** Welle 2 ist gebaut und gegengeprüft (Aufgaben 7 bis 10 auf `spur/a2`, Aufgabe 19 auf `spur/c3`; `:app:test` und `:app:integrationTest` grün). Sie wartet vor dem Merge auf die menschliche Prüfung von Aufgabe 8 (Trigger, `cbcd402`), Aufgabe 10 (Rechte-SQL, `e3970b7`) und Aufgabe 19 (`StatusProjector`, `ab466cc`). Abweichung, die beim Merge in die Aufgabentexte übernommen wird: PostgreSQL 18.7 meldet das Löschen gegen einen Fremdschlüssel mit `ON DELETE RESTRICT` als SQLSTATE `23001`, nicht `23503`. Folgepunkt für S1-1b (Entscheidung des Auftraggebers): Schutz gegen direkte Änderungen an `security_level.rank` und `security_level.project_id` (Roadmap, Abschnitt 9).
+**Nachtrag 2026-12-06, 20:45 Uhr:** Welle 2 ist gebaut und gegengeprüft (Aufgaben 7 bis 10 auf `spur/a2`, Aufgabe 19 auf `spur/c3`; `:app:test` und `:app:integrationTest` grün). Am 2026-12-06 hat der Auftraggeber Aufgabe 8 (Trigger, `cbcd402`), Aufgabe 10 (Rechte-SQL, `e3970b7`), Aufgabe 19 (`StatusProjector`, `ab466cc`) und den Ausdrucksprüfer (Aufgabe 27, Schritt 16) geprüft, ohne Befunde (im Chat bestätigt, eingetragen durch Claude); Welle 2 ist in `main`. Abweichung, jetzt in die Aufgabentexte übernommen: PostgreSQL 18.7 meldet das Löschen gegen einen Fremdschlüssel mit `ON DELETE RESTRICT` als SQLSTATE `23001`, nicht `23503`. Folgepunkt für S1-1b (Entscheidung des Auftraggebers): Schutz gegen direkte Änderungen an `security_level.rank` und `security_level.project_id` (Roadmap, Abschnitt 9).
 
 Dieser Abschnitt hält den Fortschritt fest. Er ändert keine Aufgabe, keine Vorbedingung und keine Entscheidung. Quellen: `git log` auf `main` (Stand `5e9f6dc`), `docs/nachweise/stufe-0-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md`, `docs/nachweise/fremdpruefung-welle-1.md`, `docs/adr/`.
 
@@ -1718,8 +1718,8 @@ Die Regel selbst steht im Kopf, Abschnitt „Besitzprüfung", Buchstaben (a) bis
   | `security level key and rank are unique per project and rank is not negative` | Projekte `p`, `q`; `securityLevel(p, "public", 0)` und `securityLevel(q, "public", 0)` gelingen; dann `(p, "public", 1)`, `(p, "other", 0)`, `(p, "negative", -1)` | `23505`, `23505`, `23514` |
   | `role key is unique per project and clearance defaults to 0` | `INSERT INTO project_role (id, project_id, key) VALUES (:id, :p, 'viewer')`; danach `data.role(p, "viewer")` | `clearance_rank` der Zeile ist 0; `23505` |
   | `all 13 actions of the concept are accepted and nothing else` | `data.role(p, "admin", actions = allActions)`; dann `actions = setOf("delete")`; dann `setOf("VIEW")` | `count(*)` von `role_permission` ist 13; `23514`; `23514` |
-  | `a group that is member of a role cannot be deleted` | `data.roleMember(data.role(p, "viewer"), g)`; `DELETE FROM user_group WHERE id = :id` | `23503` |
-  | `a project with levels or roles cannot be deleted` | `data.securityLevel(p, "public", 0)`; `DELETE FROM project WHERE id = :id` | `23503` |
+  | `a group that is member of a role cannot be deleted` | `data.roleMember(data.role(p, "viewer"), g)`; `DELETE FROM user_group WHERE id = :id` | `23001` (`ON DELETE RESTRICT`; PostgreSQL 18.7 meldet `restrict_violation`) |
+  | `a project with levels or roles cannot be deleted` | `data.securityLevel(p, "public", 0)`; `DELETE FROM project WHERE id = :id` | `23001` |
 
   `CleanDatabaseIT.kt`:
   ```kotlin
@@ -1847,7 +1847,7 @@ Die Aufgabe läuft in drei Testzyklen. Jeder Zyklus endet mit einem Commit.
   | `parent must be in the same project` | Elternteil in Projekt `QQ` mit eigener Stufe; `data.workItem(p, t, s, parentId = foreignParent)` | `23503` |
   | `path holds the numbers of the ancestors and answers subtree queries` | Wurzel, Kind der Wurzel, Enkel, dazu eine zweite Wurzel | `SELECT path::text FROM work_item WHERE path <@ '1' ORDER BY number` liefert genau `1`, `1.2`, `1.2.3` |
   | `capabilities accept only the six values of the concept` | `data.type("all", <alle sechs Werte>)` gelingt; `data.type("bad", setOf("flying"))` | `23514` |
-  | `level and type referenced by a work item cannot be deleted` | nach `data.workItem(p, t, s)`: `DELETE FROM security_level WHERE id = :id`; `DELETE FROM work_item_type WHERE id = :id` | je `23503` |
+  | `level and type referenced by a work item cannot be deleted` | nach `data.workItem(p, t, s)`: `DELETE FROM security_level WHERE id = :id`; `DELETE FROM work_item_type WHERE id = :id` | `23001` für die Stufe (`ON DELETE RESTRICT`), `23503` für den Typ (keine Löschregel) |
 
 - [ ] **2. Tests ausführen, Fehlschlag sehen.** Lokal: `./gradlew :app:compileTestKotlin`. Erwartet: `Unresolved reference 'WorkItemNumbers'`, `'type'`, `'workItem'`.
 
@@ -1966,7 +1966,7 @@ Die Aufgabe läuft in drei Testzyklen. Jeder Zyklus endet mit einem Commit.
   | `one state row per work item` | dieselbe Zeile ein zweites Mal | `23505` |
   | `status category accepts open in_progress done only` | `data.workflowStatus(statusKey = "x", category = "closed")` | `23514` |
   | `status key is unique per definition and version number per definition` | nach `data.workflowStatus(definitionKey = "d", statusKey = "open")`: zweiter Status `open` in Definition `d`; zweite Zeile in `workflow_definition_version` mit `version` 1 in `d` | je `23505` |
-  | `a work item with a state row cannot be deleted and a used status neither` | nach `workflowRow`: `DELETE FROM work_item WHERE id = :a`; `DELETE FROM workflow_status WHERE id = :status` | je `23503` |
+  | `a work item with a state row cannot be deleted and a used status neither` | nach `workflowRow`: `DELETE FROM work_item WHERE id = :a`; `DELETE FROM workflow_status WHERE id = :status` | je `23001` (`ON DELETE RESTRICT`) |
 
   `PlanningSchemaIT.kt`. `dep(pred, succ, type = "FS")` schreibt `INSERT INTO dependency (id, project_id, predecessor_id, successor_id, type)`; `set(column, value)` ist `UPDATE work_item_schedule SET <column> = :v WHERE work_item_id = :a`:
 

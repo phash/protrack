@@ -4,6 +4,7 @@ Menschliche Prüfung der sicherheitskritischen Teile vor dem Merge. Prüfer und 
 
 | Teil | Commit | Prüfer | Datum | Ergebnis |
 |---|---|---|---|---|
-| Ausdrucksprüfer | f905b3f | ausstehend | | Prüfung ausstehend (Aufgabe 27, Schritt 16); Korpus 41 Zeilen; Ergebnis „keine offene Umgehung" oder „Umgehung offen" trägt der Prüfer ein |
-| Vererbung der Sichtbarkeit (Trigger) | cbcd402 | ausstehend | | Prüfung ausstehend (Aufgabe 8, Schritt 12); Prüfer liest V0006 und SecurityInheritanceIT und bestätigt die drei Ablehnungsregeln |
-| Rechteprüfung in SQL | e3970b7 | ausstehend | | Prüfung ausstehend (Aufgabe 10, Schritt 12); Prüfer liest AccessPredicateSql.kt (Commit 11b3804), JdbcWorkItemQueries.kt und WorkItemQueriesAccessIT.kt und bestätigt, dass keine Leseabfrage ohne die Bedingung auskommt |
+| Ausdrucksprüfer | f905b3f | MR (Auftraggeber) | 2026-12-06 | keine offene Umgehung; Korpus 41 Zeilen (Aufgabe 27, Schritt 16) (Prüfung bestätigt im Chat, eingetragen durch Claude) |
+| Vererbung der Sichtbarkeit (Trigger) | cbcd402 | MR (Auftraggeber) | 2026-12-06 | drei Ablehnungsregeln bestätigt (Aufgabe 8, Schritt 12); Folgepunkt für S1-1b: Schutz gegen direkte Änderung von security_level.rank und security_level.project_id (Prüfung bestätigt im Chat, eingetragen durch Claude) |
+| Rechteprüfung in SQL | e3970b7 | MR (Auftraggeber) | 2026-12-06 | keine Leseabfrage ohne die Bedingung (Aufgabe 10, Schritt 12) (Prüfung bestätigt im Chat, eingetragen durch Claude) |
+| StatusProjector | ab466cc | MR (Auftraggeber) | 2026-12-06 | status_id nur über den StatusProjector mit Revision (Aufgabe 19, Schritt 12) (Prüfung bestätigt im Chat, eingetragen durch Claude) |
