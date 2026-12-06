@@ -1,5 +1,8 @@
 package org.protrack.perf.result
 
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
@@ -15,11 +18,27 @@ object ResultWriter {
         require(violations.isEmpty()) { "refusing to write invalid measurement result: ${violations.joinToString("; ")}" }
         val day = result.startedAt.atZone(ZoneOffset.UTC).toLocalDate()
         val file = root.resolve("$day/${result.suite}-${result.hardwareProfile}-${result.state}-${result.run}.json")
+        val tree = withoutNulls(ResultJson.mapper.valueToTree<ObjectNode>(result))
         Files.createDirectories(file.parent)
         Files.newOutputStream(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
-            ResultJson.mapper.writeValue(it, result)
+            ResultJson.mapper.writeValue(it, tree)
         }
         return file
+    }
+
+    /** Drops null-valued fields (only tools.jackson packages, no JsonInclude from the annotations package). */
+    private fun <T : JsonNode> withoutNulls(node: T): T {
+        when (node) {
+            is ObjectNode -> {
+                node.remove(node.properties().filter { it.value.isNull }.map { it.key })
+                node.values().forEach { withoutNulls(it) }
+            }
+
+            is ArrayNode -> {
+                node.values().forEach { withoutNulls(it) }
+            }
+        }
+        return node
     }
 
     /** The commit checked out in [repoRoot], via `git rev-parse HEAD`. */
