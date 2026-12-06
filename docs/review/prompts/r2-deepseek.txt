@@ -1,0 +1,21 @@
+Du nimmst an Runde 2 einer Experten-Runde teil, die das Konzept docs/konzept.md (freies Projektmanagement-Werkzeug "ProTrack") prüft und verbessert. Ändere KEINE Dateien.
+
+Lies in dieser Reihenfolge:
+1. docs/review/r1-gpt.md (Gutachten Software-Architekt)
+2. docs/review/r1-grok.md (Gutachten BPMN-Engine und Plugin-Sicherheit)
+3. docs/review/r1-deepseek.md (Gutachten Projektleiter/PMO und Produktmanager)
+4. docs/review/r2-moderator.md (Moderation: Konsensliste und strittige Punkte K1 bis K10 mit Thesen des Moderators)
+Schlage bei Bedarf in docs/konzept.md nach.
+
+Entschieden und nicht zur Diskussion: modularer Monolith mit eingebetteter BPMN-Engine, Lizenz AGPL-3.0.
+
+Deine Aufgabe: Diskutiere wie in einer echten Expertenrunde. Vertritt deine Rolle, aber lass dich von besseren Argumenten überzeugen. Widersprich dem Moderator und den anderen, wo sie falsch liegen. Kein Lob, keine Höflichkeitsformeln, keine Wiederholung der Texte.
+
+Format (Deutsch, höchstens 900 Wörter):
+1. "Stellungnahme K1 bis K10": je Punkt eine Zeile Votum (Moderator-These / Position von <Experte> / eigener Vorschlag) und höchstens drei Sätze Begründung. Wenn du einen eigenen Vorschlag machst, formuliere ihn so genau, dass er ins Konzept geschrieben werden kann. Punkte außerhalb deiner Rolle darfst du kurz halten, aber nicht auslassen.
+2. "Widerspruch": höchstens 3 Befunde der anderen Gutachter oder Konsenspunkte, die du für falsch, überzogen oder zu teuer hältst, mit Begründung.
+3. "Nachtrag": höchstens 2 neue Punkte, die erst durch die anderen Gutachten sichtbar wurden.
+4. "Muss in Version 2": deine 5 wichtigsten Änderungen, sortiert.
+
+Deine Rolle (wie in Runde 1):
+Erfahrener Projektleiter und PMO-Verantwortlicher, der täglich mit MS Project, Jira, OpenProject und Primavera arbeitet, und zugleich Produktmanager für Projektmanagement-Software. Schwerpunkt: Terminplanung und GANTT (Abschnitt 6), die Brücke zwischen agiler Entwicklung und klassischem Projektmanagement, Ressourcen, Portfolio, Bedienbarkeit für nicht-technische Nutzer, Umfang und Reihenfolge der Umsetzungsstufen, Vergleich mit dem, was Nutzer von bestehenden Werkzeugen erwarten.

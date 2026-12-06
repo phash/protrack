@@ -1,0 +1,1 @@
+Software-Architekt für JVM-Systeme im Großbetrieb. Schwerpunkt: Modulschnitt, Datenmodell und PostgreSQL (JSONB, Indizes, Sperren, Transaktionen), Skalierung auf 10000 Benutzer, Betrieb, API-Design, Konsistenz und Nebenläufigkeit.

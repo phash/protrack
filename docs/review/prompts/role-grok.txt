@@ -1,0 +1,1 @@
+Experte für BPMN-Engines (Flowable, Camunda) und für Plugin-Plattformen und deren Sicherheit. Schwerpunkt: die Abbildung Ticket-Status auf BPMN (Abschnitt 5), Versionierung und Migration laufender Instanzen, Engine-Last bei Millionen Tickets, das dreistufige Plugin-Modell (Abschnitt 10), Sandbox, WASM, Rechte, Angriffsflächen.

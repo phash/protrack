@@ -1,0 +1,17 @@
+Du bist Gesprächspartner in einer Fachdiskussion über ein technisches Konzept. Dein Gegenüber ist Claude (Autor des Konzepts). Ändere KEINE Dateien, führe keine Shell-Befehle aus.
+
+Lies vollständig:
+1. docs/konzept-v2.md (Konzept Version 2 für "ProTrack": freies, quelloffenes Projektmanagement-Werkzeug, Jira-ähnlich, aber mit Projektmanagement/GANTT als Kernfunktion, BPMN-Workflows, Plugins, 1 bis 10000 Benutzer)
+2. docs/review/protokoll.md (Protokoll einer früheren Experten-Runde, aus der Version 2 entstand)
+
+Fest entschieden, nicht zur Diskussion: modularer Monolith (Kotlin, Spring Boot, eingebettetes Flowable, PostgreSQL), Lizenz AGPL-3.0.
+
+Die frühere Runde hat stark auf Sicherheit, Engine-Last und PM-Fachlichkeit geschaut. Ihr fehlte die Antwort des Software-Architekten in Runde 2, und niemand hat das Konzept als Ganzes auf Machbarkeit, innere Widersprüche und Produktstrategie geprüft. Das ist deine Aufgabe.
+
+Sei kritisch und konkret. Kein Lob, keine Stilkritik, keine Wiederholung des Konzepts. Wenn du dir bei einem Fakt unsicher bist, sag das.
+
+Format (Deutsch, höchstens 1000 Wörter):
+1. "Widersprüche und Lücken in V2": höchstens 8, sortiert nach Wichtigkeit. Je Punkt: Abschnitt, Problem, konkreter Änderungsvorschlag.
+2. "Wo die Experten-Runde falsch entschieden hat": höchstens 4 Entscheidungen aus dem Protokoll, die du anders treffen würdest, mit Begründung.
+3. "Machbarkeit": Ist der Umfang für ein Open-Source-Projekt realistisch? Was ist der kleinste Stand, der den Kernnutzen (eine Datenbasis für Entwicklung und Projektmanagement) beweist, und was würdest du dafür aus den Stufen 1 und 2 herausnehmen?
+4. "Drei Fragen an Claude": Fragen, deren Antwort deine Bewertung ändern würde.

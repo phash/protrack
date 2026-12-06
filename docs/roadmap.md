@@ -1,0 +1,412 @@
+# ProTrack – Roadmap bis Version 1.0 und Ausblick
+
+Stand: 2026-12-02 · Bezug: `docs/konzept-v3.md` (abgeschlossenes technisches Konzept, Version 3)
+
+**Hinweis:** Alle Aufwands- und Zeitangaben in diesem Dokument sind Schätzungen. Keine Zahl ist gemessen. Es gibt kein Startdatum und keinen Zeitrahmen. Zeit steht nur relativ in Wochen und als Spanne. Abschnittsnummern in Klammern verweisen auf das Konzept.
+
+## 1. Überblick
+
+| Stufe | Liefert | Beweist |
+|---|---|---|
+| 0 Nachweise und Fundament | Nachweisbericht und Gerüst, keine Vorabversion | Status-Invariante, Rechenlatenz und Architekturgrenze tragen, bevor Funktionen entstehen |
+| 1 Kern-Tracker | Vorabversion 0.1 | Alltagstauglicher Tracker auf getrennten Modultabellen. Die Eigennutzung beginnt. |
+| 2 Gemeinsame Datenbasis | Vorabversion 0.2 | Kernnutzen: Board, Sprint und GANTT arbeiten auf denselben Daten |
+| 3a Planung | Vorabversion 0.3 | Verbindliche Terminsteuerung |
+| 3b Import und Release | Vorabversion 0.4 | Eigener Umstieg von Jira |
+| 4 BPMN-Editor und Erweiterbarkeit | Version 1.0 | Erweiterbarkeit und Lastnachweis bis Größenstufe M |
+
+Der Inhalt je Stufe entspricht Abschnitt 15 des Konzepts. Die Vorabversionen 0.1 bis 0.4 und ihre Zuordnung sind ein Vorschlag dieser Roadmap und nicht Teil des Konzepts (siehe Abschnitt 9). Das Konzept nennt für Stufe 3 nur die Teilbarkeit in zwei Lieferungen (16). Einige Teile des Konzepts haben dort keine Stufe; ihre Zuordnung in dieser Roadmap ist ebenfalls ein Vorschlag (Abschnitt 9).
+
+```mermaid
+flowchart LR
+  S0[Stufe 0<br/>Nachweise und Fundament]
+  G1{G1 Laufzeit<br/>A oder B}
+  G2{G2 Netzlimit}
+  G3{G3 Lastbudgets}
+  G4{G4 Lizenz<br/>bpmn-js}
+  G5{G5 Zeitrahmen<br/>Auftraggeber}
+  S1[Stufe 1<br/>Kern-Tracker · 0.1]
+  S2[Stufe 2<br/>Gemeinsame Datenbasis · 0.2]
+  S3a[Stufe 3a<br/>Planung · 0.3]
+  S3b[Stufe 3b<br/>Import und Release · 0.4]
+  S4[Stufe 4<br/>Editor und Erweiterbarkeit]
+  V[Version 1.0]
+  S0 --> G1 --> S1
+  S0 --> G3 --> S1
+  S0 --> G5 --> S1
+  S0 --> G2 --> S2
+  S0 -. beauftragt .-> G4
+  S1 --> S2
+  S2 --> S3a
+  S2 --> S3b
+  S3a -. Velocity für Prognose .-> S3b
+  S3a --> S4
+  S3b --> S4
+  G4 --> S4
+  S4 --> V
+```
+
+## 2. Annahmen und Grenzen der Schätzung
+
+- Eine Personenwoche (PW) ist eine Person, die eine volle Woche am Projekt arbeitet und Kotlin, Spring, React und PostgreSQL kennt. Abwesenheiten, Einarbeitung und die externe juristische Prüfung sind nicht enthalten.
+- Arbeitspakete tragen Größenklassen: K = 1 bis 2 PW, M = 2 bis 5 PW, G = 5 bis 10 PW, SG = 8 bis 16 PW. Die Klassen enthalten Tests, aber keine Querschnittsarbeit.
+- **Annahme zum Zuschlag:** Für Prüfung, Integration, Lasttest, Dokumentation und Korrekturen aus der Eigennutzung kommen 15 bis 25 Prozent hinzu. Der Satz ist in allen Stufen gleich, obwohl die Eigennutzung erst in Stufe 1 beginnt. Der Zuschlag kann zu klein sein.
+- **Annahme zur Eigennutzung:** Ein Anteil für Korrekturen, der mit der Eigennutzung wächst, ist nicht gerechnet. Er ist mit null angesetzt, seine Höhe ist unbekannt. Das Konzept stellt diese Korrekturen vor neue Funktionen (15.1). Die Höhe wird bei der zweiten Kalibrierung aus Ist-Werten bestimmt (Abschnitt 6 und 9).
+- **Herkunft der Spannen:** Die Spanne einer Stufe ist die Summe der Größenklassen ihrer Pakete. Die untere Grenze trägt 15 Prozent Zuschlag, die obere 25 Prozent. Beide sind auf ganze PW gerundet. S0-10 (unter 1 PW) ist in der Summe nicht gerechnet. Eine andere Quelle haben die Spannen nicht.
+- **Annahme zur KI-Unterstützung:** Die Größenklassen unterstellen an ihrer unteren Grenze, dass KI Routinearbeit deutlich beschleunigt (Datenzugriff, Oberflächen, Tests), und an ihrer oberen Grenze dort kaum Wirkung. Messungen, Entscheidungen, Bedienbarkeitstests, sicherheitskritische Teile und die menschliche Prüfung jeder Änderung (15.1) sind in beiden Fällen ohne Beschleunigung gedacht. Ein fester Faktor ist nicht angesetzt. Die Spannen weisen die Wirkung der KI nicht getrennt von der übrigen Unsicherheit aus. Die Annahme ist nicht belegt.
+- **Kalibrierung:** Nach Stufe 0 wird der Ist-Aufwand mit der Schätzung verglichen, und die Spannen der Stufen 1 bis 4 werden neu gerechnet. Diese erste Kalibrierung ist Grundlage für den Zeitrahmen (Gate G5). Sie sagt wenig über die Wirkung der KI, weil Stufe 0 überwiegend aus Messungen, Spikes und Entscheidungen besteht; Routinearbeit sind dort nur S0-2 und S0-3. Die Wirkung der KI auf Routinearbeit wird deshalb an S1-1a, S1-1b und S1-5 gemessen. Die zweite Kalibrierung nach Stufe 1 legt den Rahmen nicht fest, sondern löst seine Überprüfung durch den Auftraggeber aus (Abschnitt 9).
+- Die Gates aus Stufe 0 können die Spannen der Stufen 1, 2 und 4 verschieben (Abschnitt 5).
+
+## 3. Stufen
+
+### Stufe 0 – Nachweise und Fundament
+
+**Ziel:** Die offenen Architekturfragen sind durch Messung entschieden, bevor Funktionen entstehen.
+
+| Kürzel | Inhalt | Modul | Vorbedingung | Größe |
+|---|---|---|---|---|
+| S0-1 | Versionskombination Flowable, Spring Boot, JDK verifizieren; Build mit Prüfung der Modulgrenzen; Testgerüst für Unit-Tests und Modul-Integration mit echter PostgreSQL (14) | alle | – | K |
+| S0-2 | Modultabellen, Leseviews, Rechteprüfung in SQL mit Sichtbarkeitsspalte | alle | S0-1 | M |
+| S0-3 | Übersetzungsgerüst | Oberfläche | S0-1 | K |
+| S0-4 | Lastprofil: Datengenerator, 1 Mio. offene Tickets, heißes Projekt, Basismessung ohne Engine | query, Betrieb | S0-2 | M |
+| S0-5 | Schwellenwerte zu 5.5 und Lastbudgets als ADR festschreiben | – | S0-4 | K |
+| S0-6a | Spike Laufzeit A und B hinter `WorkflowRuntime`, mit Migrationsauftrag für einfache Workflows und dem Wechsel „Workflow erhält Timer" | workflow | S0-1 | M |
+| S0-6b | Vergleichsmessung A gegen B bei 1 Mio. offenen Tickets und Auswertung nach der Regel aus 5.5 | workflow, Betrieb | S0-4, S0-5, S0-6a | M |
+| S0-7 | Eigener Ausdrucksprüfer mit Positivliste und Angriffstests | workflow | S0-1 | K |
+| S0-8 | Rechenkern als reine Funktion, Netzlimit messen | planning | S0-5 | M |
+| S0-9 | GANTT-Darstellung mit 5 000 Arbeitspaketen hinter eigenem Adapter; die Schwelle für „bedienbar" wird vor dem Spike schriftlich festgelegt | Oberfläche | – | K |
+| S0-10 | Lizenzprüfung bpmn-js beauftragen | – | – | unter 1 PW |
+
+**Messregeln:**
+
+1. Erst die Basismessung (S0-4), dann Schwellen und Budgets als ADR (S0-5), danach die Vergleichsmessung (S0-6b). Der Bau des Spikes (S0-6a) darf vorher beginnen. Kein Schwellenwert wird nach der Vergleichsmessung geändert.
+2. Gemessen wird auf Hardware der Größenstufen S und M, jeweils mehrfach, kalt und warm.
+3. Datengenerator, Skripte und Rohergebnisse liegen versioniert im Repository.
+4. Die Budgets in S0-5 richten sich danach, was für die Bedienung annehmbar ist. Die Basismessung zeigt, ob das erreichbar ist; die Budgets werden nicht aus den Messwerten abgeschrieben. G3 prüft die Messwerte aus S0-4 (Kernoperationen ohne Engine), S0-6b (Transitionen) und S0-8 (Rechenkern) gegen diese Budgets.
+
+**Abnahmekriterien:**
+
+- Der Build bricht bei einer Verletzung von Modulgrenze oder Tabellenbesitz.
+- Das ADR zu S0-5 ist vor der Vergleichsmessung datiert.
+- Je ein ADR hält fest: Entscheidung A oder B mit den drei Bedingungen aus 5.5, Netzlimit, Lastbudgets (95. und 99. Perzentil je Kernoperation, Sperrwartezeit, Rückstand der Outbox).
+- Der Ausdrucksprüfer lehnt jede Form außerhalb der Positivliste im Test ab.
+- Die GANTT-Darstellung zeigt 5 000 Arbeitspakete an und hält dabei die vorab festgelegte Schwelle für Scrollen und Ziehen ein.
+
+**Entscheidungspunkte:** Gates G1 bis G5 (Abschnitt 5). Dazu drei Abbruchregeln:
+
+- S0-1 scheitert: Stopp. Der Stack ist eine Entscheidung des Auftraggebers.
+- S0-7 findet eine Umgehung, die sich nicht schließen lässt: Stopp und Vorlage beim Auftraggeber.
+- S0-9 scheitert: andere Bibliothek hinter demselben Adapter, Zeitbox eine Woche.
+
+**Risiken:** Die Messung auf Testhardware ist nicht übertragbar. Schwellen werden unter Zeitdruck nachträglich aufgeweicht. Die Versionskombination trägt nicht; dann stehen S0-6a und S0-6b.
+
+### Stufe 1 – Kern-Tracker (0.1)
+
+**Ziel:** Das Team führt die ProTrack-Entwicklung in ProTrack.
+
+| Kürzel | Inhalt | Modul | Vorbedingung | Größe |
+|---|---|---|---|---|
+| S1-1a | Lokale Konten mit Anmeldung und Sitzung, Gruppen, mit Verwaltungsoberfläche (9) | identity, Oberfläche | S0-2 | M |
+| S1-1b | Projekte, Rollen und Rechteschemata, Sichtbarkeitsstufen je Projekt und Container, mit Verwaltungsoberfläche (9) | project, Oberfläche | S0-2, S1-1a | M |
+| S1-2a | Feste und freie Typen, Fähigkeiten, Hierarchie, Kommentare, Historie (4.1, 4.2, 4.4); Verwaltung der Typen in der Oberfläche; serverseitige Bereinigung von Rich Text in Beschreibung und Kommentar (12) | workitem, Oberfläche | S0-2 | G |
+| S1-2b | Freie Felder: Definition, Bindung an Typen, Validierung, Wechsel des Feldtyps als Migration mit Probelauf; Verwaltung der Felder in der Oberfläche (4.3) | workitem, Oberfläche | S1-2a | M |
+| S1-3 | `WorkflowRuntime` nach G1, `TransitionCatalog`, `StatusProjector` mit geschützten Feldern (5.2), einfache Workflows mit Vorlagen und Listen-Editor, Wiedereröffnen (5.5) | workflow, Oberfläche | G1, S0-7, S1-2a | G |
+| S1-4 | Migrationsauftrag mit Probelauf, Vorfallsliste | workflow | S1-3, S1-7 | M |
+| S1-5 | Abfragemodell, SQL-Übersetzer, Filter-Baukasten, Volltextsuche (3.4) | query, Oberfläche | S1-2a, S1-2b | M |
+| S1-6a | Tabelle mit Bearbeiten in der Zeile (6.6), Ticketseite | Oberfläche | S1-3, S1-5, S1-7 | G |
+| S1-6b | Kanban-Board mit Rang, Swimlanes und WIP-Limits (7), Rückfrage bei mehreren Transitionen (5.1) | agile, Oberfläche | S1-3, S1-5, S1-7 | M |
+| S1-7 | REST-API mit OpenAPI, `If-Match`, Idempotenz, Tokens; Outbox mit Worker, SSE-Invalidierung; strenge Content Security Policy (12); Ende-zu-Ende-Testgerüst mit Playwright (14) | übergreifend | S1-1a, S1-1b, S1-2a | G |
+| S1-8 | Benachrichtigungen in der Anwendung und per E-Mail, mit signiertem Antwort-Schlüssel und `Message-ID`/`References`-Kopfzeilen (10.4) | notification, Oberfläche | S1-7 | M |
+| S1-9 | Image, Compose-Datei, eigene Instanz mit täglicher Sicherung; Prüfung der Abhängigkeiten auf Schwachstellen und SBOM je Release (12) | Betrieb | S1-1a | K |
+| S1-10 | Anhänge: Modul `attachment`, Dateiablage lokal oder S3-kompatibel (3.2, 3.4), Sicherung auf gemeinsamen Wiederherstellungspunkt mit der Datenbank (11.3) | attachment | S1-2a, S1-7 | M |
+| S1-11 | Abgleich-Job, Admin-Aktionen (Auftrag wiederholen, Ticket auf Status setzen, Instanz neu starten), Admin-Seite mit Systemzustand und Auftragsrückstand (5.7, 11.3) | workflow, Betrieb, Oberfläche | S1-4 | M |
+| S1-12 | Audit-Log für administrative Aktionen, Ratenbegrenzung, Geheimnisse verschlüsselt und rotierbar, Einrichtungsassistent (11.3, 12) | übergreifend, Oberfläche | S1-1a, S1-7 | M |
+
+Jedes Paket enthält seine Oberfläche; S1-6a und S1-6b enthalten nur Tabelle, Ticketseite und Board. Die Eigennutzung beginnt, sobald Board und Tabelle stehen (S1-6a, S1-6b) und die eigene Instanz läuft (S1-9). S1-4, S1-8 und S1-10 bis S1-12 folgen im laufenden Betrieb. Das eigene ProTrack-Projekt erhält einen Schlüssel, der in Jira nicht vorkommt, weil Jira-Schlüssel beim späteren Import erhalten bleiben (10.5).
+
+**Abnahmekriterien:**
+
+- Das Team verwaltet die eigene Entwicklung zwei Wochen lang nur in ProTrack; die zwei Wochen zählen, sobald Benachrichtigungen (S1-8) und Anhänge (S1-10) im Einsatz sind.
+- Die Tests der Status-Invariante unter Nebenläufigkeit sind grün.
+- Angriffstests gegen die Rechteprüfung finden kein Leck.
+- Ein Workflow lässt sich mit Probelauf auf offene Tickets migrieren.
+- Der Abgleich meldet eine im Test erzeugte Abweichung in der Vorfallsliste und korrigiert sie nicht still (5.7).
+- Ein Anhang ist nach der Wiederherstellung von Datenbank und Dateiablage lesbar.
+- Kein Text steht fest im Code.
+- Die Lastbudgets aus Stufe 0 sind eingehalten.
+
+**Entscheidungspunkt:** Reicht der Listen-Editor für die eigenen Workflows? Wenn nicht, wird er nachgebessert; der BPMN-Editor bleibt in Stufe 4.
+
+**Risiken:** Freie Felder und Rechte in SQL verlangsamen Abfragen. Der Migrationsauftrag wird unterschätzt. Die Eigennutzung startet mit leerem Bestand, und Jira läuft bis Stufe 3 parallel.
+
+### Stufe 2 – Gemeinsame Datenbasis (0.2)
+
+**Ziel:** Board, Sprint und GANTT zeigen dieselbe Planrevision.
+
+| Kürzel | Inhalt | Modul | Vorbedingung | Größe |
+|---|---|---|---|---|
+| S2-1 | Projektkalender, Abhängigkeit Ende-Anfang, Rechenkern synchron und im Worker, Projektsperre, Planrevision | planning | S0-8, G2, S1-7, S2-8 | G |
+| S2-2 | Meilensteine, Container-Rollup, Gliederungsnummer | planning, workitem | S2-1 | M |
+| S2-3 | GANTT hinter Adapter: Bedienung, Tabelle mit Tastatur, Rückgängig | planning, Oberfläche | S0-9, S2-1 | G |
+| S2-4 | Backlog mit Rang, Sprint und Schätzung, Sprints, Sprint-Ziel, Abschluss mit Übertrag | agile | S1-6b, S2-8 | G |
+| S2-5 | Abgeleitete Termine aus dem Sprint | planning, agile | S2-1, S2-2, S2-4 | K |
+| S2-6 | Release und Version als Objekte mit Nummerierungsschema und Vorschlag der nächsten Nummer, Zuordnung am Ticket, Planungsansicht, Release-Meilenstein und Versionsmarkierungen im GANTT (7.1) | agile, planning | S2-2, S2-3, S2-4 | M |
+| S2-7 | Akzeptanztest Bedienbarkeit, einschließlich eines zweiten Durchgangs nach Nachbesserung | – | S2-2, S2-3 | M |
+| S2-8 | Planeintrag mit Plan-, Ist- und Aufwandsfeldern in `work_item_schedule` samt Leseview, ohne Rechenkern (3.2, 4.1) | planning | S1-2a | K |
+| S2-9 | Projektprofile Software, Klassisches Projekt, Hybrid, Einfach (9) | project | S2-3, S2-4 | K |
+
+Reihenfolge nach eigenem Nutzen: zuerst der Planeintrag mit Aufwandsfeldern (S2-8) und darauf die Sprints (S2-4), dann die eigene Roadmap im GANTT (S2-1 bis S2-3), dann Sprints und Releases auf der Zeitachse (S2-5, S2-6). S2-8 steht am Anfang, weil die Schätzfelder des Backlogs dem Modul `planning` gehören (3.2, 6.6).
+
+**Abnahmekriterien:**
+
+- Eine Projektleitung ohne Vorerfahrung mit ProTrack plant 20 Arbeitspakete mit Abhängigkeiten und zwei Meilensteinen in unter 15 Minuten (6.5).
+- Board, Liste und GANTT zeigen dieselbe Planrevision.
+- Ein Statuswechsel schreibt nachweislich keine Planzeile.
+- Rückgängig kehrt nur die einzelne Eingabe um.
+- Die Property-Tests des Rechenkerns sind grün. Die Lastbudgets sind eingehalten.
+
+**Entscheidungspunkt:** Scheitert der Akzeptanztest, wird die Bedienung nachgebessert, bevor Stufe 3 beginnt. Ein zweiter Durchgang ist in S2-7 eingerechnet, weitere nicht.
+
+**Risiken:** Die GANTT-Bedienung braucht mehrere Durchgänge. Die Bibliothek reicht nicht; der Adapter begrenzt den Schaden, nicht den Aufwand. Rückgängig unter gleichzeitigen Änderungen ist fehleranfällig. Bedienbarkeit lässt sich nur mit Probanden prüfen; Anzahl der Probanden und Regel für das Bestehen sind offen (Abschnitt 9).
+
+### Stufe 3 – Planung und Team-Praxis (0.3 und 0.4)
+
+**Ziel:** Verbindliche Terminsteuerung und der eigene Umstieg von Jira.
+
+| Kürzel | Inhalt | Modul | Vorbedingung | Größe | Teil |
+|---|---|---|---|---|---|
+| S3-1 | Übrige Abhängigkeitsarten, Versatz, Einschränkungen, kritischer Pfad; Referenzpläne aus MS Project erstellen (14) | planning | S2-1 | G | a |
+| S3-2 | Ist-Daten, Soll-Ist, eine Baseline | planning | S2-1, S1-3 | M | a |
+| S3-3 | Zuweisungen, Auslastung, Abwesenheitswarnung | planning | S2-1 | G | a |
+| S3-4 | Freigaberegeln mit Auswahl im Listen-Editor | workflow | S1-3 | M | a |
+| S3-5 | Burndown, Velocity | agile | S2-4 | K | a |
+| S3-6 | OIDC, Zwei-Faktor | identity | S1-1a | M | a |
+| S3-7 | E-Mail-Einstellungen, Sammelmail, Beobachten und Abbestellen je Ticket (10.4) | notification | S1-8 | K | a |
+| S3-8 | Versions-API für Pipelines mit Stand je Umgebung, Vorschlag des Releases nach Haupt- und Nebennummer, Version abschließen, Änderungsprotokoll, Veröffentlichen, Zurückziehen, Release-Notizen, Webhook-Events „Version veröffentlicht" und „Release veröffentlicht" (7.1) | agile | S1-7, S2-6, S3-13 | G | b |
+| S3-9 | Release-Übersicht mit Vollständigkeitsprüfung, Terminwarnung, Burnup, Prognose | agile, planning | S3-8, S3-5 | M | b |
+| S3-10 | CSV-Import, Rahmen für Kindprozesse | Kindprozess | S1-7 | K | b |
+| S3-11 | Jira-Import: Assistent, Zuordnung, einfacher Workflow je Typ aus den vorgefundenen Status, Probelauf, wiederholbarer Lauf, Weiterleitungstabelle (10.5) | Kindprozess, API | S1-3, S1-7, S1-10, S2-4, S2-6, S3-10, S3-14 | SG | b |
+| S3-12 | Eigener Umstieg: Probelauf, Import in eine Testinstanz, Parallelbetrieb, Stichtag | – | S3-5, S3-11 | M | b |
+| S3-13 | Webhook-Zustellung: Signatur, Zustell-ID, Wiederholung, Protokoll (3.3, 10.1) | übergreifend | S1-7 | M | b |
+| S3-14 | Erhebung der eigenen Jira-Instanz: lesender Zugriff über die Jira-REST-API, Bestandsbericht (Anzahl je Typ, Status, Felder, Anpassungen), kein Import | – | – | K | b |
+
+**Abnahmekriterien 3a:**
+
+- Der Rechenkern stimmt mit Referenzplänen aus MS Project überein (14). Anzahl der Pläne, abgedeckte Fälle und Toleranz werden zu Beginn von S3-1 festgelegt, bevor die Rechnung erweitert wird.
+- Eine gesetzte Baseline zeigt im Test die Soll-Ist-Abweichung. Der Wechsel in „in Arbeit" setzt den Ist-Start, ohne dass die Transition eine Planzeile schreibt (6.3).
+- Die Auslastung markiert Überlast je Ressource und Woche.
+- Eine Transition mit Freigaberegel ist erst ausführbar, wenn die Regel erfüllt ist (5.3).
+- Burndown und Velocity liegen für einen abgeschlossenen Sprint vor.
+- Die Anmeldung über einen OIDC-Testanbieter und der zweite Faktor laufen im Ende-zu-Ende-Test.
+- Ein Benutzer mit der Einstellung Sammelmail erhält eine Mail statt vieler. Abbestellen je Ticket wirkt.
+- Die Lastbudgets sind eingehalten.
+
+**Abnahmekriterien 3b:**
+
+- Die Pipeline des Teams meldet Versionen idempotent über die API.
+- Ein Webhook-Event trägt Signatur und Zustell-ID und wird nach einem Fehlschlag wiederholt.
+- Ein Release zeigt „gefährdet", wenn das geplante Ende eines zugeordneten Arbeitspakets nach dem Release-Termin liegt (7.1).
+- Der CSV-Import läuft im Kindprozess mit Speicher- und Zeitlimit (10.3).
+- Der eigene Jira-Bestand ist importiert, die Schlüssel sind erhalten, alte Links werden aufgelöst.
+- Ein zweiter Importlauf erzeugt keine Dubletten.
+- Die Lastbudgets sind eingehalten.
+
+**Entscheidungspunkt:** Stichtag für das Abschalten der eigenen Jira-Instanz (Kriterien in Abschnitt 7). Zeigt der Bestandsbericht aus S3-14 Anpassungen, die die Zuordnung nach 10.5 nicht abdeckt, wird S3-11 neu geschätzt und dem Auftraggeber vorgelegt, bevor der Import-Code über Zuordnung und Probelauf hinausgeht. Der Umfang des Imports nach 10.5 bleibt fest; nicht Zuordenbares wird im Probelaufbericht ausgewiesen und einzeln entschieden.
+
+**Risiken:** Die Stufe ist die größte (16). Die eigene Jira-Instanz enthält unerwartete Anpassungen und ist als einziger Testfall schmal. Jira-Workflows werden nicht übernommen; der Import erzeugt je Typ einen einfachen Workflow aus den Status, den der Admin anpasst (10.5).
+
+### Stufe 4 – BPMN-Editor und Erweiterbarkeit (1.0)
+
+**Ziel:** Version 1.0 mit Nachweis bis Größenstufe M.
+
+| Kürzel | Inhalt | Modul | Vorbedingung | Größe |
+|---|---|---|---|---|
+| S4-1 | Timer- und Fehler-Boundarys, Aktionskatalog, Fristen-Scanner für einfache Workflows (5.4, 5.5) | workflow | S1-3, S3-13 | M |
+| S4-2 | bpmn-js-Editor im Profil mit Eigenschaftenpanel | workflow, Oberfläche | G4, S3-4, S4-1 | G |
+| S4-3 | Plugin-Stufe 1: Manifest, Rechte, Signatur, Webhook-Abos, OAuth2, Workflow-Aktion | plugin-host | S1-7, S3-13, S4-1 | G |
+| S4-4 | Plugin-Stufe 2: Sandbox, gebundenes Token, Nachrichtenbrücke, Erweiterungspunkte, Referenz-Plugin | plugin-host | S4-3 | G |
+| S4-5 | Git-Anbindung, Versionen aus Tags, „behoben in" aus Commits | agile | S3-8 | M |
+| S4-6 | E-Mail-Eingang mit Schutzmaßnahmen | notification, Kindprozess | S1-8, S1-10, S3-10 | G |
+| S4-7 | Englisch | Oberfläche | S0-3, S4-1 bis S4-6, S4-8 | K |
+| S4-8 | DSGVO: Benutzer löschen mit Pseudonymisierung, Export der eigenen Daten | identity, workitem | S1-1a, S1-2a | M |
+| S4-9 | Wiederherstellungsprobe, Lastfreigabe Größenstufe M | Betrieb | S1-10, S4-1 bis S4-8, S4-10 | M |
+| S4-10 | WCAG 2.1 AA: Prüfung und Nachbesserung der Oberfläche, gleichwertige Tabellenansicht des GANTT für Screenreader (14) | Oberfläche | Abschluss nach S4-1 bis S4-6, S4-8 | M |
+
+Plugin-Sandbox und E-Mail-Eingang sind die größten Angriffsflächen. S4-3, S4-4 und S4-6 beginnen deshalb am Anfang der Stufe, damit die Prüfzeit nicht am Ende fehlt. S4-7 beginnt nach dem Funktionsstopp, also nach S4-1 bis S4-6 und S4-8. Von S4-10 beginnen die Tabellenansicht des GANTT und die Prüfung der Masken aus den Stufen 1 bis 3 am Anfang der Stufe; nach dem Funktionsstopp folgen die Prüfung der neuen Oberflächen und die Abschlussprüfung.
+
+**Abnahmekriterien:**
+
+- Das Deployment lehnt ein Modell aus dem bpmn-js-Editor ab, das das Profil verlässt (5.4).
+- Das Referenz-Plugin läuft in der CI.
+- Der direkte Aufruf einer Plugin-Datei läuft nicht in der Origin der Anwendung.
+- Ein Git-Tag nach dem Nummernschema legt eine Version an (7.1).
+- Die Angriffstests für den E-Mail-Eingang sind bestanden.
+- Die Oberfläche ist vollständig auf Englisch umschaltbar.
+- Das Löschen eines Benutzers pseudonymisiert seine Einträge in der Historie. Der Export der eigenen Daten ist vollständig.
+- Die Prüfung nach WCAG 2.1 AA ist durchgeführt, ihre Befunde sind behoben oder benannt.
+- Die Wiederherstellung von Datenbank und Dateiablage ist geprobt.
+- Die Budgets für Größenstufe M sind eingehalten.
+
+**Entscheidungspunkt:** Das Ergebnis zu G4 liegt vor, bevor die Stufe beginnt (13). Bei ungünstigem Ausgang gilt der Ausweichweg aus Abschnitt 5.
+
+**Risiken:** Lizenzkonflikt bei bpmn-js. Die Sandbox braucht mehr Prüfzeit als geschätzt. Bei Variante B wachsen S4-1 und S4-3.
+
+## 4. Abhängigkeiten und kritischer Pfad
+
+Ohne gemessene Dauern steht der kritische Pfad nicht fest. Drei Ketten sind voraussichtlich die längsten:
+
+- **Workflow und Umstieg:** S0-1 → S0-2 → S0-4 → S0-5 → S0-6b → G1 → S1-3 → S1-6b → S2-4 → S2-6 → S3-11 → S3-12. Seitenast: S1-2a → S1-7 → S1-10 → S3-11.
+- **Planung:** S0-8 → G2 → S2-1 → S2-3 → S2-6 und S2-1 → S3-1.
+- **Stufe 4:** S4-1 → S4-3 → S4-4 → S4-10 → S4-9. Fällt G4 ungünstig aus, kann S4-1 → S4-2 → S4-10 → S4-9 länger sein.
+
+Engstellen:
+
+- S1-2a sperrt zu Beginn von Stufe 1 fast alles. Bis das Schema von `workitem` steht, lassen sich nur S1-1a, S1-1b, danach S1-9 und das Gerüst von S1-7 (OpenAPI-Rahmen, Outbox mit Worker, SSE-Invalidierung) bearbeiten; die Endpunkte für Arbeitspakete folgen nach S1-2a.
+- Innerhalb von S1-3 sind Katalog und Projector in A und B gleich (5.5). Ein ungünstiger Ausgang von G1 trifft nur die Zustandsablage.
+- S2-3 kann gegen den Spike S0-9 und Testdaten beginnen, bevor S2-1 fertig ist.
+- S3-11 braucht nichts aus Teil 3a und kann mit dem Ende von Stufe 2 beginnen. S3-14 hat keine Vorbedingung und kann früher laufen.
+- S3-13 liegt vor S3-8, S4-1 und S4-3.
+
+Parallel möglich:
+
+| Team | Stufe 0 | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 |
+|---|---|---|---|---|---|
+| 2 | Fundament / Spikes | Server / Oberfläche | planning / agile | 3a und 3b nacheinander, Erhebung der Jira-Instanz (S3-14) vorgezogen | Workflow / Plugins, Rest danach |
+| 3 | dazu S0-7, S0-9 | dazu workflow getrennt | dazu GANTT-Oberfläche | Jira-Import läuft neben 3a | dazu E-Mail-Eingang und Git |
+| 5 | zwei Personen ohne volle Auslastung | fünf Stränge erst nach S1-2a | fünf Stränge möglich | volle Auslastung | volle Auslastung bis zum Funktionsstopp, danach Stau bei S4-9; S4-10 beginnt mit den Bestandsmasken am Anfang |
+
+Nicht teilbar sind die Messkette in Stufe 0 (S0-4 → S0-5 → S0-6b) und die Kette vom Rechenkern zur GANTT-Bedienung. Die daraus folgenden Untergrenzen je Stufe stehen in Abschnitt 6.
+
+## 5. Entscheidungspunkte (Gates)
+
+| Gate | Frage | Günstiger Ausgang | Ungünstiger Ausgang |
+|---|---|---|---|
+| G1 Laufzeit (5.5) | Erfüllt Variante A alle drei vorab festgelegten Bedingungen? | Variante A. S1-3 baut einen Speicherort. S4-1 bleibt in seiner Klasse. | Variante B. S1-3 führt den Zustand in der Tabelle, Instanzen entstehen nur bei Timern oder asynchronen Aktionen. S4-1 und S4-3 erhalten zusätzlich das Erzeugen von Instanzen für offene Tickets. Geschätzter Mehraufwand der Klasse M, verteilt auf S1-3, S4-1 und S4-3. |
+| G2 Netzlimit (6.2) | Wie groß darf ein Netz für die synchrone Rechnung sein? | Das Limit liegt über dem heißen Projekt des Lastprofils. Der asynchrone Projektmodus ist ein Randfall. | Das Limit liegt darunter. Der asynchrone Modus wird Alltag. S2-3 wird zuerst dafür entworfen; S2-1 und S2-3 liegen am oberen Rand oder darüber. |
+| G3 Lastbudgets (11.2) | Sind die Kernoperationen auf Hardware der Größenstufe S haltbar? Maßstab sind die Messwerte aus S0-4, S0-6b und S0-8 gegen die Budgets aus S0-5. | Die Budgets sind ab sofort Freigabekriterium jeder Stufe. | Der Auftraggeber entscheidet vor Stufe 1 zwischen Nacharbeit an Schema und Leseviews und geänderten Hardware-Richtwerten. Stufe 0 verlängert sich. |
+| G4 Lizenz bpmn-js (13) | Ist die Wasserzeichen-Auflage mit AGPL-3.0 vereinbar? | S4-2 wie geplant. | Editor auf diagram-js selbst bauen. S4-2 wächst grob auf das Doppelte; das ist nicht belastbar geschätzt. Der Listen-Editor bleibt unberührt. |
+| G5 Zeitrahmen (20) | Legt der Auftraggeber nach der ersten Kalibrierung einen Rahmen fest? Vorbedingung: Die Zuordnung der Konzeptteile ohne Stufe (Abschnitt 9) ist bestätigt und eingerechnet. | Stufe 1 beginnt. | Der Rahmen ist zu eng. Der Umfang ist fest, also ändert sich die Teamgröße oder der Rahmen. |
+
+G1 bis G3 und G5 fallen am Ende von Stufe 0. G4 wird in Stufe 0 beauftragt und muss vor Beginn von Stufe 4 abgeschlossen sein (13). Das Ergebnis soll schon zum Ende von 3a vorliegen, damit der Ausweichweg planbar bleibt. Fehlt es, beginnt Stufe 4 nicht, und Version 1.0 verschiebt sich um die Wartezeit.
+
+## 6. Aufwand und Kalenderspanne (Schätzung)
+
+Die Tabelle nennt je Stufe die Summe der Größenklassen mit Querschnittszuschlag (Abschnitt 2). Die Breite ist Absicht.
+
+| Stufe | Aufwand in PW | 2 Personen | 3 Personen | 5 Personen |
+|---|---|---|---|---|
+| 0 | 17–44 | 8–28 Wochen | 8–20 | 8–19 |
+| 1 | 47–115 | 24–72 | 17–53 | 15–42 |
+| 2 | 28–64 | 14–40 | 13–30 | 13–27 |
+| 3 | 45–105 | 23–66 | 16–48 | 11–35 |
+| 4 | 36–84 | 18–53 | 16–39 | 16–35 |
+| Summe | 173–412 | 87–259 | 70–190 | 63–158 |
+
+Die Summenzeile ist die Summe der eingeplanten Pakete, nicht der Termin von Version 1.0. Nicht enthalten sind:
+
+- Wartezeiten an den Gates und auf die juristische Prüfung, Abwesenheiten und Einarbeitung.
+- Der Mehraufwand ungünstiger Gates: G1 rund 2 bis 5 PW, G4 rund 5 bis 10 PW (nicht belastbar), G2 unbeziffert.
+- Die Kalenderzeit des Parallelbetriebs mit Jira in S3-12 (Abschnitt 7).
+- Weitere Durchgänge des Bedienbarkeitstests über den zweiten hinaus.
+- Ein eigener Anteil für Korrekturen aus der Eigennutzung in den Stufen 2 bis 4. Zuschlag und Kapazität sind in allen Stufen gleich angesetzt. Das Konzept stellt diese Korrekturen vor neue Funktionen (15.1). Die Höhe des Anteils wird bei der zweiten Kalibrierung nach Stufe 1 aus Ist-Werten bestimmt und dann in die Spannen der Stufen 2 bis 4 eingerechnet. Zur Einordnung ein Rechenbeispiel, keine Schätzung: Bindet die Eigennutzung 10 bis 20 Prozent der Kapazität, verlängern sich die Kalenderspannen der Stufen 2 bis 4 um rund 11 bis 25 Prozent, soweit dort nicht die Untergrenze der Kette gilt.
+
+Die Kalenderspanne je Stufe und Teamgröße ist der größere von zwei Werten: Aufwand geteilt durch wirksame Kapazität und die Untergrenze aus der längsten Kette der Stufe (siehe unten). Für den ersten Wert gilt: untere Aufwandsgrenze durch obere Kapazität, obere durch untere, nach außen auf ganze Wochen gerundet. Die Wochenzahlen sind Rechenergebnisse und nicht genauer als ihre Eingaben. Die Kapazitäten sind selbst Annahmen:
+
+| Team | Stufe 0 | Stufe 1 | Stufe 2 | Stufe 3 | Stufe 4 |
+|---|---|---|---|---|---|
+| 2 Personen | 1,6–1,9 | 1,6–1,9 | 1,6–1,9 | 1,6–1,9 | 1,6–1,9 |
+| 3 Personen | 2,2–2,7 | 2,2–2,7 | 2,2–2,7 | 2,2–2,7 | 2,2–2,7 |
+| 5 Personen | 2,5–3,0 | 2,8–3,6 | 3,0–4,0 | 3,0–4,0 | 2,8–3,6 |
+
+Für fünf Personen ist die Kapazität in Stufe 1 und Stufe 4 niedriger angesetzt, weil dort S1-2a anfangs fast alles sperrt und sich die Arbeit am Ende bei S4-9 staut (Abschnitt 4).
+
+Für jede Stufe gilt zusätzlich eine Untergrenze aus ihrer längsten Kette von Vorbedingungen innerhalb der Stufe. Sie ist ohne Zuschlag und mit einer Person je Paket gerechnet und deshalb für jede Teamgröße gleich:
+
+| Stufe | Längste Kette | Klassen | Untergrenze in Wochen |
+|---|---|---|---|
+| 0 | S0-1 → S0-2 → S0-4 → S0-5 → S0-6b | K, M, M, K, M | 8–19 |
+| 1 | S1-2a → S1-3 → S1-6a (gleich lang über S1-7) | G, G, G | 15–30 |
+| 2 | S2-8 → S2-1 → S2-3 → S2-7 (gleich lang mit S2-6 am Ende) | K, G, G, M | 13–27 |
+| 3 | S3-10 → S3-11 → S3-12 (gleich lang ab S3-14) | K, SG, M | 11–23 |
+| 4 | S4-1 → S4-3 → S4-4 → S4-10 → S4-9 | M, G, G, M, M | 16–35 |
+
+Die Tabelle der Kalenderspannen nennt je Zelle den größeren Wert. Die Untergrenze bindet in Stufe 1 bei fünf Personen, in den Stufen 0, 2 und 4 bei drei und fünf Personen, in Stufe 3 nicht. Dass je Paket eine Person arbeitet, ist für die Stufen 1 bis 4 eine Annahme: Teilen sich zwei Personen ein G-Paket, liegt die Untergrenze tiefer. S1-3 und der Rechenkern (S2-1) sind nicht teilbar. In Stufe 4 ist S4-10 in der Kette voll gezählt, obwohl ein Teil davon am Anfang der Stufe beginnt; ohne S4-10 ist die Kette über S4-7 die längste, mit 15 bis 32 Wochen.
+
+Mehr Personen beschleunigen aus fünf Gründen nicht linear:
+
+1. Die längsten Ketten lassen sich nicht teilen. Stufe 0 ist eine Messkette; mehr als drei Personen finden dort keine unabhängige Arbeit.
+2. S1-3 und der Rechenkern sind jeweils die Arbeit eines Kopfes mit einem Prüfer.
+3. Jede Änderung braucht eine menschliche Prüfung (15.1). Mit KI-Unterstützung wird die Prüfung zum Engpass, nicht das Schreiben.
+4. Messungen, Bedienbarkeitstest und Stufenabschlüsse (S2-7, S4-9) laufen nacheinander auf einer Messumgebung.
+5. Der Abstimmungsaufwand wächst mit der Teamgröße.
+
+## 7. Teilbarkeit von Stufe 3 und der Umstieg von Jira
+
+Stufe 3 wird in zwei Lieferungen geschnitten, wie im Konzept vorgesehen (16):
+
+- **3a Planung (0.3):** S3-1 bis S3-7. Geschätzt 21 bis 49 PW.
+- **3b Import und Release (0.4):** S3-8 bis S3-14. Geschätzt 24 bis 56 PW.
+
+Die einzige Kante über den Schnitt ist S3-5 → S3-9 und S3-12, weil Prognose und Umstieg die Velocity brauchen.
+
+Der Jira-Import liegt auf einer der längsten Ketten und hängt an keinem Paket aus 3a. Ab drei Personen läuft S3-11 deshalb vom ersten Tag der Stufe an als eigener Strang. Dann bestimmt der Import das Ende der Stufe, nicht die Planung. Zu zweit laufen 3a und 3b nacheinander. Auch dann beginnt die Stufe mit der Erhebung der eigenen Jira-Instanz (S3-14) in einer Zeitbox von zwei Wochen. Die Erhebung liest nur und braucht keinen Import-Code. Ihr Bericht zeigt früh, wie stark die Instanz angepasst ist.
+
+Ablauf des eigenen Umstiegs (S3-12):
+
+1. Ab Stufe 1 liegt nur die ProTrack-Entwicklung in ProTrack. Alles Übrige bleibt in Jira.
+2. Zu Beginn von Stufe 3 läuft die Erhebung (S3-14). Sobald S3-11 Zuordnung und Probelauf beherrscht, folgt der Probelauf. Sein Bericht steuert die Arbeit an der Zuordnung.
+3. Es folgt ein vollständiger Import in eine Testinstanz mit Stichprobenprüfung durch das Team. In dieser Testinstanz, die nicht nachgezogen wird, spielt das Team Sprint-Planung und Sprint-Abschluss mit den importierten Daten durch.
+4. Im Parallelbetrieb führt Jira. ProTrack wird durch wiederholte Läufe nachgezogen. Importierte Projekte werden in dieser Zeit in ProTrack nicht bearbeitet.
+5. Am Stichtag läuft der letzte Import. Danach ist Jira nur noch lesbar, und der erste Sprint der importierten Projekte läuft in ProTrack.
+
+Kriterien für den Stichtag: Die Anzahl je Typ stimmt mit Jira überein. Jeder nicht zuordenbare Wert ist bewusst entschieden. Die Schlüssel sind erhalten, alte Links werden aufgelöst. Burndown und Velocity sind vorhanden. Das Team hat Sprint-Planung und Sprint-Abschluss in der Testinstanz aus Schritt 3 durchgespielt.
+
+Die Größe von S3-12 beschreibt nur den Arbeitsaufwand. Die Dauer des Parallelbetriebs ist Kalenderzeit und in keiner Spanne enthalten.
+
+Einen Rückweg nach Jira sieht das Konzept nicht vor. Nach dem Stichtag ist der Umstieg endgültig.
+
+## 8. Ausbau nach 1.0
+
+Vier unabhängige Stränge (15). Empfohlene Reihenfolge, solange das eigene Team der einzige Nutzer ist:
+
+| Rang | Strang | Begründung |
+|---|---|---|
+| 1 | Abfrage und Oberfläche | Täglicher Nutzen. Das Team kennt JQL und vermisst nach dem Umstieg PQL, Dashboards und Sortieren auf freien Feldern. |
+| 2 | PMO | Begegnet dem Risiko „Jira mit GANTT" (16). Zuerst Personenkalender in der Rechnung und mehrere Baselines; beides hilft auch einem kleinen Team. |
+| 3 | Workflow | Parallele Gateways lohnen erst, wenn ein eigener Ablauf sie verlangt. Das enge Profil ist für 1.0 bestätigt. |
+| 4 | Großbetrieb | Es gibt keinen Piloten mit 10 000 Benutzern (11.1). |
+
+Ab drei Personen können zwei Stränge gleichzeitig laufen. Kommt ein externer Nutzer hinzu, richtet sich die Reihenfolge nach ihm. Meldet sich eine Installation der Größenstufe L, rückt der Strang Großbetrieb nach vorn. Aufwände für die Stränge sind nicht geschätzt.
+
+## 9. Risiken der Roadmap und offene Punkte
+
+| Risiko | Folge | Gegenmaßnahme |
+|---|---|---|
+| Die Wirkung der KI-Unterstützung ist unbelegt | Alle Spannen verschieben sich | Kalibrierung nach Stufe 0 und nach Stufe 1; Messung an S1-1a, S1-1b und S1-5 |
+| Schätzung ohne Erfahrungswerte des Teams | Breite Spannen (Faktor über 2) | Spannen nicht verengen, bevor Ist-Werte vorliegen |
+| Eigennutzung erzeugt laufend Korrekturarbeit | Stufen 2 bis 4 dauern länger | Fester, sichtbarer Anteil im eigenen Board; Höhe aus der zweiten Kalibrierung, bis dahin nicht in den Spannen (Abschnitt 6) |
+| Eigennutzung ersetzt keinen fremden Nutzer | Planungsfunktionen werden zu wenig geprüft | Akzeptanztest S2-7 mit Personen ohne Vorerfahrung |
+| Doppelte Werkzeugführung bis zum Stichtag | Reibung im Team | Klare Trennung nach Projekt, Erhebung und Probelauf früh |
+| Sicherheitskritisches liegt spät (Stufe 4) | Späte Überraschung | Reihenfolge innerhalb der Stufe; kein Vorziehen, weil der Stufeninhalt fest ist |
+| Ein Gate fällt ungünstig aus | S1-3, S2-1, S2-3, S4-1, S4-2 oder S4-3 wachsen | Folgen in Abschnitt 5 benannt |
+| Lizenzprüfung dauert länger als erwartet | Stufe 4 und damit Version 1.0 warten | Beauftragung in der ersten Woche |
+
+Offene Punkte:
+
+- **Zeitrahmen und Teamgröße** legt der Auftraggeber vor Stufe 1 fest (G5). Von der Teamgröße hängt ab, ob Stufe 3 parallel oder nacheinander läuft. Die Besetzung von Stufe 0 ist davon getrennt und vor ihrem Beginn zu benennen; mehr als drei Personen finden dort keine unabhängige Arbeit (Abschnitt 6).
+- **Überprüfung des Rahmens nach Stufe 1:** G5 beruht auf der ersten Kalibrierung, die die Wirkung der KI kaum misst (Abschnitt 2). Diese Roadmap schlägt vor, dass der Auftraggeber den Rahmen nach der zweiten Kalibrierung überprüft. Das Konzept sieht nur die Festlegung vor Stufe 1 vor (20).
+- **Vorabversionen:** Die Zuordnung 0.1 bis 0.4 zu den Stufen 1, 2, 3a und 3b ist ein Vorschlag. Das Konzept sagt, jede Stufe liefere ein benutzbares Produkt (15). Stufe 0 liefert nach dieser Roadmap Nachweise und Gerüst, aber kein benutzbares Produkt; das weicht davon ab. Die Alternative ist 0.1 bis 0.4 für die Stufen 0 bis 3; dann trägt Stufe 0 eine Version ohne benutzbares Produkt. Die Wahl zwischen beiden Lesarten braucht die Bestätigung des Auftraggebers.
+- **Reihenfolge von Budget und Messung:** Das Konzept setzt Budgets „nach der ersten Messung" (11.2), verlangt die Schwellen zu 5.5 aber vor der Messung. Diese Roadmap löst das über die Basismessung S0-4 vor dem ADR S0-5 und über Messregel 4. Das braucht eine Bestätigung.
+- **Konzeptteile ohne Stufe:** Abschnitt 15 des Konzepts ordnet mehrere Teile keiner Stufe zu. Diese Roadmap schlägt folgende Zuordnung vor und hat sie eingerechnet: Anhänge (S1-10), Abgleich-Job, Admin-Aktionen und Admin-Seite (S1-11), Audit-Log, Ratenbegrenzung und Einrichtungsassistent (S1-12), Wiedereröffnen (S1-3), Volltextsuche (S1-5), Swimlanes und WIP-Limits (S1-6b), Schwachstellenprüfung und SBOM (S1-9), Testgerüst (S0-1, S1-7), Gruppen (S1-1a), Sichtbarkeitsstufen je Projekt und Container (S1-1b), Rich-Text-Bereinigung (S1-2a), Wechsel des Feldtyps als Migration (S1-2b), geschützte Felder (S1-3), Content Security Policy (S1-7), Geheimnisse (S1-12), Projektprofile (S2-9), Beobachten und Abbestellen je Ticket (S3-7), Webhook-Zustellung (S3-13), Fehler-Boundarys und Fristen-Scanner (S4-1), WCAG 2.1 AA (S4-10). Die Zuordnung braucht die Bestätigung des Auftraggebers vor G5.
+- **Bedienbarkeitstest:** Das Konzept nennt eine Projektleitung und 15 Minuten (6.5), aber weder die Anzahl der Probanden noch eine Regel für das Bestehen. Beides ist vor S2-7 festzulegen.
+- **Schwellenwerte** zu G1 bis G3 fehlen noch. Sie sind das Ergebnis von S0-5. Die Schwelle für die GANTT-Darstellung (S0-9) fehlt ebenfalls.
+- **Eigene Jira-Instanz:** Umfang und Besonderheiten sind nicht erhoben. Das leistet S3-14. Deckt die Zuordnung nach 10.5 die vorgefundenen Anpassungen nicht ab, wird S3-11 neu geschätzt und dem Auftraggeber vorgelegt (Stufe 3, Entscheidungspunkt).
+- **Anteil für Korrekturen aus der Eigennutzung:** Die Spannen der Stufen 2 bis 4 enthalten keinen eigenen Anteil dafür (Abschnitt 2 und 6). Diese Roadmap schlägt vor, die Höhe bei der zweiten Kalibrierung nach Stufe 1 aus Ist-Werten zu bestimmen. Will der Auftraggeber schon für G5 einen Anteil einrechnen, muss er dessen Höhe vorgeben; das Konzept nennt keine.
+- **Größere Spanne für Stufe 1:** Nach dem Gegenlesen sind drei Pakete der Stufe 1 geteilt (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b). Der Inhalt ist unverändert, der geschätzte Aufwand der Stufe steigt von 40–96 auf 47–115 PW. Die Teilung braucht die Bestätigung des Auftraggebers vor G5.
+- **Untergrenze der Kalenderspannen:** Die Untergrenzen in Abschnitt 6 beruhen auf der Annahme, dass je Paket eine Person arbeitet. Ob das Team G-Pakete zu zweit bearbeitet, ist mit der Besetzung festzulegen.
+
+## 10. Prüfhistorie
+
+Drei interne Prüfer haben die Roadmap gegen das Konzept gelesen: einer auf Abdeckung, einer auf Abhängigkeiten, einer auf Aufwand. Danach hat ein externer Leser gegengelesen (Gemini über agy); sein Gutachten liegt in `docs/review-roadmap/a1-agy.md`. Jeder seiner Befunde wurde nachgeprüft; eingearbeitet sind nur die bestätigten Teile.
+
+Dadurch geändert: Jede Stufe hat jetzt eine Untergrenze aus ihrer längsten Kette, und die Kalenderspannen für drei und fünf Personen sind entsprechend angehoben. Drei Pakete der Stufe 1 sind geteilt (jetzt S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b), ihre Oberflächen sind ausdrücklich benannt, und die Spanne der Stufe 1 ist größer. Testgerüst, Rich-Text-Bereinigung, Content Security Policy, Geheimnisse und geschützte Felder aus den Abschnitten 5.2, 12 und 14 des Konzepts sind Paketen zugeordnet. Der fehlende Anteil für Korrekturen aus der Eigennutzung, die Besetzung von Stufe 0 und die Folge eines ungünstigen Jira-Bestandsberichts stehen jetzt als offene Punkte im Text.

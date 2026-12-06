@@ -1,0 +1,18 @@
+Du prüfst einen Ausführungsplan gegen. Ändere KEINE Dateien. Führe KEINE Shell-Befehle aus (sie sind in diesem Modus gesperrt und brechen den Lauf ab); nutze nur Datei-Lesen und, falls vorhanden, Websuche oder Seitenabruf.
+
+Lies:
+1. docs/superpowers/plans/2026-12-04-stufe-0-nachweise-und-fundament.md (Ausführungsplan Stufe 0, sehr lang: lies Kopf, "Globale Vorgaben", "Versionen", "Dateistruktur", "Schnittstellen", "Aufgabenübersicht", "Prüfschwerpunkte" vollständig; von den 39 Aufgaben mindestens 1 bis 6, 15, 16, 20 bis 22, 25 bis 28, 37, 38 vollständig, die übrigen überfliegen)
+2. docs/roadmap.md, Abschnitt "Stufe 0" und Abschnitt 5 (Gates)
+3. docs/konzept-v3.md, Abschnitte 3.4, 5.5, 6.2, 14 (maßgeblich)
+
+Zwei Vorgaben des Auftraggebers an den Plan: (a) nur aktuelle Bibliotheken, (b) testgetriebene Entwicklung.
+
+Prüfe kritisch und konkret, kein Lob, keine Stilkritik:
+
+A. Aktualität: Nimm die Tabelle "Versionen". Prüfe, soweit du ohne Shell einen Seitenabruf oder eine Websuche hast, für mindestens zwölf zentrale Einträge die Registry (https://repo1.maven.org/maven2/<gruppe-mit-schrägstrichen>/<artefakt>/maven-metadata.xml, https://registry.npmjs.org/<paket>/latest) und vergleiche. Hast du kein solches Werkzeug, sag das in einem Satz und beurteile nur Plausibilität und innere Widersprüche der Tabelle. Nenne jede Abweichung mit abgerufenem Wert. Nenne Stellen, an denen der Plan bewusst NICHT die neueste Version nimmt, und beurteile, ob die Begründung trägt. Nenne APIs, Annotationen, Koordinaten oder Konfigurationsformen im Plan, die es in den genannten Versionen nicht (mehr) gibt. Wenn du etwas nicht abrufen konntest, sag das; rate keine Versionen.
+B. Testgetrieben: Nenne Schritte, in denen Produktivcode ohne vorher roten Test entsteht, Tests, die ohne Umsetzung grün wären, und Messungen ohne vorab festgelegte Schwelle.
+C. Ausführbarkeit: Wo würde ein Entwickler ohne Vorwissen hängen bleiben? Wo widersprechen sich Aufgaben (Namen, Signaturen, Reihenfolge, Vorbedingungen)? Welche Annahmen über Flowable-, Spring-Modulith- oder SVAR-APIs sind unbelegt?
+D. Umfang: Der Plan hat rund 61 000 Wörter und 39 Aufgaben für eine Stufe aus Spikes und Messungen. Was ist zu viel für einen Spike, was fehlt gegenüber der Roadmap?
+E. Die Vorab-Feststellung im Plan, Gate G1 (Laufzeit A oder B) stehe wegen der Zählregel der Fehlerfälle schon vor der Messung fest: Ist das mit Konzept 5.5 vereinbar?
+
+Format (Deutsch, höchstens 1100 Wörter): je Abschnitt A bis E nummerierte Befunde mit Stelle (Aufgabe/Schritt oder Abschnitt), Problem, Beleg, konkrete Korrektur. Danach "Urteil" in einem Satz.

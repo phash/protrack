@@ -1,0 +1,18 @@
+Du liest eine Roadmap gegen. Ändere KEINE Dateien, führe keine Shell-Befehle aus.
+
+Lies vollständig:
+1. docs/roadmap.md (Roadmap bis Version 1.0 für "ProTrack", ein freies Projektmanagement-Werkzeug)
+2. docs/konzept-v3.md (das abgeschlossene Konzept, auf dem die Roadmap beruht; maßgeblich)
+
+Feste Vorgaben des Auftraggebers, nicht zur Diskussion: fünf Stufen 0 bis 4 bis Version 1.0 mit dem Inhalt aus Konzept Abschnitt 15; Team 2 bis 5 Personen mit KI-Unterstützung; erster Nutzer ist das eigene Team; kein Startdatum, kein Zeitrahmen.
+
+Die Roadmap wurde bereits von drei Prüfern auf Abdeckung, Abhängigkeiten und Rechenfehler geprüft und korrigiert. Deine Aufgabe ist der Blick von außen: Würde ein erfahrener Entwicklungsleiter mit dieser Roadmap ein Team von 2 bis 5 Personen führen können? Wo ist sie unrealistisch, widersprüchlich, überladen oder zu vage?
+
+Sei kritisch und konkret. Kein Lob, keine Stilkritik, keine Wiederholung des Inhalts. Wenn du dir bei einem Fakt unsicher bist, sag das. Rechne Zahlen nach, bevor du sie kritisierst.
+
+Format (Deutsch, höchstens 900 Wörter):
+1. "Befunde": höchstens 10, nach Wichtigkeit sortiert. Je Befund: Stelle (Abschnitt oder Arbeitspaket-Kürzel), Problem, Beleg (Zitat oder Rechnung), konkrete Korrektur.
+2. "Aufwand": Hältst du die Gesamtspanne und die Kalenderspannen für plausibel? Welche drei Arbeitspakete sind am stärksten unterschätzt, welche überschätzt, jeweils mit Begründung.
+3. "Reihenfolge": Würdest du innerhalb der festen Stufen etwas anders ordnen? Höchstens 3 Vorschläge.
+4. "Fehlt": höchstens 4 Dinge, die eine Roadmap braucht und diese nicht hat.
+5. "Urteil": ein Satz.

@@ -1,0 +1,12 @@
+build/
+.gradle/
+.kotlin/
+node_modules/
+dist/
+.idea/
+*.iml
+.mcp.json
+.pindex/
+.claude/settings.local.json
+web/test-results/
+web/playwright-report/
