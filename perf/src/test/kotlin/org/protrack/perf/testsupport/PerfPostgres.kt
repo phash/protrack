@@ -16,8 +16,18 @@ object PerfPostgres {
         PostgreSQLContainer(DockerImageName.parse(image)).also { it.start() }
     }
 
+    data class DbAccess(
+        val url: String,
+        val user: String,
+        val password: String,
+        val dataSource: DataSource,
+    )
+
     /** One container per test run (image from protrack.postgres.image). CREATE DATABASE <name>, then Flyway `classpath:db/migration`. */
-    fun freshDatabase(name: String): DataSource {
+    fun freshDatabase(name: String): DataSource = access(name).dataSource
+
+    /** Wie freshDatabase, dazu die Zugangsdaten für einen Kindprozess. */
+    fun access(name: String): DbAccess {
         require(NAME.matches(name)) { "invalid database name: '$name'" }
         DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use { c ->
             c.createStatement().use { it.execute("CREATE DATABASE $name") }
@@ -29,12 +39,14 @@ object PerfPostgres {
             .locations("classpath:db/migration")
             .load()
             .migrate()
-        return HikariDataSource().apply {
-            jdbcUrl = url
-            username = container.username
-            password = container.password
-            maximumPoolSize = 20
-        }
+        val dataSource =
+            HikariDataSource().apply {
+                jdbcUrl = url
+                username = container.username
+                password = container.password
+                maximumPoolSize = 20
+            }
+        return DbAccess(url, container.username, container.password, dataSource)
     }
 
     private fun urlOf(name: String): String = container.jdbcUrl.replaceFirst(Regex("/[^/?]+(\\?|$)"), "/$name$1")
