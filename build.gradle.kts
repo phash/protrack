@@ -28,10 +28,23 @@ subprojects {
             }
         }
 
-        tasks.named<Test>("test") { useJUnitPlatform() }
+        tasks.named<Test>("test") { useJUnitPlatform { excludeTags("integration") } }
+
+        val testSourceSet = extensions.getByType<SourceSetContainer>().named("test")
+        val integrationTest =
+            tasks.register<Test>("integrationTest") {
+                group = "verification"
+                description = "Runs the integration tests against a real PostgreSQL."
+                testClassesDirs = testSourceSet.get().output.classesDirs
+                classpath = testSourceSet.get().runtimeClasspath
+                useJUnitPlatform { includeTags("integration") }
+                shouldRunAfter("test")
+            }
+        tasks.named("check") { dependsOn(integrationTest) }
 
         tasks.withType<Test>().configureEach {
             systemProperty("protrack.rootDir", rootDir.absolutePath)
+            systemProperty("protrack.postgres.image", "postgres:" + rootProject.libs.versions.postgres.image.get())
             systemProperty(
                 "protrack.kotlin.version",
                 providers.gradleProperty("protrack.expectKotlin").orElse(rootProject.libs.versions.kotlin).get(),

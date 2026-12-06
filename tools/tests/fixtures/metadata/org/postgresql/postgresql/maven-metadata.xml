@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>org.postgresql</groupId>
+  <artifactId>postgresql</artifactId>
+  <versioning>
+    <versions>
+      <version>42.7.14</version>
+      <version>42.7.15</version>
+    </versions>
+  </versioning>
+</metadata>

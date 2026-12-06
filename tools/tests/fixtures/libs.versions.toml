@@ -1,0 +1,14 @@
+[versions]
+jdk = "25"
+kotlin = "2.4.21"
+archunit = "1.5.1"
+ktlint-plugin = "14.2.0"
+
+[libraries]
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+postgresql = { module = "org.postgresql:postgresql" }
+jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+
+[plugins]
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
