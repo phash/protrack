@@ -1,0 +1,4 @@
+project_id uuid
+group_id uuid
+action text
+clearance_rank int2

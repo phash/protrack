@@ -1,0 +1,3 @@
+id uuid
+key text
+capabilities _text

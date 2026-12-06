@@ -1,0 +1,4 @@
+id uuid
+project_id uuid
+key text
+rank int2

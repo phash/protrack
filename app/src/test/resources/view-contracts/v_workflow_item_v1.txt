@@ -1,0 +1,6 @@
+work_item_id uuid
+status_id uuid
+status_key text
+status_category text
+definition_version_id uuid
+revision int8

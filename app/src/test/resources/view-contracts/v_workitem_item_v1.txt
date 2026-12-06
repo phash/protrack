@@ -1,0 +1,15 @@
+id uuid
+project_id uuid
+number int8
+type_id uuid
+title text
+description text
+custom jsonb
+parent_id uuid
+path ltree
+outline_number text
+owner_id uuid
+reporter_id uuid
+priority int2
+security_level_id uuid
+revision int8

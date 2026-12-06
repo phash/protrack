@@ -1,0 +1,6 @@
+id uuid
+project_id uuid
+predecessor_id uuid
+successor_id uuid
+type text
+lag_min int8
