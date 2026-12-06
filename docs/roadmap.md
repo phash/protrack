@@ -1,8 +1,8 @@
 # ProTrack – Roadmap bis Version 1.0 und Ausblick
 
-Stand: 2026-12-02 · Bezug: `docs/konzept-v3.md` (abgeschlossenes technisches Konzept, Version 3)
+Stand: 2026-12-02 · Stand der Umsetzung von Stufe 0 nachgetragen am 2026-12-06 (Abschnitt 3, Stufe 0, und Abschnitt 4) · Bezug: `docs/konzept-v3.md` (abgeschlossenes technisches Konzept, Version 3) · Ausführungsplan Stufe 0: `docs/superpowers/plans/2026-12-04-stufe-0-nachweise-und-fundament.md`
 
-**Hinweis:** Alle Aufwands- und Zeitangaben in diesem Dokument sind Schätzungen. Keine Zahl ist gemessen. Es gibt kein Startdatum und keinen Zeitrahmen. Zeit steht nur relativ in Wochen und als Spanne. Abschnittsnummern in Klammern verweisen auf das Konzept.
+**Hinweis:** Alle Aufwands- und Zeitangaben in diesem Dokument sind Schätzungen. Keine Schätzzahl ist gemessen. Erste Ist-Werte aus Stufe 0 stehen in `docs/nachweise/stufe-0-ist-aufwand.md`. Sie ändern die Spannen erst mit der Kalibrierung nach Stufe 0 (Abschnitt 2 und 6). Stufe 0 hat am 2026-12-06 begonnen. Einen Zeitrahmen gibt es nicht. Zeit steht nur relativ in Wochen und als Spanne. Abschnittsnummern in Klammern verweisen auf das Konzept.
 
 ## 1. Überblick
 
@@ -55,6 +55,7 @@ flowchart LR
 - **Herkunft der Spannen:** Die Spanne einer Stufe ist die Summe der Größenklassen ihrer Pakete. Die untere Grenze trägt 15 Prozent Zuschlag, die obere 25 Prozent. Beide sind auf ganze PW gerundet. S0-10 (unter 1 PW) ist in der Summe nicht gerechnet. Eine andere Quelle haben die Spannen nicht.
 - **Annahme zur KI-Unterstützung:** Die Größenklassen unterstellen an ihrer unteren Grenze, dass KI Routinearbeit deutlich beschleunigt (Datenzugriff, Oberflächen, Tests), und an ihrer oberen Grenze dort kaum Wirkung. Messungen, Entscheidungen, Bedienbarkeitstests, sicherheitskritische Teile und die menschliche Prüfung jeder Änderung (15.1) sind in beiden Fällen ohne Beschleunigung gedacht. Ein fester Faktor ist nicht angesetzt. Die Spannen weisen die Wirkung der KI nicht getrennt von der übrigen Unsicherheit aus. Die Annahme ist nicht belegt.
 - **Kalibrierung:** Nach Stufe 0 wird der Ist-Aufwand mit der Schätzung verglichen, und die Spannen der Stufen 1 bis 4 werden neu gerechnet. Diese erste Kalibrierung ist Grundlage für den Zeitrahmen (Gate G5). Sie sagt wenig über die Wirkung der KI, weil Stufe 0 überwiegend aus Messungen, Spikes und Entscheidungen besteht; Routinearbeit sind dort nur S0-2 und S0-3. Die Wirkung der KI auf Routinearbeit wird deshalb an S1-1a, S1-1b und S1-5 gemessen. Die zweite Kalibrierung nach Stufe 1 legt den Rahmen nicht fest, sondern löst seine Überprüfung durch den Auftraggeber aus (Abschnitt 9).
+- **Ist-Aufwand aus Stufe 0:** `docs/nachweise/stufe-0-ist-aufwand.md` erfasst bisher je Aufgabe die Laufzeit des KI-Agenten (Stunden ÷ 8). Die Prüfzeit des Menschen fehlt dort und soll laut Datei getrennt nachgetragen werden. Die Größenklassen enthalten die menschliche Prüfung jeder Änderung ohne Beschleunigung (Annahme zur KI-Unterstützung). Ein Vergleich nur mit der KI-Laufzeit würde den Aufwand deshalb unterschätzen; die unteren Grenzen der Stufen 1 bis 4 fielen fast auf null. **Vorschlag, Entscheidung des Auftraggebers:** Beide Größen werden getrennt erfasst. Die erste Kalibrierung (Aufgabe 40 des Ausführungsplans) weist KI-Laufzeit und Prüfzeit getrennt aus und rechnet mit der Summe, sofern der Auftraggeber vorher nichts anderes festlegt.
 - Die Gates aus Stufe 0 können die Spannen der Stufen 1, 2 und 4 verschieben (Abschnitt 5).
 
 ## 3. Stufen
@@ -74,8 +75,30 @@ flowchart LR
 | S0-6b | Vergleichsmessung A gegen B bei 1 Mio. offenen Tickets und Auswertung nach der Regel aus 5.5 | workflow, Betrieb | S0-4, S0-5, S0-6a | M |
 | S0-7 | Eigener Ausdrucksprüfer mit Positivliste und Angriffstests | workflow | S0-1 | K |
 | S0-8 | Rechenkern als reine Funktion, Netzlimit messen | planning | S0-5 | M |
-| S0-9 | GANTT-Darstellung mit 5 000 Arbeitspaketen hinter eigenem Adapter; die Schwelle für „bedienbar" wird vor dem Spike schriftlich festgelegt | Oberfläche | – | K |
+| S0-9 | GANTT-Darstellung mit 5 000 Arbeitspaketen hinter eigenem Adapter; die Schwelle für „bedienbar" wird vor dem Spike schriftlich festgelegt | Oberfläche | S0-3 | K |
 | S0-10 | Lizenzprüfung bpmn-js beauftragen | – | – | unter 1 PW |
+
+Der Ausführungsplan verfeinert die Vorbedingungen auf einzelne Aufgaben. Dort hängen zusätzlich: S0-6a ab Aufgabe 19 an den Tabellen aus S0-2 (Aufgabe 8) und ab Aufgabe 20 an der Auswertung aus S0-7 (Aufgabe 26). Die Auswertung von S0-6b (Aufgabe 17) hängt an der Messung des Netzlimits aus S0-8 (Aufgabe 31), weil der Nachweisbericht auch G2 enthält. Die Kette für die Untergrenze in Abschnitt 6 rechnet S0-8 nicht mit. Nach Welle 1 bleibt von S0-8 nur Aufgabe 31. Ob sie die Kette verlängert, hängt an ihrer Dauer, denn Messungen laufen nacheinander auf einer Messumgebung (Abschnitt 6, Grund 4).
+
+**Stand am 2026-12-06:** Welle 1 des Ausführungsplans ist umgesetzt und in `main` zusammengeführt (Aufgaben 1 bis 6, 11, 18, 25 bis 30 und 32 bis 35; Einzelheiten im Plan, Abschnitt „Stand am 2026-12-06"). Für kein Paket ist eine Abnahme durch den Auftraggeber vermerkt. Gemessen ist noch nichts; die Reihenfolge aus Messregel 1 ist damit gewahrt. Die Gates G1 bis G5 sind offen.
+
+| Paket | Aufgaben im Plan | Stand |
+|---|---|---|
+| S0-1 | 1 bis 6 | gebaut; ADR 0001 ist vorgeschlagen, die Annahme durch den Auftraggeber steht aus |
+| S0-2 | 7 bis 10 | offen; Aufgabe 7 beginnt erst nach der Annahme von ADR 0001 |
+| S0-3 | 32 bis 34 | gebaut |
+| S0-4 | 11 bis 14 | Messdatei-Format gebaut (Aufgabe 11); Datengenerator, Lasttreiber und Basismessung offen |
+| S0-5 | 15 | offen |
+| S0-6a | 18 bis 24 | Workflow-Modell gebaut (Aufgabe 18); Laufzeiten A und B offen |
+| S0-6b | 16, 17 | offen |
+| S0-7 | 25 bis 27 | Ausdrucksprüfer mit 41 Angriffsfällen gebaut und in `main`; die menschliche Prüfstunde steht aus (`docs/nachweise/sicherheitspruefungen.md`) |
+| S0-8 | 28 bis 31 | Rechenkern mit Property-Tests gebaut (Aufgaben 28 bis 30); die Messung des Netzlimits (Aufgabe 31) wartet auf S0-5 |
+| S0-9 | 35 bis 38 | Schwelle als ADR 0005 vorgeschlagen, nicht angenommen; Adapter, Spike und Messung offen; Aufgabe 37 beginnt erst nach der Annahme von ADR 0005 |
+| S0-10 | 39 | offen; die Beauftragung wartet auf die Benennung von Auftraggeber und prüfender Stelle (E8 im Plan) |
+
+S0-3, S0-4, S0-6a und S0-7 haben begonnen, bevor ihr Vorgängerpaket abgeschlossen war, und die Teile von S0-8 ohne Messung liefen vor S0-5. Das deckt eine mündliche Zusage des Auftraggebers (E9 im Plan). Mündlich zugesagt sind auch E1, E2 (b), E6 und E7; schriftlich steht in `docs/vorlagen/entscheidungen-vor-beginn.md` noch keine Antwort. Die Reihenfolge der Roadmap ist dadurch nicht geändert.
+
+Wartepunkte beim Auftraggeber: die Annahme von ADR 0001 (sie sperrt S0-2 und damit die Messkette und den Spike S0-6a), die Annahme von ADR 0005 samt Korrektur eines Fehlers im Vorschlag (Abschnitt 9, Schwellenwerte), die Prüfstunde am Ausdrucksprüfer, die schriftliche Eintragung der mündlich zugesagten Entscheidungen und die Benennung für die Lizenzprüfung. Ohne den Auftraggeber können nur der GANTT-Adapter (Aufgabe 36) und der Text des Prüfauftrags zu bpmn-js (Aufgabe 39 ohne Versand) weiterlaufen. Die Fremdprüfung von Welle 1 steht in `docs/nachweise/fremdpruefung-welle-1.md`; sie ersetzt keine menschliche Prüfung. Den bisherigen Ist-Aufwand hält `docs/nachweise/stufe-0-ist-aufwand.md` fest; er enthält noch keine Prüfzeit (Abschnitt 2, Ist-Aufwand aus Stufe 0).
 
 **Messregeln:**
 
@@ -87,10 +110,10 @@ flowchart LR
 **Abnahmekriterien:**
 
 - Der Build bricht bei einer Verletzung von Modulgrenze oder Tabellenbesitz.
-- Das ADR zu S0-5 ist vor der Vergleichsmessung datiert.
-- Je ein ADR hält fest: Entscheidung A oder B mit den drei Bedingungen aus 5.5, Netzlimit, Lastbudgets (95. und 99. Perzentil je Kernoperation, Sperrwartezeit, Rückstand der Outbox).
+- Das ADR zu S0-5 (ADR 0002) ist vor der Vergleichsmessung datiert.
+- Je ein ADR hält fest: Entscheidung A oder B mit den drei Bedingungen aus 5.5 (ADR 0003), Netzlimit (ADR 0004), Lastbudgets (ADR 0002; 95. und 99. Perzentil je Kernoperation, Sperrwartezeit, Rückstand der Outbox).
 - Der Ausdrucksprüfer lehnt jede Form außerhalb der Positivliste im Test ab.
-- Die GANTT-Darstellung zeigt 5 000 Arbeitspakete an und hält dabei die vorab festgelegte Schwelle für Scrollen und Ziehen ein.
+- Die GANTT-Darstellung zeigt 5 000 Arbeitspakete an und hält dabei die vorab festgelegte Schwelle für Scrollen und Ziehen ein (Schwelle: ADR 0005, Ergebnis: ADR 0006). ADR 0005 schlägt zusätzlich eine Schwelle für die erste Darstellung vor.
 
 **Entscheidungspunkte:** Gates G1 bis G5 (Abschnitt 5). Dazu drei Abbruchregeln:
 
@@ -98,7 +121,7 @@ flowchart LR
 - S0-7 findet eine Umgehung, die sich nicht schließen lässt: Stopp und Vorlage beim Auftraggeber.
 - S0-9 scheitert: andere Bibliothek hinter demselben Adapter, Zeitbox eine Woche.
 
-**Risiken:** Die Messung auf Testhardware ist nicht übertragbar. Schwellen werden unter Zeitdruck nachträglich aufgeweicht. Die Versionskombination trägt nicht; dann stehen S0-6a und S0-6b.
+**Risiken:** Die Messung auf Testhardware ist nicht übertragbar. Schwellen werden unter Zeitdruck nachträglich aufgeweicht. Die Versionskombination trägt nicht; dann stehen S0-6a und S0-6b. Stand 2026-12-06: Der Rauchtest belegt die Kombination Flowable 8.0.0, Spring Boot 4.2.0, Spring Modulith 2.2.0, JDK 25 und PostgreSQL 18.7. Die Engine muss dafür nach Flyway starten (`EngineAfterFlywayPostProcessor`). ADR 0001 wartet auf die Annahme durch den Auftraggeber. Neu aus Welle 1: Die Prüfung durch eine einzige Person kann mit der KI nicht Schritt halten; ausstehende Annahmen von ADR sperren Folgeaufgaben (Abschnitt 9).
 
 ### Stufe 1 – Kern-Tracker (0.1)
 
@@ -277,6 +300,8 @@ Parallel möglich:
 
 Nicht teilbar sind die Messkette in Stufe 0 (S0-4 → S0-5 → S0-6b) und die Kette vom Rechenkern zur GANTT-Bedienung. Die daraus folgenden Untergrenzen je Stufe stehen in Abschnitt 6.
 
+**Stand der Stufe 0 (2026-12-06):** Den Stand je Paket nennt Abschnitt 3, Stufe 0. Die längste Kette ist jetzt: Annahme von ADR 0001 → S0-2 → S0-4 → S0-5 → S0-6b. Daneben muss der Rest von S0-6a nach S0-2 fertig sein, bevor S0-6b beginnt. Die übrigen Wartepunkte liegen beim Menschen: Annahme von ADR 0001, 0002 und 0005, Prüfvermerke zu Ausdrucksprüfer, `StatusProjector` und Rechteprüfung, schriftliche Entscheidungen zu Bedingung (3) und zu den Budgets. Die Lizenzprüfung (S0-10) ist noch nicht beauftragt; die Gegenmaßnahme „Beauftragung in der ersten Woche" (Abschnitt 9) ist damit offen. Die Aufteilung der offenen Aufgaben in Wellen steht im Ausführungsplan zu Stufe 0, Abschnitt „Ausführung in Wellen".
+
 ## 5. Entscheidungspunkte (Gates)
 
 | Gate | Frage | Günstiger Ausgang | Ungünstiger Ausgang |
@@ -292,6 +317,8 @@ G1 bis G3 und G5 fallen am Ende von Stufe 0. G4 wird in Stufe 0 beauftragt und m
 ## 6. Aufwand und Kalenderspanne (Schätzung)
 
 Die Tabelle nennt je Stufe die Summe der Größenklassen mit Querschnittszuschlag (Abschnitt 2). Die Breite ist Absicht.
+
+Erste Ist-Werte aus Welle 1 der Stufe 0 liegen vor (`docs/nachweise/stufe-0-ist-aufwand.md`). Sie messen nur die Laufzeit des KI-Agenten, nicht die Prüfzeit des Menschen (Abschnitt 2, Ist-Aufwand aus Stufe 0). Die Tabelle bleibt deshalb unverändert. Neu gerechnet wird erst mit der Kalibrierung in Aufgabe 40 des Ausführungsplans, wenn alle Aufgaben der Stufe 0 eingetragen sind.
 
 | Stufe | Aufwand in PW | 2 Personen | 3 Personen | 5 Personen |
 |---|---|---|---|---|
@@ -389,24 +416,33 @@ Ab drei Personen können zwei Stränge gleichzeitig laufen. Kommt ein externer N
 | Doppelte Werkzeugführung bis zum Stichtag | Reibung im Team | Klare Trennung nach Projekt, Erhebung und Probelauf früh |
 | Sicherheitskritisches liegt spät (Stufe 4) | Späte Überraschung | Reihenfolge innerhalb der Stufe; kein Vorziehen, weil der Stufeninhalt fest ist |
 | Ein Gate fällt ungünstig aus | S1-3, S2-1, S2-3, S4-1, S4-2 oder S4-3 wachsen | Folgen in Abschnitt 5 benannt |
-| Lizenzprüfung dauert länger als erwartet | Stufe 4 und damit Version 1.0 warten | Beauftragung in der ersten Woche |
+| Lizenzprüfung dauert länger als erwartet | Stufe 4 und damit Version 1.0 warten | Beauftragung in der ersten Woche von Stufe 0. Stand 2026-12-06: noch nicht beauftragt; das Auftragsdokument (Aufgabe 39 im Plan) ist offen, Auftraggeber und prüfende Stelle (E8) sind nicht benannt |
+| Eine einzige Person prüft alle Änderungen und nimmt die ADR an (E1, mündlich) | Die KI baut schneller, als geprüft wird. Welle 1 lief in rund einer Stunde (Commits `26cfe81` bis `98f0107`). Danach stehen die Prüfstunde am Ausdrucksprüfer und die Annahme von ADR 0001 und ADR 0005 aus. Ohne ADR 0001 stehen S0-2, die Messkette und S0-6a ab Aufgabe 19. Der Ausdrucksprüfer liegt schon in `main`, obwohl der Plan die menschliche Prüfung vor dem Merge verlangt | Prüfzeit erfassen (Abschnitt 2); offene Prüfungen als Liste führen (`docs/nachweise/fremdpruefung-welle-1.md`); sicherheitskritische Teile erst nach dem Vermerk in `docs/nachweise/sicherheitspruefungen.md` zusammenführen, wie der Plan es verlangt |
+| Fremdprüfung hängt an externen Diensten mit Grenzen (Mammouth: 1 USD je 3 Stunden; agy darf ohne Rückfrage keine Befehle ausführen) | In Runde 1 von Welle 1 lieferten beide Prüfer kein Ergebnis. Befunde kommen spät oder gar nicht | Fremdprüfung liefert nur Kandidaten und ersetzt keine menschliche Prüfung; Ausfälle im Nachweis festhalten; Dateien direkt mitgeben statt Werkzeugzugriff (Runde 2) |
+| Das Repository ist öffentlich (AGPL-3.0-only) | Jeder Commit ist sofort sichtbar und praktisch nicht rückholbar, auch Vorlagen, Prüfnachweise und interne Rechnernamen. Lizenzhinweise veralten mit jeder neuen Abhängigkeit | Keine Geheimnisse ins Repository; `THIRD-PARTY-NOTICES.md` vor jedem Release neu erheben (dort vermerkt); Lizenzregel des Plans klären (offener Punkt „Kleinfragen") |
+| Entscheidungen sind nur mündlich zugesagt (E1, E2, E6, E7, E9) | Arbeit beruht auf Zusagen, die schriftlich anders ausfallen können. Die Aufgaben 28 bis 30 liefen schon auf Grund von E9 | Eintragung durch den Auftraggeber in `docs/vorlagen/entscheidungen-vor-beginn.md`, bevor weitere Aufgaben daran hängen |
 
-Offene Punkte:
+Offene Punkte (einen Teil davon führt der Ausführungsplan als Entscheidungen E1 bis E10 vor Beginn und als Bestätigungen B1 bis B7 vor G5 in Aufgabe 40; die Reihenfolge von Budget und Messung ist dort E3 und B4; Stand 2026-12-06: keine davon schriftlich beantwortet):
 
-- **Zeitrahmen und Teamgröße** legt der Auftraggeber vor Stufe 1 fest (G5). Von der Teamgröße hängt ab, ob Stufe 3 parallel oder nacheinander läuft. Die Besetzung von Stufe 0 ist davon getrennt und vor ihrem Beginn zu benennen; mehr als drei Personen finden dort keine unabhängige Arbeit (Abschnitt 6).
+- **Zeitrahmen und Teamgröße** legt der Auftraggeber vor Stufe 1 fest (G5). Von der Teamgröße hängt ab, ob Stufe 3 parallel oder nacheinander läuft. Die Besetzung von Stufe 0 ist davon getrennt und vor ihrem Beginn zu benennen; mehr als drei Personen finden dort keine unabhängige Arbeit (Abschnitt 6). Stand 2026-12-06: Stufe 0 hat begonnen. Mündlich zugesagt ist, dass KI-Agenten bauen und eine Person jede Änderung prüft (E1 im Ausführungsplan); die schriftliche Eintragung steht aus. Dieses Modell bilden die Teamgrößen 2, 3 und 5 in Abschnitt 6 nicht ab. **Vorschlag, Entscheidung des Auftraggebers:** Die Vorlage zu G5 (Aufgabe 40) fragt ausdrücklich, ob ab Stufe 1 dasselbe Modell gilt. Dann braucht Abschnitt 6 eine eigene Kapazitätsannahme, die der Auftraggeber vorgibt.
 - **Überprüfung des Rahmens nach Stufe 1:** G5 beruht auf der ersten Kalibrierung, die die Wirkung der KI kaum misst (Abschnitt 2). Diese Roadmap schlägt vor, dass der Auftraggeber den Rahmen nach der zweiten Kalibrierung überprüft. Das Konzept sieht nur die Festlegung vor Stufe 1 vor (20).
 - **Vorabversionen:** Die Zuordnung 0.1 bis 0.4 zu den Stufen 1, 2, 3a und 3b ist ein Vorschlag. Das Konzept sagt, jede Stufe liefere ein benutzbares Produkt (15). Stufe 0 liefert nach dieser Roadmap Nachweise und Gerüst, aber kein benutzbares Produkt; das weicht davon ab. Die Alternative ist 0.1 bis 0.4 für die Stufen 0 bis 3; dann trägt Stufe 0 eine Version ohne benutzbares Produkt. Die Wahl zwischen beiden Lesarten braucht die Bestätigung des Auftraggebers.
 - **Reihenfolge von Budget und Messung:** Das Konzept setzt Budgets „nach der ersten Messung" (11.2), verlangt die Schwellen zu 5.5 aber vor der Messung. Diese Roadmap löst das über die Basismessung S0-4 vor dem ADR S0-5 und über Messregel 4. Das braucht eine Bestätigung.
 - **Konzeptteile ohne Stufe:** Abschnitt 15 des Konzepts ordnet mehrere Teile keiner Stufe zu. Diese Roadmap schlägt folgende Zuordnung vor und hat sie eingerechnet: Anhänge (S1-10), Abgleich-Job, Admin-Aktionen und Admin-Seite (S1-11), Audit-Log, Ratenbegrenzung und Einrichtungsassistent (S1-12), Wiedereröffnen (S1-3), Volltextsuche (S1-5), Swimlanes und WIP-Limits (S1-6b), Schwachstellenprüfung und SBOM (S1-9), Testgerüst (S0-1, S1-7), Gruppen (S1-1a), Sichtbarkeitsstufen je Projekt und Container (S1-1b), Rich-Text-Bereinigung (S1-2a), Wechsel des Feldtyps als Migration (S1-2b), geschützte Felder (S1-3), Content Security Policy (S1-7), Geheimnisse (S1-12), Projektprofile (S2-9), Beobachten und Abbestellen je Ticket (S3-7), Webhook-Zustellung (S3-13), Fehler-Boundarys und Fristen-Scanner (S4-1), WCAG 2.1 AA (S4-10). Die Zuordnung braucht die Bestätigung des Auftraggebers vor G5.
 - **Bedienbarkeitstest:** Das Konzept nennt eine Projektleitung und 15 Minuten (6.5), aber weder die Anzahl der Probanden noch eine Regel für das Bestehen. Beides ist vor S2-7 festzulegen.
-- **Schwellenwerte** zu G1 bis G3 fehlen noch. Sie sind das Ergebnis von S0-5. Die Schwelle für die GANTT-Darstellung (S0-9) fehlt ebenfalls.
+- **Schwellenwerte** zu G1 bis G3 fehlen noch. Sie sind das Ergebnis von S0-5. Für die GANTT-Darstellung (S0-9) liegt seit 2026-12-06 ein Vorschlag vor: ADR 0005, Stand „vorgeschlagen"; ohne Annahme beginnt der Spike (Aufgabe 37) nicht. Die Fremdprüfung hat darin einen Fehler bestätigt: Bei 10 Ladevorgängen je Lauf ist das 95. Perzentil der ersten Darstellung nach Nearest Rank gleich dem größten Wert. Die Grenze für den größten Wert (3000 ms) ist damit wirkungslos, weil schon das 95. Perzentil höchstens 2000 ms sein darf. Weitere Befunde betreffen den Messablauf („kalt" gilt praktisch nur für die erste Darstellung) und fachliche Fragen (Grenzen für Scrollen und Ziehen, fehlende Operationen). Annahme und jede Änderung der Zahlen entscheidet der Auftraggeber vor dem Spike (`docs/nachweise/fremdpruefung-welle-1.md`).
+- **ADR 0001** steht auf „vorgeschlagen" und wartet auf den Auftraggeber. Es sperrt Aufgabe 7 und damit S0-2, die Messkette und S0-6a ab Aufgabe 19. Offen ist dabei: Kotlin 2.5.0 und JDBC 42.7.15 übernehmen (Gegenprobe grün) oder bei der BOM bleiben, und ob die kleinen Befunde der Fremdprüfung eingearbeitet werden.
+- **Kleinfragen aus der Fremdprüfung von Welle 1:** überflüssiges Kotlin-Flag, Suche nach „peer" in `web/scripts/check-peers.sh`, Lizenzregel nur für direkte Abhängigkeiten, Patch-Updates von `@svar-ui/react-gantt` und `i18next`. Jede ändert Plan, Regel oder Version und braucht die Entscheidung des Auftraggebers. Der Plan nahm außerdem an, TypeScript 6 prüfe ohne Einstellung nicht strikt (Aufgabe 32, Schritt 9). Das war falsch; die Berichtigung im Plan ändert keine Regel.
 - **Eigene Jira-Instanz:** Umfang und Besonderheiten sind nicht erhoben. Das leistet S3-14. Deckt die Zuordnung nach 10.5 die vorgefundenen Anpassungen nicht ab, wird S3-11 neu geschätzt und dem Auftraggeber vorgelegt (Stufe 3, Entscheidungspunkt).
 - **Anteil für Korrekturen aus der Eigennutzung:** Die Spannen der Stufen 2 bis 4 enthalten keinen eigenen Anteil dafür (Abschnitt 2 und 6). Diese Roadmap schlägt vor, die Höhe bei der zweiten Kalibrierung nach Stufe 1 aus Ist-Werten zu bestimmen. Will der Auftraggeber schon für G5 einen Anteil einrechnen, muss er dessen Höhe vorgeben; das Konzept nennt keine.
 - **Größere Spanne für Stufe 1:** Nach dem Gegenlesen sind drei Pakete der Stufe 1 geteilt (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b). Der Inhalt ist unverändert, der geschätzte Aufwand der Stufe steigt von 40–96 auf 47–115 PW. Die Teilung braucht die Bestätigung des Auftraggebers vor G5.
 - **Untergrenze der Kalenderspannen:** Die Untergrenzen in Abschnitt 6 beruhen auf der Annahme, dass je Paket eine Person arbeitet. Ob das Team G-Pakete zu zweit bearbeitet, ist mit der Besetzung festzulegen.
+- **Messgröße des Ist-Aufwands:** Bisher ist nur die Laufzeit des KI-Agenten erfasst, die Prüfzeit des Menschen fehlt (Abschnitt 2, Ist-Aufwand aus Stufe 0). Welche Größe die Spannen neu rechnet, legt der Auftraggeber vor der ersten Kalibrierung fest; der Vorschlag steht in Abschnitt 2.
 
 ## 10. Prüfhistorie
 
 Drei interne Prüfer haben die Roadmap gegen das Konzept gelesen: einer auf Abdeckung, einer auf Abhängigkeiten, einer auf Aufwand. Danach hat ein externer Leser gegengelesen (Gemini über agy); sein Gutachten liegt in `docs/review-roadmap/a1-agy.md`. Jeder seiner Befunde wurde nachgeprüft; eingearbeitet sind nur die bestätigten Teile.
 
 Dadurch geändert: Jede Stufe hat jetzt eine Untergrenze aus ihrer längsten Kette, und die Kalenderspannen für drei und fünf Personen sind entsprechend angehoben. Drei Pakete der Stufe 1 sind geteilt (jetzt S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b), ihre Oberflächen sind ausdrücklich benannt, und die Spanne der Stufe 1 ist größer. Testgerüst, Rich-Text-Bereinigung, Content Security Policy, Geheimnisse und geschützte Felder aus den Abschnitten 5.2, 12 und 14 des Konzepts sind Paketen zugeordnet. Der fehlende Anteil für Korrekturen aus der Eigennutzung, die Besetzung von Stufe 0 und die Folge eines ungünstigen Jira-Bestandsberichts stehen jetzt als offene Punkte im Text.
+
+**Nachtrag 2026-12-06 (Welle 1 der Stufe 0):** Die Roadmap selbst wurde nicht erneut geprüft. Geprüft wurden Code und ADR aus Welle 1: Gemini über agy hat ADR 0001, ADR 0005 und den Ausdrucksprüfer gelesen; ein Lauf mit DeepSeek über Mammouth scheiterte am Ausgabenlimit (`docs/nachweise/fremdpruefung-welle-1.md`). Jeder Befund wurde am Plan und am Code nachgeprüft. Die Fremdprüfung ersetzt keine menschliche Prüfung und keine Annahme eines ADR. Ergänzt sind daraufhin: der Stand der Umsetzung in Stufe 0 (Abschnitt 3 und 4), ein Hinweis auf die verfeinerten Vorbedingungen im Ausführungsplan, die Vorbedingung S0-3 für S0-9 (wie im Plan), die Zuordnung der ADR zu den Abnahmekriterien, der Hinweis auf Ist-Werte ohne Prüfzeit (Abschnitt 2 und 6), neue Risiken (Prüfengpass, Fremdprüfung mit Kontingent, öffentliches Repository, mündliche Zusagen) und Nachträge zu den offenen Punkten. Grundlage: `docs/nachweise/stufe-0-ist-aufwand.md`, `docs/nachweise/fremdpruefung-welle-1.md`, `docs/nachweise/sicherheitspruefungen.md`. Größenklassen, Spannen, Stufeninhalte und die Reihenfolge der Stufen sind unverändert.

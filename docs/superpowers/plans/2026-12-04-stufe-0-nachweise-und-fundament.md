@@ -21,11 +21,11 @@ Abschnittsnummern in Klammern verweisen auf `docs/konzept-v3.md`, „Roadmap" au
 - **Engine:** Flowable läuft eingebettet, nur die Process Engine, mit History-Level `none` (4.4). Kein Flowable-REST, kein IDM, kein Modeler (3.4). Höchstens eine Execution und ein Task je offenem Ticket, keine Identity-Links, keine Prozessvariablen für Ticket-Daten (5.5). Das Engine-Schema migriert die Engine selbst beim Start; Flyway migriert nur ProTrack-Tabellen (3.4).
 - **Zeit:** Dauer, Versatz und Aufwand stehen intern in Minuten als ganze Zahl, Termine als Zeitstempel (`timestamptz`, `Instant`). In Stufe 0 rechnet nur der Projektkalender; jedes Projekt hat eine Zeitzone (6.1).
 - **Keine festen Texte im Code:** Die Oberfläche zeigt nur Texte aus dem Übersetzungskatalog; erste Sprache ist Deutsch (14). Der Server liefert Schlüssel und Parameter, keine Sätze. Fehlermeldungen in Ausnahmen und Logs sind englisch und für Entwickler, sie erreichen keinen Benutzer.
-- **Lizenz:** Kern unter AGPL-3.0 (13). Im Wurzelverzeichnis liegt `LICENSE` mit dem unveränderten Text. Als SPDX-Kennung in `package.json` steht `AGPL-3.0-only`; das ist eine Annahme dieses Plans und steht in ADR 0001 zur Bestätigung. Neue Abhängigkeiten nur mit Lizenz Apache-2.0, MIT oder BSD. bpmn-js wird in Stufe 0 nicht eingebaut.
+- **Lizenz:** Kern unter AGPL-3.0 (13). Im Wurzelverzeichnis liegt `LICENSE` mit dem unveränderten Text. Als SPDX-Kennung in `package.json` steht `AGPL-3.0-only`; das ist eine Annahme dieses Plans und steht in ADR 0001 zur Bestätigung. Neue Abhängigkeiten nur mit Lizenz Apache-2.0, MIT oder BSD. **Befund Welle 1 (Fremdprüfung, Kleinfrage 4):** Diese Regel ist mit dem festgelegten Stack schon verletzt. Der Laufzeit-Klassenpfad von Spring Boot enthält Logback (EPL-2.0 oder LGPL-2.1, LGPL-2.1 gewählt), EDL-1.0 und EPL-2.0 mit Classpath-Ausnahme; JUnit 6 (EPL-2.0) ist eine direkte Testabhängigkeit (`THIRD-PARTY-NOTICES.md`). **Vorschlag, Entscheidung des Auftraggebers:** Die Regel gilt nur für direkte Laufzeitabhängigkeiten. Transitive Abhängigkeiten und Testabhängigkeiten sind zulässig, wenn ihre Lizenz mit AGPL-3.0 verträglich ist und sie in `THIRD-PARTY-NOTICES.md` stehen. Bis zur Entscheidung gilt der Satz oben. bpmn-js wird in Stufe 0 nicht eingebaut.
 - **Testregeln (14):** Unit-Tests ohne Spring-Kontext und ohne Datenbank. Modul-Integrationstests gegen echte PostgreSQL über Testcontainers, markiert mit `@Tag("integration")`. Ende-zu-Ende und Messungen der Oberfläche mit Playwright. Property-Tests für den Rechenkern (keine Zyklen, Vorgänger vor Nachfolger, Idempotenz). Testfälle je abgelehnter Ausdrucksform. Tests der Status-Invariante unter Nebenläufigkeit. Der Vergleich mit Referenzplänen aus MS Project und Pfadtests je Vorlage gehören nicht zu Stufe 0.
 - **Testdoubles:** Stufe 0 nutzt keine Mock-Bibliothek. Wo ein Double nötig ist, wird es als kleine Klasse im Test geschrieben.
 - **TDD:** Kein Produktivcode ohne vorher roten Test. Jede Aufgabe läuft in dieser Folge: fehlschlagenden Test schreiben, ausführen und die erwartete Fehlermeldung sehen, kleinste Umsetzung, Test grün, Commit. Für Messungen und Spikes gilt: zuerst die Schwelle als ausführbare Prüfung oder als datiertes ADR, dann die Messung. Ein Test, der beim ersten Lauf zwangsläufig grün wäre, entsteht vor dem Artefakt, das er prüft. Wo das nicht geht (Prüftests eines Gerüsts oder einer fremden Bibliothek), heißt der Schritt „Prüftest, erwartet grün" und erhält eine Gegenprobe mit Rücknahme, die ihn einmal rot zeigt.
-- **Arbeitsregeln (15.1):** Jede Änderung prüft ein Mensch. Entscheidungen stehen als ADR in `docs/adr/`. Sicherheitskritische Teile in Stufe 0 sind der Ausdrucksprüfer, der `StatusProjector` und die Rechteprüfung in SQL; sie erhalten eigene Angriffstests und eine ausdrücklich vermerkte menschliche Prüfung vor dem Merge. Der Vermerk ist eine Zeile in `docs/nachweise/sicherheitspruefungen.md` mit den Spalten `| Teil | Commit | Prüfer | Datum | Ergebnis |`; die erste Aufgabe, die einen Vermerk braucht (Aufgabe 8), legt die Datei an. Die Aufgaben 8 und 10 setzen zusätzlich den Commit-Trailer `Reviewed-by:`.
+- **Arbeitsregeln (15.1):** Jede Änderung prüft ein Mensch. Entscheidungen stehen als ADR in `docs/adr/`. Sicherheitskritische Teile in Stufe 0 sind der Ausdrucksprüfer, der `StatusProjector` und die Rechteprüfung in SQL; sie erhalten eigene Angriffstests und eine ausdrücklich vermerkte menschliche Prüfung vor dem Merge. Der Vermerk ist eine Zeile in `docs/nachweise/sicherheitspruefungen.md` mit den Spalten `| Teil | Commit | Prüfer | Datum | Ergebnis |`; die Datei besteht seit Aufgabe 27 (Commit `8bc0f3f`, Zeile „Ausdrucksprüfer"), weil Aufgabe 27 vor Aufgabe 8 lief; spätere Aufgaben ergänzen nur ihre Zeile. Die Aufgaben 8, 10 und 19 setzen zusätzlich den Commit-Trailer `Reviewed-by:`. Eine Aufgabe mit Vermerk wird erst in `main` übernommen, wenn Prüfer und Datum eingetragen sind.
 - **Testläufe:** Einzelne schnelle Tests laufen lokal, zum Beispiel `./gradlew :app:test --tests "org.protrack.planning.core.WorkCalendarTest"` oder `pnpm --dir web exec vitest run src/i18n/i18n.test.ts`. Ganze Suiten, alles mit Testcontainers, Playwright und jede Messung laufen auf dem Rechner `testbox` über das Schlangenwerkzeug `tb-run`, nie direkt. Ablauf: `rsync -a --delete --exclude node_modules --exclude build --exclude .gradle --exclude dist --exclude .mcp.json --exclude .pindex --exclude .claude/settings.local.json ./ testbox:work/protrack/`, dann `ssh testbox "tb-run 'protrack:<was>' -- bash -lc 'cd ~/work/protrack && <befehl>'"`. Aufgaben nennen nur `<befehl>`. Ist `hostname` gleich `testbox`, läuft der Befehl dort mit `tb-run` ohne `ssh`.
 - **ci.sh:** `./ci.sh` ist der einzige Einstieg für vollständige Läufe und wird von der lokalen CI `tb-ci` aufgerufen. Unterbefehle: `./ci.sh` (alles außer Messungen), `./ci.sh fast` (nur Unit-Tests und Lint), `./ci.sh versions` (Versionsbericht), `./ci.sh perf-smoke` (Messkette mit Datensatz `ci-small`). Nur Aufgabe 6 ändert `ci.sh`; die anderen Gruppen hängen sich über `./gradlew check` und über das Skript `ci` in `web/package.json` ein.
 - **Werkzeuge auf den Rechnern:** Temurin 25 und Node 26.14.0 mit pnpm 12.26.0 müssen auf dem Entwicklerrechner und auf `testbox` installiert sein. Auf `testbox` ist außerdem `sudo` ohne Passwort nötig, weil das Messskript den Seitencache leert. Aufgabe 1 prüft das als ersten Schritt (`java -version`, `node --version`, `pnpm --version`, `docker version`; auf `testbox` zusätzlich `sudo -n true` mit Exit-Code 0). Gradle lädt kein JDK nach.
@@ -38,7 +38,7 @@ Abschnittsnummern in Klammern verweisen auf `docs/konzept-v3.md`, „Roadmap" au
 - **Messregel 4:** Die Budgets in S0-5 richten sich nach dem, was für die Bedienung annehmbar ist, nicht nach den Messwerten. G3 prüft die Messwerte aus S0-4, S0-6b und S0-8 gegen diese Budgets.
 - **Abbruchregeln (Roadmap):** S0-1 scheitert: Stopp, der Stack ist eine Entscheidung des Auftraggebers. S0-7 findet eine Umgehung, die sich nicht schließen lässt: Stopp und Vorlage beim Auftraggeber. S0-9 scheitert: andere Bibliothek hinter demselben Adapter, Zeitbox eine Woche.
 - **Umfang:** Stufe 0 liefert keine REST-API, keine Anmeldung, keine Outbox, keinen `TransitionCatalog` aus BPMN-Analyse, keine Container-Hochrechnung und keinen bpmn-js-Einbau. Ebenfalls nicht in Stufe 0: die Erreichbarkeitsprüfung des Workflow-Modells (5.6, S1-3), der Probelauf der Migration (S1-4), der Rückwechsel von einem Workflow mit Timer auf einen einfachen, Kalenderausnahmen und Fenster in der Umstellungsstunde (S2-1), manueller Planungsmodus und negativer Versatz (S2-1, S3-1), die Prüfung fester Texte in Objektliteralen (S1-6a). Was hier nicht als Aufgabe steht, wird nicht gebaut. Entfällt ein Stück aus einer Aufgabe, steht an ihrem Ende eine Zeile „Nicht in Stufe 0: … (Stufe, Paket)".
-- **Ist-Aufwand (Roadmap, Abschnitt 2):** Die erste Kalibrierung vergleicht nach Stufe 0 den Ist-Aufwand mit der Schätzung und ist Grundlage für G5. Aufgabe 1 legt dafür `docs/nachweise/stufe-0-ist-aufwand.md` mit der Kopfzeile `| Aufgabe | Paket | Personentage | Abgeschlossen am |` an. Jede Aufgabe trägt mit ihrem letzten Commit ihre Zeile ein. Wartezeiten auf Prüfer und Messläufe zählen nicht als Aufwand. Aufgabe 40 rechnet daraus die Kalibrierung und die Vorlage zu G5.
+- **Ist-Aufwand (Roadmap, Abschnitt 2):** Die erste Kalibrierung vergleicht nach Stufe 0 den Ist-Aufwand mit der Schätzung und ist Grundlage für G5. Aufgabe 1 legt dafür `docs/nachweise/stufe-0-ist-aufwand.md` mit der Kopfzeile `| Aufgabe | Paket | Personentage | Abgeschlossen am |` an. Jede Aufgabe trägt mit ihrem letzten Commit ihre Zeile ein. Wartezeiten auf Prüfer und Messläufe zählen nicht als Aufwand. Aufgabe 40 rechnet daraus die Kalibrierung und die Vorlage zu G5. **Stand Welle 1:** Die Zeilen enthalten als Personentage die Laufzeit des KI-Agenten in Stunden geteilt durch 8 (je 0,01 bis 0,03). Der Prüfaufwand des Menschen fehlt noch; laut Fußnote der Datei wird er getrennt nachgetragen, wo und wie, regelt der Plan bisher nicht. So ist die Zahl nicht mit der Schätzung der Roadmap vergleichbar, die die menschliche Prüfung jeder Änderung ohne Beschleunigung mitrechnet (Roadmap, Abschnitt 2, Annahme zur KI-Unterstützung). Mit der Rechenregel aus Aufgabe 40 ergäbe sich ein `r` nahe null, und die unteren Grenzen der Stufen 1 bis 4 fielen fast auf null. **Vorschlag, Entscheidung des Auftraggebers:** Der Prüfer trägt seinen Aufwand je Aufgabe in Personentagen ein, entweder (a) in einer zweiten Wertspalte `Prüfung Mensch (Personentage)` dieser Datei (dann ändern sich die Kopfzeile, der Test `effort log has the fixed header` aus Aufgabe 1 und die Zeilenform in den Aufgaben) oder (b) in einer eigenen Datei `docs/nachweise/stufe-0-pruefaufwand.md` mit `| Aufgabe | Personentage | Datum |` (die Kopfzeile hier bleibt). Aufgabe 40 weist Agentenlaufzeit und Prüfaufwand je Paket getrennt aus und rechnet `r` mit ihrer Summe, sofern der Auftraggeber vor Aufgabe 40 nichts anderes festlegt.
 
 ## Entscheidungen des Auftraggebers vor Beginn
 
@@ -58,6 +58,8 @@ Der Plan kann diese Punkte nicht selbst entscheiden. Aufgabe 1 legt `docs/vorlag
 | E10 | Braucht 1.0 Verknüpfungen (`and`, `or`, `not`) in Bedingungen? Die Positivliste in 5.2 nennt sie nicht. | Stufe 0 lehnt sie ab | nichts in Stufe 0; S1-3 |
 
 ADR 0001, 0002, 0003 und 0005 nimmt der Auftraggeber an oder eine Person, die er in E1 dafür benennt; ihr Name steht in „Geprüft von".
+
+**Stand am 2026-12-06 (nach Welle 1), Abweichung vom Plan:** In `docs/vorlagen/entscheidungen-vor-beginn.md` sind alle Antwortfelder leer. Mündlich zugesagt hat der Auftraggeber E1 (ein KI-Agent baut, ein Mensch prüft), E2 mit Antwort (b), E6 und E7 wie Plan und E9 mit „ja". Offen sind E3, E4, E5, E8 und E10. Eine mündliche Zusage ersetzt den Eintrag nicht; als Beleg gilt sie erst, wenn der Auftraggeber sie selbst einträgt. Ein KI-Agent trägt sie nicht ein. Auf die mündlichen Zusagen hin ist Aufgabe 1 gelaufen, obwohl E1 vorher schriftlich vorliegen sollte, und nach E9 liefen die Aufgaben 28 bis 30 vor Aufgabe 15, Aufgabe 11 vor Aufgabe 10 und die Aufgaben 18, 25 und 32 vor Aufgabe 6. Das weicht von der Regel oben ab („Eine Aufgabe, die an einer offenen Zeile hängt, beginnt nicht"). E8 sperrt weiter Aufgabe 39, Schritt 6. ADR 0001 und ADR 0005 stehen auf „vorgeschlagen"; bis zu ihrer Annahme beginnen Aufgabe 7 (E6) und Aufgabe 37 (E5) nicht.
 
 ### Vorlage zu E2: Bedingung (3) der Regel aus Konzept 5.5
 
@@ -91,7 +93,7 @@ Die Spalte „Festgelegt" ist verbindlich. Die Spalte „Neueste" nennt den Stan
 | Bibliothek | Koordinate | Festgelegt | Neueste | Hinweis |
 |---|---|---|---|---|
 | JDK | Eclipse Temurin 25 | 25 | = | Aktuelles LTS. Flowable 8.0.0 hat Bytecode-Ziel 17; der Lauf auf JDK 25 ist nicht belegt, Gegenstand von Aufgabe 3. |
-| Kotlin | `org.jetbrains.kotlin.jvm`, `org.jetbrains.kotlin.plugin.spring` | 2.4.21 | 2.5.0 | Eigener Katalogeintrag, weil `platform()` keine Gradle-Plugins versioniert. Der Wert muss gleich `kotlin.version` des Spring-Boot-BOM sein (4.2.0: 2.4.21, importiert `kotlin-bom`), damit Compiler, stdlib und kotlin-reflect dieselbe Version haben. Compiler-Flag `-Xannotation-default-target=param-property`. |
+| Kotlin | `org.jetbrains.kotlin.jvm`, `org.jetbrains.kotlin.plugin.spring` | 2.4.21 | 2.5.0 | Eigener Katalogeintrag, weil `platform()` keine Gradle-Plugins versioniert. Der Wert muss gleich `kotlin.version` des Spring-Boot-BOM sein (4.2.0: 2.4.21, importiert `kotlin-bom`), damit Compiler, stdlib und kotlin-reflect dieselbe Version haben. Compiler-Flag `-Xannotation-default-target=param-property`. Vorschlag, Entscheidung des Auftraggebers: das Flag entfernen. Laut Fremdprüfung Welle 1 (Kleinfrage 1) ist es ab Kotlin 2.4 ohnehin Standard; am Compiler ist das noch nicht nachgeprüft. Bis zur Entscheidung bleibt es in `build.gradle.kts`. |
 | Gradle | Wrapper, `gradle-9.9.3-bin.zip` | 9.9.3 | = | `distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`. |
 | Spring Boot | `org.springframework.boot` (Plugin), `org.springframework.boot:spring-boot-dependencies` (BOM über `platform()`) | 4.2.0 | = | Kein `io.spring.dependency-management`. Bringt Framework 7.1.0, Jackson 3.1.8, JUnit 6.1.3, Flyway 12.11.0. |
 | Spring Modulith | `org.springframework.modulith:spring-modulith-bom` | 2.2.0 | = | Gegen Boot 4.2.0 gebaut. Bei Rückfall auf Boot 4.1.3 gilt 2.1.3. |
@@ -138,7 +140,7 @@ Stand 2026-12-04. Jede Zeile ist eine Ausnahme von der Vorgabe „nur aktuelle B
 
 | Bibliothek | Festgelegt | Neueste | Grund | Gegenprobe |
 |---|---|---|---|---|
-| Kotlin (Plugin und Bibliotheken) | 2.4.21 | 2.5.0 | Das Spring-Boot-BOM 4.2.0 legt stdlib und kotlin-reflect auf 2.4.21 fest; das Plugin muss gleichziehen. 2.5.0 ist vom 2026-12-02 und mit Boot 4.2.0, ktlint 1.8.0 und Kotest 6.2.7 nicht belegt. | Aufgabe 3, Schritt „Gegenprobe neueste Versionen", Lauf 1 |
+| Kotlin (Plugin und Bibliotheken) | 2.4.21 | 2.5.0 | Das Spring-Boot-BOM 4.2.0 legt stdlib und kotlin-reflect auf 2.4.21 fest; das Plugin muss gleichziehen. 2.5.0 ist vom 2026-12-02. Die Gegenprobe Lauf 1 vom 2026-12-06 war mit Boot 4.2.0, ktlint 1.8.0 und Kotest 6.2.7 grün (ADR 0001, Belege). Für 2.4.21 spricht damit nur noch die Treue zum BOM. Ob 2.5.0 übernommen wird, entscheidet der Auftraggeber (E6). | Aufgabe 3, Schritt „Gegenprobe neueste Versionen", Lauf 1 |
 | PostgreSQL-Image | 18.7 | 19.0 | 19.0 ist vom 2026-11-26, ohne Minor-Release und jünger als Flowable 8.0.0 und Flyway 12.11.0. | Aufgabe 3, derselbe Schritt, Lauf 2 |
 | `org.postgresql:postgresql` | 42.7.14 (BOM) | 42.7.15 | Der Plan überschreibt keine Version des BOM; die geprüfte Kombination ist die des BOM. | Aufgabe 3, derselbe Schritt, Lauf 3 |
 | Flyway | 12.11.0 (BOM) | 13.13.0 | Hauptversionssprung gegen das BOM; die Flyway-Anbindung von Boot 4.2.0 ist gegen 12 gebaut. | keine in Stufe 0; erneute Prüfung vor Stufe 1 |
@@ -743,7 +745,7 @@ Maßgeblich für die Form ist `MeasurementResult.violations()` in Kotlin. Ein JS
 | `operations[]` | Objekt | `name` (Text), `unit` (`ms`), `samples` (ganze Zahl ab 1), `errors` (ganze Zahl ab 0), `min`, `p50`, `p95`, `p99`, `max` (Zahl) |
 | `gauges[]` | Objekt | `name` (Text), `unit` (`rows`, `bytes`, `ratio`, `count`), `value` (Zahl) |
 
-Alle Felder außer `dataset.networkTasks` sind Pflicht. Unbekannte Felder sind außerhalb von `environment` ein Fehler.
+Alle Felder außer `dataset.networkTasks` sind Pflicht. Unbekannte Felder sind außerhalb von `environment` ein Fehler. Jede Zahl ist endlich; `NaN` und Unendlich in `durationSec`, `min`, `p50`, `p95`, `p99`, `max` und `value` sind ein Fehler (`MeasurementResult.violations()`, Commit `98f0107`).
 
 **Hash der geltenden Schwellen.** Jede Messdatei, die an einer Schwelle hängt, trägt in `environment` den SHA-256 (64 Zeichen, klein, hexadezimal) der Datei, gegen die sie gewertet wird:
 
@@ -886,6 +888,57 @@ Absatz „Grenzen der Messung", wörtlich unter „Folgen" in ADR 0002, 0003, 00
 
 Die Datenträgerart steht in ADR 0002. Der Nachweisbericht wird erzeugt (`GateReport.document`, Aufgabe 17) und schreibt an ihrer Stelle `Datenträger: siehe ADR 0002, Abschnitt „Folgen".`; die Kalibrierung (Aufgabe 40) übernimmt die Art aus ADR 0002.
 
+## Stand am 2026-12-06
+
+Dieser Abschnitt hält den Fortschritt fest. Er ändert keine Aufgabe, keine Vorbedingung und keine Entscheidung. Quellen: `git log` auf `main` (Stand `5e9f6dc`), `docs/nachweise/stufe-0-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md`, `docs/nachweise/fremdpruefung-welle-1.md`, `docs/adr/`.
+
+Welle 1 ist umgesetzt und in `main` zusammengeführt. Sie lief in vier Spuren, jede in einem eigenen Git-Worktree: Spur a (Aufgaben 2, 3, 5, 6, 11, Merge `09485e8`), Spur c1 (18, 25, 26, Merge `26ac0af`), Spur c2 (28 bis 30, Merge `2171029`), Spur d (32 bis 35, Merge `6a4bd75`). Die Aufgaben 1 und 4 liegen davor, Aufgabe 27 danach direkt auf `main`.
+
+| Aufgabe | Paket | Stand | Beleg | Wartet auf |
+|---|---|---|---|---|
+| 1 | S0-1 | fertig | `26cfe81` | E1 schriftlich (Vorbedingung von Aufgabe 1; bisher nur mündlich zugesagt) |
+| 2 | S0-1 | fertig | `d5af717` | – |
+| 3 | S0-1 | fertig bis auf Schritt 14; ADR 0001 steht auf „vorgeschlagen" | `c140fff`, `8cbc628` | Schritt 14: Annahme von ADR 0001 (E6, E7) |
+| 4 | S0-1 | fertig | `2b966dd`, `25efa9c` | – |
+| 5 | S0-1 | fertig | `b985c7d` | – |
+| 6 | S0-1 | fertig | `d09fb2f` | – |
+| 7 bis 10 | S0-2 | offen | – | Aufgabe 7: Annahme von ADR 0001 (E6) |
+| 11 | S0-4 | fertig, vor Aufgabe 10 (E9 mündlich zugesagt) | `f9f4fae`, `a952b25`, `a441294`, `ab91a16`, `98f0107` | – |
+| 12 bis 14 | S0-4 | offen | – | Aufgabe 12: Aufgabe 10 |
+| 15 | S0-5 | offen | – | Aufgabe 14; E2 bis E4 |
+| 16, 17 | S0-6b | offen | – | Aufgaben 15, 24 und 31 |
+| 18 | S0-6a | fertig, vor Aufgabe 6 (E9 mündlich zugesagt) | `89051c6` | – |
+| 19 bis 24 | S0-6a | offen | – | Aufgabe 19: Aufgabe 8 |
+| 25, 26 | S0-7 | fertig; Aufgabe 25 vor Aufgabe 6 (E9 mündlich zugesagt) | `4031c62`, `31b3e77`, `116b1b1`, `67f65e7`, `bbebf8a` | – |
+| 27 | S0-7 | fertig bis auf Schritt 16; Code liegt in `main`, der Vermerk steht auf „ausstehend" | `709d12f`, `33c76af`, `f905b3f`, `8bc0f3f` | Schritt 16: menschliche Prüfstunde |
+| 28 bis 30 | S0-8 | fertig, vor Aufgabe 15 (E9 mündlich zugesagt) | `3f74928`, `dbbdb11`, `b03bf84`, `7f13a74`, `45891e2`, `2d8729b` | – |
+| 31 | S0-8 | offen | – | Aufgabe 15 (ADR 0002) |
+| 32 bis 34 | S0-3 | fertig; Aufgabe 32 vor Aufgabe 6 (E9 mündlich zugesagt) | `13a37cf` bis `14e0602`, `08095bd` | – |
+| 35 | S0-9 | fertig bis auf die Schritte 5 und 6; ADR 0005 steht auf „vorgeschlagen" | `e5a6787` | Schritt 5: Annahme von ADR 0005 (E5) |
+| 36 | S0-9 | offen | – | nichts (Vorbedingung 32 ist erfüllt) |
+| 37, 38 | S0-9 | offen | – | Aufgabe 37: Annahme von ADR 0005 |
+| 39 | S0-10 | offen | – | Schritte 1 bis 5: nichts; Schritt 6: E8 |
+| 40 | Abschluss | offen | – | Aufgaben 1 bis 39 |
+
+Hinweise zum Stand:
+
+- Die Datei zum Ist-Aufwand führt auch die Aufgaben 3, 27 und 35 mit Abschlussdatum, obwohl ihr menschlicher Schritt offen ist. Sie hat 18 Zeilen mit zusammen 0,22 Personentagen. Gezählt ist nur die Laufzeit des KI-Agenten (Stunden ÷ 8); der menschliche Prüfaufwand fehlt noch (Globale Vorgaben, Ist-Aufwand).
+- Bis zur Annahme von ADR 0005 sind drei der vier Tests in `web/perf/node/thresholdsFrozen.test.ts` rot (Commit `e5a6787`). Nach `web/vite.config.ts` gehören sie zu `pnpm --dir web test` und damit zum Skript `ci` und zu `./ci.sh` (Aufgabe 35, Schritt 6).
+- Die Arbeitsregel „menschliche Prüfung vor dem Merge" (Globale Vorgaben, Arbeitsregeln) ist für den Ausdrucksprüfer nicht eingehalten: `f905b3f` liegt in `main`, die Zeile in `sicherheitspruefungen.md` steht auf „ausstehend".
+- Die Fremdprüfung (`docs/nachweise/fremdpruefung-welle-1.md`) ersetzt keine menschliche Prüfung und keine Annahme eines ADR.
+
+**Wartepunkte beim Auftraggeber:**
+
+1. ADR 0001 annehmen (Aufgabe 3, Schritt 14; E6, E7). Das sperrt Aufgabe 7 und damit die Kette 7 → 8 → 9 → 10 → 12 → 13 → 14 → 15 und über Aufgabe 19 den Spike S0-6a. Dazu gehört die Frage, ob Versionen aus den grünen Gegenproben (Lauf 1 bis 3 in ADR 0001) übernommen werden und ob die Befunde der Stufe low aus der Fremdprüfung eingearbeitet werden.
+2. ADR 0005 annehmen (Aufgabe 35, Schritt 5; E5). Vorher zu klären: Bei `minSamples` 10 ist das 95. Perzentil nach Nearest Rank gleich dem größten Wert (Rang `ceil(0,95 · 10) = 10`), `maxMs` 3000 greift also nie allein. Dazu die fachlichen Fragen der Fremdprüfung zu `maxMs`, `p50Ms` und weiteren Operationen. Das sperrt Aufgabe 37.
+3. Prüfstunde am Ausdrucksprüfer (Aufgabe 27, Schritt 16) mit Vermerk in `docs/nachweise/sicherheitspruefungen.md`.
+4. Schriftliche Eintragung der mündlich zugesagten Entscheidungen in `docs/vorlagen/entscheidungen-vor-beginn.md` (Abschnitt „Entscheidungen des Auftraggebers vor Beginn").
+5. E8 besetzen: Wer beauftragt die Lizenzprüfung bpmn-js und bei wem? Das sperrt Aufgabe 39, Schritt 6.
+6. Kleinfragen 1, 2, 4 und 5 aus der Fremdprüfung (Kotlin-Flag, Suche nach `peer` in `check-peers.sh`, Lizenzregel nur für direkte Abhängigkeiten, Patch-Updates). Jede ändert Plan, Version oder Regel.
+7. Die Stellen in diesem Plan, die als „Vorschlag, Entscheidung des Auftraggebers" markiert sind: Lizenzregel und Ist-Aufwand (Globale Vorgaben), Kotlin-Flag (Versionen), `minSamples` in ADR 0005 (Aufgabe 35), E9 in der Abschlussprüfung (Abschluss von Stufe 0).
+
+Ohne den Auftraggeber können nur Aufgabe 36 und die Schritte 1 bis 5 von Aufgabe 39 weiterlaufen. Alle anderen offenen Aufgaben hängen mittelbar an ADR 0001 oder ADR 0005. Die Reihenfolge der offenen Aufgaben steht im Abschnitt „Ausführung in Wellen".
+
 ## Aufgabenübersicht
 
 Eine Aufgabe ist die kleinste Einheit mit eigenem Testzyklus, die ein Prüfer getrennt abnehmen oder ablehnen kann. Die Nummernbereiche je Gruppe sind fest.
@@ -955,7 +1008,58 @@ Eine Aufgabe ist die kleinste Einheit mit eigenem Testzyklus, die ein Prüfer ge
 |---|---|---|---|
 | 40 | Kalibrierung und Vorlage zu G5 | Roadmap 2, G5 | 1 bis 39 |
 
-Reihenfolge der Messkette nach Messregel 1: Aufgabe 14, dann 15, dann 16. Aufgaben 18 bis 24 dürfen vor Aufgabe 15 beginnen (die Roadmap erlaubt das für S0-6a). Die Roadmap setzt S0-8 hinter S0-5; deshalb trägt Aufgabe 28 die Vorbedingung 15. Technisch hängt nur die Messung in Aufgabe 31 am Budget. Ob die Aufgaben 28 bis 30 vorgezogen werden dürfen, entscheidet der Auftraggeber (E9); ohne seine Zusage gilt die Tabelle. Die Vorbedingungen der Tabelle sind technische: Die Aufgaben 11, 18, 25 und 32 nennen nur, woran sie hängen, und könnten damit beginnen, bevor ihr Vorgängerpaket der Roadmap (S0-2 beziehungsweise S0-1) ganz abgeschlossen ist. Auch das steht unter E9; ohne Zusage beginnt 11 erst nach Aufgabe 10, und 18, 25 und 32 beginnen erst nach Aufgabe 6. Aufgabe 7 beginnt erst, wenn ADR 0001 angenommen ist (E6). Aufgabe 21 braucht den Vertragstest aus Aufgabe 20, Aufgabe 13 den Einstieg `./ci.sh perf-smoke` aus Aufgabe 6, Aufgabe 37 das Übersetzungsgerüst aus Aufgabe 33. Aufgabe 40 liest die Ist-Aufwand-Zeilen aller Aufgaben 1 bis 39. Aufgabe 37 beginnt erst, wenn ADR 0005 aus Aufgabe 35 angenommen ist. „E1" bis „E10" verweisen auf den Abschnitt „Entscheidungen des Auftraggebers vor Beginn".
+Reihenfolge der Messkette nach Messregel 1: Aufgabe 14, dann 15, dann 16. Aufgaben 18 bis 24 dürfen vor Aufgabe 15 beginnen (die Roadmap erlaubt das für S0-6a). Die Roadmap setzt S0-8 hinter S0-5; deshalb trägt Aufgabe 28 die Vorbedingung 15. Technisch hängt nur die Messung in Aufgabe 31 am Budget. Ob die Aufgaben 28 bis 30 vorgezogen werden dürfen, entscheidet der Auftraggeber (E9); ohne seine Zusage gilt die Tabelle. Stand 2026-12-06: E9 ist mündlich zugesagt, die schriftliche Eintragung steht aus (Abschnitt „Stand am 2026-12-06"). Die Vorbedingungen der Tabelle sind technische: Die Aufgaben 11, 18, 25 und 32 nennen nur, woran sie hängen, und könnten damit beginnen, bevor ihr Vorgängerpaket der Roadmap (S0-2 beziehungsweise S0-1) ganz abgeschlossen ist. Auch das steht unter E9; ohne Zusage beginnt 11 erst nach Aufgabe 10, und 18, 25 und 32 beginnen erst nach Aufgabe 6. Aufgabe 7 beginnt erst, wenn ADR 0001 angenommen ist (E6). Aufgabe 21 braucht den Vertragstest aus Aufgabe 20, Aufgabe 13 den Einstieg `./ci.sh perf-smoke` aus Aufgabe 6, Aufgabe 37 das Übersetzungsgerüst aus Aufgabe 33. Aufgabe 40 liest die Ist-Aufwand-Zeilen aller Aufgaben 1 bis 39. Aufgabe 37 beginnt erst, wenn ADR 0005 aus Aufgabe 35 angenommen ist. „E1" bis „E10" verweisen auf den Abschnitt „Entscheidungen des Auftraggebers vor Beginn".
+
+## Ausführung in Wellen
+
+Stand: 2026-12-06. Dieser Abschnitt ordnet die offenen Aufgaben in Wellen. Er ändert keine Vorbedingung der Aufgabenübersicht und nicht die Reihenfolge der Roadmap. Eine Spur ist eine Folge von Aufgaben in einem eigenen Git-Worktree. Eine Welle endet an einem Wartepunkt beim Auftraggeber oder beim Prüfer.
+
+**Welle 1 (abgeschlossen, in `main`):** Aufgaben 1 bis 6, 11, 18, 25 bis 30 und 32 bis 35, in den Spuren a, c1, c2 und d (Abschnitt „Stand am 2026-12-06"). Die Aufgaben 11, 18, 25, 28 bis 30 und 32 liefen vor dem Abschluss ihres Vorgängerpakets der Roadmap. Grundlage war die mündliche Zusage des Auftraggebers zu E9; der schriftliche Eintrag steht aus.
+
+**Wartepunkt vor Welle 2 (Auftraggeber):**
+
+- ADR 0001 annehmen. Erst dann beginnt Aufgabe 7 (E6). Offen dazu laut Fremdprüfung: Kotlin 2.5.0 und JDBC-Treiber 42.7.15 übernehmen oder bei der BOM bleiben; die Befunde zu ADR 0001 einarbeiten lassen oder nicht.
+- E1, E2, E6, E7 und E9 schriftlich in `docs/vorlagen/entscheidungen-vor-beginn.md` eintragen.
+- Menschliche Prüfung des Ausdrucksprüfers (Aufgabe 27, Schritt 16). Sie sperrt keine Aufgabe. Ihre Abbruchregel hält aber die Aufgaben 20 bis 24 an. Sie sollte deshalb vor Aufgabe 20 liegen.
+
+**Welle 2 (nach Annahme von ADR 0001):**
+
+| Spur | Aufgaben | Wartet auf |
+|---|---|---|
+| A Schema und Rechte | 7 → 8 → 9 → 10 | Vermerk mit `Reviewed-by:` in 8 und 10 vor dem Merge |
+| C Workflow | 19, sobald 8 in `main` ist | Vermerk zum `StatusProjector` vor dem Merge |
+| D GANTT | 36 | – |
+| E Lizenz | 39, Schritte 1 bis 5 | Schritt 6 wartet auf E8 |
+
+Die Aufgaben 36 und 39 (Schritte 1 bis 5) hängen an nichts Offenem und können schon vor der Annahme von ADR 0001 laufen. Die Aufgaben 37 und 38 hängen nur an 33, 35, 36 und an der Annahme von ADR 0005 (E5). Ist ADR 0005 angenommen, laufen sie in Spur D direkt nach 36, sonst in Welle 4. Vor der Annahme liegt der bestätigte Befund der Fremdprüfung: Bei `minSamples` 10 ist das 95. Perzentil gleich dem Maximum. Die Korrektur entscheidet der Auftraggeber.
+
+**Welle 3 (nach Merge von 10 und 19 mit Vermerk):**
+
+| Spur | Aufgaben | Wartet auf |
+|---|---|---|
+| B Messkette | 12 → 13 → 14 | – |
+| C Workflow | 20 → 21 → 22 → 23 → 24 | Stopp nach Aufgabe 23, wenn die Zählung von A = 5, B = 4 abweicht (Vorlage zu E2) |
+
+Aufgabe 16 braucht 15 und 24. Spur C sollte deshalb vor dem Ende der Basismessung (Aufgabe 14) fertig sein. Sonst wartet die Vergleichsmessung.
+
+**Wartepunkt vor Welle 4 (Auftraggeber):** E3 und E4 entscheiden, E2 schriftlich eintragen. Danach Aufgabe 15 und die Annahme von ADR 0002.
+
+**Welle 4:** Aufgabe 15, dann 31 und 16 (beides Messläufe, also nacheinander, siehe unten), dann 17; dazu 37 und 38, falls noch offen. Aufgabe 40 ist die letzte Aufgabe. Sie braucht die Ist-Aufwand-Zeilen der Aufgaben 1 bis 39.
+
+**Ausführung auf testbox:**
+
+- Alle Läufe von Gradle, pnpm, Testcontainers und Playwright laufen über `tb-run` auf `testbox`, wie in Welle 1. Das gilt auch für einzelne Tests, solange mehrere Spuren laufen.
+- Jede Spur hat ein eigenes Zielverzeichnis, zum Beispiel `testbox:work/protrack-a/`, und ein eigenes Label `protrack-a:<was>`. Sonst löscht `rsync --delete` einer Spur die Dateien einer anderen.
+- Messläufe (Aufgaben 14, 16, 31 und 38) laufen allein. Während einer Messung startet keine Spur dieses Projekts einen Lauf auf `testbox`. Vor dem Start zeigt `tb-status` die Belegung; sie steht im Protokoll der Messung.
+
+**Lehren aus Welle 1:**
+
+- Vor jeder Abgabe `./ci.sh fast` laufen lassen (Unit-Tests und ktlint). Zwei Nacharbeiten betrafen nur den Stil (`bbebf8a`, `2d8729b`).
+- Texte in Ausnahmen und Logs sind englisch (Globale Vorgaben, „Keine festen Texte im Code"). Nacharbeit `45891e2`.
+- Paketvorgaben, Signaturen und Testnamen wörtlich aus dem Plan übernehmen und vor der Abgabe vergleichen. Nacharbeiten `116b1b1` (Parameter von `rejects`) und `ab91a16` (nur Pakete `tools.jackson`).
+- Sicherheitskritische Teile bleiben auf ihrem Zweig, bis Prüfer und Datum im Vermerk stehen (Globale Vorgaben, Arbeitsregeln). Für den Ausdrucksprüfer ist das in Welle 1 nicht eingehalten: `f905b3f` ist in `main`, der Vermerk ist offen.
+- Fremdprüfung früh und gestaffelt einplanen, nicht gebündelt am Ende der Welle. Mammouth hat ein Budget von 1 USD je 3 Stunden; in Welle 1 war es beim ersten Lauf erschöpft. agy führt im nicht interaktiven Modus keine Befehle aus; die Dateien gehören deshalb in den Auftrag. Sicherheitskritische Teile (Aufgaben 8, 10 und 19) zuerst.
+- Annahmen des Plans über Werkzeuge vor dem Bau prüfen. Die Annahme zu TypeScript 6 in Aufgabe 32 war falsch (Fremdprüfung, Kleinfrage 3), ebenso die zu `pnpm install --frozen-lockfile` als Peer-Prüfung (Commit `ad3e5d0`).
 
 ## Prüfschwerpunkte
 
@@ -970,6 +1074,11 @@ Die fünf Eingabeklassen, die das Konzept nahelegt und die am leichtesten ungete
 ## Prüfhistorie
 
 Zwei interne Prüfer haben den Plan gegen Konzept und Roadmap gelesen. Danach hat ein externer Leser gegengeprüft (Gemini über `agy`, ohne Shell); sein Gutachten liegt in `docs/review-plan/p1-agy.md`, und jeder Befund wurde am Quelltext der festgelegten Versionen nachgeprüft. Geändert wurde daraufhin: Abweichungen von der neuesten Version stehen in einer eigenen Tabelle mit Gegenprobe und brauchen die Zustimmung des Auftraggebers; Tests, die beim ersten Lauf grün gewesen wären, entstehen jetzt vor dem geprüften Artefakt; Stücke, die erst zu Stufe 1 bis 3 gehören (Erreichbarkeitsprüfung des Modells, Probelauf und Rückwechsel der Migration, manueller Modus, Kalenderausnahmen, drei der sechs Property-Tests), sind gestrichen. Die Einfrierprüfung der Schwellen vergleicht Hashes statt Git-Daten, beide Laufzeit-Varianten werden in jedem Fall vollständig gemessen, die Zählweise von Bedingung (3) liegt als Vorlage beim Auftraggeber, und Aufgabe 40 liefert die Kalibrierung zu G5. Das Gutachten konnte Versionen nur per Websuche prüfen; zwei seiner Versionsangaben (`@svar-ui/react-gantt`, `bpmn-js`) wurden an der Registry widerlegt, zwei Rückstände des Plans (`org.postgresql:postgresql`, Kotlin) hat die Nachprüfung bestätigt.
+
+**Welle 1 (2026-12-06):** Umgesetzt sind die Aufgaben 1 bis 6, 11, 18, 25 bis 30 und 32 bis 35 (Abschnitt „Stand am 2026-12-06"). Alle Läufe von Gradle, pnpm, Testcontainers und Playwright liefen auf `testbox` über `tb-run`, die Spuren parallel in eigenen Git-Worktrees. Danach hat Gemini (über `agy`, Modell Gemini 4 Hydrogen, ohne Werkzeuge, alle Dateien im Prompt) ADR 0001, ADR 0005 und den Ausdrucksprüfer gegengeprüft. Ein erster Durchgang brachte kein Ergebnis: `agy` durfte im nicht interaktiven Modus keine Befehle ausführen, und ein Lauf mit DeepSeek über Mammouth scheiterte am Ausgabenlimit von 1 USD je 3 Stunden. Ergebnis in `docs/nachweise/fremdpruefung-welle-1.md`: zum Ausdrucksprüfer keine Befunde; zu ADR 0001 ein Befund zum Beleg von `FlywayStartIT`, den ein voller Lauf von `:app:integrationTest` auf `d6c76fe` ausräumt, und vier Befunde der Stufe low; zu ADR 0005 der Fehler „95. Perzentil gleich größter Wert bei `minSamples` 10", zwei fehlende Definitionen und fachliche Fragen zu den Schwellen; dazu fünf Kleinfragen. Jeder Befund wurde am Plan und am Code nachgeprüft. Die Fremdprüfung ersetzt weder die Prüfstunde aus Aufgabe 27, Schritt 16, noch die Annahme von ADR 0001 und ADR 0005.
+
+Geändert wurde daraufhin am Plan: die Abschnitte „Stand am 2026-12-06" und „Ausführung in Wellen"; Berichtigungen an Stellen, die nachweislich vom umgesetzten Stand abweichen (Datei `sicherheitspruefungen.md` besteht seit Aufgabe 27; Eigenschaft `historyLevel` in Aufgabe 3; strikte Prüfung von TypeScript 6 und `pnpm peers check` in Aufgabe 32; endliche Zahlen im Messdatei-Format; eigener Expression-Manager in Aufgabe 21; nachgeholter Lauf aus Aufgabe 27 in Aufgabe 24; erwartetes Rot bis zur Annahme von ADR 0005; Ist-Aufwand-Zeile von Aufgabe 39 im KI-Anteil; Trailer `Reviewed-by:` in Aufgabe 19). Was eine Regel, eine Version, eine Schwelle oder die Rechenregel der Kalibrierung ändert, steht nur als „Vorschlag, Entscheidung des Auftraggebers" im Text.
+
 ## Gruppe A: Aufgaben 1 bis 10 (S0-1 und S0-2)
 
 Schreibweise in dieser Gruppe:
@@ -1188,7 +1297,7 @@ Der Rauchtest ist die vorab festgelegte Erwartung zu den Verträglichkeitsfragen
   | Test | Zusicherung |
   |---|---|
   | `engine runs on JDK 25 against the PostgreSQL of the catalog` | `Runtime.version().feature()` ist 25; `SHOW server_version` beginnt mit dem Katalogwert (wie in `FlywayStartIT`); `SELECT value_ FROM act_ge_property WHERE name_ = 'schema.version'` beginnt mit `8.0.0` |
-  | `history level is none` | `engine.processEngineConfiguration.history` ist `none` |
+  | `history level is none` | `engine.processEngineConfiguration.historyLevel.key` ist `none` (nicht `history`: Spring Boot setzt `historyLevel`, `getHistory()` bleibt beim Standard `audit`; siehe Schritt 1) |
   | `only the process engine is active` | `context.containsBean(…)` ist falsch für `idmEngine`, `cmmnEngine`, `dmnEngine`, `eventRegistryEngine`, `appEngine` |
   | `flyway runs before the engine migrates its schema` | `beanFactory.getBeanDefinition("processEngine").dependsOn` enthält `flywayInitializer`; `context.containsBean("flywayInitializer")` ist wahr |
   | `flyway history contains no engine tables` | kein `script` in `flyway_schema_history` enthält `act_` oder `flw_` |
@@ -1266,7 +1375,7 @@ Der Rauchtest ist die vorab festgelegte Erwartung zu den Verträglichkeitsfragen
 
 - [ ] **13. Commit.** `git add` für das ADR und `AdrFilesTest.kt`; Nachricht: `docs(adr): ADR 0001 Versionskombination mit Rauchtest, Abweichungen und Abbruchregel`.
 
-- [ ] **14. Annahme durch den Auftraggeber (E6, E7) und Commit.** Der Auftraggeber oder die von ihm benannte Person entscheidet über jede Zeile der Abweichungstabelle und über E7 und setzt `Status: angenommen` und den Namen; ein KI-Agent setzt den Status nicht. Ohne Entscheidung bleiben die festgelegten Versionen, und Aufgabe 7 beginnt nicht. Verlangt er eine neuere Version, deren Lauf in Schritt 10 grün war, wird der Katalog geändert, Schritt 8 und `./gradlew :app:test ktlintCheck` werden wiederholt, und das ADR nennt die neue Kombination.
+- [ ] **14. Annahme durch den Auftraggeber (E6, E7) und Commit.** Vor der Vorlage trägt ein KI-Agent unter „Belege" zwei Zeilen nach, die im ADR noch fehlen: (1) die TypeScript-Zeile aus der Nachricht von Commit `f4320bd` (Aufgabe 32, Schritt 20: „Aufgabe 3 übernimmt sie"), (2) den vollen Lauf `./gradlew :app:integrationTest` auf `d6c76fe` vom 2026-12-06, BUILD SUCCESSFUL mit `FlywayStartIT`, `FlowableSmokeIT`, `RestartOnExistingDatabaseIT` und `EngineEvaluatesNothingTest` (Fremdprüfung Welle 1). Status und „Geprüft von" bleiben dabei unverändert. Der Auftraggeber oder die von ihm benannte Person entscheidet über jede Zeile der Abweichungstabelle und über E7 und setzt `Status: angenommen` und den Namen; ein KI-Agent setzt den Status nicht. Ohne Entscheidung bleiben die festgelegten Versionen, und Aufgabe 7 beginnt nicht. Verlangt er eine neuere Version, deren Lauf in Schritt 10 grün war, wird der Katalog geändert, Schritt 8 und `./gradlew :app:test ktlintCheck` werden wiederholt, und das ADR nennt die neue Kombination.
   Commit: `git add` für das ADR und die Ist-Aufwand-Datei; Nachricht: `docs(adr): ADR 0001 angenommen`.
 
 ---
@@ -1650,8 +1759,7 @@ Die Regel selbst steht im Kopf, Abschnitt „Besitzprüfung", Buchstaben (a) bis
   - `app/src/main/resources/db/migration/planning/V0008__planning_schedule_and_dependency.sql`
   - `app/src/main/resources/db/migration/agile/V0009__agile_item.sql`
   - `app/src/main/kotlin/org/protrack/workitem/WorkItemNumbers.kt`, `app/src/main/kotlin/org/protrack/workitem/internal/JdbcWorkItemNumbers.kt`
-  - `docs/nachweise/sicherheitspruefungen.md`
-- Ändern: `app/src/test/kotlin/org/protrack/testsupport/TestData.kt`
+- Ändern: `app/src/test/kotlin/org/protrack/testsupport/TestData.kt`, `docs/nachweise/sicherheitspruefungen.md` (besteht seit Aufgabe 27, Commit `8bc0f3f`)
 - Test: `app/src/test/kotlin/org/protrack/workitem/WorkItemNumbersIT.kt`, `…/workitem/WorkItemSchemaIT.kt`, `…/workitem/SecurityInheritanceIT.kt`, `…/workflow/WorkflowSchemaIT.kt`, `…/planning/PlanningSchemaIT.kt`, `…/agile/AgileSchemaIT.kt`, `…/architecture/RevisionPerPartIT.kt`
 
 **Schnittstellen:**
@@ -1836,7 +1944,7 @@ Die Aufgabe läuft in drei Testzyklen. Jeder Zyklus endet mit einem Commit.
 
 - [ ] **11. Test ausführen, grün.** testbox: derselbe Befehl. Erwartet: 9 Tests grün. Lokal: `./gradlew :app:test --tests "org.protrack.architecture.TableOwnershipTest"`. Erwartet: grün; der Lesezugriff von `workitem` auf `v_project_security_level_v1` ist die benannte Ausnahme.
 
-- [ ] **12. Menschliche Prüfung und Commit.** Der Prüfer liest `V0006` und `SecurityInheritanceIT` und bestätigt die drei Ablehnungsregeln. Sein Name steht als Trailer im Commit und in einer Zeile für „Vererbung der Sichtbarkeit (Trigger)" in `docs/nachweise/sicherheitspruefungen.md`; die Datei wird hier mit der Kopfzeile aus den globalen Vorgaben angelegt.
+- [ ] **12. Menschliche Prüfung und Commit.** Der Prüfer liest `V0006` und `SecurityInheritanceIT` und bestätigt die drei Ablehnungsregeln. Sein Name steht als Trailer im Commit und in einer Zeile für „Vererbung der Sichtbarkeit (Trigger)" in `docs/nachweise/sicherheitspruefungen.md`. Die Datei besteht seit Commit `8bc0f3f` (Aufgabe 27); hier kommt nur die Zeile dazu, die Kopfzeile und die Zeile „Ausdrucksprüfer" bleiben unverändert.
   ```bash
   git add docs/nachweise/sicherheitspruefungen.md app/src/main/resources/db/migration/workitem/V0006__workitem_security_inheritance.sql \
     app/src/test/kotlin/org/protrack/workitem/SecurityInheritanceIT.kt
@@ -3825,7 +3933,7 @@ private fun st(key: String) = model.status(StatusKey(key))!!
 - [ ] **Schritt 10: Kleinste Umsetzung.** `StatusProjector.kt`, `WorkflowState.kt`, `JdbcStatusProjector.kt`, `WorkflowStateStore.kt` (beide `@Component`), `WorkflowFixtures.kt`. `WorkflowStateStore.read` liest `work_item_workflow` mit Verbund auf `workflow_status` und baut `StatusDef` aus `registry.byVersion(definition_version_id)`.
 - [ ] **Schritt 11: Tests ausführen.** Befehl aus Schritt 9 (testbox) und aus Schritt 7 (lokal). Erwartet: beide grün. Gegenprobe mit Rücknahme: in `WorkflowStateStore.kt` den Text `"UPDATE work_item_workflow SET status_id = null"` als Konstante einfügen; `only JdbcStatusProjector writes work_item_workflow` schlägt fehl und nennt `WorkflowStateStore.kt`; Konstante entfernen.
 - [ ] **Schritt 12: Menschliche Prüfung vermerken (15.1).** `docs/nachweise/sicherheitspruefungen.md` anlegen, falls die Datei fehlt, mit der Kopfzeile aus den globalen Vorgaben. Eine Zeile für `StatusProjector` ergänzen; Prüfer und Datum trägt der Mensch ein, der `JdbcStatusProjector.kt` und die drei Tests gelesen hat. Ohne diese Zeile wird Aufgabe 19 nicht in `main` übernommen.
-- [ ] **Schritt 13: Commit.** `git add` der fünf Dateien aus Schritt 10, `JdbcStatusProjectorTest.kt`, `StatusWriteSiteTest.kt`, `sicherheitspruefungen.md`, `stufe-0-ist-aufwand.md`, Nachricht `feat(workflow): schreibe status_id nur über den StatusProjector mit Revision`.
+- [ ] **Schritt 13: Commit.** `git add` der fünf Dateien aus Schritt 10, `JdbcStatusProjectorTest.kt`, `StatusWriteSiteTest.kt`, `sicherheitspruefungen.md`, `stufe-0-ist-aufwand.md`, Nachricht `feat(workflow): schreibe status_id nur über den StatusProjector mit Revision`, Trailer `Reviewed-by: <Name des Prüfers>`. Der Commit bleibt auf dem Zweig der Spur, bis die Zeile aus Schritt 12 Prüfer und Datum trägt.
 
 ---
 
@@ -3988,7 +4096,7 @@ Fälle 15 und 16, wörtlich:
 - Test: `app/src/test/kotlin/org/protrack/workflow/EngineWorkflowRuntimeContractTest.kt`; Ändern: `app/src/test/kotlin/org/protrack/workflow/WorkflowRuntimeContract.kt` (`bpmnXml`)
 
 **Schnittstellen:**
-- Verbraucht: getragene Versionskombination und Engine-Start (Aufgabe 3); `StatusProjector`, `WorkflowStateStore`, `WorkflowModelRegistry` (Aufgabe 19); `ConditionCompiler`, `WorkflowRuntimeContract` (Aufgabe 20); `ExpressionEvaluator` (Aufgabe 26).
+- Verbraucht: getragene Versionskombination und Engine-Start (Aufgabe 3); `ProTrackExpressionManager` und `EngineExpressionConfigurer` (Aufgabe 27, seit Welle 1 in `main`): Die Engine wertet den Auswahlausdruck nur über diesen Manager aus, und die erzeugte BPMN muss damit laufen; `StatusProjector`, `WorkflowStateStore`, `WorkflowModelRegistry` (Aufgabe 19); `ConditionCompiler`, `WorkflowRuntimeContract` (Aufgabe 20); `ExpressionEvaluator` (Aufgabe 26).
 - Liefert:
 
 ```kotlin
@@ -4035,7 +4143,7 @@ Festlegungen zur BPMN-Form (5.1, 5.4), verbindlich für beide Varianten:
 - Die Bedingung einer Transition (`TransitionDef.condition`) steht nie im BPMN. Beide Varianten werten sie vor dem Aufruf der Engine mit `ExpressionEvaluator` aus.
 - Timer-Transitionen erzeugt erst Aufgabe 24.
 
-Wahl der Transition in der Engine: `EngineInstances.complete` schließt den einen offenen Task der Instanz und übergibt den Schlüssel als transiente Variable `protrack_transition`. Sie wird nicht gespeichert und enthält keine Ticket-Daten. Den Bedingungstext liest in dieser Aufgabe der Ausdrucksauswerter der Engine; Aufgabe 27 ersetzt ihn durch einen eigenen, der genau diese Form kennt.
+Wahl der Transition in der Engine: `EngineInstances.complete` schließt den einen offenen Task der Instanz und übergibt den Schlüssel als transiente Variable `protrack_transition`. Sie wird nicht gespeichert und enthält keine Ticket-Daten. Den Bedingungstext liest schon in dieser Aufgabe der eigene `ProTrackExpressionManager` aus Aufgabe 27. Seit Commit `f905b3f` ist er über `EngineExpressionConfigurer` (`@Component`) in jedem Kontext aktiv. Er kennt genau diese Form und liest `variableContainer.getVariable("protrack_transition")`. Ob die Engine darüber auch die transiente Variable liefert, ist noch nicht belegt (Aufgabe 27, Festlegung zu den übrigen Methoden); das zeigen erst die Vertragstests in Schritt 10. Eine Änderung am Expression-Manager ist sicherheitskritisch und braucht die menschliche Prüfung aus Aufgabe 27, Schritt 16.
 
 `EngineWorkflowRuntime` ist aktiv bei `protrack.workflow.runtime=a`. `variant = RuntimeVariant.A_ALWAYS_ENGINE`. `start`: `engine.start`, dann `projector.project(id, initial, version, processInstanceId, null)`. `fire`: Prüfreihenfolge (1) bis (6) aus Aufgabe 20, dann `engine.complete`, dann `projector.project`, mit `processInstanceId = null`, wenn das Ziel ein End-Status ist. `migrate` wirft bis Aufgabe 23 `NotImplementedError`.
 
@@ -4357,7 +4465,7 @@ Festlegungen:
 - [ ] **Schritt 14: Kleinste Umsetzung.** `startAt` und `hasActiveJobs` in `EngineInstances`, der neue Zweig in `TableWorkflowRuntime.migrate`, Prüfung 5 in `migrate` beider Laufzeiten.
 - [ ] **Schritt 15: Test ausführen (testbox).** Gleicher Befehl. Erwartet: grün.
 - [ ] **Schritt 16: Nachweis ergänzen.** `docs/nachweise/migration-fehlerfaelle.md` erhält Abschnitt (d) „Wechsel zu Timern": Ergebnis je Variante, Zahl der Engine-Aufrufe je Ticket (A: eine Instanz-Migration; B: Start und gegebenenfalls Versetzen des Tokens). Die Zählung aus Abschnitt (a) ändert sich nicht, weil sie nur Modelle ohne Timer betrifft.
-- [ ] **Schritt 17: Ganze Suite (testbox).** `./ci.sh`. Erwartet: grün, darunter `ModuleBoundaryTest`, `TableOwnershipTest`, `StatusWriteSiteTest`.
+- [ ] **Schritt 17: Ganze Suite (testbox).** Zuerst den aufgeschobenen Lauf aus Aufgabe 27, Schritt 14 nachholen, weil Aufgabe 27 in Welle 1 vor den Aufgaben 20 bis 24 lief: `./gradlew :app:integrationTest --tests "org.protrack.workflow.internal.EngineEvaluatesNothingTest" --tests "org.protrack.workflow.*ContractTest" --tests "org.protrack.workflow.TimerSwitch*"`. Erwartet: grün; das belegt, dass Auswahlform und Timer-Dauer mit dem eigenen Expression-Manager arbeiten. Dann `./ci.sh`. Erwartet: grün, darunter `ModuleBoundaryTest`, `TableOwnershipTest`, `StatusWriteSiteTest`. Ist ADR 0005 dann noch nicht angenommen, ist `web/perf/node/thresholdsFrozen.test.ts` und damit `./ci.sh` rot. Dieser Fehlschlag gehört zu Aufgabe 35 und wird hier nicht behoben.
 - [ ] **Schritt 18: Commit.** `git add EngineInstances.kt TableWorkflowRuntime.kt EngineWorkflowRuntime.kt TimerSwitchTest.kt migration-fehlerfaelle.md stufe-0-ist-aufwand.md`, Nachricht `feat(workflow): erzeuge beim Wechsel zu Timern Instanzen für offene Tickets`.
 
 Nicht in Stufe 0: Probelauf (Stufe 1, S1-4).
@@ -5255,11 +5363,11 @@ test('strictNullChecks ist aktiv', () => {
 });
 ```
 
-- [ ] **9. Tests ausführen.** `pnpm --dir web exec vitest run src/lintConfig.test.ts` und `pnpm --dir web run lint` sind rot, weil ESLint keine `eslint.config.js` findet. `pnpm --dir web run typecheck` ist rot mit `Unused '@ts-expect-error' directive` in `tsconfigStrict.test.ts`.
+- [ ] **9. Tests ausführen.** `pnpm --dir web exec vitest run src/lintConfig.test.ts` und `pnpm --dir web run lint` sind rot, weil ESLint keine `eslint.config.js` findet. `pnpm --dir web run typecheck` ist dagegen schon ohne `"strict"` grün, weil TypeScript 6.0.3 ohne Einstellung strikt prüft (`getStrictOptionValue`: `compilerOptions.strict !== false`; Commit `4cdf5e5`; Fremdprüfung Welle 1, Kleinfrage 3). Die frühere Annahme dieses Schritts war falsch. `tsconfigStrict.test.ts` ist damit ein Prüftest, erwartet grün. Gegenprobe mit Rücknahme: `"strict": false` in `web/tsconfig.json` setzen; dann ist `typecheck` rot mit `TS2578 Unused '@ts-expect-error' directive` in `tsconfigStrict.test.ts`. Danach die Gegenprobe zurücknehmen. `"strict": true` kommt in Schritt 10 trotzdem ausdrücklich dazu.
 - [ ] **10. Kleinste Umsetzung.** `web/eslint.config.js`, `web/.prettierrc.json`, `web/.prettierignore` nach der Tabelle; `"strict": true` in `web/tsconfig.json`; `web/index.html` und `web/src/main.tsx` (`createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)`).
 - [ ] **11. Tests ausführen.** `pnpm --dir web exec vitest run src/lintConfig.test.ts src/tsconfigStrict.test.ts`, dann `pnpm --dir web run lint && pnpm --dir web run typecheck && pnpm --dir web run build`. Alles grün; `web/dist/index.html` existiert.
 - [ ] **12. Commit.** `git add web/eslint.config.js web/.prettierrc.json web/.prettierignore web/tsconfig.json web/index.html web/src/main.tsx web/src/lintConfig.test.ts web/src/tsconfigStrict.test.ts` und `git commit -m "build(web): richte ESLint, Prettier und strikte Typprüfung ein"`.
-- [ ] **13. Peer-Prüfung mit Gegenprobe (Verträglichkeitsfrage 5; Gegenprobe zur Abweichung TypeScript).** `web/scripts/check-peers.sh`. Vertrag: `sh scripts/check-peers.sh [verzeichnis]` (Standard `.`) führt dort `pnpm install --frozen-lockfile` aus, schreibt die Ausgabe nach `<verzeichnis>/node_modules/.peers.log` und endet mit 1, wenn sie `peer` enthält (Großschreibung egal) oder die Installation scheitert, sonst mit 0. In `package.json`: `"peers": "sh scripts/check-peers.sh"`; `ci` beginnt neu mit `pnpm run peers && `. Gegenprobe zuerst: `T=$(mktemp -d) && cp web/package.json "$T/" && sed -i 's/"typescript": "6.0.3"/"typescript": "7.0.2"/' "$T/package.json" && (cd "$T" && pnpm install --lockfile-only); sh web/scripts/check-peers.sh "$T"; echo $?`. Erwartet `1` und im Protokoll eine Peer-Meldung von `typescript-eslint` zu `typescript`. Danach `rm -rf "$T"`. Dann `pnpm --dir web run peers`, erwartet 0.
+- [ ] **13. Peer-Prüfung mit Gegenprobe (Verträglichkeitsfrage 5; Gegenprobe zur Abweichung TypeScript).** `web/scripts/check-peers.sh`. Vertrag: `sh scripts/check-peers.sh [verzeichnis]` (Standard `.`) führt dort `pnpm install --frozen-lockfile` aus, schreibt die Ausgabe nach `<verzeichnis>/node_modules/.peers.log` und endet mit 1, wenn sie `peer` enthält (Großschreibung egal) oder die Installation scheitert. Danach ruft das Skript `pnpm peers check` auf und endet mit 1, wenn dieser Befehl scheitert, sonst mit 0. Grund: pnpm 12.26.0 löst bei `--frozen-lockfile` nicht neu auf und meldet unerfüllte Peers dabei nicht (Befund in Commit `ad3e5d0`; die Gegenprobe mit TypeScript 7.0.2 schlug erst über `pnpm peers check` fehl, Commit `f4320bd`). Ob die Suche nach `peer` in der Ausgabe bleibt (Gefahr von Fehlalarmen), ist Kleinfrage 2 der Fremdprüfung Welle 1 und eine Entscheidung des Auftraggebers. In `package.json`: `"peers": "sh scripts/check-peers.sh"`; `ci` beginnt neu mit `pnpm run peers && `. Gegenprobe zuerst: `T=$(mktemp -d) && cp web/package.json "$T/" && sed -i 's/"typescript": "6.0.3"/"typescript": "7.0.2"/' "$T/package.json" && (cd "$T" && pnpm install --lockfile-only); sh web/scripts/check-peers.sh "$T"; echo $?`. Erwartet `1` und im Protokoll eine Peer-Meldung von `typescript-eslint` zu `typescript`. Danach `rm -rf "$T"`. Dann `pnpm --dir web run peers`, erwartet 0.
 - [ ] **14. Commit.** `git add web/scripts/check-peers.sh web/package.json` und `git commit -m "build(web): prüfe Peer-Abhängigkeiten im ci-Skript"`.
 - [ ] **15. Fehlschlagender Ende-zu-Ende-Test.** `web/e2e/smoke.spec.ts`:
 
@@ -5522,7 +5630,7 @@ Vorbedingung: Aufgabe 32. Die Annahme des ADR ist die Entscheidung E5 des Auftra
 }
 ```
 
-`maxInvalidSeries` begrenzt, wie oft je Bibliothek eine Messreihe wegen ungültigen Messaufbaus (Leerlauf außerhalb `idleFrameMs`) wiederholt werden darf; eine Messreihe mit gültigem Aufbau wird nie wiederholt. `decidedAt` ist das Datum der Annahme. Die Zahlen sind ein Vorschlag nach Messregel 4; der Auftraggeber darf sie vor der Annahme ändern, danach niemand mehr.
+`maxInvalidSeries` begrenzt, wie oft je Bibliothek eine Messreihe wegen ungültigen Messaufbaus (Leerlauf außerhalb `idleFrameMs`) wiederholt werden darf; eine Messreihe mit gültigem Aufbau wird nie wiederholt. `decidedAt` ist das Datum der Annahme. Die Zahlen sind ein Vorschlag nach Messregel 4; der Auftraggeber darf sie vor der Annahme ändern, danach niemand mehr. Bestätigter Fehler aus der Fremdprüfung Welle 1: Bei `minSamples` 10 je Lauf ist das 95. Perzentil nach Nearest Rank der 10. von 10 Werten (`ceil(0,95 · 10) = 10`, `percentile` in Aufgabe 38), also das Maximum. `p95Ms` 2000 begrenzt dann schon das Maximum, und `maxMs` 3000 greift nie. **Vorschlag, Entscheidung des Auftraggebers vor der Annahme:** `minSamples` für `gantt.initial_render` auf mindestens 20 anheben oder dort das 90. Perzentil verwenden. Die Änderung steht dann gleich in der Schwellendatei und im ADR, auch im Satz „Je Lauf 10 Ladevorgänge".
 
 Schritte:
 
@@ -5546,7 +5654,7 @@ Schritte:
   - **Folgen:** Hält SVAR React Gantt die Schwelle nicht, gilt die Abbruchregel der Roadmap: andere Bibliothek hinter demselben Adapter, Zeitbox eine Woche (5 Arbeitstage ab dem Tag des roten Abnahmetests). Die Schwelle wird dabei nicht geändert.
 - [ ] **4. Test ausführen.** Derselbe Befehl. Erwartet rot: `expected … to match /^- Status: angenommen$/m`.
 - [ ] **5. Annahme durch den Auftraggeber (E5).** Der Auftraggeber oder die in E1 benannte Person liest das ADR, ändert die Zahlen bei Bedarf in beiden Dateien gleich, trägt den Namen bei „Geprüft von" ein, setzt `Status: angenommen` und das Tagesdatum bei `Datum` und in `decidedAt`. Ein KI-Agent nimmt das ADR nicht an.
-- [ ] **6. Test ausführen.** Derselbe Befehl, grün (4 Tests). `web/src/gantt/GanttChart.tsx` darf noch nicht existieren (`test ! -e web/src/gantt/GanttChart.tsx`); sonst Stopp und Meldung an den Auftraggeber.
+- [ ] **6. Test ausführen.** Derselbe Befehl, grün (4 Tests). Stand nach Welle 1: ADR und Schwellendatei sind mit Commit `e5a6787` vor Schritt 5 eingecheckt, mit `Status: vorgeschlagen`, leerem „Geprüft von" und `decidedAt` `JJJJ-MM-TT`. Bis zur Annahme sind drei der vier Tests rot. Weil Vitest auch `perf/**/*.test.ts` sammelt (`web/vite.config.ts`), sind damit auch `pnpm --dir web run test`, `./ci.sh fast`, `./ci.sh` und `tb-ci` rot. Ein KI-Agent ändert dafür weder den Test noch das ADR. Welle 2 wertet nur diesen Fehlschlag als erwartet. `web/src/gantt/GanttChart.tsx` darf noch nicht existieren (`test ! -e web/src/gantt/GanttChart.tsx`); sonst Stopp und Meldung an den Auftraggeber.
 - [ ] **7. Commit.** `git add docs/adr/0005-gantt-schwelle-bedienbar.md web/perf/gantt-thresholds.json web/perf/node/thresholdsFrozen.test.ts docs/nachweise/stufe-0-ist-aufwand.md` und `git commit -m "docs(adr): lege Schwelle für bedienbares GANTT fest (ADR 0005)"`.
 
 ---
@@ -5952,8 +6060,8 @@ grep -q "18.33.1" "$f" && grep -q "AGPL-3.0" "$f" && grep -q "diagram-js" "$f" &
   - **Anlagen:** `anlagen/bpmn-js-18.33.1-LICENSE.txt`; Konzept Abschnitt 13; Roadmap Abschnitt 5.
   - **Stand:** Tabelle mit den Feldern „Beauftragt am", „Beauftragt bei", „Zugesagte Frist", „Ergebnis liegt vor am", „Ergebnis (Verweis)". Alle Felder zunächst leer.
 - [ ] **4. Prüfliste ausführen.** Befehl aus Schritt 1, erwartet `ok`.
-- [ ] **5. Commit.** `git add docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md docs/auftraege/anlagen/bpmn-js-18.33.1-LICENSE.txt` und `git commit -m "docs: erstelle Auftrag zur Lizenzprüfung von bpmn-js (S0-10)"`.
-- [ ] **6. Beauftragen (Mensch, E8).** Der Auftraggeber wählt die prüfende Stelle, versendet das Dokument mit Anlage und trägt „Beauftragt am", „Beauftragt bei" und „Zugesagte Frist" ein. Abnahme von S0-10: `grep -E "^\| Beauftragt am \| [0-9]{4}-[0-9]{2}-[0-9]{2} \|" docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md` findet eine Zeile. `git add docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md docs/nachweise/stufe-0-ist-aufwand.md` und `git commit -m "docs: vermerke Beauftragung der Lizenzprüfung bpmn-js"`. Ein KI-Agent füllt diese Felder nicht.
+- [ ] **5. Commit.** Zeile `| 39 | S0-10 | <Personentage> | <Datum> |` in `docs/nachweise/stufe-0-ist-aufwand.md` eintragen. `git add docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md docs/auftraege/anlagen/bpmn-js-18.33.1-LICENSE.txt docs/nachweise/stufe-0-ist-aufwand.md` und `git commit -m "docs: erstelle Auftrag zur Lizenzprüfung von bpmn-js (S0-10)"`. So hängt die Kalibrierung (Aufgabe 40) nicht an E8.
+- [ ] **6. Beauftragen (Mensch, E8).** Der Auftraggeber wählt die prüfende Stelle, versendet das Dokument mit Anlage und trägt „Beauftragt am", „Beauftragt bei" und „Zugesagte Frist" ein. Abnahme von S0-10: `grep -E "^\| Beauftragt am \| [0-9]{4}-[0-9]{2}-[0-9]{2} \|" docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md` findet eine Zeile. `git add docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md` und `git commit -m "docs: vermerke Beauftragung der Lizenzprüfung bpmn-js"`. Ein KI-Agent füllt diese Felder nicht.
 ## Abschluss von Stufe 0
 
 ### Aufgabe 40: Kalibrierung und Vorlage zu G5 (Roadmap Abschnitt 2, Gate G5)
@@ -5971,6 +6079,7 @@ grep -q "18.33.1" "$f" && grep -q "AGPL-3.0" "$f" && grep -q "diagram-js" "$f" &
 Festlegungen (Entscheidungen dieses Plans; der Auftraggeber kann eine andere Rechenregel vorgeben, sie steht dann im Dokument):
 
 - **Einheit:** 5 Personentage sind 1 PW. Zahlen mit einer Nachkommastelle.
+- **Herkunft der Personentage (Vorschlag, Entscheidung des Auftraggebers):** Welle 1 hat nur die Laufzeit des KI-Agenten erfasst (Globale Vorgaben, Ist-Aufwand). Vorschlag: Die Kalibrierung weist Agentenlaufzeit und menschlichen Prüfaufwand je Paket getrennt aus und rechnet `r` mit ihrer Summe. Grund: Die Roadmap setzt die menschliche Prüfung ohne Beschleunigung an (Abschnitt 2) und erwartet dort den Engpass (Abschnitt 6, Grund 3); ohne den Prüfaufwand wäre der Ist-Aufwand zu klein.
 - **Schätzung je Paket:** Größenklasse der Roadmap mit Zuschlag, untere Grenze × 1,15, obere × 1,25. K: 1,15–2,5 PW, Mitte 1,825. M: 2,3–6,25 PW, Mitte 4,275. Gerechnet wird mit diesen Werten; die Tabelle zeigt sie auf eine Nachkommastelle gerundet (K 1,2–2,5; M 2,3–6,3). Pakete und Klassen: S0-1 K, S0-2 M, S0-3 K, S0-4 M, S0-5 K, S0-6a M, S0-6b M, S0-7 K, S0-8 M, S0-9 K. S0-10 und Aufgabe 40 werden genannt, aber nicht in die Summe gerechnet (die Roadmap rechnet S0-10 nicht ein). Stufe 0 gesamt: 17–44 PW.
 - **Zwei Gruppen:** Routine (S0-2, S0-3) und Nicht-Routine (alle anderen). Je Gruppe das Verhältnis `r` = Summe Ist ÷ Summe der Mitten, auf zwei Nachkommastellen. Die Trennung folgt dem Satz der Roadmap, dass Stufe 0 wenig über die Wirkung der KI auf Routinearbeit sagt.
 - **Neue Spanne je Stufe 1 bis 4:** untere Grenze = alte untere Grenze × kleineres `r`, auf ganze PW abgerundet; obere Grenze = alte obere Grenze × max(größeres `r`, 1), auf ganze PW aufgerundet. Die obere Grenze sinkt also nicht (Roadmap, Abschnitt 9: Spannen nicht verengen, bevor Ist-Werte vorliegen). Alte Spannen: Stufe 1 47–115, Stufe 2 28–64, Stufe 3 45–105, Stufe 4 36–84 PW.
@@ -6028,7 +6137,7 @@ echo ok
 
 Reihenfolge der Gates und ihre Belege (Roadmap, Abschnitte 4 und 5):
 
-1. **G4** ist nur beauftragt: Aufgabe 39 kann am ersten Tag laufen. Das Ergebnis gehört nicht zu Stufe 0.
+1. **G4** ist nur beauftragt: Aufgabe 39 kann am ersten Tag laufen. Das Ergebnis gehört nicht zu Stufe 0. Stand 2026-12-06: Aufgabe 39 ist nicht begonnen. Ihre Schritte 1 bis 5 hängen an nichts, Schritt 6 („Beauftragen") hängt an E8, und E8 ist offen.
 2. **G2 Netzlimit:** ADR 0004 (Aufgabe 31), gemessen gegen das Budget aus ADR 0002. Abschnitt G2 im Nachweisbericht.
 3. **G1 Laufzeit:** ADR 0003 (Aufgabe 17) nach der Regel aus ADR 0002. Belege: die vollständige Vergleichsmessung beider Varianten aus Aufgabe 16 (24 Dateien), die Fehlerfälle aus Aufgabe 23 und die Antwort des Auftraggebers zur Zählweise von Bedingung (3) (E2, `docs/vorlagen/g1-bedingung-3.md`). ADR 0003 nennt alle drei Bedingungen mit Wert, auch wenn (3) allein entscheidet. Abschnitt G1 im Nachweisbericht.
 4. **G3 Lastbudgets:** Abschnitt G3 in `docs/nachweise/stufe-0-nachweisbericht.md` (Aufgabe 17): Messwerte aus den Aufgaben 14, 16 und 31 gegen ADR 0002. G3 fällt erst, wenn G1 feststeht, weil die Suite der gewählten Variante zählt.
@@ -6036,6 +6145,6 @@ Reihenfolge der Gates und ihre Belege (Roadmap, Abschnitte 4 und 5):
 
 ADR 0001 (Aufgabe 3) ist Vorbedingung aller Gates; der Auftraggeber nimmt es mit der Tabelle der Abweichungen von der neuesten Version an. ADR 0005 und ADR 0006 (Aufgaben 35 und 38) belegen das Abnahmekriterium zum GANTT und gehören zu keinem Gate. G1, G2, G3 und G5 fallen am Ende von Stufe 0; Stufe 1 beginnt erst nach G1, G3 und G5. Der Nachweisbericht und die ADR 0002, 0003, 0004 und 0006 tragen den Absatz „Grenzen der Messung"; kein Gate-Ergebnis gilt als auf andere Hardware übertragbar.
 
-Vor dem Abschluss ist `docs/vorlagen/entscheidungen-vor-beginn.md` vollständig: Jede Zeile E1 bis E8 trägt Antwort, Datum und Name.
+Vor dem Abschluss ist `docs/vorlagen/entscheidungen-vor-beginn.md` vollständig: Jede Zeile E1 bis E8 trägt Antwort, Datum und Name. **Vorschlag, Entscheidung des Auftraggebers:** Auch E9 trägt Antwort, Datum und Name, weil die Reihenfolge der Welle 1 auf E9 beruht (Aufgaben 11, 18, 25, 28 bis 30 und 32).
 
-Parallel möglich: zu zweit Fundament (Aufgaben 1 bis 17) und Spikes (Aufgaben 18 bis 24, 28 bis 31); zu dritt dazu S0-7 (Aufgaben 25 bis 27) und S0-9 mit S0-3 (Aufgaben 32 bis 38). Aufgabe 39 läuft unabhängig. Nicht teilbar ist die Messkette S0-4 → S0-5 → S0-6b (Aufgaben 11 bis 17); die Messung in Aufgabe 31 wartet auf ADR 0002. Aufgabe 40 ist die letzte Aufgabe. Mehr als drei Personen finden in Stufe 0 keine unabhängige Arbeit.
+Parallel möglich (die Aufteilung der offenen Aufgaben nach Welle 1 steht im Abschnitt „Ausführung in Wellen"): zu zweit Fundament (Aufgaben 1 bis 17) und Spikes (Aufgaben 18 bis 24, 28 bis 31); zu dritt dazu S0-7 (Aufgaben 25 bis 27) und S0-9 mit S0-3 (Aufgaben 32 bis 38). Aufgabe 39 läuft unabhängig. Nicht teilbar ist die Messkette S0-4 → S0-5 → S0-6b (Aufgaben 11 bis 17); die Messung in Aufgabe 31 wartet auf ADR 0002. Aufgabe 40 ist die letzte Aufgabe. Mehr als drei Personen finden in Stufe 0 keine unabhängige Arbeit.
