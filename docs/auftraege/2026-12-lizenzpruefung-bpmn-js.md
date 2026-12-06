@@ -1,0 +1,66 @@
+# Auftrag: Lizenzprüfung bpmn-js (S0-10, Gate G4)
+
+Dieses Dokument beschreibt Sachverhalt und Fragen. Es trifft keine juristische Aussage; die Antwort gibt die beauftragte Stelle.
+
+## Auftrag
+
+Juristische Prüfung der Frage aus Gate G4 (Roadmap, Abschnitt 5): Ist die Wasserzeichen-Auflage der bpmn-js-Lizenz mit AGPL-3.0 vereinbar?
+
+Auftraggeber ist der Auftraggeber von ProTrack. Die prüfende Stelle wählt der Auftraggeber; sie steht nach der Beauftragung im Abschnitt „Stand".
+
+## Sachverhalt
+
+- ProTrack-Kern unter AGPL-3.0 (Entscheidung vom 2026-12-01, Konzept Abschnitt 13). Plugin-SDK, API-Beschreibung und Manifest-Schema unter Apache-2.0.
+- Geplante Nutzung: bpmn-js als Workflow-Editor in der Oberfläche ab Stufe 4 (S4-2), ausgeliefert als Teil der Anwendung, die Dritte selbst betreiben und verändern dürfen. In Stufe 0 wird bpmn-js nicht eingebaut.
+- Geprüfte Version: bpmn-js 18.33.1 (am 2026-12-06 die aktuelle Version laut `https://registry.npmjs.org/bpmn-js/latest`).
+- Feld `license` im Paket: `SEE LICENSE IN LICENSE`, kein SPDX-Kennzeichen.
+- Der Lizenztext ist der MIT-Wortlaut mit einem Zusatz: Der Quelltext, der das bpmn.io-Wasserzeichen mit Link auf https://bpmn.io anzeigt, darf nicht entfernt oder geändert werden; das Wasserzeichen muss vollständig sichtbar bleiben und darf nicht überdeckt werden. Der genaue Wortlaut steht in der Anlage.
+- bpmn-js hängt von diagram-js ab (im Paket 18.33.1: `diagram-js` `^15.30.0`). Das Konzept führt diagram-js als MIT (Konzept Abschnitt 13).
+
+Quellen mit Abrufdatum:
+
+| Quelle | Abgerufen am |
+|---|---|
+| Anlage `anlagen/bpmn-js-18.33.1-LICENSE.txt`: Datei `package/LICENSE` aus dem veröffentlichten Paket `https://registry.npmjs.org/bpmn-js/-/bpmn-js-18.33.1.tgz` (Integrität laut Registry und nachgerechnet: `sha512-xDK8FlRcArp7LekflO6oJM0ld7EIdWl70nq0HFfDaz6FqYtFDzYIcY/Df1rdoKuFkCxciekqtmzp1Tm7AQ8jDw==`), unverändert kopiert | 2026-12-06 |
+| Paketangaben (`license`, Abhängigkeiten) aus `https://registry.npmjs.org/bpmn-js/latest` | 2026-12-06 |
+| https://forum.bpmn.io/t/license-questions/85 | 2026-12-06 |
+
+## Fragen
+
+1. Darf bpmn-js mit dieser Auflage in ein Werk aufgenommen werden, das als Ganzes unter AGPL-3.0 verbreitet wird?
+2. Ist die Auflage eine weitere Beschränkung im Sinn der AGPL-3.0, die Empfänger entfernen dürften, und was folgt daraus für ProTrack und für Betreiber, die ProTrack verändern?
+3. Welche Hinweis- und Kennzeichnungspflichten entstehen bei Auslieferung als Quelltext, als gebautes Paket und beim Betrieb als Dienst?
+4. Ändert sich die Antwort, wenn der Editor als getrennt ladbares Modul unter eigener Lizenzangabe ausgeliefert wird?
+5. Bestätigt die Prüfung, dass diagram-js ohne diese Auflage nutzbar ist, sodass der Ausweichweg trägt?
+
+## Erwartetes Ergebnis
+
+Schriftliche Stellungnahme mit einer der drei Antworten „vereinbar", „vereinbar unter Bedingungen" (Bedingungen benannt) oder „nicht vereinbar", je Frage begründet.
+
+## Fristen
+
+Beauftragung in Stufe 0. Das Ergebnis soll zum Ende von Stufe 3a vorliegen, damit der Ausweichweg planbar bleibt; es muss vor Beginn von Stufe 4 vorliegen. Fehlt es, beginnt Stufe 4 nicht, und Version 1.0 verschiebt sich um die Wartezeit (Roadmap, Abschnitt 5).
+
+## Folgen je Ergebnis
+
+| Ergebnis | Folge |
+|---|---|
+| Vereinbar | S4-2 wie geplant. |
+| Nicht vereinbar | Editor auf diagram-js selbst bauen; S4-2 wächst grob auf das Doppelte, nicht belastbar geschätzt; der Listen-Editor bleibt unberührt. |
+| Vereinbar unter Bedingungen | Die Bedingungen werden als ADR vor Stufe 4 bewertet. |
+
+## Anlagen
+
+- `anlagen/bpmn-js-18.33.1-LICENSE.txt` (Lizenztext bpmn-js 18.33.1)
+- Konzept Abschnitt 13 (`docs/konzept-v3.md`)
+- Roadmap Abschnitt 5 (`docs/roadmap.md`)
+
+## Stand
+
+| Feld | Wert |
+|---|---|
+| Beauftragt am | |
+| Beauftragt bei | |
+| Zugesagte Frist | |
+| Ergebnis liegt vor am | |
+| Ergebnis (Verweis) | |
