@@ -9,17 +9,33 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.name
 
+/**
+ * The baseline is the set of baseline files in folders without FEHLVERSUCH.md. A failed attempt stays in the repository (measuring
+ * rule 3) and names its reason in FEHLVERSUCH.md; the baseline of 2026-12-06 is one (pool saturation, decision of 2026-12-07).
+ */
 class BaselineCompletenessTest {
     private val results = Path.of(System.getProperty("protrack.perf.root"), "results")
 
-    private val baseline: List<Pair<Path, MeasurementResult>> by lazy {
+    private fun failed(folder: Path) = Files.exists(folder.resolve(FAILED))
+
+    private fun baselineFiles(): List<Path> =
         Files.walk(results).use { paths ->
             paths
                 .filter { Files.isRegularFile(it) && it.name.startsWith("baseline-") && it.name.endsWith(".json") }
                 .sorted()
                 .toList()
-                .map { it to ResultJson.read(it) }
         }
+
+    private val baseline: List<Pair<Path, MeasurementResult>> by lazy {
+        baselineFiles().filterNot { failed(it.parent) }.map { it to ResultJson.read(it) }
+    }
+
+    @Test
+    fun `the baseline of 2026-12-06 is kept as a failed attempt with its reason`() {
+        val folder = results.resolve("2026-12-06")
+        assertThat(folder.resolve(FAILED)).exists()
+        assertThat(Files.readAllLines(folder.resolve(FAILED))).anyMatch { it.startsWith("Grund:") && it.length > "Grund:".length + 10 }
+        assertThat(baselineFiles().filter { it.parent == folder }).hasSize(12)
     }
 
     @Test
@@ -55,6 +71,11 @@ class BaselineCompletenessTest {
 
     @Test
     fun `all baseline runs come from one commit`() {
+        assertThat(baseline.map { it.first.parent }.distinct()).describedAs("folders of the baseline").hasSize(1)
         assertThat(baseline.map { it.second.gitCommit }.distinct()).hasSize(1)
+    }
+
+    private companion object {
+        const val FAILED = "FEHLVERSUCH.md"
     }
 }

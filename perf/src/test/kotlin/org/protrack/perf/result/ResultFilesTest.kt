@@ -22,11 +22,15 @@ class ResultFilesTest {
     }
 
     @Test
-    fun `results folder holds only json files, logs folders and gitkeep`() {
+    fun `results folder holds only json files, logs folders, failed attempt notes and gitkeep`() {
         Files.walk(results).filter(Files::isRegularFile).forEach {
             val rel = results.relativize(it).toString()
-            assertThat(rel.endsWith(".json") || rel == ".gitkeep" || rel.matches(Regex("""\d{4}-\d{2}-\d{2}/logs/.+\.txt""")))
-                .describedAs(rel)
+            assertThat(
+                rel.endsWith(".json") ||
+                    rel == ".gitkeep" ||
+                    rel.matches(Regex("""\d{4}-\d{2}-\d{2}/logs/.+\.txt""")) ||
+                    rel.matches(Regex("""\d{4}-\d{2}-\d{2}/FEHLVERSUCH\.md""")),
+            ).describedAs(rel)
                 .isTrue()
         }
     }
