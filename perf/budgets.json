@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "adr": "0002",
+  "decidedAt": "2026-12-07",
+  "profiles": {
+    "S": {
+      "operations": {
+        "workitem.get": {
+          "p95Ms": 50,
+          "p99Ms": 150
+        },
+        "workitem.list": {
+          "p95Ms": 150,
+          "p99Ms": 400
+        },
+        "workitem.count": {
+          "p95Ms": 200,
+          "p99Ms": 500
+        },
+        "workitem.create": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workitem.update_title": {
+          "p95Ms": 75,
+          "p99Ms": 200
+        },
+        "board.load": {
+          "p95Ms": 300,
+          "p99Ms": 800
+        },
+        "agile.rerank": {
+          "p95Ms": 75,
+          "p99Ms": 200
+        },
+        "gantt.load": {
+          "p95Ms": 500,
+          "p99Ms": 1200
+        },
+        "db.lock_wait": {
+          "p95Ms": 50,
+          "p99Ms": 250
+        },
+        "workflow.transition": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workflow.start": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workflow.migrate_batch": {
+          "p95Ms": 5000,
+          "p99Ms": 10000
+        },
+        "planning.recalculate": {
+          "p95Ms": 1000,
+          "p99Ms": 2000
+        }
+      },
+      "gauges": {
+        "engine.tables.rows": {
+          "max": 3500000
+        },
+        "engine.tables.bytes": {
+          "max": 2147483648
+        },
+        "engine.tables.dead_tuple_ratio": {
+          "max": 0.2
+        },
+        "db.total.bytes": {
+          "max": 21474836480
+        },
+        "outbox.backlog.max": {
+          "max": 1000
+        }
+      }
+    },
+    "M": {
+      "operations": {
+        "workitem.get": {
+          "p95Ms": 50,
+          "p99Ms": 150
+        },
+        "workitem.list": {
+          "p95Ms": 150,
+          "p99Ms": 400
+        },
+        "workitem.count": {
+          "p95Ms": 200,
+          "p99Ms": 500
+        },
+        "workitem.create": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workitem.update_title": {
+          "p95Ms": 75,
+          "p99Ms": 200
+        },
+        "board.load": {
+          "p95Ms": 300,
+          "p99Ms": 800
+        },
+        "agile.rerank": {
+          "p95Ms": 75,
+          "p99Ms": 200
+        },
+        "gantt.load": {
+          "p95Ms": 500,
+          "p99Ms": 1200
+        },
+        "db.lock_wait": {
+          "p95Ms": 50,
+          "p99Ms": 250
+        },
+        "workflow.transition": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workflow.start": {
+          "p95Ms": 100,
+          "p99Ms": 300
+        },
+        "workflow.migrate_batch": {
+          "p95Ms": 5000,
+          "p99Ms": 10000
+        },
+        "planning.recalculate": {
+          "p95Ms": 1000,
+          "p99Ms": 2000
+        }
+      },
+      "gauges": {
+        "engine.tables.rows": {
+          "max": 3500000
+        },
+        "engine.tables.bytes": {
+          "max": 2147483648
+        },
+        "engine.tables.dead_tuple_ratio": {
+          "max": 0.2
+        },
+        "db.total.bytes": {
+          "max": 21474836480
+        },
+        "outbox.backlog.max": {
+          "max": 1000
+        }
+      }
+    }
+  }
+}
