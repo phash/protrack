@@ -5,6 +5,8 @@ import org.protrack.workflow.ModelRule
 import org.protrack.workflow.ModelViolation
 import org.protrack.workflow.WorkflowModel
 import org.protrack.workflow.WorkflowModelRegistry
+import org.protrack.workflow.expression.CheckResult
+import org.protrack.workflow.expression.ExpressionChecker
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -15,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 @Component
 class JdbcWorkflowModelRegistry(
     private val jdbc: JdbcClient,
+    private val checker: ExpressionChecker,
 ) : WorkflowModelRegistry {
     private val models = ConcurrentHashMap<UUID, WorkflowModel>()
 
@@ -30,10 +33,15 @@ class JdbcWorkflowModelRegistry(
                 .query { rs, _ -> rs.getString("key") to rs.getObject("id", UUID::class.java) }
                 .list()
                 .toMap()
-        val violations =
+        val rejectedConditions =
+            model.transitions
+                .filter { t -> t.condition?.let { checker.check(it) is CheckResult.Rejected } ?: false }
+                .map { ModelViolation(ModelRule.CONDITION_REJECTED, it.key.value) }
+        val changedStatusIds =
             model.statuses
                 .filter { s -> existing[s.key.value]?.let { it != s.id } ?: false }
                 .map { ModelViolation(ModelRule.STATUS_ID_CHANGED, it.key.value) }
+        val violations = rejectedConditions + changedStatusIds
         if (violations.isNotEmpty()) throw InvalidWorkflowModelException(violations)
 
         jdbc
