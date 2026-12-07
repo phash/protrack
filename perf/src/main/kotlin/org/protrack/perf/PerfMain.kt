@@ -1,5 +1,6 @@
 package org.protrack.perf
 
+import com.zaxxer.hikari.HikariDataSource
 import org.protrack.ProTrackApplication
 import org.protrack.perf.data.CopyDataGenerator
 import org.protrack.perf.load.LoadProfile
@@ -33,8 +34,14 @@ object PerfMain {
             )
         }
 
-        SpringApplicationBuilder(ProTrackApplication::class.java).run("--protrack.workflow.runtime=b").use { context ->
+        SpringApplicationBuilder(ProTrackApplication::class.java).run(*springArgs(command).toTypedArray()).use { context ->
             val dataSource = context.getBean(DataSource::class.java)
+            if (command is PerfCommand.Measure) {
+                val poolSize = dataSource.unwrap(HikariDataSource::class.java).maximumPoolSize
+                check(poolSize == command.profile.dbPoolSize) {
+                    "profile ${command.profile} expects a pool of ${command.profile.dbPoolSize} connections but the context has $poolSize"
+                }
+            }
             when (command) {
                 is PerfCommand.Generate -> {
                     generate(command, dataSource)
@@ -59,6 +66,17 @@ object PerfMain {
             }
         }
     }
+
+    /** Arguments of the Spring context: workflow runtime b; for Measure the pool size of the hardware profile. */
+    fun springArgs(command: PerfCommand): List<String> =
+        listOf("--protrack.workflow.runtime=b") +
+            if (command is PerfCommand.Measure) {
+                listOf(
+                    "--spring.datasource.hikari.maximum-pool-size=${command.profile.dbPoolSize}",
+                )
+            } else {
+                emptyList()
+            }
 
     private fun generate(
         command: PerfCommand.Generate,

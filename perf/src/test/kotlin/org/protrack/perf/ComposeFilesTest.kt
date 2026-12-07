@@ -32,6 +32,15 @@ class ComposeFilesTest {
     }
 
     @Test
+    fun `compose files carry max_connections of the hardware profile`() {
+        HardwareProfile.entries.forEach { profile ->
+            assertThat(Files.readString(compose(profile.name.lowercase())))
+                .describedAs(profile.name)
+                .contains("max_connections=${profile.pgMaxConnections}")
+        }
+    }
+
+    @Test
     @Tag("integration")
     fun `docker compose accepts both files`() {
         listOf("s", "m").forEach { profile ->

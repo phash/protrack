@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.protrack.perf.load.LoadProfile
 
 class HardwareProfileTest {
     private val mib = 1024L * 1024
@@ -39,5 +40,26 @@ class HardwareProfileTest {
         assertThatThrownBy { HardwareProfile.S.verifyJvm(1, 1300 * mib) }
             .isInstanceOf(IllegalStateException::class.java)
             .hasMessageContaining("Xmx")
+    }
+
+    @Test
+    fun `the pool covers every virtual user plus the engine reserve and fits into max_connections`() {
+        assertThat(HardwareProfile.S.dbPoolSize).isEqualTo(30)
+        assertThat(HardwareProfile.M.dbPoolSize).isEqualTo(105)
+        assertThat(HardwareProfile.S.pgMaxConnections).isEqualTo(100)
+        assertThat(HardwareProfile.M.pgMaxConnections).isEqualTo(150)
+        mapOf(HardwareProfile.S to LoadProfile.S, HardwareProfile.M to LoadProfile.M).forEach { (hardware, load) ->
+            assertThat(
+                hardware.dbPoolSize,
+            ).describedAs("$hardware pool").isGreaterThanOrEqualTo(load.virtualUsers + HardwareProfile.POOL_RESERVE)
+            // pool, the lock wait sampler outside the pool, superuser_reserved_connections (3, default)
+            assertThat(
+                hardware.pgMaxConnections,
+            ).describedAs("$hardware max_connections").isGreaterThanOrEqualTo(hardware.dbPoolSize + 1 + 3)
+        }
+        assertThat(HardwareProfile.S.environment("testbox", "postgres:x", 25))
+            .containsAllEntriesOf(mapOf("dbPoolSize" to "30", "pgMaxConnections" to "100"))
+        assertThat(HardwareProfile.M.environment("testbox", "postgres:x", 100))
+            .containsAllEntriesOf(mapOf("dbPoolSize" to "105", "pgMaxConnections" to "150"))
     }
 }

@@ -1,5 +1,6 @@
 package org.protrack.perf
 
+import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
@@ -33,5 +34,17 @@ class PerfMainTest {
         } finally {
             if (image != null) System.setProperty("protrack.postgres.image", image)
         }
+    }
+
+    @Test
+    fun `the measuring context gets the pool size of its profile`() {
+        fun measure(profile: String) =
+            PerfArgs.parse(listOf("measure", "--suite=baseline", "--dataset=arch-1m", "--profile=$profile", "--state=cold", "--run=1"))
+        assertThat(PerfMain.springArgs(measure("S")))
+            .containsExactly("--protrack.workflow.runtime=b", "--spring.datasource.hikari.maximum-pool-size=30")
+        assertThat(PerfMain.springArgs(measure("M")))
+            .containsExactly("--protrack.workflow.runtime=b", "--spring.datasource.hikari.maximum-pool-size=105")
+        assertThat(PerfMain.springArgs(PerfArgs.parse(listOf("generate", "--suite=baseline", "--dataset=arch-1m"))))
+            .containsExactly("--protrack.workflow.runtime=b")
     }
 }

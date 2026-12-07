@@ -5,7 +5,7 @@ services:
     image: ${PROTRACK_POSTGRES_IMAGE:?set by perf/scripts/db.sh}
     cpus: "2"
     mem_limit: 5g
-    command: postgres -c shared_buffers=1280MB
+    command: postgres -c shared_buffers=1280MB -c max_connections=150
     environment:
       POSTGRES_DB: protrack
       POSTGRES_USER: protrack
