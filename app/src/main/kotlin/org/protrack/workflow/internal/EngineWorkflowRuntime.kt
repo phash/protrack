@@ -99,6 +99,7 @@ class EngineWorkflowRuntime(
             if (current.definitionVersionId == target.definitionVersionId) return@inTx MigrationOutcome.UNCHANGED
             val targetKey = statusMapping[current.status.key] ?: current.status.key
             val targetStatus = target.status(targetKey) ?: return@inTx MigrationOutcome.BLOCKED_STATUS_MISSING
+            if (targetStatus.isEnd) return@inTx MigrationOutcome.BLOCKED_END_STATUS
             if (current.processInstanceId?.let(engine::hasActiveJobs) == true) return@inTx MigrationOutcome.BLOCKED_ACTIVE_JOBS
             val processInstanceId =
                 current.processInstanceId

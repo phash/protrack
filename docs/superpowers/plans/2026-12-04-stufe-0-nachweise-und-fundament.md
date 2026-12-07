@@ -531,7 +531,7 @@ class InvalidWorkflowModelException(val violations: List<ModelViolation>) : Runt
 
 enum class MigrationOutcome {
     MIGRATED, MIGRATED_INSTANCE_CREATED, UNCHANGED,
-    BLOCKED_STATUS_MISSING, BLOCKED_ACTIVE_JOBS, FAILED
+    BLOCKED_STATUS_MISSING, BLOCKED_END_STATUS, BLOCKED_ACTIVE_JOBS, FAILED   // BLOCKED_END_STATUS: Nachtrag 2026-12-07, Aufgabe 23
 }
 
 data class MigrationReport(val total: Int, val byOutcome: Map<MigrationOutcome, Int>, val blocked: List<UUID>, val failed: List<UUID>)
@@ -893,6 +893,8 @@ Die Datenträgerart steht in ADR 0002. Der Nachweisbericht wird erzeugt (`GateRe
 **Nachtrag 2026-12-06, 20:07 Uhr:** ADR 0001 ist angenommen (Versionen des BOM, Kotlin 2.4.21). E1, E2 (b), E6, E7 und E9 stehen in `docs/vorlagen/entscheidungen-vor-beginn.md`, die Antwort zu E2 auch in `docs/vorlagen/g1-bedingung-3.md` (Zusage im Chat, eingetragen durch Claude im Auftrag des Auftraggebers). Die Wartepunkte 1 und 4 sind damit erledigt; Angaben „mündlich zugesagt" in diesem Abschnitt sind überholt. Welle 2 beginnt.
 
 **Nachtrag 2026-12-06, 20:45 Uhr:** Welle 2 ist gebaut und gegengeprüft (Aufgaben 7 bis 10 auf `spur/a2`, Aufgabe 19 auf `spur/c3`; `:app:test` und `:app:integrationTest` grün). Am 2026-12-06 hat der Auftraggeber Aufgabe 8 (Trigger, `cbcd402`), Aufgabe 10 (Rechte-SQL, `e3970b7`), Aufgabe 19 (`StatusProjector`, `ab466cc`) und den Ausdrucksprüfer (Aufgabe 27, Schritt 16) geprüft, ohne Befunde (im Chat bestätigt, eingetragen durch Claude); Welle 2 ist in `main`. Abweichung, jetzt in die Aufgabentexte übernommen: PostgreSQL 18.7 meldet das Löschen gegen einen Fremdschlüssel mit `ON DELETE RESTRICT` als SQLSTATE `23001`, nicht `23503`. Folgepunkt für S1-1b (Entscheidung des Auftraggebers): Schutz gegen direkte Änderungen an `security_level.rank` und `security_level.project_id` (Roadmap, Abschnitt 9).
+
+**Nachtrag 2026-12-07 (Spur c5):** Entscheidung des Auftraggebers im Chat: Zeigt `statusMapping` bei einer Migration auf einen End-Status der Zielversion, wird das Ticket nicht umgestellt; neues Ergebnis `BLOCKED_END_STATUS` (Aufgabe 23, Festlegung 4a). Vorher stellten A und B das Ticket in diesem Fall mit `MIGRATED` um (rot gesehen in allen neuen Tests). Umgesetzt in `EngineWorkflowRuntime`, `TableWorkflowRuntime` und `BatchWorkflowMigrationJob` (`blocked`), belegt durch drei Vertragstests je Variante (jetzt 30) und den Fehlerfall F6 in `MigrationErrorCases` (A 6, B 5 Methoden). Folge für die Zählung zu Bedingung (3): Nach der Zählregel des Plans steht es jetzt A = 6, B = 5, der Unterschied hängt weiter allein an F5; nach der Antwort (b) zu E2 (Ergebnisarten) hat jede Variante drei Ergebnisarten (`BLOCKED_STATUS_MISSING`, `BLOCKED_END_STATUS`, `FAILED`). Die Stoppregel aus Aufgabe 23, Schritt 11 („andere Zählung als A = 5, B = 4") ist damit dem Wortlaut nach berührt: Die Vorlage `docs/vorlagen/g1-bedingung-3.md` nennt im Sachverhalt noch vier gemeinsame Fälle; Berichtigung und neue Vorlage vor der Annahme von ADR 0002 liegen beim Auftraggeber. Einzelheiten in `docs/nachweise/migration-fehlerfaelle.md`, Abschnitt (a). Der Test `today's count under answer (a) is five for A and four for B` aus Aufgabe 16 gilt nur bei Antwort (a) und müsste dann 6 und 5 erwarten.
 
 Dieser Abschnitt hält den Fortschritt fest. Er ändert keine Aufgabe, keine Vorbedingung und keine Entscheidung. Quellen: `git log` auf `main` (Stand `5e9f6dc`), `docs/nachweise/stufe-0-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md`, `docs/nachweise/fremdpruefung-welle-1.md`, `docs/adr/`.
 
@@ -3588,7 +3590,7 @@ private val withoutA = good().filter { it.suite != "runtime-a" }
 | Test | Zusicherung |
 |---|---|
 | `counting follows the answer to E2` | Antwort `a`: `counting = "tests"`; Antwort `b`: `counting = "outcomes"` |
-| `every listed entry is backed by the test file` | bei `tests`: `a`, `b` und `notCounted` enthalten nur Namen aus `testNames`. Bei `outcomes`: jeder Eintrag von `a` und `b` ist einer aus `BLOCKED_STATUS_MISSING`, `BLOCKED_ACTIVE_JOBS`, `FAILED` und kommt in der Testdatei als `MigrationOutcome.<name>` vor; `notCounted` ist leer |
+| `every listed entry is backed by the test file` | bei `tests`: `a`, `b` und `notCounted` enthalten nur Namen aus `testNames`. Bei `outcomes`: jeder Eintrag von `a` und `b` ist einer aus `BLOCKED_STATUS_MISSING`, `BLOCKED_END_STATUS`, `BLOCKED_ACTIVE_JOBS`, `FAILED` und kommt in der Testdatei als `MigrationOutcome.<name>` vor; `notCounted` ist leer |
 | `every test of the file is counted or named as not counted` | nur bei `tests`: `a + b + notCounted` enthält jeden Namen aus `testNames`; kein Name steht zugleich in `notCounted` und in `a` oder `b` |
 | `lists hold no duplicates and are not empty` | `a` und `b` ohne Duplikat; `b` nicht leer |
 | `today's count under answer (a) is five for A and four for B` | nur bei `tests`: `a.size = 5`, `b.size = 4`; `a − b` hat genau einen Eintrag |
@@ -4259,6 +4261,7 @@ Festlegungen zu `WorkflowRuntime.migrate`, in dieser Reihenfolge geprüft, alles
 2. `target.definitionId` ungleich der Definition der aktuellen Version → `IllegalArgumentException`. Der Wechsel zwischen Definitionen gehört nicht zu Stufe 0.
 3. Aktuelle Version gleich `target.definitionVersionId` → `UNCHANGED`.
 4. Ziel-Status = `statusMapping[aktuell] ?: aktuell`. Fehlt er in `target` → `BLOCKED_STATUS_MISSING`.
+4a. Ist der Ziel-Status ein End-Status → `BLOCKED_END_STATUS`; das Ticket bleibt unverändert und steht in `blocked` (Festlegung 2026-12-07, Entscheidung des Auftraggebers im Chat: Ein Ticket schließt man über eine Transition, nicht über eine Migration; sonst entstünde eine Zeile im End-Status mit `process_instance_id`). Tests: Vertragstests `migrate blocks when the mapping points to an end status of the target`, `job blocks tickets mapped to an end status and migrates the others`, `migrate with a timer workflow blocks when the mapping points to an end status`; Fehlerfall F6 in `MigrationErrorCases`.
 5. Hat das Ticket eine Instanz mit ausführbarem Job → `BLOCKED_ACTIVE_JOBS`. Diese Prüfung entsteht erst in Aufgabe 24 zusammen mit ihrem Test, weil ein Ticket eines Modells ohne Timer keinen Job haben kann.
 6. Sonst Umstellung: in A `engine.migrate` auf die Prozessdefinition aus `ensureDeployed(target)`, dann der `StatusProjector`; in B nur der `StatusProjector`. Ergebnis `MIGRATED`.
 

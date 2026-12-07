@@ -129,6 +129,15 @@ abstract class MigrationErrorCases : PostgresTestBase() {
         assertThat(report.failed).containsExactlyInAnyOrderElementsOf(tickets)
         assertThat(tickets.map { runtime.state(it) }).isEqualTo(before)
     }
+
+    @Test fun `F6 mapping points to an end status of the target`() {
+        val ticket = openTicket()
+        val before = runtime.state(ticket)
+        val report = job.run(model.definitionVersionId, v2, mapOf(StatusKey("open") to StatusKey("done")))
+        assertThat(report.byOutcome).isEqualTo(mapOf(MigrationOutcome.BLOCKED_END_STATUS to 1))
+        assertThat(report.blocked).containsExactly(ticket)
+        assertThat(runtime.state(ticket)).isEqualTo(before)
+    }
 }
 
 @TestPropertySource(properties = ["protrack.workflow.runtime=a", "flowable.async-executor-activate=false"])

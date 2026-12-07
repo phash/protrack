@@ -372,6 +372,15 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         assertConsistent(id)
     }
 
+    @Test fun `migrate blocks when the mapping points to an end status of the target`() {
+        val v2 = simpleV2()
+        val before = runtime.start(id, model)
+        val outcome = runtime.migrate(id, v2, mapOf(StatusKey("open") to StatusKey("done")))
+        assertThat(outcome).isEqualTo(MigrationOutcome.BLOCKED_END_STATUS)
+        assertThat(runtime.state(id)).isEqualTo(before)
+        assertConsistent(id)
+    }
+
     @Test fun `migrate to the current version is unchanged`() {
         runtime.start(id, model)
         assertThat(runtime.migrate(id, model, emptyMap())).isEqualTo(MigrationOutcome.UNCHANGED)
@@ -400,6 +409,29 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         assertConsistent(open.first())
         assertConsistent(inReview)
         assertConsistent(closed)
+    }
+
+    @Test fun `job blocks tickets mapped to an end status and migrates the others`() {
+        val v2 = simpleV2()
+        val open = List(3) { fixtures.newWorkItem().also { runtime.start(it, model) } }
+        val inProgress =
+            List(2) {
+                fixtures.newWorkItem().also { t ->
+                    runtime.start(t, model)
+                    runtime.fire(t, key("start_work"), 1, ctx)
+                }
+            }
+        val before = inProgress.map { runtime.state(it) }
+        val report = job.run(model.definitionVersionId, v2, mapOf(StatusKey("in_progress") to StatusKey("done")), batchSize = 2)
+        assertThat(report.total).isEqualTo(5)
+        assertThat(report.byOutcome).isEqualTo(
+            mapOf(MigrationOutcome.MIGRATED to 3, MigrationOutcome.BLOCKED_END_STATUS to 2),
+        )
+        assertThat(report.blocked).containsExactlyInAnyOrderElementsOf(inProgress)
+        assertThat(report.failed).isEmpty()
+        assertThat(open).allMatch { versionOf(it) == v2.definitionVersionId }
+        assertThat(inProgress.map { runtime.state(it) }).isEqualTo(before)
+        (open + inProgress).forEach { assertConsistent(it) }
     }
 
     @Test fun `job terminates when blocked tickets stay on the old version`() {
@@ -440,6 +472,23 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         runtime.fire(id, key("answer"), 2, ctx)
         assertThat(managementService.createTimerJobQuery().processInstanceId(pid).count()).isEqualTo(0L)
         assertConsistent(id)
+    }
+
+    @Test fun `migrate with a timer workflow blocks when the mapping points to an end status`() {
+        val timed = timed()
+        val next = timed.copy(version = 5, definitionVersionId = UUID.randomUUID()).also { register(it) }
+        runtime.start(id, timed)
+        val waiting = runtime.fire(id, key("ask"), 1, ctx)
+        val toDone = mapOf(StatusKey("waiting") to StatusKey("done"), StatusKey("open") to StatusKey("done"))
+        assertThat(runtime.migrate(id, next, toDone)).isEqualTo(MigrationOutcome.BLOCKED_END_STATUS)
+        assertThat(runtime.state(id)).isEqualTo(waiting)
+        assertConsistent(id)
+        val simple = fixtures.newWorkItem()
+        val open = runtime.start(simple, model)
+        val modelWithTimer = WorkflowTestModels.withTimer(model).also { register(it) }
+        assertThat(runtime.migrate(simple, modelWithTimer, toDone)).isEqualTo(MigrationOutcome.BLOCKED_END_STATUS)
+        assertThat(runtime.state(simple)).isEqualTo(open)
+        assertConsistent(simple)
     }
 
     @Test fun `a fired timer is a transition - status, revision and instance follow`() {

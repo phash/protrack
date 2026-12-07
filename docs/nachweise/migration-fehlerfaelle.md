@@ -4,7 +4,7 @@ Abschnitt (c) beginnt mit Aufgabe 21, die Abschnitte (a) und (b) schreibt Aufgab
 
 ## (a) Fehlerfälle des Migrationsauftrags für einfache Workflows
 
-Belegt durch `app/src/test/kotlin/org/protrack/workflow/MigrationErrorCasesTest.kt` (Basisklasse `MigrationErrorCases`, Unterklassen `MigrationErrorCasesVariantATest` und `MigrationErrorCasesVariantBTest`). Alle Fälle nutzen Modelle ohne Timer und rufen `job.run(model.definitionVersionId, target, mapping)`. Lauf am 2026-12-06 auf testbox: grün, A 5 Fälle, B 4 Fälle.
+Belegt durch `app/src/test/kotlin/org/protrack/workflow/MigrationErrorCasesTest.kt` (Basisklasse `MigrationErrorCases`, Unterklassen `MigrationErrorCasesVariantATest` und `MigrationErrorCasesVariantBTest`). Alle Fälle nutzen Modelle ohne Timer und rufen `job.run(model.definitionVersionId, target, mapping)`. Lauf am 2026-12-06 auf testbox: grün, A 5 Fälle, B 4 Fälle. Nachtrag 2026-12-07: F6 ergänzt (Entscheidung des Auftraggebers im Chat, siehe unten), Lauf auf testbox grün, A 6 Fälle, B 5 Fälle.
 
 | Nr. | Testmethode | Auslöser im Test | Erwartung | Variante | Begründung, warum eigener Fall |
 |---|---|---|---|---|---|
@@ -13,17 +13,27 @@ Belegt durch `app/src/test/kotlin/org/protrack/workflow/MigrationErrorCasesTest.
 | F3 | `F3 ticket is changed during the run` | `FailingProjector`, der für das zweite von fünf Tickets `RevisionConflictException` wirft | `FAILED`, Ticket in `failed`, alte Version; die übrigen vier sind `MIGRATED`; danach `assertAfterFailure(ticket)` | A, B | Auslöser liegt außerhalb des Auftrags (gleichzeitige Änderung) und trifft ein einzelnes Ticket |
 | F4 | `F4 target belongs to another definition` | drei Tickets; `target = WorkflowTestModels.simple()` mit neuer `definitionId`, registriert | `byOutcome == mapOf(FAILED to 3)`, keine Zeile geändert | A, B | Auslöser ist eine falsche Zielangabe und trifft alle Tickets |
 | F5 | `F5 row points to an instance the engine does not have` | `runtimeService.deleteProcessInstance(pid, "test")` am Ticket vorbei | `FAILED`, Ticket in `failed`, Zeile unverändert | nur A | Nur A liest beim Umstellen einen zweiten Speicherort. In B gibt es bei Modellen ohne Timer keine Instanz. Der Test löst den Fall durch einen Eingriff an der Laufzeit vorbei aus; ob er zählt, entscheidet der Auftraggeber (E2). |
-| | | | | **Summe** | **A = 5, B = 4** |
+| F6 | `F6 mapping points to an end status of the target` | Ticket in `open`, Ziel `v2`, Zuordnung `open → done` (End-Status) | `BLOCKED_END_STATUS`, Ticket in `blocked`, Zeile unverändert | A, B | Auslöser ist eine Zuordnung auf einen End-Status; sie ist zulässig, aber ein Ticket schließt man über eine Transition, nicht über eine Migration (Entscheidung des Auftraggebers, 2026-12-07) |
+| | | | | **Summe** | **A = 6, B = 5** (bis 2026-12-06: A = 5, B = 4) |
 
 Die Entscheidung hängt allein an F5; ob F5 zählt, entscheidet der Auftraggeber (E2).
 
+**Nachtrag 2026-12-07, neue Ergebnisart `BLOCKED_END_STATUS`.** Entscheidung des Auftraggebers im Chat: Zeigt `statusMapping` auf einen End-Status der Zielversion, wird das Ticket nicht umgestellt. Begründung: Ein Ticket schließt man über eine Transition, nicht über eine Migration; sonst entstünde eine Zeile im End-Status mit `process_instance_id`, was `assertConsistent` widerspricht. Vor der Änderung stellten beide Varianten das Ticket in diesem Fall mit `MIGRATED` um (rot gesehen in F6 und in den drei neuen Vertragstests). Status, Version, Instanz und Revision bleiben unverändert; im Stapel bleiben die übrigen Tickets umgestellt (Vertragstest `job blocks tickets mapped to an end status and migrates the others`). Die Prüfung liegt in beiden Laufzeiten direkt nach `BLOCKED_STATUS_MISSING` und vor `BLOCKED_ACTIVE_JOBS` (Aufgabe 23, Festlegung 4a).
+
+**Auswirkung auf die Zählung und die Stoppregel nach Aufgabe 23.** Eine Blockade ist kein `FAILED`. Die Zählregel (Abschnitt (b)) zählt aber jeden Auslöser, der den Auftrag scheitern *oder blockieren* lässt; F1 und F2 sind ebenfalls Blockaden und zählen. F6 ist deshalb ein eigener Fall und gilt für A und B:
+
+- Zählung nach der Zählregel des Plans (Antwort (a)): A = 6, B = 5. Der Unterschied bleibt genau ein Fall (F5); Bedingung (3) bliebe unter (a) verletzt wie vorher.
+- Zählung nach der Antwort (b) zu E2 (Ergebnisarten, die der Betreiber unterscheidet): A und B je drei Ergebnisarten (`BLOCKED_STATUS_MISSING`, `BLOCKED_END_STATUS`, `FAILED`); weiter gleich, (3) bleibt erfüllt.
+- Die Zahl der `FAILED`-Fälle ist unverändert (A: F3, F4, F5; B: F3, F4).
+- Die Stoppregel aus Aufgabe 23, Schritt 11 („andere Zählung als A = 5, B = 4") ist dem Wortlaut nach berührt. Der Sachverhalt in `docs/vorlagen/g1-bedingung-3.md` nennt noch vier gemeinsame Fälle und „A = 5, B = 4". Ob die Vorlage berichtigt und neu vorgelegt wird, bevor ADR 0002 angenommen wird, entscheidet der Auftraggeber; die Vorlage ist hier nicht geändert.
+
 Beobachtete Ursache je `FAILED` im Lauf (Log von `BatchWorkflowMigrationJob`): F3 `RevisionConflictException` aus dem Double; F4 `IllegalArgumentException` („Target definition … differs from definition …") aus Festlegung 2; F5 `FlowableException` („Cannot find the process to migrate") aus `ProcessInstanceMigrationBuilder.migrate`. Die Zusatz-Zusicherung zu F3 in A (Instanz steht nach dem Fehlschlag auf der alten Prozessdefinition) ist grün: Die Engine-Migration rollt mit der Transaktion des Tickets zurück.
 
-Hinweis zu E2: Der Auftraggeber hat E2 mit (b) beantwortet (`docs/vorlagen/g1-bedingung-3.md`). Nach (b) zählen die Ergebnisse, die der Betreiber unterscheidet. In diesen Fällen sind das in beiden Varianten dieselben zwei Ergebnisarten: `BLOCKED_STATUS_MISSING` (F1, F2) und `FAILED` am einzelnen Ticket (F3, F4, in A auch F5). Die Übertragung nach `perf/migration-error-cases.json` macht Aufgabe 16.
+Hinweis zu E2: Der Auftraggeber hat E2 mit (b) beantwortet (`docs/vorlagen/g1-bedingung-3.md`). Nach (b) zählen die Ergebnisse, die der Betreiber unterscheidet. In diesen Fällen sind das in beiden Varianten dieselben drei Ergebnisarten: `BLOCKED_STATUS_MISSING` (F1, F2), `BLOCKED_END_STATUS` (F6, seit 2026-12-07) und `FAILED` am einzelnen Ticket (F3, F4, in A auch F5). Die Übertragung nach `perf/migration-error-cases.json` macht Aufgabe 16.
 
 ## (b) Zählregel
 
-**Zählregel zu Bedingung (3) aus 5.5.** Ein Fehlerfall ist ein unterscheidbarer Auslöser, der den Migrationsauftrag für ein Ticket scheitern oder blockieren lässt, belegt durch eine Testmethode in `MigrationErrorCasesTest` (Aufgabe 23); Ausgangs- und Zielversion haben weder Timer noch asynchrone Aktion. Zwei Methoden mit demselben Auslöser sind ein Fall. Eine zusätzliche Zusicherung zu einem gemeinsamen Auslöser ist kein eigener Fall. Ein Fall zählt für jede Variante, in der seine Methode läuft. Die Zuordnung steht maschinenlesbar in `perf/migration-error-cases.json` (Aufgabe 16). Nach dieser Zählung steht es A = 5, B = 4; der einzige Fall nur in A ist „Zeile verweist auf eine Instanz, die in der Engine fehlt".
+**Zählregel zu Bedingung (3) aus 5.5.** Ein Fehlerfall ist ein unterscheidbarer Auslöser, der den Migrationsauftrag für ein Ticket scheitern oder blockieren lässt, belegt durch eine Testmethode in `MigrationErrorCasesTest` (Aufgabe 23); Ausgangs- und Zielversion haben weder Timer noch asynchrone Aktion. Zwei Methoden mit demselben Auslöser sind ein Fall. Eine zusätzliche Zusicherung zu einem gemeinsamen Auslöser ist kein eigener Fall. Ein Fall zählt für jede Variante, in der seine Methode läuft. Die Zuordnung steht maschinenlesbar in `perf/migration-error-cases.json` (Aufgabe 16). Nach dieser Zählung steht es A = 5, B = 4 (seit F6 am 2026-12-07: A = 6, B = 5, siehe (a)); der einzige Fall nur in A ist „Zeile verweist auf eine Instanz, die in der Engine fehlt".
 
 Jeder weitere Fehler, der beim Bau von A oder B auftritt, erhält zuerst eine Testmethode in `MigrationErrorCases` und dann eine Zeile hier. Die Fälle werden nicht so gewählt, dass die Summen gleich werden.
 
@@ -57,8 +67,9 @@ Belegt durch `app/src/test/kotlin/org/protrack/workflow/TimerSwitchTest.kt` (`Ti
 | Engine-Aufrufe je Zielversion | ein Deployment (`ensureDeployed`, danach aus der Abfrage) | ebenso |
 | Ticket im End-Status | bleibt auf der alten Version, keine Instanz | ebenso |
 | Ticket mit ausführbarem Job | `BLOCKED_ACTIVE_JOBS`, bleibt auf der alten Version | ebenso |
+| Zuordnung auf einen End-Status (seit 2026-12-07) | `BLOCKED_END_STATUS`; Status, Version, Instanz, Revision und wartender Timer unverändert | ebenso; beim Wechsel von einem Modell ohne Timer entsteht keine Instanz |
 | Fehler an einem Ticket (Projektion scheitert) | `FAILED`; Instanz-Migration rollt mit zurück; weder Instanz ohne Zeile noch Zeile ohne Instanz | `FAILED`; die neue Instanz rollt mit zurück; ebenso keine Waise |
 
 Nach dem Wechsel läuft ein umgestelltes Ticket in seinen Timer: `ask`, Timer von Hand feuern, Status `done` (Test `after the switch a migrated ticket runs into its timer`). Der Rückwechsel von einem Modell mit Timer auf eines ohne gehört nicht zu Stufe 0; Variante B wirft dafür `UnsupportedOperationException`, was der Auftrag als `FAILED` zählt.
 
-Die Zählung aus Abschnitt (a) ändert sich nicht, weil sie nur Modelle ohne Timer betrifft.
+Die Zählung aus Abschnitt (a) ändert sich nicht, weil sie nur Modelle ohne Timer betrifft. Der Fall „Zuordnung auf einen End-Status" mit Timer-Modellen ist durch den Vertragstest `migrate with a timer workflow blocks when the mapping points to an end status` belegt (Timer-Modell auf nächste Version; einfaches Modell auf Timer-Modell); er zählt nicht zusätzlich, weil (a) nur Modelle ohne Timer zählt und der Auslöser derselbe ist wie in F6.
