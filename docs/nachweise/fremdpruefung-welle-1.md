@@ -85,6 +85,19 @@ Neu gegenüber Gemini:
 | `idleFrameMs` 16.0 bis 17.5 ist auf einem geteilten Rechner eng. Vorschlag: höchstens 18.5 ms | niedrig | fachliche Frage; testbox wird während der Messung allein genutzt (Plan, „Ausführung in Wellen“) |
 | Begründungen fehlen im ADR: warum 2000 ms für die erste Darstellung, und dass 34/51 ms bewusst streng sind | mittel | stimmt: Der Kontext begründet die Zahlen nicht |
 
+### Runde 4: agy nach der Berichtigung (2026-12-07, Spur e5)
+
+ADR 0005 ist auf `spur/e5` berichtigt (Commit `b3a0e14`): `minSamples` von `gantt.initial_render` 20 statt 10, je Lauf 20 Ladevorgänge, Prüftest `web/perf/node/thresholdsSampling.test.ts`, Begriffe Nearest Rank und `errors`, Eckdaten von `testbox`, Begründung der Zahlen; die übrigen Befunde stehen im ADR unter „Offene Punkte zur Annahme". Danach hat agy (`agy --mode plan`, ohne Werkzeuge, ADR, Schwellendatei, beide Tests, diese Datei und Plan Aufgaben 35 und 38 im Prompt) das ADR gegengeprüft. Ein erster Aufruf brach ohne Ausgabe ab, weil agy einen Befehl ausführen wollte (`a tool required the "command" permission that headless mode cannot prompt for`); der zweite Aufruf mit dem Hinweis „keine Werkzeuge" lieferte vier Befunde. Kosten: 0 $.
+
+| Befund (agy) | Schwere | Urteil | Maßnahme |
+|---|---|---|---|
+| `scroll_frame`: Eine Stichprobe ist ein Bildabstand. n Bilder ergeben n − 1 Abstände; „mindestens 1 500 Bilder senkrecht und 300 waagerecht" in Aufgabe 38 liefern dann nur 1 799 oder 1 798 Stichproben, also weniger als `minSamples` 1800 | mittel | **bestätigt** (Aufgabe 38, Ablauf Punkt 5; ADR, Begründung) | Aufgabe 38, Ablauf Punkt 5 zählt jetzt Bildabstände (1 500 senkrecht, 300 waagerecht); ADR-Begründung entsprechend. `drag_frame` ist nicht betroffen (5 × 239 = 1 195 Abstände, mehr als 1000) |
+| Begründung von `maxMs` 3000 nennt den Start des Browser-Prozesses als Ausreißer; `initial_render` misst ab `performance.timeOrigin`, also erst ab der Navigation | niedrig | bestätigt | Begründung berichtigt: leerer Cache und erstes Übersetzen des JavaScript |
+| Offener Punkt 2 nennt `p50Ms` als Vorschlag „der Prüfer"; nur Gemini hat ihn gemacht. Die Folge spricht von `p50Ms` „je Operation", gemeint sind nur Scrollen und Ziehen | niedrig | bestätigt | Wortlaut berichtigt |
+| Die Alternative „90. Perzentil statt `minSamples` 20" aus Aufgabe 35 fehlt unter den offenen Punkten | niedrig | bestätigt | als offener Punkt 10 mit Empfehlung (20 behalten) ergänzt |
+
+Nachprüfung eines Urteils aus Runde 3: Zur Folge nach `maxInvalidSeries` heißt es oben „Weder ADR 0005 noch Aufgabe 38 nennen die Folge". Das stimmt nur für das ADR. Aufgabe 38, Schritt 12 sagt „Nach `maxInvalidSeries` ungültigen Messreihen je Bibliothek: Stopp und Vorlage beim Auftraggeber"; offen ist, ob danach die Abbruchregel greift (ADR, offener Punkt 5).
+
 ## Kleinfragen
 
 1. **Kotlin-Flag `-Xannotation-default-target=param-property`:** Ab Kotlin 2.4 ist das ohnehin Standard. Empfehlung: entfernen. Das ist eine Planänderung, der Auftraggeber entscheidet.
@@ -97,7 +110,7 @@ Neu gegenüber Gemini:
 
 - [ ] Ausdrucksprüfer: eigene Prüfstunde, Vermerk in `docs/nachweise/sicherheitspruefungen.md`
 - [ ] ADR 0001: annehmen. Dabei klären: Kotlin 2.5.0 und JDBC 42.7.15 übernehmen (Gegenprobe grün) oder bei der BOM bleiben? Low-Befunde einarbeiten lassen?
-- [ ] ADR 0005: `minSamples` für `initial_render` korrigieren; über `maxMs`, `p50Ms`, neue Operationen, den Endpunkt der ersten Darstellung und die Folge nach `maxInvalidSeries` entscheiden; Begründung der Zahlen ergänzen lassen; danach annehmen
+- [ ] ADR 0005: `minSamples` für `initial_render` ist auf 20 berichtigt und die Begründung der Zahlen ergänzt (Spur e5, `spur/e5`, noch nicht in `main`; mit der Annahme zu bestätigen oder durch das 90. Perzentil zu ersetzen). Offen: über `maxMs`, `p50Ms`, neue Operationen, den Endpunkt der ersten Darstellung, die Folge nach `maxInvalidSeries` und die weiteren Punkte im ADR-Abschnitt „Offene Punkte zur Annahme" entscheiden; danach annehmen
 - [ ] E1, E2 (b), E6, E7, E9 schriftlich eintragen; E8 (Lizenzprüfung bpmn-js) besetzen
 - [ ] Kleinfragen 1, 2, 4, 5: Plan oder Regel ändern?
 - [ ] Prüfstunde Ausdrucksprüfer: Rollenname in `hasRole` auf das Schlüsselmuster beschränken (Härtung, DeepSeek)?
