@@ -1,0 +1,1002 @@
+tb-status before measuring (profile M, 2026-12-06T22:28:31Z):
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 57.34 %):
+  1: LÄUFT  protrack:measure-baseline-M (cachytop/b3) seit 2026-12-06T23:28:31+01:00  (pid 4121865)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 87 % voll (frei: 29G) (seit 19:50)
+docker ps:
+youthful_haslett Up 8 days
+gracious_snyder Up 8 days
+admiring_tesla Up 8 days
+fanhub-s3 Up 8 days (healthy)
+fanhub-nats Up 8 days (healthy)
+fanhub-db Up 8 days (healthy)
+fanhub-valkey Up 8 days (healthy)
+fanhub-db-test Up 8 days (healthy)
+fanhub-mailpit Up 8 days (healthy)
++ ./gradlew --no-daemon :perf:classes
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5s
+4 actionable tasks: 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ perf/scripts/db.sh restart M baseline
+ Container protrack-perf-m-postgres-1 Restarting 
+ Container protrack-perf-m-postgres-1 Started 
++ sync && echo 3 | sudo -n tee /proc/sys/vm/drop_caches
+3
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=cold -Prun=1
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:28:50.356+01:00  INFO 4123446 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 4123446 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:28:50.358+01:00  INFO 4123446 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:28:51.532+01:00  INFO 4123446 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:28:51.695+01:00  INFO 4123446 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6870cfac
+2026-12-06T23:28:51.696+01:00  INFO 4123446 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:28:51.716+01:00  INFO 4123446 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:28:51.782+01:00  INFO 4123446 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.026s)
+2026-12-06T23:28:51.823+01:00  INFO 4123446 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:28:51.825+01:00  INFO 4123446 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:28:51.952+01:00  INFO 4123446 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:28:51.953+01:00  INFO 4123446 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:28:51.954+01:00  INFO 4123446 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-06T23:28:52.951+01:00  INFO 4123446 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-06T23:28:52.970+01:00  INFO 4123446 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-06T23:28:53.039+01:00  INFO 4123446 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:28:53.050+01:00  INFO 4123446 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-06T23:28:53.050+01:00  INFO 4123446 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:28:53.050+01:00  INFO 4123446 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:28:53.057+01:00  INFO 4123446 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-06T23:28:53.064+01:00  INFO 4123446 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 3.058 seconds (process running for 3.394)
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+2026-12-06T23:30:23.905+01:00  WARN 4123446 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=91)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+measured baseline M cold 1: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-cold-1.json
+2026-12-06T23:34:10.899+01:00  INFO 4123446 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:34:10.899+01:00  INFO 4123446 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-06T23:34:10.899+01:00  INFO 4123446 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-06T23:34:10.900+01:00  INFO 4123446 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-06T23:34:10.914+01:00  INFO 4123446 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-06T23:34:10.923+01:00  INFO 4123446 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5m 28s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=warm -Prun=1
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:34:17.791+01:00  INFO 4136143 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 4136143 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:34:17.793+01:00  INFO 4136143 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:34:18.857+01:00  INFO 4136143 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:34:18.990+01:00  INFO 4136143 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6629643d
+2026-12-06T23:34:18.991+01:00  INFO 4136143 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:34:19.005+01:00  INFO 4136143 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:34:19.057+01:00  INFO 4136143 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.021s)
+2026-12-06T23:34:19.100+01:00  INFO 4136143 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:34:19.103+01:00  INFO 4136143 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:34:19.220+01:00  INFO 4136143 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:34:19.220+01:00  INFO 4136143 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:34:19.221+01:00  INFO 4136143 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-06T23:34:20.096+01:00  INFO 4136143 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-06T23:34:20.113+01:00  INFO 4136143 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-06T23:34:20.180+01:00  INFO 4136143 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:34:20.188+01:00  INFO 4136143 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-06T23:34:20.188+01:00  INFO 4136143 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:34:20.188+01:00  INFO 4136143 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:34:20.195+01:00  INFO 4136143 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-06T23:34:20.202+01:00  INFO 4136143 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.73 seconds (process running for 2.976)
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-06T23:35:54.318+01:00  WARN 4136143 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=91)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:35:54.325+01:00  WARN 4136143 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=90)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-06T23:38:53.727+01:00  WARN 4136143 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=92)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-06T23:40:17.460+01:00  WARN 4136143 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=88)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+measured baseline M warm 1: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-warm-1.json
+2026-12-06T23:41:35.381+01:00  INFO 4136143 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:41:35.382+01:00  INFO 4136143 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-06T23:41:35.382+01:00  INFO 4136143 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-06T23:41:35.382+01:00  INFO 4136143 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-06T23:41:35.387+01:00  INFO 4136143 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-06T23:41:35.394+01:00  INFO 4136143 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 24s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ perf/scripts/db.sh restart M baseline
+ Container protrack-perf-m-postgres-1 Restarting 
+ Container protrack-perf-m-postgres-1 Started 
++ sync && echo 3 | sudo -n tee /proc/sys/vm/drop_caches
+3
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=cold -Prun=2
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:41:45.087+01:00  INFO 4152839 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 4152839 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:41:45.090+01:00  INFO 4152839 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:41:46.256+01:00  INFO 4152839 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:41:46.415+01:00  INFO 4152839 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6629643d
+2026-12-06T23:41:46.416+01:00  INFO 4152839 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:41:46.435+01:00  INFO 4152839 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:41:46.501+01:00  INFO 4152839 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.025s)
+2026-12-06T23:41:46.548+01:00  INFO 4152839 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:41:46.551+01:00  INFO 4152839 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:41:46.684+01:00  INFO 4152839 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:41:46.684+01:00  INFO 4152839 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:41:46.685+01:00  INFO 4152839 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-06T23:41:47.621+01:00  INFO 4152839 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-06T23:41:47.641+01:00  INFO 4152839 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-06T23:41:47.708+01:00  INFO 4152839 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:41:47.718+01:00  INFO 4152839 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-06T23:41:47.719+01:00  INFO 4152839 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:41:47.719+01:00  INFO 4152839 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:41:47.726+01:00  INFO 4152839 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-06T23:41:47.733+01:00  INFO 4152839 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.995 seconds (process running for 3.328)
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-06T23:44:34.935+01:00  WARN 4152839 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=89)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-06T23:45:14.948+01:00  WARN 4152839 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=89)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-06T23:46:23.229+01:00  WARN 4152839 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=92)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:46:54.707+01:00  WARN 4152839 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : exception during resetting expired jobs: Could not open JDBC Connection for transaction for engine bpmn
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:110) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:98) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.run(ResetExpiredJobsRunnable.java:68) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=49)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+measured baseline M cold 2: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-cold-2.json
+2026-12-06T23:47:01.446+01:00  INFO 4152839 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:47:01.446+01:00  INFO 4152839 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-06T23:47:01.446+01:00  INFO 4152839 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-06T23:47:01.446+01:00  INFO 4152839 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-06T23:47:01.451+01:00  INFO 4152839 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-06T23:47:01.458+01:00  INFO 4152839 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5m 24s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=warm -Prun=2
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:47:08.226+01:00  INFO 4165292 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 4165292 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:47:08.229+01:00  INFO 4165292 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:47:09.290+01:00  INFO 4165292 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:47:09.428+01:00  INFO 4165292 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6870cfac
+2026-12-06T23:47:09.430+01:00  INFO 4165292 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:47:09.444+01:00  INFO 4165292 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:47:09.497+01:00  INFO 4165292 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.023s)
+2026-12-06T23:47:09.545+01:00  INFO 4165292 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:47:09.547+01:00  INFO 4165292 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:47:09.665+01:00  INFO 4165292 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:47:09.665+01:00  INFO 4165292 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:47:09.666+01:00  INFO 4165292 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-06T23:47:10.524+01:00  INFO 4165292 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-06T23:47:10.542+01:00  INFO 4165292 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-06T23:47:10.609+01:00  INFO 4165292 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:47:10.617+01:00  INFO 4165292 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-06T23:47:10.617+01:00  INFO 4165292 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:47:10.617+01:00  INFO 4165292 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:47:10.625+01:00  INFO 4165292 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-06T23:47:10.632+01:00  INFO 4165292 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.754 seconds (process running for 3.003)
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+2026-12-06T23:48:30.223+01:00  WARN 4165292 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=90)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:50:28.415+01:00  WARN 4165292 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : exception during resetting expired jobs: Could not open JDBC Connection for transaction for engine bpmn
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:110) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:98) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.run(ResetExpiredJobsRunnable.java:68) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30004ms (total=10, active=10, idle=0, waiting=92)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:51:16.619+01:00  WARN 4165292 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=91)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:51:56.621+01:00  WARN 4165292 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=90)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:53:33.707+01:00  WARN 4165292 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=87)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:54:15.602+01:00  WARN 4165292 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=58)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+measured baseline M warm 2: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-warm-2.json
+2026-12-06T23:54:22.377+01:00  INFO 4165292 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:54:22.377+01:00  INFO 4165292 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-06T23:54:22.378+01:00  INFO 4165292 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-06T23:54:22.378+01:00  INFO 4165292 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-06T23:54:22.383+01:00  INFO 4165292 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-06T23:54:22.385+01:00  INFO 4165292 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 20s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ perf/scripts/db.sh restart M baseline
+ Container protrack-perf-m-postgres-1 Restarting 
+ Container protrack-perf-m-postgres-1 Started 
++ sync && echo 3 | sudo -n tee /proc/sys/vm/drop_caches
+3
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=cold -Prun=3
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:54:32.054+01:00  INFO 4183188 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 4183188 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:54:32.057+01:00  INFO 4183188 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:54:33.233+01:00  INFO 4183188 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:54:33.386+01:00  INFO 4183188 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@252ec02e
+2026-12-06T23:54:33.387+01:00  INFO 4183188 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:54:33.407+01:00  INFO 4183188 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:54:33.473+01:00  INFO 4183188 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.025s)
+2026-12-06T23:54:33.522+01:00  INFO 4183188 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:54:33.524+01:00  INFO 4183188 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:54:33.659+01:00  INFO 4183188 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:54:33.659+01:00  INFO 4183188 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:54:33.661+01:00  INFO 4183188 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-06T23:54:34.634+01:00  INFO 4183188 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-06T23:54:34.654+01:00  INFO 4183188 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-06T23:54:34.724+01:00  INFO 4183188 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:54:34.735+01:00  INFO 4183188 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-06T23:54:34.735+01:00  INFO 4183188 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:54:34.735+01:00  INFO 4183188 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-06T23:54:34.743+01:00  INFO 4183188 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-06T23:54:34.750+01:00  INFO 4183188 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 3.046 seconds (process running for 3.379)
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-06T23:56:04.752+01:00  WARN 4183188 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : exception during resetting expired jobs: Could not open JDBC Connection for transaction for engine bpmn
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:110) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:98) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.run(ResetExpiredJobsRunnable.java:68) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=91)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-06T23:58:39.826+01:00  WARN 4183188 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=92)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+measured baseline M cold 3: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-cold-3.json
+2026-12-06T23:59:51.522+01:00  INFO 4183188 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-06T23:59:51.522+01:00  INFO 4183188 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-06T23:59:51.523+01:00  INFO 4183188 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-06T23:59:51.523+01:00  INFO 4183188 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-06T23:59:51.528+01:00  INFO 4183188 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-06T23:59:51.529+01:00  INFO 4183188 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 5m 27s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
++ ./gradlew --no-daemon :perf:measure -Psuite=baseline -Pdataset=arch-1m -Pprofile=M -Pstate=warm -Prun=3
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack-b3m image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-06T23:59:58.346+01:00  INFO 1485 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 1485 (/home/manuel/work/protrack-b3m/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-b3m)
+2026-12-06T23:59:58.348+01:00  INFO 1485 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-06T23:59:59.416+01:00  INFO 1485 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-06T23:59:59.559+01:00  INFO 1485 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@687389a6
+2026-12-06T23:59:59.560+01:00  INFO 1485 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-06T23:59:59.574+01:00  INFO 1485 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-06T23:59:59.631+01:00  INFO 1485 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 15 migrations (execution time 00:00.022s)
+2026-12-06T23:59:59.670+01:00  INFO 1485 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0015
+2026-12-06T23:59:59.673+01:00  INFO 1485 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-06T23:59:59.789+01:00  INFO 1485 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-06T23:59:59.790+01:00  INFO 1485 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-06T23:59:59.790+01:00  INFO 1485 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-07T00:00:00.728+01:00  INFO 1485 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-07T00:00:00.746+01:00  INFO 1485 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-07T00:00:00.811+01:00  INFO 1485 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-07T00:00:00.819+01:00  INFO 1485 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-07T00:00:00.820+01:00  INFO 1485 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-07T00:00:00.820+01:00  INFO 1485 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-07T00:00:00.827+01:00  INFO 1485 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-07T00:00:00.834+01:00  INFO 1485 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.809 seconds (process running for 3.066)
+perf: operation board.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.update_title failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.get failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.list failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation agile.rerank failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.create failed: org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+perf: operation gantt.load failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+perf: operation workitem.count failed: org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection
+2026-12-07T00:00:59.329+01:00  WARN 1485 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=90)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-07T00:01:30.835+01:00  WARN 1485 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : exception during resetting expired jobs: Could not open JDBC Connection for transaction for engine bpmn
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:110) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.resetJobs(ResetExpiredJobsRunnable.java:98) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.ResetExpiredJobsRunnable.run(ResetExpiredJobsRunnable.java:68) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=92)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+2026-12-07T00:02:35.126+01:00  WARN 1485 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=91)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-07T00:04:35.012+01:00  WARN 1485 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=88)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-07T00:04:38.621+01:00  WARN 1485 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=10, active=10, idle=0, waiting=89)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+measured baseline M warm 3: /home/manuel/work/protrack-b3m/perf/results/2026-12-06/baseline-M-warm-3.json
+2026-12-07T00:07:14.868+01:00  INFO 1485 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-07T00:07:14.868+01:00  INFO 1485 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-07T00:07:14.868+01:00  INFO 1485 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-07T00:07:14.868+01:00  INFO 1485 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-07T00:07:14.874+01:00  INFO 1485 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-07T00:07:14.880+01:00  INFO 1485 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-b3m/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 23s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

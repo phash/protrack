@@ -24,3 +24,63 @@ tasks.withType<Test>().configureEach {
     systemProperty("protrack.perf.root", projectDir.absolutePath)
     systemProperty("protrack.repo.root", rootDir.absolutePath)
 }
+
+// Measuring program (plan, task 14): both tasks run org.protrack.perf.PerfMainKt in the repository root.
+fun JavaExec.perfMain() {
+    group = "perf"
+    mainClass.set("org.protrack.perf.PerfMainKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("protrack.repo.root", rootDir.absolutePath)
+    systemProperty(
+        "protrack.postgres.image",
+        "postgres:" +
+            rootProject.libs.versions.postgres.image
+                .get(),
+    )
+}
+
+fun perfProperty(name: String): Provider<String> =
+    providers.gradleProperty(name).orElse(providers.provider { throw GradleException("-P$name is required") })
+
+tasks.register<JavaExec>("generateData") {
+    description = "Generates a dataset: -Psuite=baseline -Pdataset=arch-1m"
+    perfMain()
+    jvmArgs("-Xmx1536m")
+    val suite = perfProperty("suite")
+    val dataset = perfProperty("dataset")
+    argumentProviders.add(CommandLineArgumentProvider { listOf("generate", "--suite=${suite.get()}", "--dataset=${dataset.get()}") })
+}
+
+tasks.register<JavaExec>("measure") {
+    description = "Runs one measurement: -Psuite=baseline -Pdataset=arch-1m -Pprofile=S -Pstate=cold -Prun=1"
+    perfMain()
+    val suite = perfProperty("suite")
+    val dataset = perfProperty("dataset")
+    val profile = perfProperty("profile")
+    val state = perfProperty("state")
+    val run = perfProperty("run")
+    // Same flags as HardwareProfile.jvmArgs; PerfMain checks them with HardwareProfile.verifyJvm.
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            when (profile.get()) {
+                "S" -> listOf("-XX:ActiveProcessorCount=1", "-Xmx1536m")
+                "M" -> listOf("-XX:ActiveProcessorCount=2", "-Xmx3g")
+                else -> throw GradleException("-Pprofile must be S or M")
+            }
+        },
+    )
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf(
+                "measure",
+                "--suite=${suite.get()}",
+                "--dataset=${dataset.get()}",
+                "--profile=${profile.get()}",
+                "--state=${state.get()}",
+                "--run=${run.get()}",
+            )
+        },
+    )
+    outputs.upToDateWhen { false }
+}
