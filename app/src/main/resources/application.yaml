@@ -8,6 +8,10 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+protrack:
+  workflow:
+    runtime: ${PROTRACK_WORKFLOW_RUNTIME:b}
+
 flowable:
   database-schema-update: true
   history-level: none

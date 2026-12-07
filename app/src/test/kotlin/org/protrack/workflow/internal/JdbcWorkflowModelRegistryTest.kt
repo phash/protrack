@@ -113,6 +113,21 @@ class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
         assertThat(registry.byVersion(m.definitionVersionId)).isEqualTo(m)
     }
 
+    @Test fun `register rejects a model whose condition is outside the allowlist`() {
+        val m =
+            WorkflowTestModels.simple().let { s ->
+                s.copy(
+                    transitions =
+                        s.transitions.map {
+                            if (it.key.value == "to_review") it.copy(condition = "\${runtimeService.deleteDeployment('x')}") else it
+                        },
+                )
+            }
+        val e = assertThrows<InvalidWorkflowModelException> { registry.register(m, "<definitions/>") }
+        assertThat(e.violations).containsExactly(ModelViolation(ModelRule.CONDITION_REJECTED, "to_review"))
+        assertThat(count("workflow_definition WHERE id = ?", m.definitionId)).isEqualTo(0)
+    }
+
     @Test
     fun `byVersion fails for an unknown version`() {
         assertThrows<IllegalStateException> { registry.byVersion(UUID.randomUUID()) }

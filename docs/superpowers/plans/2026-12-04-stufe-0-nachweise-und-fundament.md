@@ -4130,12 +4130,12 @@ Zu prüfende API (Jar `flowable-engine-8.0.0.jar`, sofern nicht anders genannt):
 
 | Zweck | Angenommener Aufruf | Klasse | Belegt |
 |---|---|---|---|
-| Instanz starten | `runtimeService.createProcessInstanceBuilder().processDefinitionId(id).businessKey(key).start()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ProcessInstanceBuilder` | |
-| Task mit transienter Variable schließen | `taskService.complete(taskId, null, mapOf("protrack_transition" to key))`; der dritte Parameter sind transiente Variablen | `org.flowable.engine.TaskService` | |
-| Deployment mit Schlüssel | `repositoryService.createDeployment().key(k).addString(name, xml).deploy()`, `createDeploymentQuery().deploymentKey(k)` | `org.flowable.engine.repository.DeploymentBuilder`, `DeploymentQuery` | |
-| Kind-Token zählen | `runtimeService.createExecutionQuery().processInstanceId(pid).onlyChildExecutions()` | `org.flowable.engine.runtime.ExecutionQuery` | |
-| History-Level lesen | `processEngineConfiguration.historyLevel == HistoryLevel.NONE` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` | |
-| Eigenschaften | `flowable.history-level`, `flowable.check-process-definitions`, `flowable.async-executor-activate` | `org.flowable.spring.boot.FlowableProperties` im Jar `flowable-spring-boot-autoconfigure-8.0.0.jar` | |
+| Instanz starten | `runtimeService.createProcessInstanceBuilder().processDefinitionId(id).businessKey(key).start()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ProcessInstanceBuilder` | ja, `javap` 2026-12-06: `createProcessInstanceBuilder()`, `processDefinitionId(String)`, `businessKey(String)`, `start()` |
+| Task mit transienter Variable schließen | `taskService.complete(taskId, null, mapOf("protrack_transition" to key))`; der dritte Parameter sind transiente Variablen | `org.flowable.engine.TaskService` | ja, mit Einschränkung: `complete(String, Map, Map)` besteht; daneben `complete(String, String, Map)` (Benutzer-ID), deshalb ist `null` in Kotlin mehrdeutig und wird als `null as Map<String, Any>?` geschrieben. Dass der dritte Parameter transient ist, belegt der Test `an open ticket costs one token, …` (0 Zeilen `act_ru_variable`) |
+| Deployment mit Schlüssel | `repositoryService.createDeployment().key(k).addString(name, xml).deploy()`, `createDeploymentQuery().deploymentKey(k)` | `org.flowable.engine.repository.DeploymentBuilder`, `DeploymentQuery` | ja, `javap`: `key(String)`, `addString(String, String)`, `deploy()`, `deploymentKey(String)` |
+| Kind-Token zählen | `runtimeService.createExecutionQuery().processInstanceId(pid).onlyChildExecutions()` | `org.flowable.engine.runtime.ExecutionQuery` | ja, `javap`: `processInstanceId(String)`, `onlyChildExecutions()` |
+| History-Level lesen | `processEngineConfiguration.historyLevel == HistoryLevel.NONE` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` | ja, `getHistoryLevel()` ist in der Oberklasse `org.flowable.engine.ProcessEngineConfiguration` deklariert; `HistoryLevel` liegt in `org.flowable.common.engine.impl.history` (Jar `flowable-engine-common-8.0.0.jar`) |
+| Eigenschaften | `flowable.history-level`, `flowable.check-process-definitions`, `flowable.async-executor-activate` | `org.flowable.spring.boot.FlowableProperties` im Jar `flowable-spring-boot-autoconfigure-8.0.0.jar` | ja, `javap`: Felder `historyLevel`, `checkProcessDefinitions`, `asyncExecutorActivate` mit Getter und Setter |
 
 Festlegungen zur BPMN-Form (5.1, 5.4), verbindlich für beide Varianten:
 
@@ -4251,7 +4251,7 @@ Zu prüfende API (Jar `flowable-engine-8.0.0.jar`):
 
 | Zweck | Angenommener Aufruf | Klasse | Belegt |
 |---|---|---|---|
-| Instanz auf andere Prozessdefinition umstellen | `processMigrationService.createProcessInstanceMigrationBuilder().migrateToProcessDefinition(definitionId).addActivityMigrationMapping(ActivityMigrationMapping.createMappingFor("status_<from>", "status_<to>")).migrate(processInstanceId)` | `org.flowable.engine.ProcessMigrationService`, `org.flowable.engine.migration.ProcessInstanceMigrationBuilder`, `org.flowable.engine.migration.ActivityMigrationMapping` | |
+| Instanz auf andere Prozessdefinition umstellen | `processMigrationService.createProcessInstanceMigrationBuilder().migrateToProcessDefinition(definitionId).addActivityMigrationMapping(ActivityMigrationMapping.createMappingFor("status_<from>", "status_<to>")).migrate(processInstanceId)` | `org.flowable.engine.ProcessMigrationService`, `org.flowable.engine.migration.ProcessInstanceMigrationBuilder`, `org.flowable.engine.migration.ActivityMigrationMapping` | ja, `javap` 2026-12-06: `createProcessInstanceMigrationBuilder()`, `migrateToProcessDefinition(String)`, `addActivityMigrationMapping(ActivityMigrationMapping)`, `migrate(String)`; `createMappingFor(String, String)` ist statisch und liefert `ActivityMigrationMapping$OneToOneMapping` |
 
 Festlegungen zu `WorkflowRuntime.migrate`, in dieser Reihenfolge geprüft, alles in einer Transaktion je Ticket, die Engine-Aufruf und Projektion umschließt:
 
@@ -4357,10 +4357,10 @@ Zu prüfende API (Jar `flowable-engine-8.0.0.jar`):
 
 | Zweck | Angenommener Aufruf | Klasse | Belegt |
 |---|---|---|---|
-| Token auf einen anderen Status setzen | `runtimeService.createChangeActivityStateBuilder().processInstanceId(pid).moveActivityIdTo("status_<initial>", "status_<status>").changeState()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ChangeActivityStateBuilder` | |
-| Timer von Hand feuern (Tests) | `managementService.createTimerJobQuery().processInstanceId(pid).singleResult()`, `moveTimerToExecutableJob(job.id)`, `executeJob(job.id)` | `org.flowable.engine.ManagementService` | |
-| ausführbare Jobs zählen | `managementService.createJobQuery().processInstanceId(pid).count()` | `org.flowable.engine.ManagementService` | |
-| Listener für einen Ereignistyp anmelden | `configuration.setTypedEventListeners(mapOf("SEQUENCEFLOW_TAKEN" to listOf(listener)))` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` und ihre Oberklassen | |
+| Token auf einen anderen Status setzen | `runtimeService.createChangeActivityStateBuilder().processInstanceId(pid).moveActivityIdTo("status_<initial>", "status_<status>").changeState()` | `org.flowable.engine.RuntimeService`, `org.flowable.engine.runtime.ChangeActivityStateBuilder` | ja, `javap` 2026-12-06: `createChangeActivityStateBuilder()`, `processInstanceId(String)`, `moveActivityIdTo(String, String)`, `changeState()` |
+| Timer von Hand feuern (Tests) | `managementService.createTimerJobQuery().processInstanceId(pid).singleResult()`, `moveTimerToExecutableJob(job.id)`, `executeJob(job.id)` | `org.flowable.engine.ManagementService` | ja, `javap`: `createTimerJobQuery()`, `moveTimerToExecutableJob(String)` (liefert `Job`), `executeJob(String)`; `processInstanceId(String)` und `singleResult()` über `org.flowable.job.api.BaseJobQuery` und `Query` (Jars `flowable-job-service-api-8.0.0.jar`, `flowable-engine-common-api-8.0.0.jar`); `Job.getDuedate()` liefert `java.util.Date` |
+| ausführbare Jobs zählen | `managementService.createJobQuery().processInstanceId(pid).count()` | `org.flowable.engine.ManagementService` | ja, `javap`: `createJobQuery()` liefert `org.flowable.job.api.JobQuery`; `processInstanceId(String)` aus `BaseJobQuery`, `count()` aus `Query` |
+| Listener für einen Ereignistyp anmelden | `configuration.setTypedEventListeners(mapOf("SEQUENCEFLOW_TAKEN" to listOf(listener)))` | `org.flowable.engine.impl.cfg.ProcessEngineConfigurationImpl` und ihre Oberklassen | ja, `javap`: `setTypedEventListeners(Map<String, List<FlowableEventListener>>)` und `getTypedEventListeners()` in `org.flowable.common.engine.impl.AbstractEngineConfiguration` (Jar `flowable-engine-common-8.0.0.jar`); `FlowableSequenceFlowTakenEvent` bietet `getSourceActivityId()`, `getTargetActivityId()`, `getProcessInstanceId()` erbt es von `FlowableEngineEvent` |
 
 Belegt am Quelltext von Flowable 8.0.0: `FlowableEventListener` verlangt `onEvent`, `isFailOnException`, `isFireOnTransactionLifecycleEvent` und `getOnTransaction`. `org.flowable.engine.delegate.event.FlowableSequenceFlowTakenEvent` bietet `getSourceActivityId`, `getTargetActivityId` und `getProcessInstanceId` und trägt keinen Business-Key. `EngineConfigurationConfigurer<T>` liegt in `org.flowable.spring.boot`. `SEQUENCEFLOW_TAKEN` wird in 8.0.0 für jeden Fluss gemeldet, auch in ein End-Event (`ContinueProcessOperation.continueThroughSequenceFlow`).
 
