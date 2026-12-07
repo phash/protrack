@@ -46,8 +46,13 @@ class BatchWorkflowMigrationJob(
                 total++
                 counts.merge(outcome, 1, Int::plus)
                 when (outcome) {
-                    MigrationOutcome.BLOCKED_STATUS_MISSING, MigrationOutcome.BLOCKED_ACTIVE_JOBS -> blocked += ticket
+                    MigrationOutcome.BLOCKED_STATUS_MISSING,
+                    MigrationOutcome.BLOCKED_END_STATUS,
+                    MigrationOutcome.BLOCKED_ACTIVE_JOBS,
+                    -> blocked += ticket
+
                     MigrationOutcome.FAILED -> failed += ticket
+
                     else -> Unit
                 }
             }

@@ -28,7 +28,10 @@ interface WorkflowRuntime {
         context: ConditionContext,
     ): WorkflowState
 
-    /** Stellt ein Ticket auf [target] um. [statusMapping] ordnet fehlende Status zu. */
+    /**
+     * Stellt ein Ticket auf [target] um. [statusMapping] ordnet fehlende Status zu. Zeigt die Zuordnung auf einen
+     * End-Status, bleibt das Ticket unverändert ([MigrationOutcome.BLOCKED_END_STATUS]); geschlossen wird über eine Transition.
+     */
     fun migrate(
         workItemId: UUID,
         target: WorkflowModel,
@@ -49,6 +52,7 @@ enum class MigrationOutcome {
     MIGRATED_INSTANCE_CREATED,
     UNCHANGED,
     BLOCKED_STATUS_MISSING,
+    BLOCKED_END_STATUS,
     BLOCKED_ACTIVE_JOBS,
     FAILED,
 }
