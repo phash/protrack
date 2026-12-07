@@ -87,11 +87,11 @@ Der Ausführungsplan verfeinert die Vorbedingungen auf einzelne Aufgaben. Dort h
 | Paket | Aufgaben im Plan | Stand |
 |---|---|---|
 | S0-1 | 1 bis 6 | gebaut; ADR 0001 am 2026-12-06 angenommen (BOM-Versionen, Kotlin 2.4.21) |
-| S0-2 | 7 bis 10 | offen; seit der Annahme von ADR 0001 freigegeben (Welle 2) |
+| S0-2 | 7 bis 10 | gebaut (Welle 2); Vermerke Trigger und Rechteprüfung in SQL geprüft |
 | S0-3 | 32 bis 34 | gebaut |
-| S0-4 | 11 bis 14 | Messdatei-Format gebaut (Aufgabe 11); Datengenerator, Lasttreiber und Basismessung offen |
+| S0-4 | 11 bis 14 | gebaut; Basismessung arch-1m auf S und M liegt vor (`perf/results/2026-12-07`, Commit `b1b9c3e`), vom Auftraggeber am 2026-12-07 als Basis angenommen; die Messung vom 2026-12-06 ist ein Fehlversuch (Poolsättigung) |
 | S0-5 | 15 | offen |
-| S0-6a | 18 bis 24 | Workflow-Modell gebaut (Aufgabe 18); Laufzeiten A und B offen |
+| S0-6a | 18 bis 24 | gebaut: Laufzeiten A und B, Gegenproben, Migration mit Fehlerfällen, Timer (Welle 3); Zählung nach der Zählregel A = 6, B = 5, Vorlage zu E2 neu vorzulegen |
 | S0-6b | 16, 17 | offen |
 | S0-7 | 25 bis 27 | Ausdrucksprüfer mit 41 Angriffsfällen gebaut und in `main`; die menschliche Prüfstunde steht aus (`docs/nachweise/sicherheitspruefungen.md`) |
 | S0-8 | 28 bis 31 | Rechenkern mit Property-Tests gebaut (Aufgaben 28 bis 30); die Messung des Netzlimits (Aufgabe 31) wartet auf S0-5 |
@@ -422,6 +422,7 @@ Ab drei Personen können zwei Stränge gleichzeitig laufen. Kommt ein externer N
 | Eine einzige Person prüft alle Änderungen und nimmt die ADR an (E1, mündlich) | Die KI baut schneller, als geprüft wird. Welle 1 lief in rund einer Stunde (Commits `26cfe81` bis `98f0107`). Danach stehen die Prüfstunde am Ausdrucksprüfer und die Annahme von ADR 0001 und ADR 0005 aus. Ohne ADR 0001 stehen S0-2, die Messkette und S0-6a ab Aufgabe 19. Der Ausdrucksprüfer liegt schon in `main`, obwohl der Plan die menschliche Prüfung vor dem Merge verlangt | Prüfzeit erfassen (Abschnitt 2); offene Prüfungen als Liste führen (`docs/nachweise/fremdpruefung-welle-1.md`); sicherheitskritische Teile erst nach dem Vermerk in `docs/nachweise/sicherheitspruefungen.md` zusammenführen, wie der Plan es verlangt |
 | Fremdprüfung hängt an externen Diensten mit Grenzen (Mammouth: 1 USD je 3 Stunden; agy darf ohne Rückfrage keine Befehle ausführen) | In Runde 1 von Welle 1 lieferten beide Prüfer kein Ergebnis. Befunde kommen spät oder gar nicht | Fremdprüfung liefert nur Kandidaten und ersetzt keine menschliche Prüfung; Ausfälle im Nachweis festhalten; Dateien direkt mitgeben statt Werkzeugzugriff (Runde 2) |
 | Das Repository ist öffentlich (AGPL-3.0-only) | Jeder Commit ist sofort sichtbar und praktisch nicht rückholbar, auch Vorlagen, Prüfnachweise und interne Rechnernamen. Lizenzhinweise veralten mit jeder neuen Abhängigkeit | Keine Geheimnisse ins Repository; `THIRD-PARTY-NOTICES.md` vor jedem Release neu erheben (dort vermerkt); Lizenzregel des Plans klären (offener Punkt „Kleinfragen") |
+| Schwere Lesevorgänge mit Rechteprüfung sind CPU-gebunden (Basismessung 2026-12-07) | `board.load`, `workitem.count` und `gantt.load` haben im 95. Perzentil auf S 27 bis 65 s, auf M 57 bis 141 s. Die Rechtebedingung wird je Zeile über rund 21 000 Tickets des heißen Projekts geprüft; `board.load` braucht ohne Last 0,68 s (davon JIT 0,25 s). Geschätzter Bedarf 2,7 CPU auf S und 11 CPU auf M bei 1 und 2 vorhandenen | Befund geht in ADR 0002 (Budgets, Aufgabe 15) und G3 ein; die Budgets richten sich nach der Bedienung, nicht nach den Messwerten (Messregel 4). Optimierung der Rechteprüfung (berührt sicherheitsgeprüfte Dateien, neue Prüfstunde) ist ein Kandidat für S1-1b oder ein Ergebnis von G3 |
 | Entscheidungen sind nur mündlich zugesagt (E1, E2, E6, E7, E9) | Arbeit beruht auf Zusagen, die schriftlich anders ausfallen können. Die Aufgaben 28 bis 30 liefen schon auf Grund von E9 | Eintragung durch den Auftraggeber in `docs/vorlagen/entscheidungen-vor-beginn.md`, bevor weitere Aufgaben daran hängen |
 
 Offene Punkte (einen Teil davon führt der Ausführungsplan als Entscheidungen E1 bis E10 vor Beginn und als Bestätigungen B1 bis B7 vor G5 in Aufgabe 40; die Reihenfolge von Budget und Messung ist dort E3 und B4; Stand 2026-12-06: keine davon schriftlich beantwortet):
