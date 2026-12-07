@@ -1,0 +1,1290 @@
+######## profile S (2026-12-07T06:54:09Z, testbox)
+Pager usage is off.
+userId=019b76da-a800-7219-9b17-606086431011 hot=019b76da-abe8-711b-bad4-700ef447dc87 action=view
+BEGIN
+
+######## variant: jit = off
+SET
+
+==== board.load (KernelOperations.boardLoad), jit = off ====
+                                                                                                          QUERY PLAN                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=557949.58..557950.83 rows=500 width=55) (actual time=479.033..479.081 rows=500.00 loops=1)
+   Buffers: shared hit=500383 read=10351
+   ->  Sort  (cost=557949.58..557969.39 rows=7923 width=55) (actual time=479.031..479.054 rows=500.00 loops=1)
+         Sort Key: ws.key, work_item_agile.rank COLLATE "C"
+         Sort Method: top-N heapsort  Memory: 124kB
+         Buffers: shared hit=500383 read=10351
+         ->  Nested Loop  (cost=527592.07..557554.79 rows=7923 width=55) (actual time=213.344..472.805 rows=20542.00 loops=1)
+               Buffers: shared hit=500380 read=10351
+               ->  Nested Loop  (cost=527591.92..555919.59 rows=9915 width=63) (actual time=213.335..453.198 rows=20542.00 loops=1)
+                     Join Filter: (work_item.id = wiw.work_item_id)
+                     Buffers: shared hit=459296 read=10351
+                     ->  Hash Join  (cost=527591.50..550703.34 rows=9918 width=63) (actual time=213.301..420.074 rows=20542.00 loops=1)
+                           Hash Cond: (work_item_agile.work_item_id = work_item.id)
+                           Buffers: shared hit=377496 read=9983
+                           ->  Seq Scan on work_item_agile  (cost=0.00..20224.26 rows=1100026 width=25) (actual time=0.022..68.718 rows=1101201.00 loops=1)
+                                 Buffers: shared hit=2 read=9222
+                           ->  Hash  (cost=527467.48..527467.48 rows=9921 width=38) (actual time=213.201..213.204 rows=20542.00 loops=1)
+                                 Buckets: 32768 (originally 16384)  Batches: 1 (originally 1)  Memory Usage: 1736kB
+                                 Buffers: shared hit=377494 read=761
+                                 ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=38) (actual time=0.139..207.247 rows=20542.00 loops=1)
+                                       Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+                                       Filter: EXISTS(SubPlan 1)
+                                       Rows Removed by Filter: 456
+                                       Index Searches: 1
+                                       Buffers: shared hit=377494 read=761
+                                       SubPlan 1
+                                         ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                                               Buffers: shared hit=375224 read=7
+                                               ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=20998)
+                                                     Buffers: shared hit=292144 read=6
+                                                     ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=20998)
+                                                           Buffers: shared hit=209063 read=6
+                                                           ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                                                 Join Filter: (security_level.rank <= pr.clearance_rank)
+                                                                 Rows Removed by Join Filter: 0
+                                                                 Buffers: shared hit=125982 read=6
+                                                                 ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                                                       Index Cond: (id = work_item.security_level_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62991 read=3
+                                                                 ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                                                       Index Cond: (project_id = work_item.project_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62991 read=3
+                                                           ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                                 Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                                                 Heap Fetches: 0
+                                                                 Index Searches: 41540
+                                                                 Buffers: shared hit=83081
+                                                     ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                           Index Cond: (role_id = rp.role_id)
+                                                           Heap Fetches: 0
+                                                           Index Searches: 41540
+                                                           Buffers: shared hit=83081
+                                               ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                                                     Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 41540
+                                                     Buffers: shared hit=83080 read=1
+                     ->  Index Scan using work_item_workflow_pkey on work_item_workflow wiw  (cost=0.43..0.51 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                           Index Cond: (work_item_id = work_item_agile.work_item_id)
+                           Index Searches: 20542
+                           Buffers: shared hit=81800 read=368
+               ->  Index Scan using workflow_status_pkey on workflow_status ws  (cost=0.14..0.17 rows=1 width=24) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                     Index Cond: (id = wiw.status_id)
+                     Filter: (category <> 'done'::text)
+                     Index Searches: 20542
+                     Buffers: shared hit=41084
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=746 read=97
+ Planning Time: 3.727 ms
+ Execution Time: 479.246 ms
+(73 rows)
+
+
+==== gantt.load, plan rows (KernelOperations.ganttLoad), jit = off ====
+                                                                                          QUERY PLAN                                                                                           
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=1000.43..176454.20 rows=45 width=139) (actual time=0.383..180.372 rows=4880.00 loops=1)
+   Buffers: shared hit=109264 read=12587
+   ->  Gather  (cost=1000.00..18646.40 rows=4950 width=139) (actual time=0.339..92.721 rows=5000.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=1 read=12567
+         ->  Parallel Seq Scan on work_item_schedule  (cost=0.00..17151.40 rows=2062 width=139) (actual time=0.099..124.035 rows=1666.67 loops=3)
+               Filter: (start_at IS NOT NULL)
+               Rows Removed by Filter: 365400
+               Buffers: shared hit=1 read=12567
+   ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.88 rows=1 width=16) (actual time=0.017..0.017 rows=0.98 loops=5000)
+         Index Cond: (id = work_item_schedule.work_item_id)
+         Filter: ((project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid) AND EXISTS(SubPlan 1))
+         Rows Removed by Filter: 0
+         Index Searches: 5000
+         Buffers: shared hit=109263 read=20
+         SubPlan 1
+           ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.015..0.015 rows=0.98 loops=5000)
+                 Buffers: shared hit=89283
+                 ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.013 rows=1.98 loops=5000)
+                       Buffers: shared hit=69522
+                       ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.011 rows=1.98 loops=5000)
+                             Buffers: shared hit=49761
+                             ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=5000)
+                                   Join Filter: (security_level.rank <= pr.clearance_rank)
+                                   Rows Removed by Join Filter: 0
+                                   Buffers: shared hit=30000
+                                   ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=5000)
+                                         Index Cond: (id = work_item.security_level_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                                   ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=5000)
+                                         Index Cond: (project_id = work_item.project_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                             ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.004..0.004 rows=1.00 loops=9880)
+                                   Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                   Heap Fetches: 0
+                                   Index Searches: 9880
+                                   Buffers: shared hit=19761
+                       ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                             Index Cond: (role_id = rp.role_id)
+                             Heap Fetches: 0
+                             Index Searches: 9880
+                             Buffers: shared hit=19761
+                 ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=9880)
+                       Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                       Heap Fetches: 0
+                       Index Searches: 9880
+                       Buffers: shared hit=19761
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=147 read=9
+ Planning Time: 1.052 ms
+ Execution Time: 180.661 ms
+(55 rows)
+
+
+==== gantt.load, dependencies (KernelOperations.ganttLoad), jit = off ====
+                                                                                                 QUERY PLAN                                                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.88..215599.27 rows=1875 width=75) (actual time=0.192..104.833 rows=7138.00 loops=1)
+   Buffers: shared hit=149214 read=100
+   ->  Nested Loop  (cost=0.44..107903.56 rows=3750 width=75) (actual time=0.165..44.270 rows=7307.00 loops=1)
+         Buffers: shared hit=74963 read=100
+         ->  Seq Scan on dependency  (cost=0.00..193.75 rows=7500 width=75) (actual time=0.121..1.183 rows=7500.00 loops=1)
+               Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Buffers: shared read=100
+         ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.97 loops=7500)
+               Cache Key: dependency.successor_id
+               Cache Mode: logical
+               Hits: 4069  Misses: 3431  Evictions: 0  Overflows: 0  Memory Usage: 425kB
+               Buffers: shared hit=74963
+               ->  Index Scan using work_item_pkey on work_item work_item_1  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.97 loops=3431)
+                     Index Cond: (id = dependency.successor_id)
+                     Filter: EXISTS(SubPlan 2)
+                     Rows Removed by Filter: 0
+                     Index Searches: 3431
+                     Buffers: shared hit=74963
+                     SubPlan 2
+                       ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.97 loops=3431)
+                             Buffers: shared hit=61239
+                             ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.97 loops=3431)
+                                   Buffers: shared hit=47688
+                                   ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.97 loops=3431)
+                                         Buffers: shared hit=34137
+                                         ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.97 loops=3431)
+                                               Join Filter: (security_level_1.rank <= pr_1.clearance_rank)
+                                               Rows Removed by Join Filter: 0
+                                               Buffers: shared hit=20586
+                                               ->  Index Scan using security_level_pkey on security_level security_level_1  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3431)
+                                                     Index Cond: (id = work_item_1.security_level_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                               ->  Index Scan using project_role_project_id_key_key on project_role pr_1  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.03 loops=3431)
+                                                     Index Cond: (project_id = work_item_1.project_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                         ->  Index Only Scan using role_permission_pkey on role_permission rp_1  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                               Index Cond: ((role_id = pr_1.id) AND (action = 'view'::text))
+                                               Heap Fetches: 0
+                                               Index Searches: 6775
+                                               Buffers: shared hit=13551
+                                   ->  Index Only Scan using role_member_pkey on role_member rm_1  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                         Index Cond: (role_id = rp_1.role_id)
+                                         Heap Fetches: 0
+                                         Index Searches: 6775
+                                         Buffers: shared hit=13551
+                             ->  Index Only Scan using group_member_pkey on group_member group_member_1  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6775)
+                                   Index Cond: ((group_id = rm_1.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                   Heap Fetches: 0
+                                   Index Searches: 6775
+                                   Buffers: shared hit=13551
+   ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.008..0.008 rows=0.98 loops=7307)
+         Cache Key: dependency.predecessor_id
+         Cache Mode: logical
+         Hits: 3910  Misses: 3397  Evictions: 0  Overflows: 0  Memory Usage: 421kB
+         Buffers: shared hit=74251
+         ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.33 rows=1 width=16) (actual time=0.017..0.017 rows=0.98 loops=3397)
+               Index Cond: (id = dependency.predecessor_id)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 0
+               Index Searches: 3397
+               Buffers: shared hit=74251
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.015..0.015 rows=0.98 loops=3397)
+                       Buffers: shared hit=60663
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=3397)
+                             Buffers: shared hit=47236
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=3397)
+                                   Buffers: shared hit=33809
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=3397)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=20382
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3397)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=3397)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 6713
+                                         Buffers: shared hit=13427
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 6713
+                                   Buffers: shared hit=13427
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6713)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 6713
+                             Buffers: shared hit=13427
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=187 read=9
+ Planning Time: 1.930 ms
+ Execution Time: 105.186 ms
+(102 rows)
+
+
+==== workitem.count (JdbcWorkItemQueries.count, filter projectId and statusCategory open), jit = off ====
+                                                                                              QUERY PLAN                                                                                              
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=557880.62..557880.63 rows=1 width=8) (actual time=536.569..536.574 rows=1.00 loops=1)
+   Buffers: shared hit=378485 read=11149, temp read=2012 written=2012
+   ->  Hash Join  (cost=29173.45..557875.64 rows=1993 width=0) (actual time=291.536..536.001 rows=10810.00 loops=1)
+         Hash Cond: (work_item.id = wiw.work_item_id)
+         Buffers: shared hit=378485 read=11149, temp read=2012 written=2012
+         ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=16) (actual time=0.039..203.066 rows=20542.00 loops=1)
+               Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 456
+               Index Searches: 1
+               Buffers: shared hit=378255
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                       Buffers: shared hit=375231
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=20998)
+                             Buffers: shared hit=292150
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=20998)
+                                   Buffers: shared hit=209069
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=125988
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 41540
+                                         Buffers: shared hit=83081
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 41540
+                                   Buffers: shared hit=83081
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 41540
+                             Buffers: shared hit=83081
+         ->  Hash  (cost=25329.55..25329.55 rows=221078 width=16) (actual time=290.362..290.363 rows=500576.00 loops=1)
+               Buckets: 262144 (originally 262144)  Batches: 4 (originally 2)  Memory Usage: 7880kB
+               Buffers: shared hit=230 read=11149, temp written=1652
+               ->  Hash Join  (cost=6.06..25329.55 rows=221078 width=16) (actual time=11.970..199.201 rows=500576.00 loops=1)
+                     Hash Cond: (wiw.status_id = ws.id)
+                     Buffers: shared hit=230 read=11149
+                     ->  Seq Scan on work_item_workflow wiw  (cost=0.00..22376.00 rows=1100000 width=32) (actual time=0.127..56.158 rows=1101201.00 loops=1)
+                           Buffers: shared hit=228 read=11148
+                     ->  Hash  (cost=5.55..5.55 rows=41 width=16) (actual time=0.131..0.132 rows=41.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           Buffers: shared hit=2 read=1
+                           ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=41 width=16) (actual time=0.009..0.124 rows=41.00 loops=1)
+                                 Filter: (category = 'open'::text)
+                                 Rows Removed by Filter: 163
+                                 Buffers: shared hit=2 read=1
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=80 read=2
+ Planning Time: 0.899 ms
+ Execution Time: 536.876 ms
+(65 rows)
+
+
+######## variant: jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL
+CREATE INDEX
+ANALYZE
+
+==== board.load (KernelOperations.boardLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                                          QUERY PLAN                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=557949.58..557950.83 rows=500 width=55) (actual time=439.168..439.214 rows=500.00 loops=1)
+   Buffers: shared hit=510731
+   ->  Sort  (cost=557949.58..557969.39 rows=7923 width=55) (actual time=439.166..439.188 rows=500.00 loops=1)
+         Sort Key: ws.key, work_item_agile.rank COLLATE "C"
+         Sort Method: top-N heapsort  Memory: 124kB
+         Buffers: shared hit=510731
+         ->  Nested Loop  (cost=527592.07..557554.79 rows=7923 width=55) (actual time=230.878..433.061 rows=20542.00 loops=1)
+               Buffers: shared hit=510731
+               ->  Nested Loop  (cost=527591.92..555919.59 rows=9915 width=63) (actual time=230.874..414.284 rows=20542.00 loops=1)
+                     Join Filter: (work_item.id = wiw.work_item_id)
+                     Buffers: shared hit=469647
+                     ->  Hash Join  (cost=527591.50..550703.34 rows=9918 width=63) (actual time=230.866..384.124 rows=20542.00 loops=1)
+                           Hash Cond: (work_item_agile.work_item_id = work_item.id)
+                           Buffers: shared hit=387479
+                           ->  Seq Scan on work_item_agile  (cost=0.00..20224.26 rows=1100026 width=25) (actual time=0.008..47.449 rows=1101201.00 loops=1)
+                                 Buffers: shared hit=9224
+                           ->  Hash  (cost=527467.48..527467.48 rows=9921 width=38) (actual time=230.849..230.852 rows=20542.00 loops=1)
+                                 Buckets: 32768 (originally 16384)  Batches: 1 (originally 1)  Memory Usage: 1736kB
+                                 Buffers: shared hit=378255
+                                 ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=38) (actual time=0.039..226.184 rows=20542.00 loops=1)
+                                       Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+                                       Filter: EXISTS(SubPlan 1)
+                                       Rows Removed by Filter: 456
+                                       Index Searches: 1
+                                       Buffers: shared hit=378255
+                                       SubPlan 1
+                                         ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.010..0.010 rows=0.98 loops=20998)
+                                               Buffers: shared hit=375231
+                                               ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.006..0.008 rows=1.98 loops=20998)
+                                                     Buffers: shared hit=292150
+                                                     ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.005..0.006 rows=1.98 loops=20998)
+                                                           Buffers: shared hit=209069
+                                                           ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                                                 Join Filter: (security_level.rank <= pr.clearance_rank)
+                                                                 Rows Removed by Join Filter: 0
+                                                                 Buffers: shared hit=125988
+                                                                 ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                                                       Index Cond: (id = work_item.security_level_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62994
+                                                                 ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                                                       Index Cond: (project_id = work_item.project_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62994
+                                                           ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.002..0.002 rows=1.00 loops=41540)
+                                                                 Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                                                 Heap Fetches: 0
+                                                                 Index Searches: 41540
+                                                                 Buffers: shared hit=83081
+                                                     ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                           Index Cond: (role_id = rp.role_id)
+                                                           Heap Fetches: 0
+                                                           Index Searches: 41540
+                                                           Buffers: shared hit=83081
+                                               ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                                                     Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 41540
+                                                     Buffers: shared hit=83081
+                     ->  Index Scan using work_item_workflow_pkey on work_item_workflow wiw  (cost=0.43..0.51 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                           Index Cond: (work_item_id = work_item_agile.work_item_id)
+                           Index Searches: 20542
+                           Buffers: shared hit=82168
+               ->  Index Scan using workflow_status_pkey on workflow_status ws  (cost=0.14..0.17 rows=1 width=24) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                     Index Cond: (id = wiw.status_id)
+                     Filter: (category <> 'done'::text)
+                     Index Searches: 20542
+                     Buffers: shared hit=41084
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=118
+ Planning Time: 1.225 ms
+ Execution Time: 439.285 ms
+(73 rows)
+
+
+==== gantt.load, plan rows (KernelOperations.ganttLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                          QUERY PLAN                                                                                           
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.71..157074.42 rows=44 width=139) (actual time=0.051..58.063 rows=4880.00 loops=1)
+   Buffers: shared hit=109358 read=21
+   ->  Index Scan using work_item_schedule_scheduled_probe on work_item_schedule  (cost=0.28..222.07 rows=4919 width=139) (actual time=0.023..1.378 rows=5000.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=75 read=21
+   ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.89 rows=1 width=16) (actual time=0.011..0.011 rows=0.98 loops=5000)
+         Index Cond: (id = work_item_schedule.work_item_id)
+         Filter: ((project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid) AND EXISTS(SubPlan 1))
+         Rows Removed by Filter: 0
+         Index Searches: 5000
+         Buffers: shared hit=109283
+         SubPlan 1
+           ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=5000)
+                 Buffers: shared hit=89283
+                 ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=5000)
+                       Buffers: shared hit=69522
+                       ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=5000)
+                             Buffers: shared hit=49761
+                             ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=5000)
+                                   Join Filter: (security_level.rank <= pr.clearance_rank)
+                                   Rows Removed by Join Filter: 0
+                                   Buffers: shared hit=30000
+                                   ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=5000)
+                                         Index Cond: (id = work_item.security_level_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                                   ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=5000)
+                                         Index Cond: (project_id = work_item.project_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                             ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                                   Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                   Heap Fetches: 0
+                                   Index Searches: 9880
+                                   Buffers: shared hit=19761
+                       ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                             Index Cond: (role_id = rp.role_id)
+                             Heap Fetches: 0
+                             Index Searches: 9880
+                             Buffers: shared hit=19761
+                 ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=9880)
+                       Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                       Heap Fetches: 0
+                       Index Searches: 9880
+                       Buffers: shared hit=19761
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=142 read=1
+ Planning Time: 0.945 ms
+ Execution Time: 58.307 ms
+(50 rows)
+
+
+==== gantt.load, dependencies (KernelOperations.ganttLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                                 QUERY PLAN                                                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.88..215599.27 rows=1875 width=75) (actual time=0.061..84.348 rows=7138.00 loops=1)
+   Buffers: shared hit=149314
+   ->  Nested Loop  (cost=0.44..107903.56 rows=3750 width=75) (actual time=0.038..43.122 rows=7307.00 loops=1)
+         Buffers: shared hit=75063
+         ->  Seq Scan on dependency  (cost=0.00..193.75 rows=7500 width=75) (actual time=0.006..1.028 rows=7500.00 loops=1)
+               Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Buffers: shared hit=100
+         ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.97 loops=7500)
+               Cache Key: dependency.successor_id
+               Cache Mode: logical
+               Hits: 4069  Misses: 3431  Evictions: 0  Overflows: 0  Memory Usage: 425kB
+               Buffers: shared hit=74963
+               ->  Index Scan using work_item_pkey on work_item work_item_1  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.97 loops=3431)
+                     Index Cond: (id = dependency.successor_id)
+                     Filter: EXISTS(SubPlan 2)
+                     Rows Removed by Filter: 0
+                     Index Searches: 3431
+                     Buffers: shared hit=74963
+                     SubPlan 2
+                       ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.97 loops=3431)
+                             Buffers: shared hit=61239
+                             ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.97 loops=3431)
+                                   Buffers: shared hit=47688
+                                   ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.97 loops=3431)
+                                         Buffers: shared hit=34137
+                                         ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.97 loops=3431)
+                                               Join Filter: (security_level_1.rank <= pr_1.clearance_rank)
+                                               Rows Removed by Join Filter: 0
+                                               Buffers: shared hit=20586
+                                               ->  Index Scan using security_level_pkey on security_level security_level_1  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3431)
+                                                     Index Cond: (id = work_item_1.security_level_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                               ->  Index Scan using project_role_project_id_key_key on project_role pr_1  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.03 loops=3431)
+                                                     Index Cond: (project_id = work_item_1.project_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                         ->  Index Only Scan using role_permission_pkey on role_permission rp_1  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                               Index Cond: ((role_id = pr_1.id) AND (action = 'view'::text))
+                                               Heap Fetches: 0
+                                               Index Searches: 6775
+                                               Buffers: shared hit=13551
+                                   ->  Index Only Scan using role_member_pkey on role_member rm_1  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                         Index Cond: (role_id = rp_1.role_id)
+                                         Heap Fetches: 0
+                                         Index Searches: 6775
+                                         Buffers: shared hit=13551
+                             ->  Index Only Scan using group_member_pkey on group_member group_member_1  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6775)
+                                   Index Cond: ((group_id = rm_1.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                   Heap Fetches: 0
+                                   Index Searches: 6775
+                                   Buffers: shared hit=13551
+   ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.98 loops=7307)
+         Cache Key: dependency.predecessor_id
+         Cache Mode: logical
+         Hits: 3910  Misses: 3397  Evictions: 0  Overflows: 0  Memory Usage: 421kB
+         Buffers: shared hit=74251
+         ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.98 loops=3397)
+               Index Cond: (id = dependency.predecessor_id)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 0
+               Index Searches: 3397
+               Buffers: shared hit=74251
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=3397)
+                       Buffers: shared hit=60663
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=3397)
+                             Buffers: shared hit=47236
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=3397)
+                                   Buffers: shared hit=33809
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=3397)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=20382
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3397)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=3397)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 6713
+                                         Buffers: shared hit=13427
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 6713
+                                   Buffers: shared hit=13427
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6713)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 6713
+                             Buffers: shared hit=13427
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=122
+ Planning Time: 1.485 ms
+ Execution Time: 84.687 ms
+(102 rows)
+
+
+==== workitem.count (JdbcWorkItemQueries.count, filter projectId and statusCategory open), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                              QUERY PLAN                                                                                              
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=557880.62..557880.63 rows=1 width=8) (actual time=479.691..479.697 rows=1.00 loops=1)
+   Buffers: shared hit=389634, temp read=2012 written=2012
+   ->  Hash Join  (cost=29173.45..557875.64 rows=1993 width=0) (actual time=243.652..479.084 rows=10810.00 loops=1)
+         Hash Cond: (work_item.id = wiw.work_item_id)
+         Buffers: shared hit=389634, temp read=2012 written=2012
+         ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=16) (actual time=0.035..200.852 rows=20542.00 loops=1)
+               Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 456
+               Index Searches: 1
+               Buffers: shared hit=378255
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                       Buffers: shared hit=375231
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=20998)
+                             Buffers: shared hit=292150
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=20998)
+                                   Buffers: shared hit=209069
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=125988
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 41540
+                                         Buffers: shared hit=83081
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 41540
+                                   Buffers: shared hit=83081
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 41540
+                             Buffers: shared hit=83081
+         ->  Hash  (cost=25329.55..25329.55 rows=221078 width=16) (actual time=243.323..243.325 rows=500576.00 loops=1)
+               Buckets: 262144 (originally 262144)  Batches: 4 (originally 2)  Memory Usage: 7880kB
+               Buffers: shared hit=11379, temp written=1652
+               ->  Hash Join  (cost=6.06..25329.55 rows=221078 width=16) (actual time=10.741..160.909 rows=500576.00 loops=1)
+                     Hash Cond: (wiw.status_id = ws.id)
+                     Buffers: shared hit=11379
+                     ->  Seq Scan on work_item_workflow wiw  (cost=0.00..22376.00 rows=1100000 width=32) (actual time=0.005..49.182 rows=1101201.00 loops=1)
+                           Buffers: shared hit=11376
+                     ->  Hash  (cost=5.55..5.55 rows=41 width=16) (actual time=0.026..0.026 rows=41.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           Buffers: shared hit=3
+                           ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=41 width=16) (actual time=0.005..0.020 rows=41.00 loops=1)
+                                 Filter: (category = 'open'::text)
+                                 Rows Removed by Filter: 163
+                                 Buffers: shared hit=3
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=79
+ Planning Time: 0.884 ms
+ Execution Time: 479.750 ms
+(65 rows)
+
+ROLLBACK
+######## profile M (2026-12-07T06:54:15Z, testbox)
+Pager usage is off.
+userId=019b76da-a800-7219-9b17-606086431011 hot=019b76da-abe8-711b-bad4-700ef447dc87 action=view
+BEGIN
+
+######## variant: jit = off
+SET
+
+==== board.load (KernelOperations.boardLoad), jit = off ====
+                                                                                                          QUERY PLAN                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=557949.58..557950.83 rows=500 width=55) (actual time=416.110..416.157 rows=500.00 loops=1)
+   Buffers: shared hit=500383 read=10351
+   ->  Sort  (cost=557949.58..557969.39 rows=7923 width=55) (actual time=416.109..416.131 rows=500.00 loops=1)
+         Sort Key: ws.key, work_item_agile.rank COLLATE "C"
+         Sort Method: top-N heapsort  Memory: 124kB
+         Buffers: shared hit=500383 read=10351
+         ->  Nested Loop  (cost=527592.07..557554.79 rows=7923 width=55) (actual time=209.632..410.054 rows=20542.00 loops=1)
+               Buffers: shared hit=500380 read=10351
+               ->  Nested Loop  (cost=527591.92..555919.59 rows=9915 width=63) (actual time=209.624..391.430 rows=20542.00 loops=1)
+                     Join Filter: (work_item.id = wiw.work_item_id)
+                     Buffers: shared hit=459296 read=10351
+                     ->  Hash Join  (cost=527591.50..550703.34 rows=9918 width=63) (actual time=209.600..359.330 rows=20542.00 loops=1)
+                           Hash Cond: (work_item_agile.work_item_id = work_item.id)
+                           Buffers: shared hit=377496 read=9983
+                           ->  Seq Scan on work_item_agile  (cost=0.00..20224.26 rows=1100026 width=25) (actual time=0.018..48.562 rows=1101201.00 loops=1)
+                                 Buffers: shared hit=2 read=9222
+                           ->  Hash  (cost=527467.48..527467.48 rows=9921 width=38) (actual time=209.514..209.516 rows=20542.00 loops=1)
+                                 Buckets: 32768 (originally 16384)  Batches: 1 (originally 1)  Memory Usage: 1736kB
+                                 Buffers: shared hit=377494 read=761
+                                 ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=38) (actual time=0.128..204.275 rows=20542.00 loops=1)
+                                       Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+                                       Filter: EXISTS(SubPlan 1)
+                                       Rows Removed by Filter: 456
+                                       Index Searches: 1
+                                       Buffers: shared hit=377494 read=761
+                                       SubPlan 1
+                                         ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                                               Buffers: shared hit=375224 read=7
+                                               ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=20998)
+                                                     Buffers: shared hit=292144 read=6
+                                                     ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=20998)
+                                                           Buffers: shared hit=209063 read=6
+                                                           ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                                                 Join Filter: (security_level.rank <= pr.clearance_rank)
+                                                                 Rows Removed by Join Filter: 0
+                                                                 Buffers: shared hit=125982 read=6
+                                                                 ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                                                       Index Cond: (id = work_item.security_level_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62991 read=3
+                                                                 ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                                                       Index Cond: (project_id = work_item.project_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62991 read=3
+                                                           ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                                 Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                                                 Heap Fetches: 0
+                                                                 Index Searches: 41540
+                                                                 Buffers: shared hit=83081
+                                                     ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                           Index Cond: (role_id = rp.role_id)
+                                                           Heap Fetches: 0
+                                                           Index Searches: 41540
+                                                           Buffers: shared hit=83081
+                                               ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                                                     Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 41540
+                                                     Buffers: shared hit=83080 read=1
+                     ->  Index Scan using work_item_workflow_pkey on work_item_workflow wiw  (cost=0.43..0.51 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                           Index Cond: (work_item_id = work_item_agile.work_item_id)
+                           Index Searches: 20542
+                           Buffers: shared hit=81800 read=368
+               ->  Index Scan using workflow_status_pkey on workflow_status ws  (cost=0.14..0.17 rows=1 width=24) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                     Index Cond: (id = wiw.status_id)
+                     Filter: (category <> 'done'::text)
+                     Index Searches: 20542
+                     Buffers: shared hit=41084
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=746 read=97 dirtied=1
+ Planning Time: 3.597 ms
+ Execution Time: 416.329 ms
+(73 rows)
+
+
+==== gantt.load, plan rows (KernelOperations.ganttLoad), jit = off ====
+                                                                                          QUERY PLAN                                                                                           
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=1000.43..176611.94 rows=45 width=139) (actual time=0.395..75.627 rows=4880.00 loops=1)
+   Buffers: shared hit=109264 read=12587
+   ->  Gather  (cost=1000.00..18651.84 rows=4955 width=139) (actual time=0.351..3.877 rows=5000.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=1 read=12567
+         ->  Parallel Seq Scan on work_item_schedule  (cost=0.00..17156.34 rows=2065 width=139) (actual time=0.111..26.185 rows=1666.67 loops=3)
+               Filter: (start_at IS NOT NULL)
+               Rows Removed by Filter: 365400
+               Buffers: shared hit=1 read=12567
+   ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.88 rows=1 width=16) (actual time=0.014..0.014 rows=0.98 loops=5000)
+         Index Cond: (id = work_item_schedule.work_item_id)
+         Filter: ((project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid) AND EXISTS(SubPlan 1))
+         Rows Removed by Filter: 0
+         Index Searches: 5000
+         Buffers: shared hit=109263 read=20
+         SubPlan 1
+           ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=5000)
+                 Buffers: shared hit=89283
+                 ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=5000)
+                       Buffers: shared hit=69522
+                       ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=5000)
+                             Buffers: shared hit=49761
+                             ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=5000)
+                                   Join Filter: (security_level.rank <= pr.clearance_rank)
+                                   Rows Removed by Join Filter: 0
+                                   Buffers: shared hit=30000
+                                   ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=5000)
+                                         Index Cond: (id = work_item.security_level_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                                   ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=5000)
+                                         Index Cond: (project_id = work_item.project_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                             ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                                   Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                   Heap Fetches: 0
+                                   Index Searches: 9880
+                                   Buffers: shared hit=19761
+                       ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                             Index Cond: (role_id = rp.role_id)
+                             Heap Fetches: 0
+                             Index Searches: 9880
+                             Buffers: shared hit=19761
+                 ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=9880)
+                       Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                       Heap Fetches: 0
+                       Index Searches: 9880
+                       Buffers: shared hit=19761
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=175 read=11 dirtied=6
+ Planning Time: 1.097 ms
+ Execution Time: 75.892 ms
+(55 rows)
+
+
+==== gantt.load, dependencies (KernelOperations.ganttLoad), jit = off ====
+                                                                                                 QUERY PLAN                                                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.88..215599.27 rows=1875 width=75) (actual time=0.164..85.635 rows=7138.00 loops=1)
+   Buffers: shared hit=149214 read=100
+   ->  Nested Loop  (cost=0.44..107903.56 rows=3750 width=75) (actual time=0.134..43.983 rows=7307.00 loops=1)
+         Buffers: shared hit=74963 read=100
+         ->  Seq Scan on dependency  (cost=0.00..193.75 rows=7500 width=75) (actual time=0.100..1.187 rows=7500.00 loops=1)
+               Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Buffers: shared read=100
+         ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.97 loops=7500)
+               Cache Key: dependency.successor_id
+               Cache Mode: logical
+               Hits: 4069  Misses: 3431  Evictions: 0  Overflows: 0  Memory Usage: 425kB
+               Buffers: shared hit=74963
+               ->  Index Scan using work_item_pkey on work_item work_item_1  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.97 loops=3431)
+                     Index Cond: (id = dependency.successor_id)
+                     Filter: EXISTS(SubPlan 2)
+                     Rows Removed by Filter: 0
+                     Index Searches: 3431
+                     Buffers: shared hit=74963
+                     SubPlan 2
+                       ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.97 loops=3431)
+                             Buffers: shared hit=61239
+                             ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.97 loops=3431)
+                                   Buffers: shared hit=47688
+                                   ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.97 loops=3431)
+                                         Buffers: shared hit=34137
+                                         ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.97 loops=3431)
+                                               Join Filter: (security_level_1.rank <= pr_1.clearance_rank)
+                                               Rows Removed by Join Filter: 0
+                                               Buffers: shared hit=20586
+                                               ->  Index Scan using security_level_pkey on security_level security_level_1  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3431)
+                                                     Index Cond: (id = work_item_1.security_level_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                               ->  Index Scan using project_role_project_id_key_key on project_role pr_1  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.03 loops=3431)
+                                                     Index Cond: (project_id = work_item_1.project_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                         ->  Index Only Scan using role_permission_pkey on role_permission rp_1  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                               Index Cond: ((role_id = pr_1.id) AND (action = 'view'::text))
+                                               Heap Fetches: 0
+                                               Index Searches: 6775
+                                               Buffers: shared hit=13551
+                                   ->  Index Only Scan using role_member_pkey on role_member rm_1  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                         Index Cond: (role_id = rp_1.role_id)
+                                         Heap Fetches: 0
+                                         Index Searches: 6775
+                                         Buffers: shared hit=13551
+                             ->  Index Only Scan using group_member_pkey on group_member group_member_1  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6775)
+                                   Index Cond: ((group_id = rm_1.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                   Heap Fetches: 0
+                                   Index Searches: 6775
+                                   Buffers: shared hit=13551
+   ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.98 loops=7307)
+         Cache Key: dependency.predecessor_id
+         Cache Mode: logical
+         Hits: 3910  Misses: 3397  Evictions: 0  Overflows: 0  Memory Usage: 421kB
+         Buffers: shared hit=74251
+         ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.98 loops=3397)
+               Index Cond: (id = dependency.predecessor_id)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 0
+               Index Searches: 3397
+               Buffers: shared hit=74251
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=3397)
+                       Buffers: shared hit=60663
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=3397)
+                             Buffers: shared hit=47236
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=3397)
+                                   Buffers: shared hit=33809
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=3397)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=20382
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3397)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=3397)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 6713
+                                         Buffers: shared hit=13427
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 6713
+                                   Buffers: shared hit=13427
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6713)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 6713
+                             Buffers: shared hit=13427
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=187 read=9
+ Planning Time: 1.773 ms
+ Execution Time: 86.029 ms
+(102 rows)
+
+
+==== workitem.count (JdbcWorkItemQueries.count, filter projectId and statusCategory open), jit = off ====
+                                                                                              QUERY PLAN                                                                                              
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=557880.62..557880.63 rows=1 width=8) (actual time=465.513..465.518 rows=1.00 loops=1)
+   Buffers: shared hit=378485 read=11149, temp read=2012 written=2012
+   ->  Hash Join  (cost=29173.45..557875.64 rows=1993 width=0) (actual time=236.612..465.021 rows=10810.00 loops=1)
+         Hash Cond: (work_item.id = wiw.work_item_id)
+         Buffers: shared hit=378485 read=11149, temp read=2012 written=2012
+         ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=16) (actual time=0.044..192.257 rows=20542.00 loops=1)
+               Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 456
+               Index Searches: 1
+               Buffers: shared hit=378255
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                       Buffers: shared hit=375231
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.004..0.007 rows=1.98 loops=20998)
+                             Buffers: shared hit=292150
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.003..0.005 rows=1.98 loops=20998)
+                                   Buffers: shared hit=209069
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.002 rows=1.98 loops=20998)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=125988
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 41540
+                                         Buffers: shared hit=83081
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 41540
+                                   Buffers: shared hit=83081
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 41540
+                             Buffers: shared hit=83081
+         ->  Hash  (cost=25329.55..25329.55 rows=221078 width=16) (actual time=235.480..235.482 rows=500576.00 loops=1)
+               Buckets: 262144 (originally 262144)  Batches: 4 (originally 2)  Memory Usage: 7880kB
+               Buffers: shared hit=230 read=11149, temp written=1652
+               ->  Hash Join  (cost=6.06..25329.55 rows=221078 width=16) (actual time=11.659..160.087 rows=500576.00 loops=1)
+                     Hash Cond: (wiw.status_id = ws.id)
+                     Buffers: shared hit=230 read=11149
+                     ->  Seq Scan on work_item_workflow wiw  (cost=0.00..22376.00 rows=1100000 width=32) (actual time=0.127..49.800 rows=1101201.00 loops=1)
+                           Buffers: shared hit=228 read=11148
+                     ->  Hash  (cost=5.55..5.55 rows=41 width=16) (actual time=0.116..0.116 rows=41.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           Buffers: shared hit=2 read=1
+                           ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=41 width=16) (actual time=0.012..0.110 rows=41.00 loops=1)
+                                 Filter: (category = 'open'::text)
+                                 Rows Removed by Filter: 163
+                                 Buffers: shared hit=2 read=1
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=80 read=2
+ Planning Time: 0.916 ms
+ Execution Time: 465.777 ms
+(65 rows)
+
+
+######## variant: jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL
+CREATE INDEX
+ANALYZE
+
+==== board.load (KernelOperations.boardLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                                          QUERY PLAN                                                                                                          
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=557949.58..557950.83 rows=500 width=55) (actual time=390.947..390.993 rows=500.00 loops=1)
+   Buffers: shared hit=510731
+   ->  Sort  (cost=557949.58..557969.39 rows=7923 width=55) (actual time=390.946..390.967 rows=500.00 loops=1)
+         Sort Key: ws.key, work_item_agile.rank COLLATE "C"
+         Sort Method: top-N heapsort  Memory: 124kB
+         Buffers: shared hit=510731
+         ->  Nested Loop  (cost=527592.07..557554.79 rows=7923 width=55) (actual time=200.103..385.100 rows=20542.00 loops=1)
+               Buffers: shared hit=510731
+               ->  Nested Loop  (cost=527591.92..555919.59 rows=9915 width=63) (actual time=200.099..366.679 rows=20542.00 loops=1)
+                     Join Filter: (work_item.id = wiw.work_item_id)
+                     Buffers: shared hit=469647
+                     ->  Hash Join  (cost=527591.50..550703.34 rows=9918 width=63) (actual time=200.093..337.358 rows=20542.00 loops=1)
+                           Hash Cond: (work_item_agile.work_item_id = work_item.id)
+                           Buffers: shared hit=387479
+                           ->  Seq Scan on work_item_agile  (cost=0.00..20224.26 rows=1100026 width=25) (actual time=0.006..44.796 rows=1101201.00 loops=1)
+                                 Buffers: shared hit=9224
+                           ->  Hash  (cost=527467.48..527467.48 rows=9921 width=38) (actual time=200.078..200.081 rows=20542.00 loops=1)
+                                 Buckets: 32768 (originally 16384)  Batches: 1 (originally 1)  Memory Usage: 1736kB
+                                 Buffers: shared hit=378255
+                                 ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=38) (actual time=0.034..196.584 rows=20542.00 loops=1)
+                                       Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+                                       Filter: EXISTS(SubPlan 1)
+                                       Rows Removed by Filter: 456
+                                       Index Searches: 1
+                                       Buffers: shared hit=378255
+                                       SubPlan 1
+                                         ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                                               Buffers: shared hit=375231
+                                               ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.004..0.007 rows=1.98 loops=20998)
+                                                     Buffers: shared hit=292150
+                                                     ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=20998)
+                                                           Buffers: shared hit=209069
+                                                           ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=20998)
+                                                                 Join Filter: (security_level.rank <= pr.clearance_rank)
+                                                                 Rows Removed by Join Filter: 0
+                                                                 Buffers: shared hit=125988
+                                                                 ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                                                       Index Cond: (id = work_item.security_level_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62994
+                                                                 ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                                                       Index Cond: (project_id = work_item.project_id)
+                                                                       Index Searches: 20998
+                                                                       Buffers: shared hit=62994
+                                                           ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                                 Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                                                 Heap Fetches: 0
+                                                                 Index Searches: 41540
+                                                                 Buffers: shared hit=83081
+                                                     ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                                           Index Cond: (role_id = rp.role_id)
+                                                           Heap Fetches: 0
+                                                           Index Searches: 41540
+                                                           Buffers: shared hit=83081
+                                               ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                                                     Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                                     Heap Fetches: 0
+                                                     Index Searches: 41540
+                                                     Buffers: shared hit=83081
+                     ->  Index Scan using work_item_workflow_pkey on work_item_workflow wiw  (cost=0.43..0.51 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                           Index Cond: (work_item_id = work_item_agile.work_item_id)
+                           Index Searches: 20542
+                           Buffers: shared hit=82168
+               ->  Index Scan using workflow_status_pkey on workflow_status ws  (cost=0.14..0.17 rows=1 width=24) (actual time=0.001..0.001 rows=1.00 loops=20542)
+                     Index Cond: (id = wiw.status_id)
+                     Filter: (category <> 'done'::text)
+                     Index Searches: 20542
+                     Buffers: shared hit=41084
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=118
+ Planning Time: 1.150 ms
+ Execution Time: 391.062 ms
+(73 rows)
+
+
+==== gantt.load, plan rows (KernelOperations.ganttLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                          QUERY PLAN                                                                                           
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.71..179519.69 rows=51 width=139) (actual time=0.052..57.611 rows=4880.00 loops=1)
+   Buffers: shared hit=109358 read=21
+   ->  Index Scan using work_item_schedule_scheduled_probe on work_item_schedule  (cost=0.28..241.08 rows=5653 width=139) (actual time=0.022..1.187 rows=5000.00 loops=1)
+         Index Searches: 1
+         Buffers: shared hit=75 read=21
+   ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.71 rows=1 width=16) (actual time=0.011..0.011 rows=0.98 loops=5000)
+         Index Cond: (id = work_item_schedule.work_item_id)
+         Filter: ((project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid) AND EXISTS(SubPlan 1))
+         Rows Removed by Filter: 0
+         Index Searches: 5000
+         Buffers: shared hit=109283
+         SubPlan 1
+           ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=5000)
+                 Buffers: shared hit=89283
+                 ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=5000)
+                       Buffers: shared hit=69522
+                       ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=5000)
+                             Buffers: shared hit=49761
+                             ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=5000)
+                                   Join Filter: (security_level.rank <= pr.clearance_rank)
+                                   Rows Removed by Join Filter: 0
+                                   Buffers: shared hit=30000
+                                   ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=5000)
+                                         Index Cond: (id = work_item.security_level_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                                   ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=5000)
+                                         Index Cond: (project_id = work_item.project_id)
+                                         Index Searches: 5000
+                                         Buffers: shared hit=15000
+                             ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                                   Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                   Heap Fetches: 0
+                                   Index Searches: 9880
+                                   Buffers: shared hit=19761
+                       ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=9880)
+                             Index Cond: (role_id = rp.role_id)
+                             Heap Fetches: 0
+                             Index Searches: 9880
+                             Buffers: shared hit=19761
+                 ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=9880)
+                       Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                       Heap Fetches: 0
+                       Index Searches: 9880
+                       Buffers: shared hit=19761
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=135 read=1
+ Planning Time: 0.924 ms
+ Execution Time: 57.813 ms
+(50 rows)
+
+
+==== gantt.load, dependencies (KernelOperations.ganttLoad), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                                 QUERY PLAN                                                                                                  
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.88..215599.27 rows=1875 width=75) (actual time=0.056..83.246 rows=7138.00 loops=1)
+   Buffers: shared hit=149314
+   ->  Nested Loop  (cost=0.44..107903.56 rows=3750 width=75) (actual time=0.035..42.420 rows=7307.00 loops=1)
+         Buffers: shared hit=75063
+         ->  Seq Scan on dependency  (cost=0.00..193.75 rows=7500 width=75) (actual time=0.005..1.022 rows=7500.00 loops=1)
+               Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Buffers: shared hit=100
+         ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.97 loops=7500)
+               Cache Key: dependency.successor_id
+               Cache Mode: logical
+               Hits: 4069  Misses: 3431  Evictions: 0  Overflows: 0  Memory Usage: 425kB
+               Buffers: shared hit=74963
+               ->  Index Scan using work_item_pkey on work_item work_item_1  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.97 loops=3431)
+                     Index Cond: (id = dependency.successor_id)
+                     Filter: EXISTS(SubPlan 2)
+                     Rows Removed by Filter: 0
+                     Index Searches: 3431
+                     Buffers: shared hit=74963
+                     SubPlan 2
+                       ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.97 loops=3431)
+                             Buffers: shared hit=61239
+                             ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.97 loops=3431)
+                                   Buffers: shared hit=47688
+                                   ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.97 loops=3431)
+                                         Buffers: shared hit=34137
+                                         ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.97 loops=3431)
+                                               Join Filter: (security_level_1.rank <= pr_1.clearance_rank)
+                                               Rows Removed by Join Filter: 0
+                                               Buffers: shared hit=20586
+                                               ->  Index Scan using security_level_pkey on security_level security_level_1  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3431)
+                                                     Index Cond: (id = work_item_1.security_level_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                               ->  Index Scan using project_role_project_id_key_key on project_role pr_1  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.03 loops=3431)
+                                                     Index Cond: (project_id = work_item_1.project_id)
+                                                     Index Searches: 3431
+                                                     Buffers: shared hit=10293
+                                         ->  Index Only Scan using role_permission_pkey on role_permission rp_1  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                               Index Cond: ((role_id = pr_1.id) AND (action = 'view'::text))
+                                               Heap Fetches: 0
+                                               Index Searches: 6775
+                                               Buffers: shared hit=13551
+                                   ->  Index Only Scan using role_member_pkey on role_member rm_1  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6775)
+                                         Index Cond: (role_id = rp_1.role_id)
+                                         Heap Fetches: 0
+                                         Index Searches: 6775
+                                         Buffers: shared hit=13551
+                             ->  Index Only Scan using group_member_pkey on group_member group_member_1  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6775)
+                                   Index Cond: ((group_id = rm_1.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                                   Heap Fetches: 0
+                                   Index Searches: 6775
+                                   Buffers: shared hit=13551
+   ->  Memoize  (cost=0.44..31.34 rows=1 width=16) (actual time=0.005..0.005 rows=0.98 loops=7307)
+         Cache Key: dependency.predecessor_id
+         Cache Mode: logical
+         Hits: 3910  Misses: 3397  Evictions: 0  Overflows: 0  Memory Usage: 421kB
+         Buffers: shared hit=74251
+         ->  Index Scan using work_item_pkey on work_item  (cost=0.43..31.33 rows=1 width=16) (actual time=0.011..0.011 rows=0.98 loops=3397)
+               Index Cond: (id = dependency.predecessor_id)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 0
+               Index Searches: 3397
+               Buffers: shared hit=74251
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=3397)
+                       Buffers: shared hit=60663
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.005..0.007 rows=1.98 loops=3397)
+                             Buffers: shared hit=47236
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.004..0.005 rows=1.98 loops=3397)
+                                   Buffers: shared hit=33809
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.003 rows=1.98 loops=3397)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=20382
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=3397)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=3397)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 3397
+                                               Buffers: shared hit=10191
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 6713
+                                         Buffers: shared hit=13427
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=6713)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 6713
+                                   Buffers: shared hit=13427
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=6713)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 6713
+                             Buffers: shared hit=13427
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=122
+ Planning Time: 1.421 ms
+ Execution Time: 83.590 ms
+(102 rows)
+
+
+==== workitem.count (JdbcWorkItemQueries.count, filter projectId and statusCategory open), jit = off, partial index on work_item_schedule (work_item_id) WHERE start_at IS NOT NULL ====
+                                                                                              QUERY PLAN                                                                                              
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=557880.62..557880.63 rows=1 width=8) (actual time=442.291..442.296 rows=1.00 loops=1)
+   Buffers: shared hit=389634, temp read=2012 written=2012
+   ->  Hash Join  (cost=29173.45..557875.64 rows=1993 width=0) (actual time=218.419..441.775 rows=10810.00 loops=1)
+         Hash Cond: (work_item.id = wiw.work_item_id)
+         Buffers: shared hit=389634, temp read=2012 written=2012
+         ->  Index Scan using work_item_project_id_id_key on work_item  (cost=0.43..527467.48 rows=9921 width=16) (actual time=0.029..194.386 rows=20542.00 loops=1)
+               Index Cond: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+               Filter: EXISTS(SubPlan 1)
+               Rows Removed by Filter: 456
+               Index Searches: 1
+               Buffers: shared hit=378255
+               SubPlan 1
+                 ->  Nested Loop  (cost=1.40..25.21 rows=1 width=0) (actual time=0.009..0.009 rows=0.98 loops=20998)
+                       Buffers: shared hit=375231
+                       ->  Nested Loop  (cost=1.12..24.81 rows=1 width=16) (actual time=0.004..0.007 rows=1.98 loops=20998)
+                             Buffers: shared hit=292150
+                             ->  Nested Loop  (cost=0.84..24.47 rows=1 width=32) (actual time=0.003..0.005 rows=1.98 loops=20998)
+                                   Buffers: shared hit=209069
+                                   ->  Nested Loop  (cost=0.56..20.16 rows=1 width=16) (actual time=0.002..0.002 rows=1.98 loops=20998)
+                                         Join Filter: (security_level.rank <= pr.clearance_rank)
+                                         Rows Removed by Join Filter: 0
+                                         Buffers: shared hit=125988
+                                         ->  Index Scan using security_level_pkey on security_level  (cost=0.28..8.29 rows=1 width=2) (actual time=0.001..0.001 rows=1.00 loops=20998)
+                                               Index Cond: (id = work_item.security_level_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                         ->  Index Scan using project_role_project_id_key_key on project_role pr  (cost=0.28..11.83 rows=3 width=18) (actual time=0.001..0.001 rows=2.02 loops=20998)
+                                               Index Cond: (project_id = work_item.project_id)
+                                               Index Searches: 20998
+                                               Buffers: shared hit=62994
+                                   ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..4.30 rows=1 width=16) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                         Index Cond: ((role_id = pr.id) AND (action = 'view'::text))
+                                         Heap Fetches: 0
+                                         Index Searches: 41540
+                                         Buffers: shared hit=83081
+                             ->  Index Only Scan using role_member_pkey on role_member rm  (cost=0.28..0.32 rows=1 width=32) (actual time=0.001..0.001 rows=1.00 loops=41540)
+                                   Index Cond: (role_id = rp.role_id)
+                                   Heap Fetches: 0
+                                   Index Searches: 41540
+                                   Buffers: shared hit=83081
+                       ->  Index Only Scan using group_member_pkey on group_member  (cost=0.28..0.37 rows=1 width=16) (actual time=0.001..0.001 rows=0.49 loops=41540)
+                             Index Cond: ((group_id = rm.group_id) AND (user_id = '019b76da-a800-7219-9b17-606086431011'::uuid))
+                             Heap Fetches: 0
+                             Index Searches: 41540
+                             Buffers: shared hit=83081
+         ->  Hash  (cost=25329.55..25329.55 rows=221078 width=16) (actual time=218.114..218.116 rows=500576.00 loops=1)
+               Buckets: 262144 (originally 262144)  Batches: 4 (originally 2)  Memory Usage: 7880kB
+               Buffers: shared hit=11379, temp written=1652
+               ->  Hash Join  (cost=6.06..25329.55 rows=221078 width=16) (actual time=10.056..153.026 rows=500576.00 loops=1)
+                     Hash Cond: (wiw.status_id = ws.id)
+                     Buffers: shared hit=11379
+                     ->  Seq Scan on work_item_workflow wiw  (cost=0.00..22376.00 rows=1100000 width=32) (actual time=0.005..45.577 rows=1101201.00 loops=1)
+                           Buffers: shared hit=11376
+                     ->  Hash  (cost=5.55..5.55 rows=41 width=16) (actual time=0.025..0.026 rows=41.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           Buffers: shared hit=3
+                           ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=41 width=16) (actual time=0.004..0.020 rows=41.00 loops=1)
+                                 Filter: (category = 'open'::text)
+                                 Rows Removed by Filter: 163
+                                 Buffers: shared hit=3
+ Settings: jit = 'off'
+ Planning:
+   Buffers: shared hit=79
+ Planning Time: 0.847 ms
+ Execution Time: 442.340 ms
+(65 rows)
+
+ROLLBACK
