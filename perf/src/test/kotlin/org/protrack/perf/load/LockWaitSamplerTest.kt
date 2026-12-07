@@ -1,5 +1,6 @@
 package org.protrack.perf.load
 
+import com.zaxxer.hikari.HikariDataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -57,6 +58,23 @@ class LockWaitSamplerTest {
             val st = s.stats()
             assertThat(st.samples).isEqualTo(1)
             assertThat(st.max).isBetween(200.0, 600.0)
+        }
+    }
+
+    @Test
+    fun `the sampler holds no connection of the pool`() {
+        val pool = ds as HikariDataSource
+        LockWaitSampler(ds).use { s ->
+            s.start()
+            Thread.sleep(100)
+            assertThat(pool.hikariPoolMXBean.activeConnections).isEqualTo(0)
+            val sampling =
+                JdbcClient
+                    .create(ds)
+                    .sql("SELECT count(*) FROM pg_stat_activity WHERE application_name = 'protrack-perf-lock-wait'")
+                    .query(Long::class.java)
+                    .single()
+            assertThat(sampling).isEqualTo(1)
         }
     }
 }
