@@ -8,6 +8,7 @@ import org.junit.jupiter.api.TestInstance
 import org.protrack.perf.data.CopyDataGenerator
 import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.testsupport.PerfPostgres
+import org.protrack.query.AccessPredicate
 import org.protrack.query.internal.JdbcWorkItemQueries
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
@@ -134,6 +135,28 @@ class KernelOperationsTest {
         val nobody = ops.ganttLoad(userByLogin("user00049"))
         assertThat(nobody.first).isEmpty()
         assertThat(nobody.second).isEmpty()
+    }
+
+    @Test
+    fun `gantt plan rows come from the partial index of scheduled rows, not from a scan of all plan rows`() {
+        val user = userByLogin("user00000")
+        val acc = AccessPredicate.workItem("w", user.userId)
+        // statement of KernelOperations.ganttLoad (plan rows); arch-1m: perf/results/2026-12-07/logs/explain-variants.txt
+        val plan =
+            jdbc
+                .sql(
+                    """
+                    EXPLAIN SELECT s.*
+                      FROM v_planning_schedule_v1 s
+                      JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
+                     WHERE w.project_id = :hot AND s.start_at IS NOT NULL AND ${acc.sql}
+                    """.trimIndent(),
+                ).params(acc.params)
+                .param("hot", workload.hotProjectId)
+                .query(String::class.java)
+                .list()
+                .joinToString("\n")
+        assertThat(plan).contains("work_item_schedule_scheduled_idx").doesNotContain("Seq Scan on work_item_schedule")
     }
 
     @Test
