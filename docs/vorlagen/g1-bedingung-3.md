@@ -16,3 +16,5 @@
 > **Antwort:** ( ) a  (x) b  ( ) c – 2026-12-06, MR (Auftraggeber) (Zusage im Chat, eingetragen durch Claude).
 >
 > **Neu vorzulegen:** Der Sachverhalt ist nach der Antwort berichtigt worden (Stoppregel nach Aufgabe 23). Die Antwort (b) bleibt bis zur erneuten Bestätigung durch den Auftraggeber stehen; bestätigt er sie vor der Annahme von ADR 0002, wird das hier mit Datum vermerkt.
+>
+> **Erneut bestätigt:** (x) b – 2026-12-07, MR (Auftraggeber), nach Vorlage des berichtigten Sachverhalts (Zusage im Chat, eingetragen durch Claude).
