@@ -44,5 +44,6 @@
 | 37 (Spur g7; Schritt 10, Sichtprüfung durch den Prüfer, offen) | S0-9 | 0.02 | 2026-12-08 |
 | 38 (Schritte 1 bis 9 mit Probelauf, Spur g7; Schritte 10 bis 15 offen) | S0-9 | 0.03 | 2026-12-08 |
 | 38 (Schritte 10 bis 13 und 15, Messung und ADR 0006 vorgeschlagen, Spur g7; Schritt 14 Annahme durch den Prüfer offen) | S0-9 | 0.05 | 2026-12-08 |
+| 37 und 38 (Gegenprüfung Spur g7, ADR 0006 berichtigt) | S0-9 | 0.02 | 2026-12-08 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
