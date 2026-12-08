@@ -3,6 +3,8 @@ package org.protrack.perf
 import com.zaxxer.hikari.HikariDataSource
 import org.protrack.ProTrackApplication
 import org.protrack.perf.data.CopyDataGenerator
+import org.protrack.perf.eval.ThresholdHashes
+import org.protrack.perf.eval.readAdrHead
 import org.protrack.perf.load.LoadProfile
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -24,7 +26,11 @@ object PerfMain {
                 is PerfCommand.Measure -> command.suite
                 PerfCommand.Evaluate -> throw IllegalArgumentException("command evaluate is not available before task 17")
             }
-        require(suite != "runtime-a" && suite != "runtime-b") { "suite $suite is not available before task 16" }
+        if (suite in COMPARISON_SUITES) {
+            MeasureGuard.requireFrozenBudgets(repoRoot)
+            ThresholdHashes.forSuite(suite, repoRoot)
+            throw IllegalStateException("suite $suite is not wired yet")
+        }
         val image = System.getProperty("protrack.postgres.image") ?: error("protrack.postgres.image is not set")
         println("perf: repo=$repoRoot image=$image")
         if (command is PerfCommand.Measure) {
@@ -67,6 +73,8 @@ object PerfMain {
         }
     }
 
+    private val COMPARISON_SUITES = setOf("runtime-a", "runtime-b")
+
     /** Arguments of the Spring context: workflow runtime b; for Measure the pool size of the hardware profile. */
     fun springArgs(command: PerfCommand): List<String> =
         listOf("--protrack.workflow.runtime=b") +
@@ -91,6 +99,25 @@ object PerfMain {
         val seconds = elapsed.toLong().coerceAtLeast(1)
         val rate = (total / elapsed.coerceAtLeast(1e-3)).toLong()
         println("generated ${command.dataset.name}: $total work items, $open open, $seconds s, $rate work items/s")
+    }
+}
+
+/** Lock of the comparison measurement (plan, task 16; measuring rule 1). */
+object MeasureGuard {
+    private const val ADR = "docs/adr/0002-schwellen-und-lastbudgets.md"
+
+    /** Wirft IllegalStateException, wenn ADR 0002 nicht angenommen ist oder der Arbeitsbaum außerhalb von perf/results Änderungen trägt. */
+    fun requireFrozenBudgets(repoRoot: Path) {
+        val status = readAdrHead(repoRoot.resolve(ADR)).status
+        check(status == "angenommen") { "$ADR must have Status 'angenommen' before a comparison run but has '$status'" }
+        val process =
+            ProcessBuilder("git", "status", "--porcelain", "--", ".", ":(exclude)perf/results")
+                .directory(repoRoot.toFile())
+                .redirectErrorStream(true)
+                .start()
+        val output = process.inputStream.bufferedReader().use { it.readText().trim() }
+        check(process.waitFor() == 0) { "git status failed in $repoRoot: $output" }
+        check(output.isEmpty()) { "working tree carries changes outside perf/results; commit them before a comparison run:\n$output" }
     }
 }
 
