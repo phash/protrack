@@ -15,13 +15,20 @@ object NetLimitEvaluator {
     private val STATES = listOf("cold", "warm")
     private val RUNS = 1..3
 
-    /** Größtes N aus SIZES, bei dem jede Datei mit hardwareProfile S und networkTasks <= N das Budget im p95 hält. null, wenn schon 1 000 es verletzt. */
+    /** Größtes N aus SIZES, bei dem jede Datei mit hardwareProfile S und networkTasks <= N das Budget im p95 hält. null, wenn schon 1 000 es verletzt.
+     *  Eine Größe ohne alle sechs Läufe auf S (kalt und warm, 1 bis 3) beendet das Limit ebenfalls. */
     fun netLimit(
         results: List<MeasurementResult>,
         budgetP95Ms: Double,
     ): Int? {
         val s = kernelResults(results).filter { it.hardwareProfile == "S" }
-        return SIZES.takeWhile { n -> s.filter { it.dataset.networkTasks == n }.all { stats(it).p95 <= budgetP95Ms } }.lastOrNull()
+        // A size whose S runs are not all measured ends the limit: a missing run is no kept budget.
+        val required = STATES.flatMap { state -> RUNS.map { run -> state to run } }.toSet()
+        return SIZES
+            .takeWhile { n ->
+                val runs = s.filter { it.dataset.networkTasks == n }
+                runs.map { it.state to it.run }.toSet().containsAll(required) && runs.all { stats(it).p95 <= budgetP95Ms }
+            }.lastOrNull()
     }
 
     /** Leere Liste, wenn jede Größe aus SIZES für beide Profile, beide Zustände und die Läufe 1 bis 3 genau eine Datei hat; sonst je Lücke ein Text. */

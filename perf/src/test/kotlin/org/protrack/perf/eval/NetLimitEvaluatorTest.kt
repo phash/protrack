@@ -74,6 +74,18 @@ class NetLimitEvaluatorTest {
         assertThat(NetLimitEvaluator.netLimit(results, budget)).isEqualTo(50_000)
     }
 
+    /** Independent review of task 31: a missing measurement must not count as a kept budget (like G3, "nicht gemessen"). */
+    @Test
+    fun `a size without all six S runs ends the limit below it`() {
+        val gap =
+            all { 10.0 }.filterNot {
+                it.dataset.networkTasks == 10_000 && it.hardwareProfile == "S" && it.state == "warm" && it.run == 3
+            }
+        assertThat(NetLimitEvaluator.netLimit(gap, budget)).isEqualTo(5_000)
+        assertThat(NetLimitEvaluator.netLimit(all { 10.0 }.filter { it.dataset.networkTasks!! <= 5_000 }, budget)).isEqualTo(5_000)
+        assertThat(NetLimitEvaluator.netLimit(emptyList(), budget)).isNull()
+    }
+
     @Test
     fun `no limit if the smallest size fails`() {
         assertThat(NetLimitEvaluator.netLimit(all { 500.0 }, budget)).isNull()
