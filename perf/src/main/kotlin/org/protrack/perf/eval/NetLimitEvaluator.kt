@@ -2,6 +2,9 @@ package org.protrack.perf.eval
 
 import org.protrack.perf.result.MeasurementResult
 import org.protrack.perf.result.OperationStats
+import org.protrack.perf.result.ResultJson
+import java.nio.file.Files
+import java.nio.file.Path
 
 /** Evaluation of the net limit (plan, task 31; ADR 0004) over the result files of the suite rechenkern. */
 object NetLimitEvaluator {
@@ -62,6 +65,27 @@ object NetLimitEvaluator {
         }
     }
 
+    /** All results of the suite rechenkern below resultsRoot; folders holding FEHLVERSUCH.md count for no evaluation. */
+    fun readResults(resultsRoot: Path): List<MeasurementResult> =
+        Files.walk(resultsRoot).use { paths ->
+            paths
+                .filter { it.toString().endsWith(".json") }
+                .filter { file -> generateSequence(file.parent) { it.parent }.none { Files.exists(it.resolve("FEHLVERSUCH.md")) } }
+                .map(ResultJson::read)
+                .filter { it.suite == SUITE }
+                .toList()
+        }
+
+    /** profiles.S.operations["planning.recalculate"].p95Ms from perf/budgets.json. */
+    fun budgetP95Ms(budgets: Path): Double =
+        Budgets
+            .load(budgets)
+            .profiles["S"]
+            ?.operations
+            ?.get(OPERATION)
+            ?.p95Ms
+            ?: error("$budgets has no p95Ms for $OPERATION in profile S")
+
     private data class Key(
         val tasks: Int?,
         val profile: String,
@@ -81,4 +105,17 @@ object NetLimitEvaluator {
                 "result tasks=${result.dataset.networkTasks} profile=${result.hardwareProfile} state=${result.state} " +
                     "run=${result.run} has no single $OPERATION",
             )
+}
+
+/**
+ * Entry of the Gradle task evaluateNetLimit: reads every result of the suite rechenkern under perf/results (folders with
+ * FEHLVERSUCH.md excluded) and the S budget of planning.recalculate from perf/budgets.json, prints the report to standard output
+ * and the gaps of [NetLimitEvaluator.completeness] to standard error.
+ */
+fun main() {
+    val repo = Path.of(System.getProperty("protrack.repo.root") ?: error("protrack.repo.root is not set"))
+    val results = NetLimitEvaluator.readResults(repo.resolve("perf/results"))
+    val budget = NetLimitEvaluator.budgetP95Ms(repo.resolve("perf/budgets.json"))
+    NetLimitEvaluator.completeness(results).forEach(System.err::println)
+    println(NetLimitEvaluator.report(results, budget))
 }

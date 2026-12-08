@@ -84,3 +84,43 @@ tasks.register<JavaExec>("measure") {
     )
     outputs.upToDateWhen { false }
 }
+
+// Net limit of the planning kernel (plan, task 31): one run per call, without PostgreSQL.
+tasks.register<JavaExec>("measureNetLimit") {
+    description = "Measures computePlan on one net size: -Pprofile=S -Pstate=cold -Prun=1 -Ptasks=5000"
+    group = "perf"
+    mainClass.set("org.protrack.perf.load.NetLimitMeasurement")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("protrack.repo.root", rootDir.absolutePath)
+    val profile = perfProperty("profile")
+    val state = perfProperty("state")
+    val run = perfProperty("run")
+    val netTasks = perfProperty("tasks")
+    // Same flags as HardwareProfile.jvmArgs; NetLimitMeasurement.main checks them with HardwareProfile.verifyJvm.
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            when (profile.get()) {
+                "S" -> listOf("-XX:ActiveProcessorCount=1", "-Xmx1536m")
+                "M" -> listOf("-XX:ActiveProcessorCount=2", "-Xmx3g")
+                else -> throw GradleException("-Pprofile must be S or M")
+            }
+        },
+    )
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("--profile=${profile.get()}", "--state=${state.get()}", "--run=${run.get()}", "--tasks=${netTasks.get()}")
+        },
+    )
+    outputs.upToDateWhen { false }
+}
+
+tasks.register<JavaExec>("evaluateNetLimit") {
+    description = "Prints the net limit report over all rechenkern results against perf/budgets.json"
+    group = "perf"
+    mainClass.set("org.protrack.perf.eval.NetLimitEvaluatorKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("protrack.repo.root", rootDir.absolutePath)
+    outputs.upToDateWhen { false }
+}
