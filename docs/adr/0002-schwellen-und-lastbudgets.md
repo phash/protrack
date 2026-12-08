@@ -1,9 +1,9 @@
 # ADR 0002: Schwellen zu 5.5 und Lastbudgets
 
-- Status: vorgeschlagen
-- Datum: 2026-12-07
+- Status: angenommen
+- Datum: 2026-12-08
 - Aufgabe: S0-5
-- Geprüft von:
+- Geprüft von: MR (Auftraggeber), angenommen am 2026-12-08 im Chat, eingetragen durch Claude in seinem Auftrag
 
 ## Kontext
 
@@ -15,7 +15,7 @@ Messregel 1 (Roadmap): erst die Basismessung (S0-4), dann Schwellen und Budgets 
 
 Die Basismessung liegt in `perf/results/2026-12-07` (Commit `b1b9c3e`, gemessen an `fc0b663`); der Auftraggeber hat sie am 2026-12-07 als Basis für dieses ADR bestimmt. Der Ordner `perf/results/2026-12-06` ist ein Fehlversuch (`FEHLVERSUCH.md`, Poolsättigung) und zählt für keine Auswertung.
 
-Die Zahlen unten sind ein Vorschlag des Plans (Aufgabe 15). Sie sind nicht aus der Basismessung abgeleitet. Der Auftraggeber bestätigt sie mit E4 oder ändert sie mit einem Satz Begründung je Änderung, in diesem ADR und in `perf/budgets.json` gleich. Mit der Annahme werden `Datum` und `decidedAt` auf den Tag der Annahme gesetzt.
+Die Zahlen unten sind der Vorschlag des Plans (Aufgabe 15). Sie sind nicht aus der Basismessung abgeleitet. Der Auftraggeber hat sie am 2026-12-08 mit E4 unverändert bestätigt ("Bestätigen wie vorgeschlagen"; Annahme im Chat, eingetragen durch Claude) und ADR 0002 angenommen ("Ja, ADR 0002 annehmen"). `Datum` und `decidedAt` stehen auf dem Tag der Annahme.
 
 ## Entscheidung
 
@@ -61,7 +61,7 @@ Maschinenlesbare Quelle: `perf/budgets.json` (Profile `S` und `M`, je 13 Operati
 
   Zum Vergleich, nach Antwort (b) nicht maßgeblich: Zählregel zu Bedingung (3) aus 5.5 (Plan, Kopf, Abschnitt „Workflow-Modell und Laufzeit"): „Ein Fehlerfall ist ein unterscheidbarer Auslöser, der den Migrationsauftrag für ein Ticket scheitern oder blockieren lässt, belegt durch eine Testmethode in `MigrationErrorCasesTest` (Aufgabe 23); Ausgangs- und Zielversion haben weder Timer noch asynchrone Aktion. Zwei Methoden mit demselben Auslöser sind ein Fall. Eine zusätzliche Zusicherung zu einem gemeinsamen Auslöser ist kein eigener Fall. Ein Fall zählt für jede Variante, in der seine Methode läuft. Die Zuordnung steht maschinenlesbar in `perf/migration-error-cases.json` (Aufgabe 16)." Danach steht es seit Fall F6 am 2026-12-07 A = 6, B = 5. Gemeinsam sind F1 (Status fehlt im Ziel), F2 (Zuordnung zeigt auf fehlenden Status), F3 (Ticket wird während des Laufs geändert), F4 (Ziel gehört zu einer anderen Definition) und F6 (Zuordnung zeigt auf einen End-Status, `BLOCKED_END_STATUS`); nur in A gibt es F5 (Zeile verweist auf eine Instanz, die in der Engine fehlt). Nach der Zählregel wäre (3) verletzt.
 
-  In der Vorlage steht die Antwort (b) vom 2026-12-06, nach Berichtigung des Sachverhalts (A = 6, B = 5) am 2026-12-07 erneut bestätigt, jeweils mit Name. Die feste Antwortzeile zu E2 übernimmt dieses ADR bei der Annahme (Plan, Aufgabe 15, Schritt 12); bis dahin fehlt sie hier.
+  Antwort des Auftraggebers zu E2: (b) – 2026-12-06, MR (Auftraggeber); nach Berichtigung des Sachverhalts (A = 6, B = 5) am 2026-12-07 erneut bestätigt, MR (Auftraggeber) (Vorlage `docs/vorlagen/g1-bedingung-3.md`; Zusage im Chat, eingetragen durch Claude).
 
 ### Wertung und Messweise
 
@@ -72,7 +72,7 @@ Maschinenlesbare Quelle: `perf/budgets.json` (Profile `S` und `M`, je 13 Operati
 
 ## Belege
 
-Ausgabe des Tests `baseline covers every kernel budget on S and M` (`BudgetsTest`) über die Basismessung `perf/results/2026-12-07` (Suite `baseline`, warme Läufe 1 bis 3 je Profil; der Fehlversuchsordner `perf/results/2026-12-06` ist ausgeschlossen), Lauf am 2026-12-07 auf `testbox`, Budgets wie oben (Vorschlag, noch nicht angenommen). Werte in ms beziehungsweise in der Einheit der Messgröße; `measured` ist das Maximum über die drei warmen Läufe.
+Ausgabe des Tests `baseline covers every kernel budget on S and M` (`BudgetsTest`) über die Basismessung `perf/results/2026-12-07` (Suite `baseline`, warme Läufe 1 bis 3 je Profil; der Fehlversuchsordner `perf/results/2026-12-06` ist ausgeschlossen), Lauf am 2026-12-07 auf `testbox`, nach der Annahme am 2026-12-08 erneut erzeugt und unverändert, Budgets wie oben (angenommen). Werte in ms beziehungsweise in der Einheit der Messgröße; `measured` ist das Maximum über die drei warmen Läufe.
 
 ```text
 S workitem.get p95 budget=50 measured=303.121411 VIOLATED
@@ -145,7 +145,7 @@ M outbox.backlog.max gauge budget=1000 measured=null NOT_MEASURED
 
 - Bedingung (1) und (2) prüft die Vergleichsmessung (Aufgabe 16) gegen diese Zahlen, Bedingung (3) die Zuordnung in `perf/migration-error-cases.json`. Die Auswertung schreibt ADR 0003.
 - **Befund der Basismessung, offener Punkt für G3:** Auf S und auf M verletzen alle acht Kernoperationen und `db.lock_wait` das 95. Perzentil. Weit darüber liegen die schweren Lesevorgänge mit Rechteprüfung: `workitem.count` (S 73 302 ms gegen 200 ms), `board.load` (S 73 591 ms gegen 300 ms) und `gantt.load` (S 30 325 ms gegen 500 ms); auf M etwa doppelt so hoch. Die übrigen Kernoperationen liegen auf S beim 2,6- bis 6,1-Fachen ihres Budgets. Ursache nach Roadmap, Abschnitt 9, Risiko „Schwere Lesevorgänge mit Rechteprüfung sind CPU-gebunden": PostgreSQL hat auf S eine, auf M zwei CPU; der geschätzte Bedarf liegt bei 2,7 beziehungsweise 11 CPU. Alle Operationen teilen sich diese CPU; ob die leichten Operationen ohne die schweren Lesevorgänge ihr Budget halten, zeigt diese Messung nicht. Die Budgets werden wegen des Befunds nicht geändert (Messregel 4). Die Optimierung der Rechteprüfung ist nach der Roadmap ein Kandidat für S1-1b oder ein Ergebnis von G3.
-- **Hinweis zur Begründung von `engine.tables.rows`:** Die Begründung rechnet drei Zeilen je offenem Ticket. Nach `docs/nachweise/migration-fehlerfaelle.md`, Abschnitt (c), führt Flowable 8.0.0 je Instanz zwei Executions, einen Task und auch bei History-Level `none` Zeilen in `act_ru_actinst` (3 nach dem Start, 7 nach einer Transition, je weiterer Transition 4 mehr). Die Zahl gehört zur Entscheidung E4; dieses ADR ändert sie nicht.
-- Das Einfrieren über Hash gilt ab der Annahme. Vorher sind Zahlen und Regel offen; eine Messung der Suiten `runtime-a`, `runtime-b` oder `rechenkern` findet erst nach der Annahme statt.
+- **Hinweis zur Begründung von `engine.tables.rows`:** Die Begründung rechnet drei Zeilen je offenem Ticket. Nach `docs/nachweise/migration-fehlerfaelle.md`, Abschnitt (c), führt Flowable 8.0.0 je Instanz zwei Executions, einen Task und auch bei History-Level `none` Zeilen in `act_ru_actinst` (3 nach dem Start, 7 nach einer Transition, je weiterer Transition 4 mehr). Danach ist die Begründung „drei Zeilen je offenem Ticket" für Variante A zu niedrig. **Bewusste Entscheidung des Auftraggebers (E4, 2026-12-08):** Er lässt `engine.tables.rows` bei 3 500 000 („Zahl bewusst lassen"; Zusage im Chat, eingetragen durch Claude), in Kenntnis, dass G1 damit voraussichtlich auf Variante B fällt, wenn A die Zahl reißt.
+- Das Einfrieren über Hash gilt ab der Annahme am 2026-12-08. Eine Messung der Suiten `runtime-a`, `runtime-b` oder `rechenkern` trägt den Hash der angenommenen Fassung von `perf/budgets.json`; wer die Zahlen danach ändert, macht sie ungültig.
 
 Alle Messungen stammen von einem einzigen Rechner. Die Profile S und M sind Container- und JVM-Grenzen auf diesem Rechner, keine getrennte Hardware. Datenträger: NVMe-SSD (`nvme0n1`, ROTA 0, Modell HP SSD EX900 250GB laut `lsblk -d -o NAME,ROTA,MODEL` auf `testbox` am 2026-12-07; das Docker-Volume der Messdatenbank liegt unter `/var/lib/docker` auf diesem Datenträger). Die Werte sind auf andere Hardware nicht übertragbar. Sie belegen den Vergleich der Varianten und das Einhalten der Budgets auf diesem Rechner.
