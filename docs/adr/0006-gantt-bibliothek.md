@@ -19,13 +19,13 @@ Der Spike S0-9 prüft, ob SVAR React Gantt (`@svar-ui/react-gantt`, MIT-Kern) hi
 
 ## Entscheidung
 
-Vorschlag nach Aufgabe 38, Schritt 12 („Rot wegen der Schwelle"): **SVAR React Gantt wird ersetzt durch …** (Ersatzbibliothek offen).
+Vorschlag nach Aufgabe 38, Schritt 12 („Rot wegen der Schwelle"): **SVAR React Gantt wird ersetzt durch DHTMLX Gantt (Community-Ausgabe, `dhtmlx-gantt` 10.1.1, MIT)**. Belegt an der npm-Registry am 2026-12-08: neueste Version 10.1.1 (2026-12-02), Lizenz MIT seit 10.0.0 (2026-06-11); Versionen bis 9.x stehen unter GPL-2.0 und sind ausgeschlossen.
 
 F1 bis F4 sind erfüllt. F5 ist nicht erfüllt: In der einzigen, gültigen Messreihe (Commit `6109483`) verletzt der Lauf `warm-3` die Schwelle `maxMs` 100 von `gantt.drag_frame` mit einem größten Bildabstand von 100.1 ms. Alle anderen Bedingungen halten in allen sechs Läufen. Nach ADR 0005 gilt „bedienbar" nur, wenn jede Bedingung in jedem der sechs Läufe hält; eine Messreihe mit gültigem Aufbau wird nie wiederholt, und die Schwelle wird nicht geändert.
 
 Damit greift die Abbruchregel der Roadmap und aus Aufgabe 37: andere Bibliothek hinter demselben Adapter, Zeitbox 5 Arbeitstage ab dem Tag des roten Abnahmetests (2026-12-08). Die Ersatzbibliothek braucht vorher eine an der Registry belegte neueste Version, eine Lizenz aus MIT, Apache-2.0 oder BSD und die Zustimmung des Auftraggebers in diesem ADR. Danach laufen die Schritte 10 bis 14 von Aufgabe 38 mit der Ersatzbibliothek erneut. Hält auch sie die Schwelle nicht: Stopp und Vorlage beim Auftraggeber.
 
-Zustimmung des Auftraggebers zur Ersatzbibliothek: (offen)
+Zustimmung des Auftraggebers zur Ersatzbibliothek: DHTMLX Gantt 10.1.1 (MIT) – 2026-12-08, MR (Auftraggeber) (Zusage im Chat, eingetragen durch Claude)
 
 ## Belege
 
