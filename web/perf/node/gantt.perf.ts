@@ -23,7 +23,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const WEB = join(REPO_ROOT, 'web');
 const THRESHOLDS_PATH = join(WEB, 'perf', 'gantt-thresholds.json');
 const URL_5000 = '/?tasks=5000&seed=1';
-const LIBRARY = '@svar-ui/react-gantt';
+const LIBRARY = 'dhtmlx-gantt';
 
 const IDLE_FRAMES = 120;
 const LOAD_SAMPLES = 20;
