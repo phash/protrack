@@ -11,6 +11,7 @@ import {
   type TLinkType,
 } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/all.css';
+import './GanttChart.css';
 import type { GanttChartProps, GanttLinkType, GanttTask, GanttTaskKind } from './types';
 
 const MINUTE_MS = 60_000;
@@ -118,6 +119,7 @@ export function GanttChart(props: GanttChartProps): JSX.Element {
   return (
     <div
       data-testid="gantt-chart"
+      className="protrack-gantt"
       role="region"
       aria-label={t('gantt:chart.label')}
       style={{ height: '80vh' }}
