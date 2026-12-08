@@ -133,8 +133,14 @@ class KernelOperations(
         return plan to dependencies
     }
 
-    /** Arbeitspaket mit Nummer aus dem Zähler und drei Teilzeilen in einer Transaktion. */
-    fun create(user: VirtualUser): UUID {
+    /**
+     * Arbeitspaket mit Nummer aus dem Zähler und drei Teilzeilen in einer Transaktion. withWorkflowRow = false leaves out the row in
+     * work_item_workflow; WorkflowRuntime.start writes it then (task 16, operation workflow.start).
+     */
+    fun create(
+        user: VirtualUser,
+        withWorkflowRow: Boolean = true,
+    ): UUID {
         val levelId =
             publicLevels.computeIfAbsent(user.projectId) { project ->
                 jdbc
@@ -168,12 +174,15 @@ class KernelOperations(
                     .param("user", user.userId)
                     .param("level", levelId)
                     .update()
-                jdbc
-                    .sql("INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:id, :status, :version)")
-                    .param("id", id)
-                    .param("status", simpleOpenStatusId)
-                    .param("version", simpleVersionId)
-                    .update()
+                if (withWorkflowRow) {
+                    jdbc
+                        .sql(
+                            "INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:id, :status, :version)",
+                        ).param("id", id)
+                        .param("status", simpleOpenStatusId)
+                        .param("version", simpleVersionId)
+                        .update()
+                }
                 jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:id)").param("id", id).update()
                 jdbc
                     .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:id, :rank)")

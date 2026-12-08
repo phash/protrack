@@ -1,12 +1,13 @@
 package org.protrack.perf
 
 import com.zaxxer.hikari.HikariDataSource
-import org.protrack.ProTrackApplication
 import org.protrack.perf.data.CopyDataGenerator
+import org.protrack.perf.data.RegisteredPerfModels
+import org.protrack.perf.data.RuntimeOpenWorkflowWriter
 import org.protrack.perf.eval.ThresholdHashes
 import org.protrack.perf.eval.readAdrHead
 import org.protrack.perf.load.LoadProfile
-import org.springframework.boot.builder.SpringApplicationBuilder
+import org.protrack.workflow.RuntimeVariant
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.net.InetAddress
 import java.nio.file.Path
@@ -26,11 +27,13 @@ object PerfMain {
                 is PerfCommand.Measure -> command.suite
                 PerfCommand.Evaluate -> throw IllegalArgumentException("command evaluate is not available before task 17")
             }
-        if (suite in COMPARISON_SUITES) {
-            MeasureGuard.requireFrozenBudgets(repoRoot)
-            ThresholdHashes.forSuite(suite, repoRoot)
-            throw IllegalStateException("suite $suite is not wired yet")
-        }
+        val hashes =
+            if (suite in COMPARISON_SUITES) {
+                MeasureGuard.requireFrozenBudgets(repoRoot)
+                ThresholdHashes.forSuite(suite, repoRoot)
+            } else {
+                emptyMap()
+            }
         val image = System.getProperty("protrack.postgres.image") ?: error("protrack.postgres.image is not set")
         println("perf: repo=$repoRoot image=$image")
         if (command is PerfCommand.Measure) {
@@ -40,29 +43,58 @@ object PerfMain {
             )
         }
 
-        SpringApplicationBuilder(ProTrackApplication::class.java).run(*springArgs(command).toTypedArray()).use { context ->
-            val dataSource = context.getBean(DataSource::class.java)
+        PerfContext.start(null, *springArgs(command).map { it.removePrefix("--") }.toTypedArray()).use { ctx ->
+            val expected = if (suite == "runtime-a") RuntimeVariant.A_ALWAYS_ENGINE else RuntimeVariant.B_ENGINE_ON_DEMAND
+            check(ctx.runtime.variant == expected) { "suite $suite expects runtime $expected but the context runs ${ctx.runtime.variant}" }
             if (command is PerfCommand.Measure) {
-                val poolSize = dataSource.unwrap(HikariDataSource::class.java).maximumPoolSize
+                val poolSize = ctx.dataSource.unwrap(HikariDataSource::class.java).maximumPoolSize
                 check(poolSize == command.profile.dbPoolSize) {
                     "profile ${command.profile} expects a pool of ${command.profile.dbPoolSize} connections but the context has $poolSize"
                 }
             }
             when (command) {
                 is PerfCommand.Generate -> {
-                    generate(command, dataSource)
+                    val generator =
+                        if (suite in COMPARISON_SUITES) {
+                            val models = RegisteredPerfModels(JdbcClient.create(ctx.dataSource), ctx.registry)
+                            CopyDataGenerator(RuntimeOpenWorkflowWriter(ctx.runtime, models, ctx.tx))
+                        } else {
+                            CopyDataGenerator()
+                        }
+                    generate(command, generator, ctx.dataSource)
                 }
 
                 is PerfCommand.Measure -> {
-                    val load = if (command.profile == HardwareProfile.S) LoadProfile.S else LoadProfile.M
+                    val host = InetAddress.getLocalHost().hostName
                     val path =
-                        BaselineRun(dataSource, command.dataset, load).execute(
-                            state = command.state,
-                            run = command.run,
-                            generate = false,
-                            resultsRoot = repoRoot.resolve("perf/results"),
-                            environment = command.profile.environment(InetAddress.getLocalHost().hostName, image, load.virtualUsers),
-                        )
+                        if (suite in COMPARISON_SUITES) {
+                            val load = if (command.profile == HardwareProfile.S) LoadProfile.S_RUNTIME else LoadProfile.M_RUNTIME
+                            RuntimeRun(
+                                ctx.dataSource,
+                                ctx.runtime,
+                                ctx.migrationJob,
+                                ctx.registry,
+                                ctx.tx,
+                                ctx.queries,
+                                command.dataset,
+                                load,
+                            ).execute(
+                                state = command.state,
+                                run = command.run,
+                                generate = false,
+                                resultsRoot = repoRoot.resolve("perf/results"),
+                                environment = command.profile.environment(host, image, load.virtualUsers) + hashes,
+                            )
+                        } else {
+                            val load = if (command.profile == HardwareProfile.S) LoadProfile.S else LoadProfile.M
+                            BaselineRun(ctx.dataSource, command.dataset, load).execute(
+                                state = command.state,
+                                run = command.run,
+                                generate = false,
+                                resultsRoot = repoRoot.resolve("perf/results"),
+                                environment = command.profile.environment(host, image, load.virtualUsers),
+                            )
+                        }
                     println("measured ${command.suite} ${command.profile} ${command.state} ${command.run}: $path")
                 }
 
@@ -75,9 +107,15 @@ object PerfMain {
 
     private val COMPARISON_SUITES = setOf("runtime-a", "runtime-b")
 
-    /** Arguments of the Spring context: workflow runtime b; for Measure the pool size of the hardware profile. */
-    fun springArgs(command: PerfCommand): List<String> =
-        listOf("--protrack.workflow.runtime=b") +
+    /** Arguments of the Spring context: workflow runtime a for suite runtime-a, otherwise b; for Measure the pool size of the profile. */
+    fun springArgs(command: PerfCommand): List<String> {
+        val suite =
+            when (command) {
+                is PerfCommand.Generate -> command.suite
+                is PerfCommand.Measure -> command.suite
+                PerfCommand.Evaluate -> "baseline"
+            }
+        return listOf("--protrack.workflow.runtime=" + if (suite == "runtime-a") "a" else "b") +
             if (command is PerfCommand.Measure) {
                 listOf(
                     "--spring.datasource.hikari.maximum-pool-size=${command.profile.dbPoolSize}",
@@ -85,13 +123,15 @@ object PerfMain {
             } else {
                 emptyList()
             }
+    }
 
     private fun generate(
         command: PerfCommand.Generate,
+        generator: CopyDataGenerator,
         dataSource: DataSource,
     ) {
         val began = System.nanoTime()
-        CopyDataGenerator().generate(command.dataset, dataSource)
+        generator.generate(command.dataset, dataSource)
         val elapsed = (System.nanoTime() - began) / 1e9
         val jdbc = JdbcClient.create(dataSource)
         val total = jdbc.sql("SELECT count(*) FROM v_workitem_item_v1").query(Long::class.java).single()
