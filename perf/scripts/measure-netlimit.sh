@@ -3,7 +3,8 @@
 #   perf/scripts/measure-netlimit.sh [--dry-run]
 # First checks that the working tree is clean outside perf/results and that BudgetsFrozenTest is green (ADR 0002 accepted,
 # date equal to decidedAt). Then runs measureNetLimit in the order profile, state, run, size and stops at the first error.
-# --dry-run prints one command per line and executes nothing. Output also goes to perf/results/<date>/logs/rechenkern-netlimit.txt.
+# --dry-run prints one command per line and executes nothing. Output also goes to perf/results/<date>/logs/rechenkern-netlimit.txt,
+# headed by the output of tb-status.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -18,6 +19,9 @@ if [ "$dry" -eq 0 ]; then
   log="perf/results/$(date -u +%F)/logs/rechenkern-netlimit.txt"
   mkdir -p "$(dirname "$log")"
   exec > >(tee -a "$log") 2>&1
+  # Measuring runs run alone (plan, "Ausführung in Wellen"): the occupation of testbox goes into the log before the first run.
+  echo "tb-status before measuring (rechenkern, $(date -u +%FT%TZ)):"
+  if command -v tb-status > /dev/null; then tb-status || true; else echo "tb-status not available on $(hostname)"; fi
 fi
 
 clean="git status --porcelain -- . ':!perf/results'"
