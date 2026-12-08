@@ -1,0 +1,6 @@
+{
+  "counting": "outcomes",
+  "a": ["BLOCKED_STATUS_MISSING", "BLOCKED_END_STATUS", "FAILED"],
+  "b": ["BLOCKED_STATUS_MISSING", "BLOCKED_END_STATUS", "FAILED"],
+  "notCounted": []
+}
