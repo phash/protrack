@@ -1,6 +1,0 @@
-/* The theme wrappers of the library have no height; without it the chart grows to its full
-   content height and the library cannot virtualise rows. */
-.protrack-gantt > .wx-theme,
-.protrack-gantt > .wx-theme > .wx-theme {
-  height: 100%;
-}
