@@ -37,5 +37,7 @@
 | 36 | S0-9 | 0.01 | 2026-12-06 |
 | 39 | S0-10 | 0.01 | 2026-12-06 |
 | 23 (Nachtrag `BLOCKED_END_STATUS`, Spur c5) | S0-6a | 0.02 | 2026-12-07 |
+| 15 (Schritte 1 bis 11, Spur d4; Schritte 12 bis 15 offen) | S0-5 | 0.04 | 2026-12-07 |
+| 15 (Schritte 12 bis 15, Annahme ADR 0002, Spur d4) | S0-5 | 0.04 | 2026-12-08 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
