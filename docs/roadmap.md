@@ -90,12 +90,12 @@ Der Ausführungsplan verfeinert die Vorbedingungen auf einzelne Aufgaben. Dort h
 | S0-2 | 7 bis 10 | gebaut (Welle 2); Vermerke Trigger und Rechteprüfung in SQL geprüft |
 | S0-3 | 32 bis 34 | gebaut |
 | S0-4 | 11 bis 14 | gebaut; Basismessung arch-1m auf S und M liegt vor (`perf/results/2026-12-07`, Commit `b1b9c3e`), vom Auftraggeber am 2026-12-07 als Basis angenommen; die Messung vom 2026-12-06 ist ein Fehlversuch (Poolsättigung) |
-| S0-5 | 15 | offen |
+| S0-5 | 15 | fertig: ADR 0002 am 2026-12-08 angenommen (Budgets wie vorgeschlagen, `engine.tables.rows` bewusst 3 500 000; G1 fällt damit voraussichtlich auf B), Budgets per Hash eingefroren |
 | S0-6a | 18 bis 24 | gebaut: Laufzeiten A und B, Gegenproben, Migration mit Fehlerfällen, Timer (Welle 3); Zählung nach der Zählregel A = 6, B = 5, Vorlage zu E2 neu vorzulegen |
 | S0-6b | 16, 17 | offen |
 | S0-7 | 25 bis 27 | Ausdrucksprüfer mit 41 Angriffsfällen gebaut und in `main`; die menschliche Prüfstunde steht aus (`docs/nachweise/sicherheitspruefungen.md`) |
 | S0-8 | 28 bis 31 | Rechenkern mit Property-Tests gebaut (Aufgaben 28 bis 30); die Messung des Netzlimits (Aufgabe 31) wartet auf S0-5 |
-| S0-9 | 35 bis 38 | Schwelle als ADR 0005 vorgeschlagen, nicht angenommen; Adapter fertig (Aufgabe 36); Spike und Messung offen; Aufgabe 37 beginnt erst nach der Annahme von ADR 0005 |
+| S0-9 | 35 bis 38 | ADR 0005 am 2026-12-08 angenommen (alle zehn Empfehlungen, `minSamples` 20), Schwellendatei per Hash eingefroren; Adapter fertig (Aufgabe 36); Spike (37) und Messung (38) frei |
 | S0-10 | 39 | Auftragsdokument fertig (`docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md`); die Beauftragung wartet auf die Benennung von Auftraggeber und prüfender Stelle (E8 im Plan) |
 
 S0-3, S0-4, S0-6a und S0-7 haben begonnen, bevor ihr Vorgängerpaket abgeschlossen war, und die Teile von S0-8 ohne Messung liefen vor S0-5. Das deckt eine mündliche Zusage des Auftraggebers (E9 im Plan). Mündlich zugesagt sind auch E1, E2 (b), E6 und E7; schriftlich steht in `docs/vorlagen/entscheidungen-vor-beginn.md` noch keine Antwort. Die Reihenfolge der Roadmap ist dadurch nicht geändert.
