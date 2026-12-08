@@ -42,6 +42,12 @@ test('das Datum des ADR ist decidedAt', () => {
   expect(readDecidedAt()).toBe(match?.[1]);
 });
 
+test('die Schwellendatei hat den bei der Annahme in ADR 0005 festgehaltenen Hash', () => {
+  const match = /^- SHA-256 der Schwellendatei: ([0-9a-f]{64})$/m.exec(readAdr());
+  expect(match, 'Zeile „- SHA-256 der Schwellendatei: <hex>" im ADR').not.toBeNull();
+  expect(createHash('sha256').update(readFileSync(THRESHOLDS_PATH)).digest('hex')).toBe(match?.[1]);
+});
+
 test('keine GANTT-Messdatei ist älter als decidedAt, jede trägt den Hash der heutigen Schwelle', () => {
   const decidedAt = readDecidedAt();
   const thresholdsSha256 = createHash('sha256').update(readFileSync(THRESHOLDS_PATH)).digest('hex');
