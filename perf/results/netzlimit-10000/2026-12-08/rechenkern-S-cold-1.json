@@ -1,0 +1,38 @@
+{
+  "schemaVersion" : 1,
+  "suite" : "rechenkern",
+  "task" : "S0-8",
+  "gitCommit" : "573ee851ffcc3a160f6fecfeeb05808390e42923",
+  "startedAt" : "2026-12-08T15:32:43.322943111Z",
+  "durationSec" : 39.484644677,
+  "hardwareProfile" : "S",
+  "state" : "cold",
+  "run" : 1,
+  "dataset" : {
+    "name" : "net",
+    "seed" : 1,
+    "openWorkItems" : 0,
+    "networkTasks" : 10000
+  },
+  "environment" : {
+    "host" : "testbox",
+    "cpuLimit" : "1",
+    "memoryLimit" : "1536m",
+    "budgetsSha256" : "fd5555048ea329038d49ef7c1846ecdeb992482d708e5fc593297506c9bfc81e",
+    "javaVersion" : "25.0.5.1",
+    "javaVm" : "OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS",
+    "warmUpSec" : "0"
+  },
+  "operations" : [ {
+    "name" : "planning.recalculate",
+    "unit" : "ms",
+    "samples" : 30,
+    "errors" : 0,
+    "min" : 1292.678428,
+    "p50" : 1307.101834,
+    "p95" : 1340.687492,
+    "p99" : 1590.371096,
+    "max" : 1590.371096
+  } ],
+  "gauges" : [ ]
+}
