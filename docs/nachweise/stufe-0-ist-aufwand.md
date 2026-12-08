@@ -42,5 +42,6 @@
 | 35 (Nachtrag ADR 0005 berichtigt, Spur e5) | S0-9 | 0.02 | 2026-12-07 |
 | 35 (Schritte 5 und 6, ADR 0005 angenommen, Spur e5) | S0-9 | 0.02 | 2026-12-08 |
 | 16 (Schritte 1 bis 23, Spur h8; Messläufe Schritte 24 bis 27 offen) | S0-6b | 0.07 | 2026-12-08 |
+| 16 (Schritte 24 bis 27, Messläufe, Spur h8) | S0-6b | 0.05 | 2026-12-08 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
