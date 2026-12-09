@@ -2,7 +2,7 @@ package org.protrack.perf.eval
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.protrack.perf.result.ResultJson
+import org.protrack.perf.PerfMain
 import org.protrack.workflow.RuntimeVariant
 import java.nio.file.Files
 import java.nio.file.Path
@@ -12,14 +12,8 @@ class DecisionRecordTest {
     private val repo = Path.of(System.getProperty("protrack.repo.root"))
     private val budgets = Budgets.load(repo.resolve("perf/budgets.json"))
 
-    // Folders holding FEHLVERSUCH.md count for no evaluation (plan, task 17, "evaluate"; Nachtrag 2026-12-07).
-    private val results =
-        Files
-            .walk(repo.resolve("perf/results"))
-            .filter { it.toString().endsWith(".json") }
-            .filter { file -> generateSequence(file.parent) { it.parent }.none { Files.exists(it.resolve("FEHLVERSUCH.md")) } }
-            .map(ResultJson::read)
-            .toList()
+    // Same reader as :perf:evaluate, so folders holding FEHLVERSUCH.md count for no evaluation here either.
+    private val results = PerfMain.readResults(repo.resolve("perf/results"))
     private val cases = MigrationErrorCases.load(repo.resolve("perf/migration-error-cases.json"))
     private val decision = RuntimeRule.decide(budgets, results, cases)
     private val adrFile = repo.resolve("docs/adr/0003-workflow-laufzeit.md")
