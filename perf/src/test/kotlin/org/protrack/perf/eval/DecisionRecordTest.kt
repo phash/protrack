@@ -47,13 +47,26 @@ class DecisionRecordTest {
 
     @Test
     fun `ADR 0003 is dated after every run it rests on and after ADR 0002`() {
-        val lastRun = results.filter { it.suite.startsWith("runtime-") }.maxOf { it.startedAt }.atZone(ZoneOffset.UTC).toLocalDate()
+        val lastRun =
+            results
+                .filter { it.suite.startsWith("runtime-") }
+                .maxOf { it.startedAt }
+                .atZone(ZoneOffset.UTC)
+                .toLocalDate()
         assertThat(readAdrHead(adrFile).date).isAfterOrEqualTo(lastRun).isAfterOrEqualTo(budgets.decidedAt)
     }
 
     @Test
     fun `the report equals the output of the evaluation`() {
-        val g2 = GateReport.g2(results, budgets.profiles.getValue("S").operations.getValue("planning.recalculate").p95Ms)
+        val g2 =
+            GateReport.g2(
+                results,
+                budgets.profiles
+                    .getValue("S")
+                    .operations
+                    .getValue("planning.recalculate")
+                    .p95Ms,
+            )
         assertThat(Files.readString(repo.resolve("docs/nachweise/stufe-0-nachweisbericht.md")))
             .isEqualTo(GateReport.document(GateReport.g1(decision), g2, GateReport.g3(budgets, results, decision.variant)))
         assertThat(Files.readString(repo.resolve("docs/adr/0004-netzlimit.md"))).contains(g2.lines()[1])
