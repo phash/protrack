@@ -39,18 +39,28 @@ object PerfPostgres {
             .locations("classpath:db/migration")
             .load()
             .migrate()
-        val dataSource =
-            HikariDataSource().apply {
-                jdbcUrl = url
-                username = container.username
-                password = container.password
-                // All test databases share one container (max_connections 100); idle pools must not hold connections.
-                maximumPoolSize = 10
-                minimumIdle = 0
-                idleTimeout = 10_000
-            }
-        return DbAccess(url, container.username, container.password, dataSource)
+        return DbAccess(url, container.username, container.password, pool(url))
     }
+
+    /** CREATE DATABASE <name> without a Flyway run; Flyway and the engine schema are created by the Spring context (task 16). */
+    fun emptyDatabase(name: String): DataSource {
+        require(NAME.matches(name)) { "invalid database name: '$name'" }
+        DriverManager.getConnection(container.jdbcUrl, container.username, container.password).use { c ->
+            c.createStatement().use { it.execute("CREATE DATABASE $name") }
+        }
+        return pool(urlOf(name))
+    }
+
+    private fun pool(url: String): HikariDataSource =
+        HikariDataSource().apply {
+            jdbcUrl = url
+            username = container.username
+            password = container.password
+            // All test databases share one container (max_connections 100); idle pools must not hold connections.
+            maximumPoolSize = 10
+            minimumIdle = 0
+            idleTimeout = 10_000
+        }
 
     private fun urlOf(name: String): String = container.jdbcUrl.replaceFirst(Regex("/[^/?]+(\\?|$)"), "/$name$1")
 }
