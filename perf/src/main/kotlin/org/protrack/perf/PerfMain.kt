@@ -2,14 +2,22 @@ package org.protrack.perf
 
 import com.zaxxer.hikari.HikariDataSource
 import org.protrack.perf.data.CopyDataGenerator
+import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.data.RegisteredPerfModels
 import org.protrack.perf.data.RuntimeOpenWorkflowWriter
+import org.protrack.perf.eval.Budgets
+import org.protrack.perf.eval.GateReport
+import org.protrack.perf.eval.MigrationErrorCases
+import org.protrack.perf.eval.RuntimeRule
 import org.protrack.perf.eval.ThresholdHashes
 import org.protrack.perf.eval.readAdrHead
 import org.protrack.perf.load.LoadProfile
+import org.protrack.perf.result.MeasurementResult
+import org.protrack.perf.result.ResultJson
 import org.protrack.workflow.RuntimeVariant
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.net.InetAddress
+import java.nio.file.Files
 import java.nio.file.Path
 import javax.sql.DataSource
 
@@ -23,9 +31,18 @@ object PerfMain {
         val command = PerfArgs.parse(args)
         val suite =
             when (command) {
-                is PerfCommand.Generate -> command.suite
-                is PerfCommand.Measure -> command.suite
-                PerfCommand.Evaluate -> throw IllegalArgumentException("command evaluate is not available before task 17")
+                is PerfCommand.Generate -> {
+                    command.suite
+                }
+
+                is PerfCommand.Measure -> {
+                    command.suite
+                }
+
+                PerfCommand.Evaluate -> {
+                    evaluate(repoRoot).forEach(::println)
+                    return
+                }
             }
         val hashes =
             if (suite in COMPARISON_SUITES) {
@@ -106,6 +123,41 @@ object PerfMain {
     }
 
     private val COMPARISON_SUITES = setOf("runtime-a", "runtime-b")
+
+    /**
+     * Command evaluate (plan, task 17), without Spring context: reads perf/budgets.json, every result under perf/results (folders
+     * holding FEHLVERSUCH.md excluded) and perf/migration-error-cases.json, decides with RuntimeRule, writes
+     * docs/nachweise/stufe-0-nachweisbericht.md anew and returns the three result lines.
+     */
+    fun evaluate(repoRoot: Path): List<String> {
+        val budgets = Budgets.load(repoRoot.resolve("perf/budgets.json"))
+        val results = readResults(repoRoot.resolve("perf/results"))
+        val cases = MigrationErrorCases.load(repoRoot.resolve("perf/migration-error-cases.json"))
+        val decision = RuntimeRule.decide(budgets, results, cases)
+        val hot = DatasetProfile.ARCH_1M.hotProjectNetworkTasks
+        val budgetP95Ms =
+            budgets.profiles["S"]
+                ?.operations
+                ?.get("planning.recalculate")
+                ?.p95Ms
+                ?: error("perf/budgets.json has no p95Ms for planning.recalculate in profile S")
+        val g1 = GateReport.g1(decision)
+        val g2 = GateReport.g2(results, budgetP95Ms, hot)
+        val g3 = GateReport.g3(budgets, results, decision.variant, hot)
+        val report = repoRoot.resolve("docs/nachweise/stufe-0-nachweisbericht.md")
+        Files.writeString(report, GateReport.document(g1, g2, g3))
+        return listOf(g1, g2, g3).map { it.lines().first() }
+    }
+
+    /** All result files below [resultsRoot]; folders holding FEHLVERSUCH.md count for no evaluation (plan, task 14). */
+    fun readResults(resultsRoot: Path): List<MeasurementResult> =
+        Files.walk(resultsRoot).use { paths ->
+            paths
+                .filter { it.toString().endsWith(".json") }
+                .filter { file -> generateSequence(file.parent) { it.parent }.none { Files.exists(it.resolve("FEHLVERSUCH.md")) } }
+                .map(ResultJson::read)
+                .toList()
+        }
 
     /** Arguments of the Spring context: workflow runtime a for suite runtime-a, otherwise b; for Measure the pool size of the profile. */
     fun springArgs(command: PerfCommand): List<String> {

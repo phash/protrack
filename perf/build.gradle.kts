@@ -124,3 +124,15 @@ tasks.register<JavaExec>("evaluateNetLimit") {
     systemProperty("protrack.repo.root", rootDir.absolutePath)
     outputs.upToDateWhen { false }
 }
+
+// Evaluation by the rule of 5.5 (plan, task 17): writes docs/nachweise/stufe-0-nachweisbericht.md, without Spring context.
+tasks.register<JavaExec>("evaluate") {
+    description = "Writes the evidence report on G1 to G3 from perf/results, perf/budgets.json and perf/migration-error-cases.json"
+    group = "perf"
+    mainClass.set("org.protrack.perf.PerfMainKt")
+    classpath = sourceSets["main"].runtimeClasspath
+    workingDir = rootDir
+    systemProperty("protrack.repo.root", rootDir.absolutePath)
+    args("evaluate")
+    outputs.upToDateWhen { false }
+}
