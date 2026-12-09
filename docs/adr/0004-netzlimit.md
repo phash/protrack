@@ -1,9 +1,9 @@
 # ADR 0004: Netzlimit je Projekt für die synchrone Rechnung
 
-- Status: vorgeschlagen
+- Status: angenommen
 - Datum: 2026-12-08
 - Aufgabe: S0-8
-- Geprüft von: (Name des menschlichen Prüfers)
+- Geprüft von: MR (Auftraggeber), angenommen am 2026-12-09 im Chat, eingetragen durch Claude in seinem Auftrag
 
 ## Kontext
 
