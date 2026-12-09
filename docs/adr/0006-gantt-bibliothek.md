@@ -109,6 +109,109 @@ Ergebnis je Lauf gegen ADR 0005 („bedienbar"): cold-1 ja, cold-2 ja, cold-3 ja
   - Die Bibliothek rendert Abhängigkeitslinien nur im sichtbaren Bereich der Zeitachse.
   - Ein Ziehen unter 20 Pixel beginnt nicht; eine Verschiebung unter einer halben Zelle löst kein `update-task` aus (Typdatei und Quelltext, Plan Aufgabe 37, Schritt 2).
 
+## Nachtrag 2026-12-09: Ersatzbibliothek DHTMLX Gantt 10.1.1
+
+Abbruchregel aus „Entscheidung": Die Schritte 10 bis 13 von Aufgabe 38 liefen mit `dhtmlx-gantt` 10.1.1 (Community-Ausgabe, MIT) hinter demselben Adapter erneut. Zeitbox 5 Arbeitstage ab 2026-12-08; verbraucht bis zur Messung 2 Kalendertage (2026-12-08 und 2026-12-09).
+
+### Entscheidung (Vorschlag)
+
+**DHTMLX Gantt (Community-Ausgabe, `dhtmlx-gantt` 10.1.1, MIT) bleibt hinter dem Adapter.** F1 bis F4 sind erfüllt (die Sichtprüfung zu F2 steht aus). F5 ist erfüllt: In der einzigen Messreihe mit DHTMLX (Commit `b677437`) hält jede Bedingung aus ADR 0005 in allen sechs Läufen. `ganttAcceptance.test.ts` wertet nur die Messreihen der jüngsten Bibliothek aus (`environment.library` gleich `dhtmlx-gantt@10.1.1`); die SVAR-Reihe vom 2026-12-08 bleibt im Repository und zählt nicht mehr.
+
+### Umsetzung hinter dem Adapter
+
+Commits `9b749c7` (Prüftest Lizenz und Herkunft, Abhängigkeit), `dc45de8` (Adapter, Selektoren, Import-Sperre), `b677437` (Name der Bibliothek im Messprogramm). Geändert haben sich `web/src/gantt/GanttChart.tsx`, `web/e2e/ganttSelectors.ts`, `web/package.json`, `web/pnpm-lock.yaml`, `web/eslint.config.js` (Muster) und dazu `web/src/gantt/importBoundary.test.ts` (prüft die neuen Muster; vorher rot im ersten und dritten Test mit `expected false to be true`); `web/src/gantt/GanttChart.css` (SVAR-Thema) ist gelöscht; `web/perf/node/svarLicense.test.ts` ist durch `web/perf/node/dhtmlxLicense.test.ts` ersetzt. `types.ts`, `sampleData.ts` und `gantt.spec.ts` sind unverändert.
+
+- Instanz je Effekt über `Gantt.getGanttInstance()`, Aufräumen mit `destructor()`; Linienarten FS, SS, FF, SF auf `"0"`, `"1"`, `"2"`, `"3"`; `readOnly` auf `config.readonly`; `onTaskMove` genau einmal über `onAfterTaskDrag` im Modus `move`, nie für Container (`drag_project` `false`); Ziehen der Größe, des Fortschritts und neuer Linien abgeschaltet; `config.smart_rendering` an; jede Vorlage (Spalten, `task_text`, Skalen) gibt Text nur über `escapeHTML` aus.
+- Zeitachse in Wochen zu 28 px wie bei SVAR. Der Adapter setzt `config.start_date` auf den Montag eine Woche vor dem frühesten Anfang und `config.end_date` zwölf Wochen hinter das späteste Ende. Die Woche davor ist nötig, weil der Ziehgriff zwischen Tabelle und Zeitachse (`gantt_grid_resize_wrap`) über dem linken Rand der Zeitachse liegt: Ein Balken am Rand fing dort das Drücken der Maus nicht, Test 3 war rot (`move-count` blieb `0`, stattdessen wurde die Tabelle 160 px breiter). Die Wochen danach geben der Zeitachse bei 1920 px einen waagerechten Scrollweg.
+- Zeilenhöhe 28 px (Vorgabe der Bibliothek 36 px), Skalenhöhe 50 px: Die Bibliothek rendert mit `smart_rendering` nur Zeilen im sichtbaren Bereich, ohne Puffer. Das Messprogramm zieht die ersten 20 Balken der Art `task`; im Beispielplan liegt der 20. in Zeile 25. Mit 36 px wären bei 1080 px Fensterhöhe nur etwa 22 Zeilen im Dokument.
+- Ein `ResizeObserver` im Adapter ruft `setSizes()`, sobald sich die Größe des Behälters ändert. Die Bibliothek bemerkt eine neue Größe sonst erst nach einer Wartezeit von 20 ms (Quelltext `codebase/dhtmlxgantt.es.js`, `container_resize_timeout`), Test 2 zählt Linien direkt nach `setViewportSize`.
+
+### Fragen F1 bis F4
+
+Alle Läufe auf `testbox` über `tb-run` (Spur g7), am 2026-12-08.
+
+| Nr. | Test | Ergebnis |
+|---|---|---|
+| F1 | `web/e2e/gantt.spec.ts`, `1 rendert ohne Fehler und Warnungen` | grün (React 19.3.1, `StrictMode`) |
+| F2 | `gantt.spec.ts`, Tests 2 bis 4 | grün; Test 3 vor dem Ändern des Zeitachsenanfangs rot (siehe oben). Test 2 lief zusätzlich 10-mal hintereinander ohne Fehler (`--repeat-each 10`). |
+| F2, Sichtprüfung | Setzen die vier Linienarten an den richtigen Balkenenden an? (Prüfer am Bild, Aufgabe 37, Schritt 10, mit `?tasks=200`) | offen |
+| F3 | `gantt.spec.ts`, `5 Spaltenköpfe und Zeitachse sind deutsch, kein Text der Bibliothek bleibt stehen` | grün |
+| F4 | `web/perf/node/dhtmlxLicense.test.ts` (5 Tests: `die Verbotsmuster treffen feste Beispielzeilen und lassen das erlaubte Paket durch`, `dhtmlx-gantt ist in der festgelegten Version ab 10.0.0 installiert und MIT`, `dhtmlx-gantt bringt keine weiteren Laufzeitpakete mit`, `die Sperrdatei enthält weder ein Test- oder PRO-Paket von DHTMLX noch SVAR`, `React ist genau einmal installiert`) | grün; Gegenprobe rot mit `expected 'MIT' to be 'Apache-2.0'`, zurückgenommen |
+
+`pnpm --dir web run lint`, `typecheck` und `pnpm --dir web run e2e` (6 Playwright-Tests) grün auf dem Stand von `dc45de8`; `pnpm --dir web run test` grün bis auf `ganttAcceptance.test.ts`, der vor der neuen Messung erwartungsgemäß an der SVAR-Reihe scheiterte.
+
+### F5: Messung
+
+- Commit der Messung: `b677437` (volle Kennung in den Messdateien), echter Klon auf `testbox` aus einem Git-Bundle, sauberer Arbeitsbaum.
+- Bibliothek `dhtmlx-gantt@10.1.1`, React 19.3.1, React DOM 19.3.1, `@playwright/test` 1.65.2, Browser `chromium 159.0.8154.6`, ohne Kopf, 1920 × 1080.
+- Schwellendatei: `thresholdsSha256` in jeder Messdatei `5d3e6c5dae70f86b938996dcfcfe12f4dcc81a91940a18ce0869a9536fd9cd38`, gleich dem Hash in ADR 0005.
+- Belegung vor dem Start (`tb-status`, 2026-12-09 01:43 MEZ): alle vier Plätze frei, Warteschlange leer, Last 0.96. Der Start war auf nach 01:00 MEZ gelegt, weil die Dateinamen das Datum in UTC tragen und die SVAR-Dateien vom 2026-12-08 sonst den Überschreibschutz ausgelöst hätten. `loadAvg1` je Lauf 0.89 bis 1.52, im Lauf `warm-3` 4.3; einen anderen Auftrag zeigt das Journal von `testbox` für diese Zeit nicht.
+- Die Konsolenausgabe von Playwright ist nicht erhalten (Fehler in der Umleitung des Startbefehls, sie ging nach `/dev/null`). Beleg für das Ende jedes Tests sind die sechs Dateien: `gantt.perf.ts` schreibt eine Datei erst am Ende eines Tests.
+- Messdateien:
+  - `perf/results/2026-12-09/gantt-browser-cold-1.json`
+  - `perf/results/2026-12-09/gantt-browser-cold-2.json`
+  - `perf/results/2026-12-09/gantt-browser-cold-3.json`
+  - `perf/results/2026-12-09/gantt-browser-warm-1.json`
+  - `perf/results/2026-12-09/gantt-browser-warm-2.json`
+  - `perf/results/2026-12-09/gantt-browser-warm-3.json`
+- Abnahmetest `web/perf/node/ganttAcceptance.test.ts`: grün. `thresholdsFrozen.test.ts` (5 Tests) und `ResultFilesTest` grün. Gegenprobe zu `thresholdsFrozen.test.ts` (`maxMs` von `gantt.drag_frame` vorübergehend 101, nur in einer Wegwerfkopie auf `testbox`): rot in `die Schwellendatei hat den bei der Annahme in ADR 0005 festgehaltenen Hash` und `keine GANTT-Messdatei ist älter als decidedAt, jede trägt den Hash der heutigen Schwelle`.
+
+Werte je Lauf in ms, auf 0.1 ms gerundet (ungerundet in den Messdateien); in Klammern die Schwelle aus ADR 0005, Werte ohne Klammer haben keine Schwelle:
+
+| Lauf | Operation | Stichproben (min.) | Fehler | p50 | p95 | p99 | max | Ergebnis |
+|---|---|---|---|---|---|---|---|---|
+| cold-1 | `gantt.initial_render` | 20 (20) | 0 | 474.3 | 488.3 (≤ 2000) | 549.5 | 549.5 (≤ 3000) | hält |
+| cold-1 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.7 (≤ 34) | 16.8 (≤ 51) | 33.5 (≤ 100) | hält |
+| cold-1 | `gantt.drag_frame` | 3321 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.4 (≤ 51) | 66.7 (≤ 100) | hält |
+| cold-1 | `gantt.drag_drop` | 20 (20) | 0 | 73.4 | 120.3 (≤ 200) | 139.0 | 139.0 (≤ 500) | hält |
+| cold-1 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+| cold-2 | `gantt.initial_render` | 20 (20) | 0 | 472.8 | 482.4 (≤ 2000) | 492.7 | 492.7 (≤ 3000) | hält |
+| cold-2 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.7 (≤ 34) | 16.8 (≤ 51) | 33.4 (≤ 100) | hält |
+| cold-2 | `gantt.drag_frame` | 3302 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.4 (≤ 51) | 50.0 (≤ 100) | hält |
+| cold-2 | `gantt.drag_drop` | 20 (20) | 0 | 75.3 | 129.7 (≤ 200) | 147.3 | 147.3 (≤ 500) | hält |
+| cold-2 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+| cold-3 | `gantt.initial_render` | 20 (20) | 0 | 473.7 | 480.1 (≤ 2000) | 491.0 | 491.0 (≤ 3000) | hält |
+| cold-3 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 16.8 (≤ 51) | 33.3 (≤ 100) | hält |
+| cold-3 | `gantt.drag_frame` | 3356 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.4 (≤ 51) | 50.1 (≤ 100) | hält |
+| cold-3 | `gantt.drag_drop` | 20 (20) | 0 | 71.7 | 131.9 (≤ 200) | 140.0 | 140.0 (≤ 500) | hält |
+| cold-3 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+| warm-1 | `gantt.initial_render` | 20 (20) | 0 | 308.7 | 351.1 (≤ 2000) | 377.2 | 377.2 (≤ 3000) | hält |
+| warm-1 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.7 (≤ 34) | 16.8 (≤ 51) | 16.8 (≤ 100) | hält |
+| warm-1 | `gantt.drag_frame` | 3358 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.4 (≤ 51) | 50.1 (≤ 100) | hält |
+| warm-1 | `gantt.drag_drop` | 20 (20) | 0 | 71.7 | 111.5 (≤ 200) | 128.1 | 128.1 (≤ 500) | hält |
+| warm-1 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+| warm-2 | `gantt.initial_render` | 20 (20) | 0 | 306.8 | 359.7 (≤ 2000) | 364.9 | 364.9 (≤ 3000) | hält |
+| warm-2 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.7 (≤ 34) | 16.8 (≤ 51) | 33.3 (≤ 100) | hält |
+| warm-2 | `gantt.drag_frame` | 3031 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.4 (≤ 51) | 50.0 (≤ 100) | hält |
+| warm-2 | `gantt.drag_drop` | 20 (20) | 0 | 73.5 | 132.9 (≤ 200) | 139.9 | 139.9 (≤ 500) | hält |
+| warm-2 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+| warm-3 | `gantt.initial_render` | 20 (20) | 0 | 435.4 | 542.5 (≤ 2000) | 576.8 | 576.8 (≤ 3000) | hält |
+| warm-3 | `gantt.scroll_frame` | 2621 (1800) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 16.8 (≤ 51) | 66.6 (≤ 100) | hält |
+| warm-3 | `gantt.drag_frame` | 2614 (1000) | 0 | 16.7 (≤ 18) | 16.8 (≤ 34) | 33.3 (≤ 51) | 66.6 (≤ 100) | hält |
+| warm-3 | `gantt.drag_drop` | 20 (20) | 0 | 60.8 | 116.6 (≤ 200) | 136.4 | 136.4 (≤ 500) | hält |
+| warm-3 | Leerlauf `idleFrameMs` | 120 Bilder | – | 16.7 (16.0 bis 17.5) | | | | gültig |
+
+Ergebnis je Lauf gegen ADR 0005 („bedienbar"): cold-1 ja, cold-2 ja, cold-3 ja, warm-1 ja, warm-2 ja, warm-3 ja. Die Messreihe ist gültig (Leerlauf in allen sechs Läufen 16.7 ms).
+
+### Abweichung: Messprogramm
+
+ADR 0006 und Aufgabe 37 sagen, das Messprogramm bleibt unverändert. `web/perf/node/gantt.perf.ts` las den Namen der Bibliothek aber fest als `@svar-ui/react-gantt` aus `web/package.json`; nach dem Wechsel hätte `environment.library` `@svar-ui/react-gantt@undefined` gelautet, und die Auswertung nach `environment.library` wäre auf einer falschen Angabe gelaufen. Commit `b677437` ändert nur diese Konstante auf `dhtmlx-gantt`; Ablauf, Stichproben und Zeitmessung sind gleich. Der Prüfer bestätigt oder verwirft die Abweichung.
+
+### Beobachtungen
+
+- Ein Probelauf vor der Messung (Ziel `/tmp`, nicht eingecheckt) auf dem belasteten Rechner (Last 4.4 bis 9.7, drei fremde Aufträge) überschritt die Schwelle (`gantt.drag_frame` `max` 133.4 ms in `warm-3`, `gantt.scroll_frame` `p95` 33.4 ms in `warm-2`). Er zählt nach ADR 0005 nicht; er zeigt, dass die Bildabstände auf Last des Rechners reagieren.
+- `gantt.drag_drop` liegt mit `p95` 111.5 bis 132.9 ms näher an der Schwelle (200 ms) als bei SVAR (68.5 bis 75.4 ms); die erste Darstellung ist mit `p95` 351.1 bis 542.5 ms deutlich schneller (SVAR 1382.6 bis 1766.7 ms).
+- Waagerechter Scrollweg wie bei SVAR klein (gerechnet etwa 130 px, nicht gemessen), weil das Jahr bei 1920 px in die Breite passen muss: Die Bibliothek rendert Balken nur bis 200 px und Linien nur bis 100 px außerhalb des sichtbaren Bereichs, auch waagerecht (Quelltext, `isInViewPort` der Ebenen).
+- Nach dem Ziehen um 160 px rundet die Bibliothek auf `config.time_step` (60 min); Test 3 sah einen neuen Anfang 147 px weiter rechts.
+
+### Beobachtete Lücken der Community-Ausgabe
+
+- Nur das, was die Spike-Tests und der Quelltext zeigen: Es gibt keine React-Komponente (`ReactGantt` ist PRO); der Adapter bindet die Bibliothek selbst in den Lebenszyklus von React ein.
+- Die Vorlage `task_text` und alle eigenen Vorlagen setzen HTML ungeschützt ein; jeder Text aus den Daten muss über `escapeHTML` laufen. Eine einstellbare HTML-Richtlinie (`applyTemplatePolicy`) wird exportiert, aber im Paket nirgends angewandt.
+- Die Bibliothek setzt `aria-label` an jedem Balken aus ihren englischen Standardtexten (zum Beispiel `Task: AP 2, Start date: 2027-01-04, …`). Test 5 prüft nur sichtbaren Text; für Stufe 1 müssen diese Texte über den Katalog oder ein deutsches Gebietsschema der Bibliothek kommen.
+- Ein verschobener Balken lässt die Bibliothek die Termine der Elternelemente (`type: "project"`) selbst neu berechnen; der Adapter meldet nur den gezogenen Balken. Für Stufe 2, in der der Rechenkern Termine setzt, gilt wie bei SVAR: diese Eigenrechnung abschalten oder zurücknehmen.
+- Laut `README.md` des Pakets („Community vs PRO") fehlen in der MIT-Ausgabe unter anderem automatische Terminplanung, kritischer Pfad, Arbeitszeitkalender, Basispläne, Einschränkungen und Mehrfachauswahl. Der Spike hat diese Funktionen nicht gebraucht und nicht geprüft.
+
 Grenzen der Messung:
 
 Alle Messungen stammen von einem einzigen Rechner. Die Profile S und M sind Container- und JVM-Grenzen auf diesem Rechner, keine getrennte Hardware. Datenträger: NVMe-SSD (`nvme0n1`, ROTA 0, Modell HP SSD EX900 250GB laut `lsblk -d -o NAME,ROTA,MODEL` auf `testbox` am 2026-12-08). Die Werte sind auf andere Hardware nicht übertragbar. Sie belegen den Vergleich der Varianten und das Einhalten der Budgets auf diesem Rechner.

@@ -46,5 +46,6 @@
 | 38 (Schritte 10 bis 13 und 15, Messung und ADR 0006 vorgeschlagen, Spur g7; Schritt 14 Annahme durch den Prüfer offen) | S0-9 | 0.05 | 2026-12-08 |
 | 37 und 38 (Gegenprüfung Spur g7, ADR 0006 berichtigt) | S0-9 | 0.02 | 2026-12-08 |
 | 37 (Abbruchregel ADR 0006: DHTMLX Gantt 10.1.1 hinter dem Adapter, Spur g7; Schritt 10, Sichtprüfung durch den Prüfer, offen) | S0-9 | 0.05 | 2026-12-08 |
+| 38 (Schritte 10 bis 13 mit DHTMLX Gantt, Messung und Nachtrag ADR 0006, Spur g7; Schritt 14 Annahme durch den Prüfer offen) | S0-9 | 0.04 | 2026-12-09 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

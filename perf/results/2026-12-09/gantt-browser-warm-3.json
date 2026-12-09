@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "suite": "gantt",
+  "task": "S0-9",
+  "gitCommit": "b6774372c1ea442fd356ec0d56e65c89ba80fa0f",
+  "startedAt": "2026-12-09T00:59:50.581Z",
+  "durationSec": 292.996,
+  "hardwareProfile": "browser",
+  "state": "warm",
+  "run": 3,
+  "dataset": {
+    "name": "gantt-5000",
+    "seed": 1,
+    "openWorkItems": 5000,
+    "networkTasks": 5000
+  },
+  "environment": {
+    "host": "testbox",
+    "cpuLimit": "none",
+    "memoryLimit": "none",
+    "thresholdsSha256": "5d3e6c5dae70f86b938996dcfcfe12f4dcc81a91940a18ce0869a9536fd9cd38",
+    "library": "dhtmlx-gantt@10.1.1",
+    "browser": "chromium 159.0.8154.6",
+    "viewport": "1920x1080",
+    "headless": "true",
+    "idleFrameMs": "16.69999999999999",
+    "loadAvg1": "4.3"
+  },
+  "operations": [
+    {
+      "name": "gantt.initial_render",
+      "unit": "ms",
+      "samples": 20,
+      "errors": 0,
+      "min": 379.10000002384186,
+      "p50": 435.39999997615814,
+      "p95": 542.5,
+      "p99": 576.7999999523163,
+      "max": 576.7999999523163
+    },
+    {
+      "name": "gantt.scroll_frame",
+      "unit": "ms",
+      "samples": 2621,
+      "errors": 0,
+      "min": 16.5,
+      "p50": 16.69999999999709,
+      "p95": 16.799999999995634,
+      "p99": 16.80000000000291,
+      "max": 66.60000000000002
+    },
+    {
+      "name": "gantt.drag_frame",
+      "unit": "ms",
+      "samples": 2614,
+      "errors": 0,
+      "min": 16.5,
+      "p50": 16.69999999999709,
+      "p95": 16.799999999995634,
+      "p99": 33.299999999995634,
+      "max": 66.59999999999127
+    },
+    {
+      "name": "gantt.drag_drop",
+      "unit": "ms",
+      "samples": 20,
+      "errors": 0,
+      "min": 34.89999997615814,
+      "p50": 60.800000071525574,
+      "p95": 116.60000002384186,
+      "p99": 136.40000009536743,
+      "max": 136.40000009536743
+    }
+  ],
+  "gauges": []
+}

@@ -75,7 +75,7 @@ Alle Zahlen (ms, ohne Tausendertrennung, Punkt als Dezimalzeichen):
 
 ## Belege
 
-Messung mit Aufgabe 38: ADR 0006 (`docs/adr/0006-gantt-bibliothek.md`), Messdateien `perf/results/2026-12-08/gantt-browser-{cold,warm}-{1,2,3}.json` (Commit `6109483`). Maschinenlesbare Quelle der Schwelle: `web/perf/gantt-thresholds.json`, bei der Annahme eingefroren:
+Messung mit Aufgabe 38: ADR 0006 (`docs/adr/0006-gantt-bibliothek.md`), Messdateien `perf/results/2026-12-08/gantt-browser-{cold,warm}-{1,2,3}.json` (Commit `6109483`); nach dem Wechsel zu DHTMLX Gantt (ADR 0006, Nachtrag 2026-12-09) `perf/results/2026-12-09/gantt-browser-{cold,warm}-{1,2,3}.json` (Commit `b677437`). Maschinenlesbare Quelle der Schwelle: `web/perf/gantt-thresholds.json`, bei der Annahme eingefroren:
 
 - SHA-256 der Schwellendatei: 5d3e6c5dae70f86b938996dcfcfe12f4dcc81a91940a18ce0869a9536fd9cd38
 
