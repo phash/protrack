@@ -143,6 +143,14 @@ export function GanttChart(props: GanttChartProps): JSX.Element {
     }
     // Templates return HTML; every text from the data is escaped.
     gantt.templates.task_text = (_start: Date, _end: Date, task: LibraryTask) => text(task.text);
+    // The default puts both task texts unescaped into the confirm dialog for deleting a link.
+    gantt.templates.link_description = (link: {
+      source: string | number;
+      target: string | number;
+    }) => `${text(gantt.getTask(link.source).text)} – ${text(gantt.getTask(link.target).text)}`;
+    // Links are not editable in stage 0: a double click would open an English confirm dialog
+    // and delete the link without the adapter reporting it.
+    gantt.attachEvent('onLinkDblClick', () => false);
 
     gantt.attachEvent('onAfterTaskDrag', (id: string | number, mode: string) => {
       if (mode !== gantt.config.drag_mode.move) return;

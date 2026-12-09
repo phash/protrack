@@ -6,6 +6,8 @@ export const GANTT_SELECTORS: {
   taskBar: string;
   milestone: string;
   link: string;
+  linkLine: string;
+  dialog: string;
   gridRow: string;
   scrollContainerY: string;
   scrollContainerX: string;
@@ -15,6 +17,8 @@ export const GANTT_SELECTORS: {
   taskBar: '.gantt_task_line.gantt_bar_task',
   milestone: '.gantt_task_line.gantt_milestone',
   link: '.gantt_task_link',
+  linkLine: '.gantt_task_link .gantt_line_wrapper',
+  dialog: '.gantt_modal_box',
   gridRow: '.gantt_grid_data .gantt_row',
   scrollContainerY: '.gantt_ver_scroll',
   scrollContainerX: '.gantt_hor_scroll',

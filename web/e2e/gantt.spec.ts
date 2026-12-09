@@ -79,3 +79,20 @@ test('5 Spaltenköpfe und Zeitachse sind deutsch, kein Text der Bibliothek bleib
   await expect(chart.locator(S.scaleCell).filter({ hasText: 'Januar 2027' }).first()).toBeVisible();
   await expect(chart).not.toContainText(/Task name|Start date|Duration|January/);
 });
+
+test('6 Doppelklick auf eine Abhängigkeitslinie öffnet keinen Dialog und löscht sie nicht', async ({
+  page,
+}) => {
+  const sample = makeSampleProject(50, 1);
+  await open(page, '?tasks=50&seed=1');
+  await page.setViewportSize({ width: 1920, height: 4000 }); // alle Linien im Dokument
+  const chart = page.getByTestId('gantt-chart');
+  await expect(chart.locator(S.link)).toHaveCount(sample.links.length);
+  // Linienstücke sind wenige Pixel breit und oft von Balken überdeckt; das Ereignis geht direkt an
+  // ein Linienstück und steigt wie ein echter Doppelklick zur Linie auf.
+  await chart.locator(S.linkLine).first().dispatchEvent('dblclick');
+  // the library opens its dialog after a timeout of 1 ms; give it time to appear
+  await page.waitForTimeout(500);
+  await expect(page.locator(S.dialog)).toHaveCount(0);
+  await expect(chart.locator(S.link)).toHaveCount(sample.links.length);
+});
