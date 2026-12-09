@@ -46,5 +46,6 @@
 | 31 (Schritte 1 bis 18, Spur f6; Schritte 19 bis 23 offen) | S0-8 | 0.04 | 2026-12-08 |
 | 31, 16, 17 (unabhängige Prüfung; Behebungen auf Spur f6) | S0-8, S0-6b | 0.1 | 2026-12-08 |
 | 31 (Schritte 19 bis 23, Messung und ADR 0004, Spur f6) | S0-8 | 0.05 | 2026-12-08 |
+| 17 (Schritte 1 bis 11, Spur i9; ADR 0003 vorgeschlagen, Schritt 8 Annahme und Schritt 12 offen) | S0-6b | 0.08 | 2026-12-09 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
