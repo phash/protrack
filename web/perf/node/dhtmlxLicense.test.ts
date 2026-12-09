@@ -11,7 +11,8 @@ const PACKAGE = 'dhtmlx-gantt';
 
 // Bis 9.x steht dhtmlx-gantt unter GPL-2.0; MIT gilt erst ab 10.0.0.
 const FIRST_MIT_MAJOR = 10;
-const TRIAL_PACKAGE = /@dhx\/|@dhtmlx\/trial-/;
+// Wie die Import-Sperre in eslint.config.js: der ganze Scope @dhtmlx/, nicht nur dessen Testpakete.
+const TRIAL_PACKAGE = /@dhx\/|@dhtmlx\//;
 const SVAR_PACKAGE = /@svar-ui\/|@svar\/|@svar-pro\/|wx-react-gantt/;
 const REACT_ENTRY = /^ {2}react@\d[^:(]*/gm;
 const FORBIDDEN = [TRIAL_PACKAGE, SVAR_PACKAGE];
@@ -33,6 +34,7 @@ const pkg = readJson(join(GANTT_DIR, 'package.json'));
 test('die Verbotsmuster treffen feste Beispielzeilen und lassen das erlaubte Paket durch', () => {
   expect('@dhx/trial-gantt@10.1.1').toMatch(TRIAL_PACKAGE);
   expect('@dhtmlx/trial-react-gantt@10.1.1').toMatch(TRIAL_PACKAGE);
+  expect('@dhtmlx/react-gantt@10.1.1').toMatch(TRIAL_PACKAGE);
   expect('@svar-ui/react-gantt@2.8.4').toMatch(SVAR_PACKAGE);
   expect('wx-react-gantt@1.3.1').toMatch(SVAR_PACKAGE);
   for (const pattern of FORBIDDEN) expect('dhtmlx-gantt@10.1.1').not.toMatch(pattern);
