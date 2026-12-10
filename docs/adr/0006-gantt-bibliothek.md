@@ -201,6 +201,8 @@ Ergebnis je Lauf gegen ADR 0005 („bedienbar"): cold-1 ja, cold-2 ja, cold-3 ja
 
 ADR 0006 und Aufgabe 37 sagen, das Messprogramm bleibt unverändert. `web/perf/node/gantt.perf.ts` las den Namen der Bibliothek aber fest als `@svar-ui/react-gantt` aus `web/package.json`; nach dem Wechsel hätte `environment.library` `@svar-ui/react-gantt@undefined` gelautet, und die Auswertung nach `environment.library` wäre auf einer falschen Angabe gelaufen. Commit `b677437` ändert nur diese Konstante auf `dhtmlx-gantt`; Ablauf, Stichproben und Zeitmessung sind gleich. Der Prüfer bestätigt oder verwirft die Abweichung.
 
+Entscheidung des Auftraggebers zu den Abweichungen (2026-12-10, im Chat „Annehmen, Abweichungen ok", eingetragen durch Claude): bestätigt sind (1) die Änderung der Konstante in `gantt.perf.ts` (`b677437`), (2) der zusätzliche Test 6 in `web/e2e/gantt.spec.ts` mit den Selektoren `linkLine` und `dialog` (`6b22263`, Sicherheitskorrektur zu `link_description`), (3) die Änderung an `GanttChart.tsx` nach der Messung ohne neue Messung (`6b22263`; sie wirkt nur bei Doppelklick auf eine Linie und im Löschdialog, die die Messung nicht berührt) und (4) der Commit `9b749c7`, der für sich allein nicht baut (der Kopf des Zweigs ist grün). Die Annahme des ADR folgt nach der menschlichen Sichtprüfung aus Aufgabe 37, Schritt 10, die noch offen ist; bis dahin bleibt der Status „vorgeschlagen".
+
 ### Beobachtungen
 
 - Ein Probelauf vor der Messung (Ziel `/tmp`, nicht eingecheckt) auf dem belasteten Rechner (Last 4.4 bis 9.7, drei fremde Aufträge) überschritt die Schwelle (`gantt.drag_frame` `max` 133.4 ms in `warm-3`, `gantt.scroll_frame` `p95` 33.4 ms in `warm-2`). Er zählt nach ADR 0005 nicht; er zeigt, dass die Bildabstände auf Last des Rechners reagieren.
