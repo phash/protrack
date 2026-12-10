@@ -1,9 +1,9 @@
 # ADR 0003: Workflow-Laufzeit nach der Regel aus 5.5
 
-- Status: vorgeschlagen
-- Datum: 2026-12-09
+- Status: angenommen
+- Datum: 2026-12-10
 - Aufgabe: S0-6b
-- Geprüft von: (Name des menschlichen Prüfers; bei ADR 0001, 0002, 0003 und 0005 der Auftraggeber oder die von ihm benannte Person)
+- Geprüft von: MR (Auftraggeber), angenommen am 2026-12-10 im Chat, eingetragen durch Claude in seinem Auftrag
 
 ## Kontext
 
@@ -100,7 +100,7 @@ Einschränkung zu `workflow.migrate_batch`: Je Messlauf migriert ein eigener Thr
 ## Folgen
 
 - Ausgang von G1 nach Roadmap, Abschnitt 5: Variante B. S1-3 führt den Zustand in der Tabelle, Instanzen entstehen nur bei Timern oder asynchronen Aktionen. S4-1 und S4-3 erhalten zusätzlich das Erzeugen von Instanzen für offene Tickets. Geschätzter Mehraufwand der Klasse M (rund 2 bis 5 PW), verteilt auf S1-3, S4-1 und S4-3.
-- Ausgang von G3 laut Nachweisbericht: `Ergebnis G3: verletzt`. Die Arbeit an Stufe 1 beginnt nicht, bis der Auftraggeber zwischen Nacharbeit an Schema und Leseviews und geänderten Hardware-Richtwerten entschieden hat (Roadmap, Abschnitt 5). Kein Budget wird geändert. Entscheidung des Auftraggebers zu G3: offen; sie wird hier eingetragen.
+- Ausgang von G3 laut Nachweisbericht: `Ergebnis G3: verletzt`. Die Arbeit an Stufe 1 beginnt nicht, bis der Auftraggeber zwischen Nacharbeit an Schema und Leseviews und geänderten Hardware-Richtwerten entschieden hat (Roadmap, Abschnitt 5). Kein Budget wird geändert. Entscheidung des Auftraggebers zu G3 (2026-12-10, im Chat, eingetragen durch Claude): Nacharbeit an den Lesewegen (Rechteprüfung je Projekt statt je Zeile, Leseviews, Indizes) in Stufe 0, danach neue Messung; die Budgets bleiben eingefroren, die Hardware-Richtwerte bleiben. Stufe 1 beginnt erst, wenn G3 nach der Nacharbeit gehalten ist.
 - Ausgang von G2 laut Nachweisbericht: `Ergebnis G2: günstig` (Netzlimit 5 000 Aufgaben, ADR 0004).
 
 Der Datenträger ist seit ADR 0002 unverändert (`lsblk -d -o NAME,ROTA,MODEL` auf `testbox` am 2026-12-09); das Docker-Volume der Messdatenbank liegt unter `/var/lib/docker` auf diesem Datenträger.
