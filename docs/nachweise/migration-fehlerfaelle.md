@@ -73,3 +73,7 @@ Belegt durch `app/src/test/kotlin/org/protrack/workflow/TimerSwitchTest.kt` (`Ti
 Nach dem Wechsel läuft ein umgestelltes Ticket in seinen Timer: `ask`, Timer von Hand feuern, Status `done` (Test `after the switch a migrated ticket runs into its timer`). Der Rückwechsel von einem Modell mit Timer auf eines ohne gehört nicht zu Stufe 0; Variante B wirft dafür `UnsupportedOperationException`, was der Auftrag als `FAILED` zählt.
 
 Die Zählung aus Abschnitt (a) ändert sich nicht, weil sie nur Modelle ohne Timer betrifft. Der Fall „Zuordnung auf einen End-Status" mit Timer-Modellen ist durch den Vertragstest `migrate with a timer workflow blocks when the mapping points to an end status` belegt (Timer-Modell auf nächste Version; einfaches Modell auf Timer-Modell); er zählt nicht zusätzlich, weil (a) nur Modelle ohne Timer zählt und der Auslöser derselbe ist wie in F6.
+
+## Prüfervergleich (Aufgabe 16, Schritt 18)
+
+`perf/migration-error-cases.json` (Stand `89b9d20`, `counting` = `outcomes`, A = 3, B = 3) mit dieser Datei, Abschnitt (a) und Hinweis zu E2, verglichen: stimmt überein. Geprüft von MR (Auftraggeber) am 2026-12-09, Ergebnis im Chat, eingetragen durch Claude in seinem Auftrag. Die Datei ist unverändert; `ruleSha256` der 24 Messdateien vom 2026-12-08 bleibt gültig.

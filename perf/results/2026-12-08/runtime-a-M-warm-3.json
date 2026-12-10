@@ -1,0 +1,136 @@
+{
+  "schemaVersion" : 1,
+  "suite" : "runtime-a",
+  "task" : "S0-6b",
+  "gitCommit" : "0cb4351a6b760f351838b85e77e8bfc5504b7868",
+  "startedAt" : "2026-12-08T08:39:49.462622298Z",
+  "durationSec" : 474.53663167,
+  "hardwareProfile" : "M",
+  "state" : "warm",
+  "run" : 3,
+  "dataset" : {
+    "name" : "arch-1m",
+    "seed" : 1,
+    "openWorkItems" : 1004003
+  },
+  "environment" : {
+    "host" : "testbox",
+    "cpuLimit" : "pg=2;jvm=2",
+    "memoryLimit" : "pg=5g;jvm=3g",
+    "postgresImage" : "postgres:18.7",
+    "sharedBuffers" : "1280MB",
+    "virtualUsers" : "100",
+    "dbPoolSize" : "105",
+    "pgMaxConnections" : "150",
+    "budgetsSha256" : "fd5555048ea329038d49ef7c1846ecdeb992482d708e5fc593297506c9bfc81e",
+    "ruleSha256" : "b649d121fbbc4696574db6f5182b7fa34658dfeb304369bdcd03ce2e1ce4908c"
+  },
+  "operations" : [ {
+    "name" : "workflow.transition",
+    "unit" : "ms",
+    "samples" : 1130,
+    "errors" : 0,
+    "min" : 24.718936,
+    "p50" : 805.878147,
+    "p95" : 1699.987105,
+    "p99" : 2298.623144,
+    "max" : 2998.968435
+  }, {
+    "name" : "workflow.start",
+    "unit" : "ms",
+    "samples" : 129,
+    "errors" : 0,
+    "min" : 92.978794,
+    "p50" : 796.955506,
+    "p95" : 1607.629642,
+    "p99" : 1907.962697,
+    "max" : 2113.631683
+  }, {
+    "name" : "workitem.get",
+    "unit" : "ms",
+    "samples" : 556,
+    "errors" : 0,
+    "min" : 0.664835,
+    "p50" : 192.233939,
+    "p95" : 605.639794,
+    "p99" : 807.716954,
+    "max" : 908.165903
+  }, {
+    "name" : "workitem.list",
+    "unit" : "ms",
+    "samples" : 286,
+    "errors" : 0,
+    "min" : 4.11842,
+    "p50" : 392.440742,
+    "p95" : 996.338361,
+    "p99" : 1378.873446,
+    "max" : 1872.921804
+  }, {
+    "name" : "board.load",
+    "unit" : "ms",
+    "samples" : 261,
+    "errors" : 0,
+    "min" : 16708.156917,
+    "p50" : 102697.906236,
+    "p95" : 145085.96952,
+    "p99" : 158575.081995,
+    "max" : 168373.266815
+  }, {
+    "name" : "workitem.update_title",
+    "unit" : "ms",
+    "samples" : 256,
+    "errors" : 0,
+    "min" : 1.982468,
+    "p50" : 96.987569,
+    "p95" : 321.205793,
+    "p99" : 571.761122,
+    "max" : 787.336951
+  }, {
+    "name" : "agile.rerank",
+    "unit" : "ms",
+    "samples" : 125,
+    "errors" : 0,
+    "min" : 1.320002,
+    "p50" : 99.887317,
+    "p95" : 366.421932,
+    "p99" : 773.377191,
+    "max" : 909.20361
+  }, {
+    "name" : "workflow.migrate_batch",
+    "unit" : "ms",
+    "samples" : 1,
+    "errors" : 0,
+    "min" : 139527.789671,
+    "p50" : 139527.789671,
+    "p95" : 139527.789671,
+    "p99" : 139527.789671,
+    "max" : 139527.789671
+  }, {
+    "name" : "db.lock_wait",
+    "unit" : "ms",
+    "samples" : 57,
+    "errors" : 0,
+    "min" : 2.628071,
+    "p50" : 131.736558,
+    "p95" : 825.175879,
+    "p99" : 1101.076757,
+    "max" : 1101.076757
+  } ],
+  "gauges" : [ {
+    "name" : "engine.tables.rows",
+    "unit" : "rows",
+    "value" : 6160386.0
+  }, {
+    "name" : "engine.tables.bytes",
+    "unit" : "bytes",
+    "value" : 4.062625792E9
+  }, {
+    "name" : "engine.tables.dead_tuple_ratio",
+    "unit" : "ratio",
+    "value" : 0.05740434194087713
+  }, {
+    "name" : "db.total.bytes",
+    "unit" : "bytes",
+    "value" : 5.001795263E9
+  } ]
+}
