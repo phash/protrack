@@ -1,0 +1,86 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:generateData
+perf: repo=/home/manuel/work/protrack-j2-clone image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-11T10:31:39.886+01:00  INFO 493195 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 493195 (/home/manuel/work/protrack-j2-clone/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack-j2-clone)
+2026-12-11T10:31:39.889+01:00  INFO 493195 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-11T10:31:41.402+01:00  INFO 493195 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-11T10:31:41.603+01:00  INFO 493195 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@72a8361b
+2026-12-11T10:31:41.604+01:00  INFO 493195 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-11T10:31:41.633+01:00  INFO 493195 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-11T10:31:41.721+01:00  INFO 493195 --- [protrack] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-11T10:31:41.728+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 16 migrations (execution time 00:00.030s)
+2026-12-11T10:31:41.750+01:00  INFO 493195 --- [protrack] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-11T10:31:41.794+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-11T10:31:41.805+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0001 - workitem extension ltree"
+2026-12-11T10:31:41.867+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0002 - identity users and groups"
+2026-12-11T10:31:41.888+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0003 - project roles and security levels"
+2026-12-11T10:31:41.910+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0004 - project view security level v1"
+2026-12-11T10:31:41.961+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0005 - workitem types counter and items"
+2026-12-11T10:31:41.983+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0006 - workitem security inheritance"
+2026-12-11T10:31:41.997+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0007 - workflow definitions and item state"
+2026-12-11T10:31:42.014+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0008 - planning schedule and dependency"
+2026-12-11T10:31:42.028+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0009 - agile item"
+2026-12-11T10:31:42.042+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0010 - identity views v1"
+2026-12-11T10:31:42.051+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0011 - project views v1"
+2026-12-11T10:31:42.059+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0012 - workitem views v1"
+2026-12-11T10:31:42.067+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0013 - workflow views v1"
+2026-12-11T10:31:42.074+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0014 - planning views v1"
+2026-12-11T10:31:42.082+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0015 - agile views v1"
+2026-12-11T10:31:42.092+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "0016 - planning schedule scheduled idx"
+2026-12-11T10:31:42.107+01:00  INFO 493195 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 16 migrations to schema "public", now at version v0016 (execution time 00:00.154s)
+2026-12-11T10:31:42.339+01:00  INFO 493195 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-11T10:31:42.339+01:00  INFO 493195 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-11T10:31:42.340+01:00  INFO 493195 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-11T10:31:43.498+01:00  INFO 493195 --- [protrack] [           main] o.f.c.e.impl.db.CommonDbSchemaManager    : performing create on common with resource org/flowable/common/db/create/flowable.postgres.create.common.sql
+2026-12-11T10:31:43.596+01:00  INFO 493195 --- [protrack] [           main] o.f.e.impl.db.ProcessDbSchemaManager     : performing create on engine with resource org/flowable/db/create/flowable.postgres.create.engine.sql
+2026-12-11T10:31:43.669+01:00  INFO 493195 --- [protrack] [           main] o.f.e.impl.db.ProcessDbSchemaManager     : performing create on history with resource org/flowable/db/create/flowable.postgres.create.history.sql
+2026-12-11T10:31:43.692+01:00  INFO 493195 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-11T10:31:43.725+01:00  INFO 493195 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-11T10:31:43.842+01:00  INFO 493195 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-11T10:31:43.854+01:00  INFO 493195 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-11T10:31:43.856+01:00  INFO 493195 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-11T10:31:43.857+01:00  INFO 493195 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-11T10:31:43.876+01:00  INFO 493195 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-11T10:31:43.887+01:00  INFO 493195 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 4.385 seconds (process running for 4.77)
+generated ci-small: 11000 work items, 10000 open, 3 s, 3571 work items/s
+2026-12-11T10:31:46.982+01:00  INFO 493195 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-11T10:31:46.983+01:00  INFO 493195 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-11T10:31:46.983+01:00  INFO 493195 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-11T10:31:46.984+01:00  INFO 493195 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-11T10:31:46.995+01:00  INFO 493195 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-11T10:31:46.999+01:00  INFO 493195 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack-j2-clone/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 25s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html

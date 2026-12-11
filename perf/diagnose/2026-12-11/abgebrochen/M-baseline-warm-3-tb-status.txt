@@ -1,0 +1,80 @@
+# 2026-12-11T16:23:35Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.9 GB RAM, CPU-Druck 0.03 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:24:35Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.6 GB RAM, CPU-Druck 54.49 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:25:35Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.2 GB RAM, CPU-Druck 82.33 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:26:35Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.1 GB RAM, CPU-Druck 92.67 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:27:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.9 GB RAM, CPU-Druck 96.61 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:28:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.4 GB RAM, CPU-Druck 98.09 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:29:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 62.82 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:30:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 23.18 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:31:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 8.54 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:32:36Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 3.14 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)

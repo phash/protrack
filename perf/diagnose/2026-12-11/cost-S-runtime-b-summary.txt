@@ -1,0 +1,110 @@
+# cost probe runtime-b, 2026-12-11T17:41:48.792654048Z, users=25, sequential, no load driver
+## workitem.get: n=200 min=0,292 p50=0,463 p95=1,667 p99=2,920 max=8,892 mean=0,648
+   calls 21-200: n=180 min=0,292 p50=0,447 p95=0,984 p99=1,193 max=1,667 mean=0,505
+   server deltas (incl. the untimed prepare): {wal_records=22.0, wal_fpi=21.0, wal_bytes=127617.0, wal_buffers_full=0.0, io_wal_writes=2.0, io_wal_fsyncs=2.0, io_wal_fsync_time=0.0, xact_commit=207.0, xact_rollback=0.0}
+## statements workitem.get (incl. prepare) (client side; count, total ms, mean ms)
+     200	      93,2	   0,466	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.durat
+commits	0	0,0 ms total	0,000 ms mean
+## workitem.update_title: n=200 min=0,350 p50=0,432 p95=0,900 p99=1,094 max=3,994 mean=0,542
+   calls 21-200: n=180 min=0,350 p50=0,423 p95=0,892 p99=0,981 max=0,999 mean=0,503
+   server deltas (incl. the untimed prepare): {wal_records=991.0, wal_fpi=347.0, wal_bytes=2648306.0, wal_buffers_full=0.0, io_wal_writes=200.0, io_wal_fsyncs=200.0, io_wal_fsync_time=0.0, xact_commit=405.0, xact_rollback=0.0}
+## statements workitem.update_title (incl. prepare) (client side; count, total ms, mean ms)
+     200	      97,0	   0,485	UPDATE work_item SET title = ?, revision = revision + 1 WHERE id = ? AND revision = ?
+     200	      32,5	   0,162	SELECT revision FROM v_workitem_item_v1 WHERE id = ?
+       1	       0,6	   0,559	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       1	       0,5	   0,476	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=2 min=0,200 p50=0,200 p95=0,326 p99=0,326 max=0,326 mean=0,263; > 5 ms: 0; > 20 ms: 0
+commits	2	0,5 ms total	0,262 ms mean
+## agile.rerank: n=200 min=0,348 p50=0,575 p95=1,775 p99=1,963 max=1,984 mean=0,891
+   calls 21-200: n=180 min=0,348 p50=0,543 p95=1,785 p99=1,977 max=1,984 mean=0,833
+   server deltas (incl. the untimed prepare): {wal_records=927.0, wal_fpi=370.0, wal_bytes=2847041.0, wal_buffers_full=0.0, io_wal_writes=200.0, io_wal_fsyncs=200.0, io_wal_fsync_time=0.0, xact_commit=605.0, xact_rollback=0.0}
+## statements agile.rerank (incl. prepare) (client side; count, total ms, mean ms)
+     200	     161,1	   0,805	UPDATE work_item_agile SET rank = ?, revision = revision + 1 WHERE work_item_id = ? AND re
+     200	      77,4	   0,387	SELECT revision FROM v_agile_item_v1 WHERE work_item_id = ?
+     200	      73,2	   0,366	SELECT rank FROM v_agile_item_v1 WHERE work_item_id = ?
+commits	0	0,0 ms total	0,000 ms mean
+## workflow.transition: n=200 min=0,745 p50=1,133 p95=97,828 p99=164,366 max=197,709 mean=23,608
+   calls 21-200: n=180 min=0,745 p50=1,110 p95=98,475 p99=175,518 max=197,709 mean=26,043
+   server deltas (incl. the untimed prepare): {wal_records=1270.0, wal_fpi=302.0, wal_bytes=2119740.0, wal_buffers_full=0.0, io_wal_writes=201.0, io_wal_fsyncs=201.0, io_wal_fsync_time=0.0, xact_commit=411.0, xact_rollback=0.0}
+## statements workflow.transition (incl. prepare) (client side; count, total ms, mean ms)
+     400	     135,2	   0,338	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     200	      79,5	   0,397	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     200	      68,8	   0,344	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+       1	       1,2	   1,246	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       1	       0,4	   0,416	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=402 min=0,066 p50=0,349 p95=89,946 p99=99,110 max=195,891 mean=11,169; > 5 ms: 60; > 20 ms: 52
+commits	402	4489,8 ms total	11,169 ms mean
+## workflow.start: n=200 min=0,666 p50=1,569 p95=192,038 p99=206,000 max=295,128 mean=34,621
+   calls 21-200: n=180 min=0,666 p50=1,010 p95=185,147 p99=274,908 max=295,128 mean=19,898
+   server deltas (incl. the untimed prepare): {wal_records=5361.0, wal_fpi=262.0, wal_bytes=2298955.0, wal_buffers_full=0.0, io_wal_writes=402.0, io_wal_fsyncs=402.0, io_wal_fsync_time=0.0, xact_commit=427.0, xact_rollback=0.0}
+## statements workflow.start (incl. prepare) (client side; count, total ms, mean ms)
+     200	     662,0	   3,310	INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id
+     200	     111,1	   0,555	UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = ? RETURNI
+     200	     109,0	   0,545	INSERT INTO work_item_schedule (work_item_id) VALUES (?)
+     200	     105,2	   0,526	INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id, process_in
+     200	     102,8	   0,514	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+     200	      89,4	   0,447	INSERT INTO work_item_agile (work_item_id, rank) VALUES (?, ?)
+       6	       7,0	   1,169	SELECT id FROM v_project_security_level_v1 WHERE project_id = ? AND rank = 0
+       2	       3,0	   1,524	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       2	       2,9	   1,436	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=404 min=0,282 p50=0,626 p95=190,634 p99=207,934 max=378,806 mean=33,695; > 5 ms: 79; > 20 ms: 76
+commits	404	13612,8 ms total	33,695 ms mean
+# migrate_batch: 5 calls of WorkflowMigrationJob.run(batchSize = 500), groups in turn as MigrationBatchRunner
+## migrate_batch call 1 group 1 v1->v2: 515,3 ms, total=500 outcomes={MIGRATED=500} failed=0 blocked=0
+   per ticket 1,031 ms; statements 1504 (274,5 ms client side, 53,3%); openTickets 2 calls 31,7 ms; commits 502, 181,0 ms (0,360 ms each); other JVM time 59,9 ms
+   server deltas: {wal_records=2507.0, wal_fpi=38.0, wal_bytes=353734.0, wal_buffers_full=0.0, io_wal_writes=501.0, io_wal_fsyncs=501.0, io_wal_fsync_time=0.0, xact_commit=515.0, xact_rollback=0.0}
+## statements migrate_batch group 1 (client side; count, total ms, mean ms)
+     500	      88,9	   0,178	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     500	      77,8	   0,156	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     500	      73,6	   0,147	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+       2	      31,7	  15,857	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_
+       1	       1,2	   1,242	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       1	       1,2	   1,197	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=502 min=0,267 p50=0,345 p95=0,430 p99=0,690 max=3,598 mean=0,361; > 5 ms: 0; > 20 ms: 0
+commits	502	181,0 ms total	0,360 ms mean
+## migrate_batch call 2 group 2 v1->v2: 421,9 ms, total=500 outcomes={MIGRATED=500} failed=0 blocked=0
+   per ticket 0,844 ms; statements 1502 (230,3 ms client side, 54,6%); openTickets 2 calls 33,6 ms; commits 500, 157,9 ms (0,316 ms each); other JVM time 33,7 ms
+   server deltas: {wal_records=2331.0, wal_fpi=244.0, wal_bytes=2065926.0, wal_buffers_full=0.0, io_wal_writes=501.0, io_wal_fsyncs=501.0, io_wal_fsync_time=0.0, xact_commit=511.0, xact_rollback=0.0}
+## statements migrate_batch group 2 (client side; count, total ms, mean ms)
+     500	      73,4	   0,147	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     500	      64,6	   0,129	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     500	      58,7	   0,117	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+       2	      33,6	  16,789	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_
+commit latency: n=500 min=0,262 p50=0,296 p95=0,413 p99=0,484 max=0,745 mean=0,316; > 5 ms: 0; > 20 ms: 0
+commits	500	157,9 ms total	0,316 ms mean
+## migrate_batch call 3 group 3 v1->v2: 389,9 ms, total=500 outcomes={MIGRATED=500} failed=0 blocked=0
+   per ticket 0,780 ms; statements 1502 (210,7 ms client side, 54,0%); openTickets 2 calls 27,8 ms; commits 500, 152,4 ms (0,305 ms each); other JVM time 26,9 ms
+   server deltas: {wal_records=2896.0, wal_fpi=31.0, wal_bytes=348933.0, wal_buffers_full=0.0, io_wal_writes=501.0, io_wal_fsyncs=501.0, io_wal_fsync_time=0.0, xact_commit=511.0, xact_rollback=0.0}
+## statements migrate_batch group 3 (client side; count, total ms, mean ms)
+     500	      67,2	   0,134	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     500	      60,0	   0,120	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     500	      55,7	   0,111	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+       2	      27,8	  13,884	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_
+commit latency: n=500 min=0,260 p50=0,278 p95=0,397 p99=0,449 max=3,167 mean=0,305; > 5 ms: 0; > 20 ms: 0
+commits	500	152,4 ms total	0,305 ms mean
+## migrate_batch call 4 group 4 v1->v2: 419,5 ms, total=500 outcomes={MIGRATED=500} failed=0 blocked=0
+   per ticket 0,839 ms; statements 1507 (240,4 ms client side, 57,3%); openTickets 2 calls 32,8 ms; commits 505, 160,8 ms (0,318 ms each); other JVM time 18,2 ms
+   server deltas: {wal_records=2574.0, wal_fpi=59.0, wal_bytes=539025.0, wal_buffers_full=0.0, io_wal_writes=501.0, io_wal_fsyncs=501.0, io_wal_fsync_time=0.0, xact_commit=511.0, xact_rollback=0.0}
+## statements migrate_batch group 4 (client side; count, total ms, mean ms)
+     500	      74,1	   0,148	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     500	      66,9	   0,134	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     500	      62,1	   0,124	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+       2	      32,8	  16,399	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_
+       1	       1,7	   1,683	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and (LOCK_EXP_TIME_ is not null
+       1	       1,6	   1,621	SELECT RES.* from ACT_RU_TIMER_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is not
+       1	       0,4	   0,420	SELECT RES.* from ACT_RU_EXTERNAL_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is 
+       1	       0,4	   0,411	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       1	       0,3	   0,326	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=505 min=0,124 p50=0,293 p95=0,453 p99=0,534 max=1,726 mean=0,318; > 5 ms: 0; > 20 ms: 0
+commits	505	160,8 ms total	0,318 ms mean
+## migrate_batch call 5 group 5 v1->v2: 858,7 ms, total=500 outcomes={MIGRATED=500} failed=0 blocked=0
+   per ticket 1,717 ms; statements 1502 (607,0 ms client side, 70,7%); openTickets 2 calls 265,8 ms; commits 500, 216,6 ms (0,433 ms each); other JVM time 35,1 ms
+   server deltas: {wal_records=2621.0, wal_fpi=116.0, wal_bytes=1015651.0, wal_buffers_full=0.0, io_wal_writes=502.0, io_wal_fsyncs=502.0, io_wal_fsync_time=0.0, xact_commit=512.0, xact_rollback=0.0}
+## statements migrate_batch group 5 (client side; count, total ms, mean ms)
+       2	     265,8	 132,887	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_
+     500	     126,4	   0,253	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_work
+     500	     112,1	   0,224	UPDATE work_item_workflow SET status_id = ?, definition_version_id = ?, process_instance_i
+     500	     102,8	   0,206	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_
+commit latency: n=500 min=0,261 p50=0,382 p95=0,655 p99=0,710 max=2,865 mean=0,433; > 5 ms: 0; > 20 ms: 0
+commits	500	216,6 ms total	0,433 ms mean
+## workflow.migrate_batch: n=5 min=389,932 p50=421,895 p95=858,727 p99=858,727 max=858,727 mean=521,061

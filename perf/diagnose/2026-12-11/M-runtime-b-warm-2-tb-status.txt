@@ -1,0 +1,64 @@
+# 2026-12-11T16:45:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.3 GB RAM, CPU-Druck 0.68 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:46:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 55.23 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:47:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 82.81 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:48:48Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 92.95 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:49:48Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.0 GB RAM, CPU-Druck 96.19 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:50:48Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.3 GB RAM, CPU-Druck 97.47 %):
+  1: LÄUFT  lumen:g3-split (cachytop)                seit 2026-12-11T17:50:37+01:00  (pid 2043985)
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:51:48Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.1 GB RAM, CPU-Druck 97.69 %):
+  1: LÄUFT  onkohub:ci b0ab5f2 (tb-ci)               seit 2026-12-11T17:51:30+01:00  (pid 2048522)
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+# 2026-12-11T16:52:48Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.0 GB RAM, CPU-Druck 98.46 %):
+  1: LÄUFT  onkohub:ci b0ab5f2 (tb-ci)               seit 2026-12-11T17:51:30+01:00  (pid 2048522)
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  1. lumen:g3-split (cachytop)                wartet seit 2026-12-11T17:52:01+01:00

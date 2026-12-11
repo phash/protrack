@@ -1,0 +1,25 @@
+# cost probe baseline, 2026-12-11T17:35:56.029658200Z, users=25, sequential, no load driver
+## workitem.get: n=200 min=0,602 p50=1,381 p95=3,309 p99=4,231 max=22,331 mean=1,658
+   calls 21-200: n=180 min=0,602 p50=1,345 p95=2,600 p99=4,104 max=4,222 mean=1,424
+   server deltas (incl. the untimed prepare): {wal_records=149.0, wal_fpi=144.0, wal_bytes=1128200.0, wal_buffers_full=0.0, io_wal_writes=3.0, io_wal_fsyncs=3.0, io_wal_fsync_time=0.0, xact_commit=207.0, xact_rollback=0.0}
+## statements workitem.get (incl. prepare) (client side; count, total ms, mean ms)
+     200	     232,6	   1,163	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.durat
+commits	0	0,0 ms total	0,000 ms mean
+## workitem.update_title: n=200 min=0,544 p50=0,699 p95=1,519 p99=2,941 max=4,023 mean=0,896
+   calls 21-200: n=180 min=0,544 p50=0,688 p95=1,509 p99=2,513 max=2,941 mean=0,854
+   server deltas (incl. the untimed prepare): {wal_records=923.0, wal_fpi=309.0, wal_bytes=2352825.0, wal_buffers_full=0.0, io_wal_writes=201.0, io_wal_fsyncs=201.0, io_wal_fsync_time=0.0, xact_commit=412.0, xact_rollback=0.0}
+## statements workitem.update_title (incl. prepare) (client side; count, total ms, mean ms)
+     200	     146,6	   0,733	UPDATE work_item SET title = ?, revision = revision + 1 WHERE id = ? AND revision = ?
+     200	      61,5	   0,308	SELECT revision FROM v_workitem_item_v1 WHERE id = ?
+       1	       1,2	   1,245	SELECT RES.* from ACT_RU_JOB RES WHERE SCOPE_TYPE_ is null and LOCK_EXP_TIME_ is null LIMI
+       1	       0,5	   0,518	SELECT RES.* from ACT_RU_TIMER_JOB RES where SCOPE_TYPE_ is null and DUEDATE_ <= ? and LOC
+commit latency: n=2 min=0,199 p50=0,199 p95=0,469 p99=0,469 max=0,469 mean=0,334; > 5 ms: 0; > 20 ms: 0
+commits	2	0,7 ms total	0,329 ms mean
+## agile.rerank: n=200 min=0,510 p50=0,732 p95=2,243 p99=2,936 max=4,828 mean=0,891
+   calls 21-200: n=180 min=0,510 p50=0,717 p95=2,311 p99=2,946 max=4,828 mean=0,899
+   server deltas (incl. the untimed prepare): {wal_records=973.0, wal_fpi=326.0, wal_bytes=2515813.0, wal_buffers_full=0.0, io_wal_writes=201.0, io_wal_fsyncs=201.0, io_wal_fsync_time=0.0, xact_commit=605.0, xact_rollback=0.0}
+## statements agile.rerank (incl. prepare) (client side; count, total ms, mean ms)
+     200	     154,9	   0,775	UPDATE work_item_agile SET rank = ?, revision = revision + 1 WHERE work_item_id = ? AND re
+     200	      74,2	   0,371	SELECT revision FROM v_agile_item_v1 WHERE work_item_id = ?
+     200	      62,1	   0,311	SELECT rank FROM v_agile_item_v1 WHERE work_item_id = ?
+commits	0	0,0 ms total	0,000 ms mean

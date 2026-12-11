@@ -1,0 +1,20 @@
+# 2026-12-11T17:55:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.3 GB RAM, CPU-Druck 24.51 %):
+  1: LÄUFT  protrack:44-kostenprobe (cachytop/j2)    seit 2026-12-11T18:55:22+01:00  (pid 2335207)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:56:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.1 GB RAM, CPU-Druck 11.95 %):
+  1: LÄUFT  protrack:44-kostenprobe (cachytop/j2)    seit 2026-12-11T18:55:22+01:00  (pid 2335207)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)

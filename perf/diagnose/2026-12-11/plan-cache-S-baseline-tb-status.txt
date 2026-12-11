@@ -1,0 +1,10 @@
+# 2026-12-11T17:57:59Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.3 GB RAM, CPU-Druck 3.71 %):
+  1: LÄUFT  protrack:44-plancache (cachytop/j2)      seit 2026-12-11T18:57:55+01:00  (pid 2345073)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)

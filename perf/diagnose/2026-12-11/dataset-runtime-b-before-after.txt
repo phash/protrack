@@ -1,0 +1,122 @@
+# after 2026-12-11T09:38:31.601Z
+## tb-status
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 6.5 GB RAM, CPU-Druck 8.80 %):
+  1: LÄUFT  win:lumen-n6                             seit 2026-12-11T10:14:26+01:00  (pid 428683)
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 89 % voll (frei: 25G) (seit 08:36)
+## /proc/pressure/cpu
+some avg10=5.54 avg60=8.80 avg300=12.33 total=41630126597
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+## database
+              at               
+-------------------------------
+ 2026-12-11 09:38:31.212585+00
+(1 row)
+
+           name           | setting | unit 
+--------------------------+---------+------
+ jit                      | on      | 
+ max_connections          | 100     | 
+ plan_cache_mode          | auto    | 
+ shared_buffers           | 65536   | 8kB
+ shared_preload_libraries |         | 
+ work_mem                 | 4096    | kB
+(6 rows)
+
+           relname           | n_live_tup | n_dead_tup | n_mod_since_analyze | last_analyze | last_autoanalyze | last_vacuum | last_autovacuum | autovacuum_count | autoanalyze_count 
+-----------------------------+------------+------------+---------------------+--------------+------------------+-------------+-----------------+------------------+-------------------
+ act_evt_log                 |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ge_bytearray            |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ge_property             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_actinst              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_attachment           |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_comment              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_detail               |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_entitylink           |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_identitylink         |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_procinst             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_taskinst             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_tsk_log              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_hi_varinst              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_procdef_info            |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_re_deployment           |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_re_model                |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_re_procdef              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_actinst              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_deadletter_job       |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_entitylink           |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_event_subscr         |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_execution            |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_external_job         |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_history_job          |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_identitylink         |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_job                  |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_suspended_job        |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_task                 |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_timer_job            |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ act_ru_variable             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ app_user                    |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ dependency                  |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ flw_ru_batch                |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ flw_ru_batch_part           |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ flyway_schema_history       |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ group_member                |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ project                     |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ project_role                |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ role_member                 |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ role_permission             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ security_level              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ user_group                  |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item                   |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item_agile             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item_number_seq        |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item_schedule          |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item_type              |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ work_item_workflow          |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ workflow_definition         |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ workflow_definition_version |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+ workflow_status             |          0 |          0 |                   0 |              |                  |             |                 |                0 |                 0
+(51 rows)
+
+ wal_records | wal_fpi | wal_bytes | wal_buffers_full |          stats_reset          
+-------------+---------+-----------+------------------+-------------------------------
+       10531 |   10525 |  86610775 |             6069 | 2026-12-11 09:38:26.379694+00
+(1 row)
+
+    backend_type     | object | context | reads | read_bytes | read_time | writes | write_bytes | write_time | writebacks | writeback_time | extends | extend_bytes | extend_time | hits | evictions | reuses | fsyncs | fsync_time |          stats_reset          
+---------------------+--------+---------+-------+------------+-----------+--------+-------------+------------+------------+----------------+---------+--------------+-------------+------+-----------+--------+--------+------------+-------------------------------
+ client backend      | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ client backend      | wal    | normal  |     0 |          0 |         0 |   1641 |    13443072 |          0 |            |                |         |              |             |      |           |        |      1 |          0 | 2026-12-11 09:38:26.379694+00
+ autovacuum launcher | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ autovacuum launcher | wal    | normal  |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ autovacuum worker   | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ autovacuum worker   | wal    | normal  |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ background worker   | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ background worker   | wal    | normal  |     0 |          0 |         0 |   2214 |    18137088 |          0 |            |                |         |              |             |      |           |        |      1 |          0 | 2026-12-11 09:38:26.379694+00
+ walsender           | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walsender           | wal    | normal  |     0 |          0 |         0 |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ slotsync worker     | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ slotsync worker     | wal    | normal  |     0 |          0 |         0 |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ standalone backend  | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ standalone backend  | wal    | normal  |     0 |          0 |         0 |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ background writer   | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ background writer   | wal    | normal  |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ checkpointer        | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ checkpointer        | wal    | normal  |     0 |          0 |         0 |      1 |        8192 |          0 |            |                |         |              |             |      |           |        |      1 |          0 | 2026-12-11 09:38:26.379694+00
+ io worker           | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ io worker           | wal    | normal  |     0 |          0 |         0 |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ startup             | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ startup             | wal    | normal  | 28373 |  232431616 |         0 |      1 |        8192 |          0 |            |                |         |              |             |      |           |        |      1 |          0 | 2026-12-11 09:38:26.379694+00
+ walreceiver         | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walreceiver         | wal    | normal  |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walsummarizer       | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walsummarizer       | wal    | normal  |     0 |          0 |         0 |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walwriter           | wal    | init    |       |            |           |      0 |           0 |          0 |            |                |         |              |             |      |           |        |      0 |          0 | 2026-12-11 09:38:26.379694+00
+ walwriter           | wal    | normal  |       |            |           |      6 |    27860992 |          0 |            |                |         |              |             |      |           |        |      6 |          0 | 2026-12-11 09:38:26.379694+00
+(28 rows)
+

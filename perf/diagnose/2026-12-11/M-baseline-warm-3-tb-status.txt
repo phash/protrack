@@ -1,0 +1,80 @@
+# 2026-12-11T17:46:28Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.0 GB RAM, CPU-Druck 0.39 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:47:28Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.0 GB RAM, CPU-Druck 55.02 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:48:28Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.6 GB RAM, CPU-Druck 82.67 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:49:29Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.6 GB RAM, CPU-Druck 92.98 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:50:29Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.5 GB RAM, CPU-Druck 96.78 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:51:29Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.5 GB RAM, CPU-Druck 98.05 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:52:29Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.5 GB RAM, CPU-Druck 98.51 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
+# 2026-12-11T17:53:29Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.4 GB RAM, CPU-Druck 98.72 %):
+  1: LÄUFT  protrack:44-nachholung (cachytop/j2)     seit 2026-12-11T18:46:05+01:00  (pid 2301147)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)
