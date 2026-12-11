@@ -35,11 +35,11 @@ SELECT $acc$EXISTS (
   SELECT 1
   FROM v_identity_group_member_v1 gm
   JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
-  JOIN v_project_security_level_v1 sl ON sl.id = $itemAlias.security_level_id
+  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
   WHERE gm.user_id = :userId
-    AND rg.project_id = $itemAlias.project_id
     AND rg.action = :action
-    AND sl.rank <= rg.clearance_rank
+    AND rg.project_id = $itemAlias.project_id
+    AND sl.id = $itemAlias.security_level_id
 )$acc$ AS acc_template \gset
 -- END access predicate
 SELECT replace(replace(replace(:'acc_template', '$itemAlias', 'w'), ':userId', '$1'), ':action', '$2') AS acc_w \gset

@@ -13,6 +13,7 @@ class AccessPredicateTest {
 
     private fun String.squash() = trim().replace(Regex("""\s+"""), " ")
 
+    // Wording A from the G3 plan (decision E-G3-4): the conditions on the outer row stand in WHERE, not in JOIN … ON.
     @Test
     fun `fragment for alias w has the wording of the plan`() {
         val fragment = AccessPredicate.workItem("w", user)
@@ -20,9 +21,9 @@ class AccessPredicateTest {
             """
             EXISTS ( SELECT 1 FROM v_identity_group_member_v1 gm
             JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
-            JOIN v_project_security_level_v1 sl ON sl.id = w.security_level_id
-            WHERE gm.user_id = :userId AND rg.project_id = w.project_id AND rg.action = :action
-            AND sl.rank <= rg.clearance_rank )
+            JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+            WHERE gm.user_id = :userId AND rg.action = :action
+            AND rg.project_id = w.project_id AND sl.id = w.security_level_id )
             """.squash(),
         )
         assertThat(fragment.params).isEqualTo(mapOf("userId" to user, "action" to "view"))

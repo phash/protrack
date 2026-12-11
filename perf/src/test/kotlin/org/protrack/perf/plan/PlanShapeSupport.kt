@@ -128,7 +128,8 @@ class PlanShapeSupport : AutoCloseable {
                     json.append(lines[j].substring(1)).append('\n')
                     j++
                 }
-                plans.add(mapper.readTree(json.toString()))
+                // An entry that is still being written is incomplete; it is read again on the next poll.
+                runCatching { mapper.readTree(json.toString()) }.getOrNull()?.let { plans.add(it) }
                 i = j
             } else {
                 i++
