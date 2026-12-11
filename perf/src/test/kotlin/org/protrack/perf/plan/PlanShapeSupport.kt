@@ -34,6 +34,9 @@ class PlanShapeSupport : AutoCloseable {
 
     private val mapper = JsonMapper.builder().build()
 
+    /** Counter of the sentinel statements over all sessions of this container. */
+    private var round = 0
+
     /** Creates database [name], migrates it with the Flyway scripts of app and fills it with [profile] (the generator ends with ANALYZE). */
     fun generate(
         name: String,
@@ -96,18 +99,31 @@ class PlanShapeSupport : AutoCloseable {
                 .filterNotNull()
                 .toSet()
 
-        /** Runs [operation] and returns the plans of the statements that carry the access predicate, in order of execution. */
+        /**
+         * Runs [operation] between two sentinel statements and returns the plans between them whose query text carries the access
+         * predicate, in order of execution. The container log arrives asynchronously; only the sentinels bound the window.
+         */
         fun capture(
             expected: Int,
             operation: () -> Unit,
         ): List<JsonNode> {
-            val before = readPlans().size
+            round++
+            val begin = "plan-shape-begin-$round"
+            val end = "plan-shape-end-$round"
+            jdbc.sql("SELECT '$begin'").query(String::class.java).single()
             operation()
+            jdbc.sql("SELECT '$end'").query(String::class.java).single()
             val deadline = System.nanoTime() + 15_000_000_000L
             while (true) {
-                val fresh = readPlans().drop(before).filter { it.path("Query Text").asText().contains(PREDICATE_MARK) }
-                if (fresh.size >= expected) return fresh
-                check(System.nanoTime() < deadline) { "expected $expected captured plans, found ${fresh.size}" }
+                val plans = readPlans()
+                val from = plans.indexOfFirst { it.path("Query Text").asText().contains("'$begin'") }
+                val to = plans.indexOfFirst { it.path("Query Text").asText().contains("'$end'") }
+                if (from >= 0 && to > from) {
+                    val fresh = plans.subList(from + 1, to).filter { it.path("Query Text").asText().contains(PREDICATE_MARK) }
+                    check(fresh.size == expected) { "expected $expected captured plans between $begin and $end, found ${fresh.size}" }
+                    return fresh
+                }
+                check(System.nanoTime() < deadline) { "sentinels $begin and $end not found in the container log" }
                 Thread.sleep(100)
             }
         }
@@ -150,8 +166,8 @@ class PlanShapeSupport : AutoCloseable {
         const val ROLE = "protrack"
         private val NAME = Regex("^[a-z][a-z0-9_]{0,40}$")
 
-        /** Every statement of the read paths contains the access predicate, and with it this view. */
-        const val PREDICATE_MARK = "v_identity_group_member_v1"
+        /** Part of the access predicate that no other statement of the test contains (Workload.projectsOf also reads the views). */
+        const val PREDICATE_MARK = "sl.rank <= rg.clearance_rank"
 
         /** Tables behind the access predicate (views v_identity_group_member_v1, v_project_role_grant_v1, v_project_security_level_v1). */
         val ACCESS_TABLES = setOf("group_member", "role_member", "role_permission", "project_role", "security_level")

@@ -67,10 +67,11 @@ class AccessPredicateEquivalenceIT : PostgresTestBase() {
         var moved = 0
         if (projects.size > 1) {
             levels.values.flatten().filter { r.nextInt(4) == 0 }.forEach { level ->
+                // Only a move into another project counts; each counted move violates the invariant of V0006.
                 val target = projects[r.nextInt(projects.size)]
                 moved +=
                     jdbc
-                        .sql("UPDATE security_level SET project_id = :p WHERE id = :id")
+                        .sql("UPDATE security_level SET project_id = :p WHERE id = :id AND project_id <> :p")
                         .param("p", target)
                         .param("id", level)
                         .update()
