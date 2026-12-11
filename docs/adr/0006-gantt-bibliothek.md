@@ -1,9 +1,9 @@
 # ADR 0006: GANTT-Bibliothek nach dem Spike mit 5 000 Arbeitspaketen
 
-- Status: vorgeschlagen
+- Status: angenommen
 - Datum: 2026-12-08
 - Aufgabe: S0-9
-- Geprüft von: (Name des menschlichen Prüfers)
+- Geprüft von: MR (Auftraggeber), Sichtprüfung am lokalen Entwicklungsserver (`?tasks=200`) bestanden und angenommen am 2026-12-11 im Chat, eingetragen durch Claude in seinem Auftrag
 
 ## Kontext
 
@@ -218,3 +218,19 @@ Entscheidung des Auftraggebers zu den Abweichungen (2026-12-10, im Chat „Anneh
 - Die Bibliothek setzt `aria-label` an jedem Balken aus ihren englischen Standardtexten (zum Beispiel `Task: AP 2, Start date: 2027-01-04, …`). Test 5 prüft nur sichtbaren Text; für Stufe 1 müssen diese Texte über den Katalog oder ein deutsches Gebietsschema der Bibliothek kommen.
 - Ein verschobener Balken lässt die Bibliothek die Termine der Elternelemente (`type: "project"`) selbst neu berechnen; der Adapter meldet nur den gezogenen Balken. Für Stufe 2, in der der Rechenkern Termine setzt, gilt wie bei SVAR: diese Eigenrechnung abschalten oder zurücknehmen.
 - Laut `README.md` des Pakets („Community vs PRO") fehlen in der MIT-Ausgabe unter anderem automatische Terminplanung, kritischer Pfad, Arbeitszeitkalender, Basispläne, Einschränkungen und Mehrfachauswahl. Der Spike hat diese Funktionen nicht gebraucht und nicht geprüft.
+
+## Nachtrag 2026-12-11: Annahme und Wunsch des Auftraggebers zu Abhängigkeitslinien
+
+Bei der Sichtprüfung hat der Auftraggeber die Darstellung als gut bewertet und ADR 0006 angenommen. Dazu äußerte er einen Wunsch für die Bedienung, der nicht Teil von S0-9 ist und in S2-3 (GANTT-Bedienung) gehört:
+
+- Eine Abhängigkeitslinie lässt sich per Klick markieren. Sie bleibt dick, solange sie ausgewählt ist, und wird erst durch einen Klick in den leeren Hintergrund abgewählt.
+- Linien lassen sich beschriften.
+- Linien lassen sich farblich markieren.
+
+Machbarkeit in der MIT-Ausgabe 10.1.1, nur am Quelltext des Pakets abgelesen, nicht im Spike erprobt:
+
+- **Farbe:** möglich. Eine Linie mit Eigenschaft `color` setzt `--dhx-gantt-link-background` (`codebase/dhtmlxgantt.es.js`, Zeichenweg der Linien).
+- **Markieren:** voraussichtlich möglich über die Ereignisse `onLinkClick` und `onEmptyClick` sowie die Vorlage `link_class` (CSS-Klasse für die ausgewählte Linie). Die Auswahl hielte der Adapter, nicht die Bibliothek.
+- **Beschriften:** nicht eingebaut. Eigene Ebenen (`addLinkLayer`, `addTaskLayer`) entfernt die MIT-Ausgabe ausdrücklich (`delete t.addTaskLayer, delete t.addLinkLayer`); sie gehören zur PRO-Ausgabe, deren Lizenz nach der Regel dieses ADR ausgeschlossen ist. Eine Beschriftung müsste der Adapter selbst über die Zeichenfläche legen und bei Scrollen, Zoomen und Ziehen nachführen. Das ist Aufwand und ein Risiko für die Schwelle aus ADR 0005 bei 5 000 Arbeitspaketen; es ist nicht gemessen.
+
+Die Annahme dieses ADR hängt nicht an dem Wunsch. Die drei Punkte stehen als Anforderung bei S2-3 in der Roadmap.

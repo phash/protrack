@@ -172,7 +172,7 @@ Jedes Paket enthält seine Oberfläche; S1-6a und S1-6b enthalten nur Tabelle, T
 |---|---|---|---|---|
 | S2-1 | Projektkalender, Abhängigkeit Ende-Anfang, Rechenkern synchron und im Worker, Projektsperre, Planrevision | planning | S0-8, G2, S1-7, S2-8 | G |
 | S2-2 | Meilensteine, Container-Rollup, Gliederungsnummer | planning, workitem | S2-1 | M |
-| S2-3 | GANTT hinter Adapter: Bedienung, Tabelle mit Tastatur, Rückgängig | planning, Oberfläche | S0-9, S2-1 | G |
+| S2-3 | GANTT hinter Adapter: Bedienung, Tabelle mit Tastatur, Rückgängig; Abhängigkeitslinien markieren (bleibt dick bis Klick in den Hintergrund), beschriften und farblich markieren (Wunsch des Auftraggebers 2026-12-11, Machbarkeit in ADR 0006) | planning, Oberfläche | S0-9, S2-1 | G |
 | S2-4 | Backlog mit Rang, Sprint und Schätzung, Sprints, Sprint-Ziel, Abschluss mit Übertrag | agile | S1-6b, S2-8 | G |
 | S2-5 | Abgeleitete Termine aus dem Sprint | planning, agile | S2-1, S2-2, S2-4 | K |
 | S2-6 | Release und Version als Objekte mit Nummerierungsschema und Vorschlag der nächsten Nummer, Zuordnung am Ticket, Planungsansicht, Release-Meilenstein und Versionsmarkierungen im GANTT (7.1) | agile, planning | S2-2, S2-3, S2-4 | M |
