@@ -240,7 +240,7 @@ PREPARE op_open_tickets(uuid, uuid, int) AS
 SELECT w.work_item_id FROM work_item_workflow w
 JOIN workflow_status s ON s.id = w.status_id
 WHERE w.definition_version_id = $1 AND NOT s.is_end
-  AND (CAST($2 AS uuid) IS NULL OR w.work_item_id > $2)
+  AND w.work_item_id > $2
 ORDER BY w.work_item_id LIMIT $3;
 
 
@@ -398,7 +398,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simp
 
 \echo
 \echo '==== op=workflow.open_tickets.first user=- plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_open_tickets(:'mig_from', NULL, 500);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_open_tickets(:'mig_from', '00000000-0000-0000-0000-000000000000', 500);
 
 \echo
 \echo '==== op=workflow.open_tickets.later user=- plan=custom ===='
@@ -559,7 +559,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simp
 
 \echo
 \echo '==== op=workflow.open_tickets.first user=- plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_open_tickets(:'mig_from', NULL, 500);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_open_tickets(:'mig_from', '00000000-0000-0000-0000-000000000000', 500);
 
 \echo
 \echo '==== op=workflow.open_tickets.later user=- plan=generic ===='

@@ -53,5 +53,6 @@
 | 44 (Diagnoselauf, Tor 1, Spur j2; rund 1,5 h aktive Arbeit, Wartezeit der Läufe auf testbox nicht gezählt) | S0-4 | 0.19 | 2026-12-11 |
 | 47 (Schritte 1 bis 3, Plan-Form-Tests rot, Spur j3) | S0-4 | 0.06 | 2026-12-11 |
 | 45 (Schritte 1 bis 7, Wortlaut A, Spur j3; Schritt 8 Prüfstunde offen) | S0-2 | 0.05 | 2026-12-11 |
+| 46 (Index für offene Tickets einer Version, openTickets mit Nil-UUID, Spur j4) | S0-2 | 0.06 | 2026-12-11 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
