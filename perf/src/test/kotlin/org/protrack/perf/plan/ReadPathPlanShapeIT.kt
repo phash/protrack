@@ -80,10 +80,20 @@ class ReadPathPlanShapeIT {
             plans.forEach { (state, byName) ->
                 byName.forEach { (name, plan) ->
                     soft.assertThat(accessLoops(plan)).describedAs("$state, $name: sum of loops on access tables").isLessThanOrEqualTo(50)
-                    soft
-                        .assertThat(accessHits(plan) * 100)
-                        .describedAs("$state, $name: access hits ${accessHits(plan)} × 100 against total hits ${totalHits(plan)} × 5")
-                        .isLessThanOrEqualTo(totalHits(plan) * 5)
+                    if (totalHits(plan) > SMALL_QUERY_HITS) {
+                        soft
+                            .assertThat(accessHits(plan) * 100)
+                            .describedAs("$state, $name: access hits ${accessHits(plan)} × 100 against total hits ${totalHits(plan)} × 5")
+                            .isLessThanOrEqualTo(totalHits(plan) * 5)
+                    } else {
+                        val predicates = PREDICATES_PER_QUERY.getValue(name)
+                        soft
+                            .assertThat(accessHits(plan))
+                            .describedAs(
+                                "$state, $name: access hits of a small query (${totalHits(plan)} total hits) against " +
+                                    "$SMALL_QUERY_ACCESS_HITS per predicate × $predicates",
+                            ).isLessThanOrEqualTo(SMALL_QUERY_ACCESS_HITS * predicates)
+                    }
                 }
             }
         }
@@ -126,5 +136,17 @@ class ReadPathPlanShapeIT {
                 }
             }
         }
+    }
+
+    private companion object {
+        /** Decision E-G3-8 (2026-12-11): the 5 % rule applies to queries with more than this many shared hits. */
+        const val SMALL_QUERY_HITS = 1_000L
+
+        /** Decision E-G3-8: below [SMALL_QUERY_HITS], at most this many hits on access tables per access predicate. */
+        const val SMALL_QUERY_ACCESS_HITS = 30L
+
+        /** Number of access predicates in each captured statement (the dependency query checks both items). */
+        val PREDICATES_PER_QUERY =
+            mapOf("list" to 1L, "count" to 1L, "board" to 1L, "gantt plan" to 1L, "gantt dependencies" to 2L, "get" to 1L)
     }
 }
