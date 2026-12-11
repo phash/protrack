@@ -4,6 +4,8 @@ import com.zaxxer.hikari.HikariDataSource
 import org.flywaydb.core.Flyway
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
+import org.testcontainers.utility.MountableFile
+import java.nio.file.Path
 import java.sql.DriverManager
 import javax.sql.DataSource
 
@@ -49,6 +51,19 @@ object PerfPostgres {
             c.createStatement().use { it.execute("CREATE DATABASE $name") }
         }
         return pool(urlOf(name))
+    }
+
+    /** Runs [script] with psql inside the container against database [name] (ON_ERROR_STOP=1); exit code and stdout with stderr. */
+    fun psql(
+        name: String,
+        script: Path,
+    ): Pair<Int, String> {
+        require(NAME.matches(name)) { "invalid database name: '$name'" }
+        val target = "/tmp/${script.fileName}"
+        container.copyFileToContainer(MountableFile.forHostPath(script), target)
+        val result =
+            container.execInContainer("psql", "-U", container.username, "-d", name, "-X", "-v", "ON_ERROR_STOP=1", "-f", target)
+        return result.exitCode to result.stdout + result.stderr
     }
 
     private fun pool(url: String): HikariDataSource =

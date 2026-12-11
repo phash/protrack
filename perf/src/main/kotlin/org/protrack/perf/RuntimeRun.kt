@@ -42,6 +42,8 @@ class RuntimeRun(
     private val dataset: DatasetProfile,
     private val load: LoadProfile,
     private val migrationIntervalMs: Long = 7_000,
+    /** Diagnosis file of the lock wait sampler (G3 plan, task 43); null in formal runs. */
+    private val lockDiagnosis: Path? = null,
 ) {
     /** Suite folgt aus runtime.variant: A_ALWAYS_ENGINE -> "runtime-a", B_ENGINE_ON_DEMAND -> "runtime-b"; task = "S0-6b". */
     fun execute(
@@ -71,7 +73,7 @@ class RuntimeRun(
         val startedAt = Instant.now()
         val began = System.nanoTime()
         val (stats, extra) =
-            LockWaitSampler(dataSource).use { sampler ->
+            LockWaitSampler(dataSource, diagnosis = lockDiagnosis).use { sampler ->
                 MigrationBatchRunner(job, jdbc, models, groups, migrationIntervalMs).use { migration ->
                     sampler.start()
                     migration.start(warmupSec = if (warm) load.warmupSec else 0)

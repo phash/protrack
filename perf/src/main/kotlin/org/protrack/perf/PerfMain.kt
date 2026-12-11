@@ -29,6 +29,13 @@ object PerfMain {
         repoRoot: Path,
     ) {
         val command = PerfArgs.parse(args)
+        val resultsRoot =
+            if (command is PerfCommand.Measure) {
+                command.lockdiag?.let { outsideWorkingTree(repoRoot, it, "--lockdiag") }
+                resultsRoot(repoRoot, System.getProperty(RESULTS_ROOT_PROPERTY))
+            } else {
+                repoRoot.resolve("perf/results")
+            }
         val suite =
             when (command) {
                 is PerfCommand.Generate -> {
@@ -95,20 +102,21 @@ object PerfMain {
                                 ctx.queries,
                                 command.dataset,
                                 load,
+                                lockDiagnosis = command.lockdiag,
                             ).execute(
                                 state = command.state,
                                 run = command.run,
                                 generate = false,
-                                resultsRoot = repoRoot.resolve("perf/results"),
+                                resultsRoot = resultsRoot,
                                 environment = command.profile.environment(host, image, load.virtualUsers) + hashes,
                             )
                         } else {
                             val load = if (command.profile == HardwareProfile.S) LoadProfile.S else LoadProfile.M
-                            BaselineRun(ctx.dataSource, command.dataset, load).execute(
+                            BaselineRun(ctx.dataSource, command.dataset, load, lockDiagnosis = command.lockdiag).execute(
                                 state = command.state,
                                 run = command.run,
                                 generate = false,
-                                resultsRoot = repoRoot.resolve("perf/results"),
+                                resultsRoot = resultsRoot,
                                 environment = command.profile.environment(host, image, load.virtualUsers),
                             )
                         }
@@ -123,6 +131,49 @@ object PerfMain {
     }
 
     private val COMPARISON_SUITES = setOf("runtime-a", "runtime-b")
+
+    /** System property of the results target of measure (G3 plan, task 43); set by Gradle from -PresultsRoot. */
+    const val RESULTS_ROOT_PROPERTY = "protrack.perf.resultsRoot"
+
+    /**
+     * Target of the measurement files: perf/results without [configured] (formal runs), otherwise [configured], which must be an
+     * absolute path outside the working tree (diagnosis and trial runs; MeasureGuard stays unchanged). IllegalArgumentException.
+     */
+    fun resultsRoot(
+        repoRoot: Path,
+        configured: String?,
+    ): Path =
+        if (configured == null) {
+            repoRoot.resolve("perf/results")
+        } else {
+            outsideWorkingTree(repoRoot, Path.of(configured), RESULTS_ROOT_PROPERTY)
+        }
+
+    /**
+     * [path] normalized if it is absolute and lies outside [repoRoot], also after resolving symbolic links of its existing part;
+     * otherwise IllegalArgumentException naming [what].
+     */
+    fun outsideWorkingTree(
+        repoRoot: Path,
+        path: Path,
+        what: String,
+    ): Path {
+        require(path.isAbsolute) { "$what must be an absolute path outside the working tree $repoRoot, was '$path'" }
+        val normalized = path.normalize()
+        val repo = repoRoot.toAbsolutePath().normalize()
+        val repoReal = if (Files.exists(repo)) repo.toRealPath() else repo
+        require(!normalized.startsWith(repo) && !realOf(normalized).startsWith(repoReal)) {
+            "$what must lie outside the working tree $repoRoot, was '$path'"
+        }
+        return normalized
+    }
+
+    /** Real path of the longest existing prefix of [path], with the rest appended. */
+    private fun realOf(path: Path): Path {
+        var existing = path
+        while (!Files.exists(existing)) existing = existing.parent ?: return path
+        return existing.toRealPath().resolve(existing.relativize(path))
+    }
 
     /**
      * Command evaluate (plan, task 17), without Spring context: reads perf/budgets.json, every result under perf/results (folders
