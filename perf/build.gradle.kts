@@ -53,7 +53,7 @@ tasks.register<JavaExec>("generateData") {
 }
 
 tasks.register<JavaExec>("measure") {
-    description = "Runs one measurement: -Psuite=baseline -Pdataset=arch-1m -Pprofile=S -Pstate=cold -Prun=1"
+    description = "Runs one measurement: -Psuite=baseline -Pdataset=arch-1m -Pprofile=S -Pstate=cold -Prun=1 [-PresultsRoot=… -Plockdiag=…]"
     perfMain()
     val suite = perfProperty("suite")
     val dataset = perfProperty("dataset")
@@ -70,6 +70,13 @@ tasks.register<JavaExec>("measure") {
             }
         },
     )
+    // Diagnosis and trial runs only (G3 plan, task 43): -PresultsRoot=<absolute path outside the working tree> becomes the system
+    // property protrack.perf.resultsRoot, -Plockdiag=<file> the argument --lockdiag. Formal runs set neither.
+    val resultsRoot = providers.gradleProperty("resultsRoot")
+    val lockdiag = providers.gradleProperty("lockdiag")
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider { resultsRoot.orNull?.let { listOf("-Dprotrack.perf.resultsRoot=$it") } ?: emptyList() },
+    )
     argumentProviders.add(
         CommandLineArgumentProvider {
             listOf(
@@ -79,7 +86,7 @@ tasks.register<JavaExec>("measure") {
                 "--profile=${profile.get()}",
                 "--state=${state.get()}",
                 "--run=${run.get()}",
-            )
+            ) + (lockdiag.orNull?.let { listOf("--lockdiag=$it") } ?: emptyList())
         },
     )
     outputs.upToDateWhen { false }

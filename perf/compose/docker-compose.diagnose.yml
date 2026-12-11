@@ -1,0 +1,12 @@
+# Overlay for diagnosis runs (G3 plan, task 43), only on top of docker-compose.<s|m>.yml and only through perf/scripts/diagnose.sh
+# --instrumented. Never in formal measuring runs or the trial run (decision E-G3-6).
+# It sets only two server options: shared_preload_libraries=pg_stat_statements,auto_explain and
+# auto_explain.log_min_duration=200ms. The entrypoint appends them to the command of the profile, so cpus, mem_limit,
+# shared_buffers, max_connections and the volume come unchanged from the profile file (ComposeFilesTest).
+services:
+  postgres:
+    entrypoint:
+      - sh
+      - -c
+      - exec docker-entrypoint.sh "$$@" -c shared_preload_libraries=pg_stat_statements,auto_explain -c auto_explain.log_min_duration=200ms
+      - diagnose-overlay

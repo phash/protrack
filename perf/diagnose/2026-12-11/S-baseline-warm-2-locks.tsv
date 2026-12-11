@@ -1,0 +1,2 @@
+ended_at	pid	waitstart	wait_ms	locktype	relation	mode	waiter_relations	waiting_query	blocking
+2026-12-11T13:27:22.475952030Z	99	2026-12-11T13:27:22.365713Z	110.239	transactionid		ShareLock	work_item_number_seq	UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1	90: UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1

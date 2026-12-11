@@ -1,0 +1,4 @@
+epoch_ms	source	pid	nr_periods	nr_throttled	throttled_usec	usage_usec	proc_cpu_usec
+1796981889929	postgres	513185	37	2	76508	2318529	-
+1796981890958	postgres	513185	47	9	704976	3239842	-
+1796981891984	postgres	513185	57	18	2185691	4169599	-

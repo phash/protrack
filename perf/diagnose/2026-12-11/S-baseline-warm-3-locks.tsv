@@ -1,0 +1,2 @@
+ended_at	pid	waitstart	wait_ms	locktype	relation	mode	waiter_relations	waiting_query	blocking
+2026-12-11T13:36:16.831685374Z	86	2026-12-11T13:36:16.821481Z	10.204	transactionid		ShareLock	work_item_number_seq	UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1	104: INSERT INTO work_item_agile (work_item_id, rank) VALUES ($1, $2)

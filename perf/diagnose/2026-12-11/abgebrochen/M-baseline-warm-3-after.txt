@@ -1,0 +1,13 @@
+# after 2026-12-11T16:32:41.712Z
+## tb-status
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.5 GB RAM, CPU-Druck 2.84 %):
+  1: frei
+  2: LÄUFT  protrack:44-diagnose (cachytop/j2)       seit 2026-12-11T10:26:17+01:00  (pid 475900)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+## /proc/pressure/cpu
+some avg10=0.00 avg60=2.84 avg300=31.79 total=45600429989
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+## database

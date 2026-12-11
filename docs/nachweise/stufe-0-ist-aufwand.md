@@ -49,5 +49,7 @@
 | 17 (Schritte 1 bis 11, Spur i9; ADR 0003 vorgeschlagen, Schritt 8 Annahme und Schritt 12 offen) | S0-6b | 0.08 | 2026-12-09 |
 | 41 (Planänderung und Entscheidungsvorlage, Spur j1) | S0-4/S0-6b | 0.03 | 2026-12-11 |
 | 42 (Ablösemarkierung im Auswertewerkzeug, Spur j1) | S0-4 | 0.03 | 2026-12-11 |
+| 43 (Diagnosewerkzeug, Spur j2) | S0-4 | 0.06 | 2026-12-11 |
+| 44 (Diagnoselauf, Tor 1, Spur j2; rund 1,5 h aktive Arbeit, Wartezeit der Läufe auf testbox nicht gezählt) | S0-4 | 0.19 | 2026-12-11 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

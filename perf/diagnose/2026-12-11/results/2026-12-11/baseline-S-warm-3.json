@@ -1,0 +1,134 @@
+{
+  "schemaVersion" : 1,
+  "suite" : "baseline",
+  "task" : "S0-4",
+  "gitCommit" : "e51a555cbc116daab50cf7eb256518b06d34642f",
+  "startedAt" : "2026-12-11T13:36:16.733247681Z",
+  "durationSec" : 444.428056828,
+  "hardwareProfile" : "S",
+  "state" : "warm",
+  "run" : 3,
+  "dataset" : {
+    "name" : "arch-1m",
+    "seed" : 1,
+    "openWorkItems" : 1000130
+  },
+  "environment" : {
+    "host" : "testbox",
+    "cpuLimit" : "pg=1;jvm=1",
+    "memoryLimit" : "pg=2g;jvm=1536m",
+    "postgresImage" : "postgres:18.7",
+    "sharedBuffers" : "512MB",
+    "virtualUsers" : "25",
+    "dbPoolSize" : "30",
+    "pgMaxConnections" : "100"
+  },
+  "operations" : [ {
+    "name" : "workitem.get",
+    "unit" : "ms",
+    "samples" : 276,
+    "errors" : 0,
+    "min" : 0.693585,
+    "p50" : 93.26285,
+    "p95" : 282.464498,
+    "p99" : 376.896516,
+    "max" : 392.235703
+  }, {
+    "name" : "workitem.list",
+    "unit" : "ms",
+    "samples" : 215,
+    "errors" : 0,
+    "min" : 2.851006,
+    "p50" : 197.701786,
+    "p95" : 493.471027,
+    "p99" : 688.428788,
+    "max" : 771.064402
+  }, {
+    "name" : "workitem.count",
+    "unit" : "ms",
+    "samples" : 42,
+    "errors" : 0,
+    "min" : 1188.53263,
+    "p50" : 30506.970609,
+    "p95" : 53993.04349,
+    "p99" : 63394.604406,
+    "max" : 63394.604406
+  }, {
+    "name" : "workitem.create",
+    "unit" : "ms",
+    "samples" : 41,
+    "errors" : 0,
+    "min" : 83.5566,
+    "p50" : 294.72931,
+    "p95" : 502.374647,
+    "p99" : 599.967236,
+    "max" : 599.967236
+  }, {
+    "name" : "workitem.update_title",
+    "unit" : "ms",
+    "samples" : 140,
+    "errors" : 0,
+    "min" : 0.552555,
+    "p50" : 90.523637,
+    "p95" : 196.03213,
+    "p99" : 202.739636,
+    "max" : 304.429762
+  }, {
+    "name" : "board.load",
+    "unit" : "ms",
+    "samples" : 109,
+    "errors" : 0,
+    "min" : 15212.066182,
+    "p50" : 42181.488614,
+    "p95" : 59698.89369,
+    "p99" : 65405.303143,
+    "max" : 68596.969772
+  }, {
+    "name" : "agile.rerank",
+    "unit" : "ms",
+    "samples" : 94,
+    "errors" : 0,
+    "min" : 0.545975,
+    "p50" : 91.217255,
+    "p95" : 188.86354,
+    "p99" : 388.930838,
+    "max" : 388.930838
+  }, {
+    "name" : "gantt.load",
+    "unit" : "ms",
+    "samples" : 49,
+    "errors" : 0,
+    "min" : 4513.064751,
+    "p50" : 15523.991564,
+    "p95" : 25731.82038,
+    "p99" : 31796.887356,
+    "max" : 31796.887356
+  }, {
+    "name" : "db.lock_wait",
+    "unit" : "ms",
+    "samples" : 1,
+    "errors" : 0,
+    "min" : 10.204374,
+    "p50" : 10.204374,
+    "p95" : 10.204374,
+    "p99" : 10.204374,
+    "max" : 10.204374
+  } ],
+  "gauges" : [ {
+    "name" : "engine.tables.rows",
+    "unit" : "rows",
+    "value" : 6.0
+  }, {
+    "name" : "engine.tables.bytes",
+    "unit" : "bytes",
+    "value" : 1581056.0
+  }, {
+    "name" : "engine.tables.dead_tuple_ratio",
+    "unit" : "ratio",
+    "value" : 0.0
+  }, {
+    "name" : "db.total.bytes",
+    "unit" : "bytes",
+    "value" : 8.93310655E8
+  } ]
+}

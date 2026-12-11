@@ -28,6 +28,8 @@ class BaselineRun(
     private val dataSource: DataSource,
     private val dataset: DatasetProfile,
     private val load: LoadProfile,
+    /** Diagnosis file of the lock wait sampler (G3 plan, task 43); null in formal runs. */
+    private val lockDiagnosis: Path? = null,
 ) {
     fun execute(
         state: String,
@@ -50,7 +52,7 @@ class BaselineRun(
         val startedAt = Instant.now()
         val began = System.nanoTime()
         val (stats, lockWait) =
-            LockWaitSampler(dataSource).use { sampler ->
+            LockWaitSampler(dataSource, diagnosis = lockDiagnosis).use { sampler ->
                 sampler.start()
                 val s = driver.run(warm = state == "warm")
                 s to sampler.stats()

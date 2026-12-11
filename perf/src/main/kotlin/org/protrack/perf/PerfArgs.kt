@@ -1,6 +1,7 @@
 package org.protrack.perf
 
 import org.protrack.perf.data.DatasetProfile
+import java.nio.file.Path
 
 sealed interface PerfCommand {
     data class Generate(
@@ -14,6 +15,8 @@ sealed interface PerfCommand {
         val profile: HardwareProfile,
         val state: String,
         val run: Int,
+        /** Diagnosis file of the lock wait sampler (G3 plan, task 43); null in formal runs. */
+        val lockdiag: Path? = null,
     ) : PerfCommand
 
     /** Ausführung folgt in Aufgabe 17. */
@@ -60,7 +63,7 @@ object PerfArgs {
             }
 
             "measure" -> {
-                allowOnly("suite", "dataset", "profile", "state", "run")
+                allowOnly("suite", "dataset", "profile", "state", "run", "lockdiag")
                 val profile =
                     option("profile").let { p ->
                         HardwareProfile.entries.firstOrNull { it.name == p }
@@ -72,7 +75,12 @@ object PerfArgs {
                         r.toIntOrNull()?.takeIf { it >= 1 }
                             ?: throw IllegalArgumentException("argument --run must be a whole number of at least 1 but was '$r'")
                     }
-                PerfCommand.Measure(suite(), dataset(), profile, state, run)
+                val lockdiag =
+                    options["lockdiag"]?.let {
+                        require(it.isNotBlank()) { "argument --lockdiag must name a file" }
+                        Path.of(it)
+                    }
+                PerfCommand.Measure(suite(), dataset(), profile, state, run, lockdiag)
             }
 
             "evaluate" -> {
