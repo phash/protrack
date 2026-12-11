@@ -234,3 +234,17 @@ Machbarkeit in der MIT-Ausgabe 10.1.1, nur am Quelltext des Pakets abgelesen, ni
 - **Beschriften:** nicht eingebaut. Eigene Ebenen (`addLinkLayer`, `addTaskLayer`) entfernt die MIT-Ausgabe ausdrücklich (`delete t.addTaskLayer, delete t.addLinkLayer`); sie gehören zur PRO-Ausgabe, deren Lizenz nach der Regel dieses ADR ausgeschlossen ist. Eine Beschriftung müsste der Adapter selbst über die Zeichenfläche legen und bei Scrollen, Zoomen und Ziehen nachführen. Das ist Aufwand und ein Risiko für die Schwelle aus ADR 0005 bei 5 000 Arbeitspaketen; es ist nicht gemessen.
 
 Die Annahme dieses ADR hängt nicht an dem Wunsch. Die drei Punkte stehen als Anforderung bei S2-3 in der Roadmap.
+
+## Nachtrag 2026-12-12: Wunsch des Auftraggebers zu Meilensteinen
+
+Der Auftraggeber hat den Wunsch für S2-3 erweitert:
+
+- Meilensteine lassen sich einfärben.
+- Optional werden alle Knoten und Abhängigkeitslinien, die vor einem Meilenstein liegen, in der Farbe dieses Meilensteins gezeichnet, abgeschwächt (etwa mit Transparenz), so dass der Weg zum Meilenstein erkennbar ist.
+
+Machbarkeit in der MIT-Ausgabe 10.1.1, nicht am Quelltext geprüft und nicht im Spike erprobt:
+
+- **Meilenstein einfärben:** voraussichtlich möglich. Meilensteine sind ein Aufgabentyp der Bibliothek; eine Aufgabe trägt eine Eigenschaft `color`, alternativ setzt die Vorlage `task_class` eine CSS-Klasse.
+- **Vorgänger in der Farbe des Meilensteins:** Die Bibliothek bietet das nicht an. Der Adapter bestimmt die Vorgänger selbst, indem er die Abhängigkeiten vom Meilenstein aus rückwärts durchläuft, und setzt für die gefundenen Aufgaben und Linien eine Klasse über `task_class` und `link_class`. Die Transparenz entsteht im CSS. Offen ist, wie Aufgaben gefärbt werden, die vor zwei Meilensteinen mit verschiedenen Farben liegen (zum Beispiel der nächstgelegene Meilenstein gewinnt), und ob die Berechnung bei 5 000 Arbeitspaketen innerhalb der Schwelle aus ADR 0005 bleibt; beides ist bei S2-3 zu klären und zu messen.
+
+Die Annahme dieses ADR hängt auch an diesem Wunsch nicht. Er steht bei S2-3 in der Roadmap.
