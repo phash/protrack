@@ -1,0 +1,130 @@
+package org.protrack.perf.plan
+
+import org.assertj.core.api.SoftAssertions.assertSoftly
+import org.junit.jupiter.api.AfterAll
+import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.TestInstance
+import org.protrack.perf.plan.PlanShapeSupport.Companion.ACCESS_TABLES
+import org.protrack.perf.plan.PlanShapeSupport.Companion.SIDE_TABLES
+import org.protrack.perf.plan.PlanShapeSupport.Companion.nodes
+import org.protrack.perf.plan.PlanShapeSupport.Companion.ownHits
+import tools.jackson.databind.JsonNode
+
+/**
+ * Plan shape of the heavy read paths in the generic plan (G3 plan, task 47). The tests call the real methods of KernelOperations
+ * (list and count through JdbcWorkItemQueries); there is no copy of the SQL. Two dataset states: hot project with 2 000 and with
+ * 4 000 work items, otherwise the same selectivity as arch-1m. Binding is the plan on arch-1m (gate 2, task 47 step 5).
+ */
+@Tag("integration")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class ReadPathPlanShapeIT {
+    private lateinit var support: PlanShapeSupport
+
+    /** Dataset state → statement name → captured plan. */
+    private lateinit var plans: Map<String, Map<String, JsonNode>>
+    private lateinit var accessIndexes: Set<String>
+
+    @BeforeAll
+    fun capture() {
+        support = PlanShapeSupport()
+        val states = mapOf("hot 2000" to "plan_shape_2k", "hot 4000" to "plan_shape_4k")
+        support.generate("plan_shape_2k", PlanShapeSupport.profile(2_000))
+        support.generate("plan_shape_4k", PlanShapeSupport.profile(4_000))
+        support.enableCapture()
+        plans =
+            states.mapValues { (_, db) ->
+                support.session(db).use { s ->
+                    accessIndexes = s.accessIndexes
+                    val list = s.capture(1) { s.ops.list(s.user) }.single()
+                    val count = s.capture(1) { s.ops.count(s.user) }.single()
+                    val board = s.capture(1) { s.ops.boardLoad(s.user) }.single()
+                    val (ganttPlan, ganttDependencies) = s.capture(2) { s.ops.ganttLoad(s.user) }
+                    val get = s.capture(1) { s.ops.get(s.user, s.workload.randomItem(s.user)) }.single()
+                    mapOf(
+                        "list" to list,
+                        "count" to count,
+                        "board" to board,
+                        "gantt plan" to ganttPlan,
+                        "gantt dependencies" to ganttDependencies,
+                        "get" to get,
+                    )
+                }
+            }
+        plans.forEach { (state, byName) -> byName.forEach { (name, plan) -> println("[plan-shape] $state $name: ${summary(plan)}") } }
+    }
+
+    @AfterAll
+    fun stop() {
+        if (::support.isInitialized) support.close()
+    }
+
+    private fun isAccessNode(n: JsonNode) =
+        n.path("Relation Name").asText() in ACCESS_TABLES || n.path("Index Name").asText() in accessIndexes
+
+    private fun accessLoops(plan: JsonNode) = nodes(plan).filter(::isAccessNode).sumOf { it.path("Actual Loops").asLong() }
+
+    private fun accessHits(plan: JsonNode) = nodes(plan).filter(::isAccessNode).sumOf(::ownHits)
+
+    private fun totalHits(plan: JsonNode) = plan.path("Plan").path("Shared Hit Blocks").asLong()
+
+    private fun summary(plan: JsonNode) =
+        "access loops=${accessLoops(plan)} access hits=${accessHits(plan)} total hits=${totalHits(plan)} " +
+            "time=${plan.path("Plan").path("Actual Total Time").asText()} ms jit=${plan.has("JIT")} " +
+            "seq scans=${nodes(plan).filter { it.path("Node Type").asText() == "Seq Scan" }.map { it.path("Relation Name").asText() }}"
+
+    @Test
+    fun `access predicate is evaluated once per query`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                byName.forEach { (name, plan) ->
+                    soft.assertThat(accessLoops(plan)).describedAs("$state, $name: sum of loops on access tables").isLessThanOrEqualTo(50)
+                    soft
+                        .assertThat(accessHits(plan) * 100)
+                        .describedAs("$state, $name: access hits ${accessHits(plan)} × 100 against total hits ${totalHits(plan)} × 5")
+                        .isLessThanOrEqualTo(totalHits(plan) * 5)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `board and count of one project do not scan a whole side table`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                listOf("board", "count").forEach { name ->
+                    val scanned =
+                        nodes(byName.getValue(name))
+                            .filter { it.path("Node Type").asText() == "Seq Scan" }
+                            .map { it.path("Relation Name").asText() }
+                    soft.assertThat(scanned).describedAs("$state, $name: Seq Scans").doesNotContainAnyElementsOf(SIDE_TABLES)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `count does not spill to disk`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                nodes(byName.getValue("count")).forEach { n ->
+                    val where = "$state, count, ${n.path("Node Type").asText()} ${n.path("Relation Name").asText()}"
+                    soft.assertThat(n.path("Temp Read Blocks").asLong()).describedAs("$where: temp read").isZero()
+                    soft.assertThat(n.path("Temp Written Blocks").asLong()).describedAs("$where: temp written").isZero()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `heavy read paths stay below the JIT threshold`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                listOf("count", "board", "gantt plan", "gantt dependencies").forEach { name ->
+                    soft.assertThat(byName.getValue(name).has("JIT")).describedAs("$state, $name: JIT section").isFalse()
+                }
+            }
+        }
+    }
+}
