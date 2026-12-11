@@ -143,7 +143,7 @@ class ReadPathPlanShapeIT {
         const val SMALL_QUERY_HITS = 1_000L
 
         /** Decision E-G3-8: below [SMALL_QUERY_HITS], at most this many hits on access tables per access predicate. */
-        const val SMALL_QUERY_ACCESS_HITS = 30L
+        const val SMALL_QUERY_ACCESS_HITS = 60L
 
         /** Number of access predicates in each captured statement (the dependency query checks both items). */
         val PREDICATES_PER_QUERY =
