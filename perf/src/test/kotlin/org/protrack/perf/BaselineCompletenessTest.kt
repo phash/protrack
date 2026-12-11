@@ -10,24 +10,24 @@ import java.nio.file.Path
 import kotlin.io.path.name
 
 /**
- * The baseline is the set of baseline files in folders without FEHLVERSUCH.md. A failed attempt stays in the repository (measuring
- * rule 3) and names its reason in FEHLVERSUCH.md; the baseline of 2026-12-06 is one (pool saturation, decision of 2026-12-07).
+ * The baseline is the set of baseline files that PerfMain.resultFiles counts, i.e. in folders without FEHLVERSUCH.md and without
+ * ABGELOEST.md (plan G3 follow-up, task 42). A failed attempt stays in the repository (measuring rule 3) and names its reason in
+ * FEHLVERSUCH.md; the baseline of 2026-12-06 is one (pool saturation, decision of 2026-12-07).
  */
 class BaselineCompletenessTest {
     private val results = Path.of(System.getProperty("protrack.perf.root"), "results")
 
-    private fun failed(folder: Path) = Files.exists(folder.resolve(FAILED))
-
-    private fun baselineFiles(): List<Path> =
-        Files.walk(results).use { paths ->
-            paths
-                .filter { Files.isRegularFile(it) && it.name.startsWith("baseline-") && it.name.endsWith(".json") }
-                .sorted()
-                .toList()
+    private fun baselineFiles(folder: Path): List<Path> =
+        Files.list(folder).use { paths ->
+            paths.filter { Files.isRegularFile(it) && it.name.startsWith("baseline-") && it.name.endsWith(".json") }.toList()
         }
 
     private val baseline: List<Pair<Path, MeasurementResult>> by lazy {
-        baselineFiles().filterNot { failed(it.parent) }.map { it to ResultJson.read(it) }
+        PerfMain
+            .resultFiles(results)
+            .filter { it.name.startsWith("baseline-") }
+            .sorted()
+            .map { it to ResultJson.read(it) }
     }
 
     @Test
@@ -35,7 +35,7 @@ class BaselineCompletenessTest {
         val folder = results.resolve("2026-12-06")
         assertThat(folder.resolve(FAILED)).exists()
         assertThat(Files.readAllLines(folder.resolve(FAILED))).anyMatch { it.startsWith("Grund:") && it.length > "Grund:".length + 10 }
-        assertThat(baselineFiles().filter { it.parent == folder }).hasSize(12)
+        assertThat(baselineFiles(folder)).hasSize(12)
     }
 
     @Test

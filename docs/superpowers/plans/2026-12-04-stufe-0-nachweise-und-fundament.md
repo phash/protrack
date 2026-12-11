@@ -3,9 +3,10 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Ziel:** Die offenen Architekturfragen von ProTrack (Versionskombination, Workflow-Laufzeit A oder B, Netzlimit, Lastbudgets, GANTT-Darstellung) sind durch Messung entschieden und als ADR festgehalten, und das Repository trägt ein Gerüst, dessen Build Modulgrenzen und Tabellenbesitz erzwingt.
-**Architektur:** Ein modularer Monolith in Kotlin auf Spring Boot mit eingebetteter Flowable-Engine und PostgreSQL als einziger Datenbank. Jedes Fachmodul ist ein Paket nach Spring Modulith, besitzt eigene Tabellen und veröffentlicht versionierte SQL-Leseviews; nur `query` verbindet sie und wendet Rechte in SQL an. Spikes (Laufzeit A und B hinter `WorkflowRuntime`, Ausdrucksprüfer, Rechenkern, GANTT hinter Adapter) beantworten je eine Frage und liefern Messdateien in einem gemeinsamen Format.
+**Architektur:** Ein modularer Monolith in Kotlin auf Spring Boot mit eingebetteter Flowable-Engine und PostgreSQL als einziger Datenbank. Jedes Fachmodul ist ein Paket nach Spring Modulith, besitzt eigene Tabellen und veröffentlicht versionierte SQL-Leseviews; nur `query` verbindet sie und wendet Rechte in SQL an. Nachtrag 2026-12-11 (Gruppe E): Für die Nacharbeit an den Lesewegen darf ein Besitzer-Modul **neue** Leseviews `_v2` anlegen (additiv); jede `_v1`-View bleibt unverändert und wird weiter vom `ViewContractTest` geprüft. Spikes (Laufzeit A und B hinter `WorkflowRuntime`, Ausdrucksprüfer, Rechenkern, GANTT hinter Adapter) beantworten je eine Frage und liefern Messdateien in einem gemeinsamen Format.
 **Technik:** JDK 25, Kotlin 2.4.21, Gradle 9.9.3, Spring Boot 4.2.0, Spring Modulith 2.2.0, Flowable 8.0.0, PostgreSQL 18.7, Flyway, JdbcClient, JUnit 6, Testcontainers 2, ArchUnit 1.5.1, Kotest Property 6.2.7; Node 26.14.0, pnpm 12.26.0, TypeScript 6.0.3, React 19.3.1, Vite 8.4.1, Vitest 5.1.2, Playwright 1.65.2, i18next 27.2.10, SVAR React Gantt 2.8.4.
 **Grundlage:** docs/konzept-v3.md, docs/roadmap.md
+**Ergänzung (Nachtrag 2026-12-11):** Gruppe E (Aufgaben 41 bis 51, Nacharbeit an den Lesewegen für G3) steht in `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md`. Dieser Plan übernimmt daraus Aufgabenübersicht, Ablöseregel und den vorgeschlagenen Wortlaut der Rechteprüfung; die Schritte der Aufgaben 41 bis 51 stehen nur dort.
 
 ## Globale Vorgaben
 
@@ -444,6 +445,39 @@ EXISTS (
 
 Die Bedingung steht in der `WHERE`-Klausel derselben Abfrage, die sortiert, paginiert oder zählt. `itemAlias` wird gegen `^[a-z][a-z0-9_]{0,15}$` geprüft und sonst mit `IllegalArgumentException` abgelehnt. Jede weitere lesende Abfrage in `query` und in `perf` nutzt dieses Fragment; liest eine Abfrage Zeilen, die auf zwei Arbeitspakete verweisen (Abhängigkeiten), gilt die Bedingung für beide. Der SQL-Text selbst liegt in `org.protrack.query.internal.AccessPredicateSql`, weil SQL nur in `internal` stehen darf; `AccessPredicate` reicht ihn durch.
 
+**Neuer Wortlaut, entschieden mit E-G3-4 am 2026-12-11 (Nachtrag 2026-12-11, Gruppe E, Aufgabe 45):** Freigegeben ist Wortlaut A; B gilt nur als Rückfall mit erneuter Freigabe. Der Wortlaut oben bleibt verbindlich, bis Aufgabe 45 nach der Prüfstunde des Auftraggebers in `main` ist. Signatur von `AccessPredicate.workItem(itemAlias, userId, action)`, die Parameter `userId` und `action`, das Aliasmuster und die Regel „jede lesende Abfrage in `query` und `perf` nutzt das Fragment, bei Abhängigkeiten für beide Arbeitspakete" bleiben gleich. Grund: Der alte Wortlaut verweist im `JOIN … ON` auf die äußere Zeile; PostgreSQL wandelt das `EXISTS` deshalb nicht in einen Semi-Join um und wertet es je Zeile aus (Belege in `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md`, Abschnitt „Ursachen mit Belegen", Punkt 1).
+
+Option A (bevorzugt, bedeutungsgleich): Die Bedingung auf die äußere Zeile wandert aus dem `JOIN … ON` ins `WHERE`. Bei reinen Inner Joins ändert das die Bedeutung nicht.
+
+```sql
+EXISTS (
+  SELECT 1
+  FROM v_identity_group_member_v1 gm
+  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+  WHERE gm.user_id = :userId
+    AND rg.action = :action
+    AND rg.project_id = w.project_id
+    AND sl.id = w.security_level_id
+)
+```
+
+Option B (Rückfall, nur wenn A den Plan-Form-Test aus Aufgabe 47 nicht besteht, dann mit erneuter Freigabe): IN-Form mit der Zusatzbedingung `sl.project_id = rg.project_id`.
+
+```sql
+(w.project_id, w.security_level_id) IN (
+  SELECT rg.project_id, sl.id
+  FROM v_identity_group_member_v1 gm
+  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+  JOIN v_project_security_level_v1 sl ON sl.project_id = rg.project_id
+                                     AND sl.rank <= rg.clearance_rank
+  WHERE gm.user_id = :userId
+    AND rg.action = :action
+)
+```
+
+B ist eine Teilmenge des alten Wortlauts und nie offener; gleichwertig ist B unter der Invariante aus V0006, Punkt 1 (die Stufe gehört zum Projekt der Zeile). Bis S1-1b ungeschützt ist nur ein direktes `UPDATE security_level.project_id`; dann verbirgt B das Ticket, statt es offenzulegen. Eine `NULL`-Stufe ist in A und B wie bisher unsichtbar.
+
 ### Workflow-Modell und Laufzeit (`org.protrack.workflow`, Aufgaben 18 bis 24)
 
 ```kotlin
@@ -767,7 +801,7 @@ object ResultWriter { fun write(result: MeasurementResult, root: java.nio.file.P
 object FileHash { fun sha256(vararg files: java.nio.file.Path): String }                                   // Bytes der Dateien in der genannten Reihenfolge
 ```
 
-Perzentile nach der Nearest-Rank-Methode über alle Stichproben. `ResultFilesTest` liest jede Datei unter `perf/results/` streng und ruft `violations()`. Nachtrag 2026-12-07: Ein Ordner mit `FEHLVERSUCH.md` (Aufgabe 14) bleibt im Repository, seine Messdateien zählen aber für keine Auswertung. Jede Stelle, die „alle Dateien unter `perf/results`" für Budgets, Regel oder Bericht liest (`BudgetsTest` in Aufgabe 15, `evaluate` und `DecisionRecordTest` in Aufgabe 17), lässt diese Ordner aus; nur `ResultFilesTest` liest sie weiter streng. Die Oberfläche schreibt dieselbe Form aus `web/perf/` mit `hardwareProfile = "browser"`; ihr Typ `MeasurementResult` in `web/perf/result.ts` nennt dieselben Feldnamen.
+Perzentile nach der Nearest-Rank-Methode über alle Stichproben. `ResultFilesTest` liest jede Datei unter `perf/results/` streng und ruft `violations()`. Nachtrag 2026-12-07: Ein Ordner mit `FEHLVERSUCH.md` (Aufgabe 14) bleibt im Repository, seine Messdateien zählen aber für keine Auswertung. Jede Stelle, die „alle Dateien unter `perf/results`" für Budgets, Regel oder Bericht liest (`BudgetsTest` in Aufgabe 15, `evaluate` und `DecisionRecordTest` in Aufgabe 17), lässt diese Ordner aus; nur `ResultFilesTest` liest sie weiter streng. Nachtrag 2026-12-11 (Gruppe E, Aufgabe 42; entschieden mit E-G3-1 am 2026-12-11), **Ablöseregel:** Eine gültige Messreihe, die eine neuere vollständige Reihe ablöst, bleibt unverändert im Repository und erhält die Markierungsdatei `ABGELOEST.md`. Ihre erste Zeile lautet `Abgelöst durch: perf/results/<ordner>`; der genannte Ordner muss existieren und darf selbst weder `ABGELOEST.md` noch `FEHLVERSUCH.md` tragen, sonst bricht das Lesen mit `IllegalStateException` ab. `PerfMain.readResults(resultsRoot)` lässt Ordner mit `FEHLVERSUCH.md` oder `ABGELOEST.md` aus; `BudgetsTest`, `BaselineCompletenessTest`, `ComparisonCompletenessTest`, `evaluate` und der Berichtstest in `DecisionRecordTest` nutzen denselben Filter. `PerfMain.readFolders(resultsRoot, folders)` liest genau die genannten Ordner ohne Markierungsfilter; damit lesen die beiden Tests zu ADR 0003 fest `2026-12-07` und `2026-12-08`. `ResultFilesTest` liest markierte Ordner weiter streng und lässt neben `FEHLVERSUCH.md` auch `ABGELOEST.md` als Datei im Ordner zu. `FEHLVERSUCH.md` bleibt ungültigen Reihen vorbehalten; die Markierungen der Reihen `2026-12-07` und `2026-12-08` setzt erst Aufgabe 50 im selben Commit wie die neue Reihe. Die Oberfläche schreibt dieselbe Form aus `web/perf/` mit `hardwareProfile = "browser"`; ihr Typ `MeasurementResult` in `web/perf/result.ts` nennt dieselben Feldnamen.
 
 Feste Namen der Operationen:
 
@@ -1025,6 +1059,26 @@ Eine Aufgabe ist die kleinste Einheit mit eigenem Testzyklus, die ein Prüfer ge
 |---|---|---|---|
 | 40 | Kalibrierung und Vorlage zu G5 | Roadmap 2, G5 | 1 bis 39 |
 
+Aufgabe 40: Vorbedingung zusätzlich: Aufgabe 51 (Nachtrag 2026-12-11, Gruppe E).
+
+**Gruppe E (Aufgaben 41 bis 51): Nacharbeit Lesewege, G3 (Nachtrag 2026-12-11; Schritte in `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md`)**
+
+| Nr. | Titel | Kürzel | Vorbedingung |
+|---|---|---|---|
+| 41 | Planänderung und Entscheidungsvorlage: neue Gruppe E, Wortlaut im Kopf, Ablöseregel, ADR-Form | S0-4/S0-6b | – |
+| 42 | Ablösemarkierung im Auswertewerkzeug, Completeness-Tests, ADR-0003-Tests auf die alte Reihe binden | S0-4 | 41, E-G3-1 |
+| 43 | Diagnosewerkzeug: Ergebnisziel, Sperrprotokoll, generische Pläne, `cpu.stat`, Diagnose-Start | S0-4 | 41 |
+| 44 | Diagnoselauf am heutigen Stand, Kosten von `migrate_batch` und leichten Operationen, Streuung (Tor 1) | S0-4 | 43, E-G3-6 |
+| 47 | Plan-Form-Tests für board, count, gantt, get, list – rot vor 45 (Tor 2 nach 45/46) | S0-4 | 44 |
+| 45 | Rechteprädikat ohne Korrelation (sicherheitskritisch) | S0-2 | 47 Schritt 1–3, E-G3-4 |
+| 46 | Indizes in den Besitzer-Modulen und `openTickets` indexfähig | S0-2/S0-6a | 44 |
+| 48 | Probelauf auf `arch-1m`, nicht gewertet (Tor 3) | S0-4 | 45, 46, 47 in `main`, Vermerk aus 45 |
+| 49 | Schreibwege, nur bei Beleg: Zählerweg und `statusBelongsToVersion` | S0-4/S0-6a | 44 oder 48 mit Beleg, E-G3-5 |
+| 50 | Neue Messreihe baseline, runtime-a, runtime-b; Markierungen; `evaluate` | S0-4/S0-6b | 42, 48 bestanden, E-G3-2 |
+| 51 | ADR 0007, Anschluss an Aufgabe 40 und Roadmap | S0-6b | 50 |
+
+Die Reihenfolge der Zeilen ist die Ausführungsreihenfolge; die Nummern bleiben, damit Verweise stabil sind. „E-G3-1" bis „E-G3-7" verweisen auf `docs/vorlagen/entscheidungen-vor-beginn.md` und auf den Abschnitt „Offene Entscheidungen des Auftraggebers" in `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md`. Neues ADR der Gruppe: `docs/adr/0007-g3-nach-nacharbeit-lesewege.md` (ADR 0006 bleibt Aufgabe 38 vorbehalten); ADR 0003 bleibt angenommen und unverändert.
+
 Reihenfolge der Messkette nach Messregel 1: Aufgabe 14, dann 15, dann 16. Aufgaben 18 bis 24 dürfen vor Aufgabe 15 beginnen (die Roadmap erlaubt das für S0-6a). Die Roadmap setzt S0-8 hinter S0-5; deshalb trägt Aufgabe 28 die Vorbedingung 15. Technisch hängt nur die Messung in Aufgabe 31 am Budget. Ob die Aufgaben 28 bis 30 vorgezogen werden dürfen, entscheidet der Auftraggeber (E9); ohne seine Zusage gilt die Tabelle. Stand 2026-12-06: E9 ist mündlich zugesagt, die schriftliche Eintragung steht aus (Abschnitt „Stand am 2026-12-06"). Die Vorbedingungen der Tabelle sind technische: Die Aufgaben 11, 18, 25 und 32 nennen nur, woran sie hängen, und könnten damit beginnen, bevor ihr Vorgängerpaket der Roadmap (S0-2 beziehungsweise S0-1) ganz abgeschlossen ist. Auch das steht unter E9; ohne Zusage beginnt 11 erst nach Aufgabe 10, und 18, 25 und 32 beginnen erst nach Aufgabe 6. Aufgabe 7 beginnt erst, wenn ADR 0001 angenommen ist (E6). Aufgabe 21 braucht den Vertragstest aus Aufgabe 20, Aufgabe 13 den Einstieg `./ci.sh perf-smoke` aus Aufgabe 6, Aufgabe 37 das Übersetzungsgerüst aus Aufgabe 33. Aufgabe 40 liest die Ist-Aufwand-Zeilen aller Aufgaben 1 bis 39. Aufgabe 37 beginnt erst, wenn ADR 0005 aus Aufgabe 35 angenommen ist. „E1" bis „E10" verweisen auf den Abschnitt „Entscheidungen des Auftraggebers vor Beginn".
 
 ## Ausführung in Wellen
@@ -1062,6 +1116,8 @@ Aufgabe 16 braucht 15 und 24. Spur C sollte deshalb vor dem Ende der Basismessun
 **Wartepunkt vor Welle 4 (Auftraggeber):** E3 und E4 entscheiden, E2 schriftlich eintragen. Danach Aufgabe 15 und die Annahme von ADR 0002.
 
 **Welle 4:** Aufgabe 15, dann 31 und 16 (beides Messläufe, also nacheinander, siehe unten), dann 17; dazu 37 und 38, falls noch offen. Aufgabe 40 ist die letzte Aufgabe. Sie braucht die Ist-Aufwand-Zeilen der Aufgaben 1 bis 39.
+
+**Nachtrag 2026-12-11, Gruppe E (Nacharbeit Lesewege, G3):** Nach ADR 0003 (G3 verletzt) folgen die Aufgaben 41 bis 51. Ihre Wellen, Spuren (j1 Auswertung: 41 → 42; j2 Diagnose: 43 → 44, `testbox` exklusiv für 44; j3 Rechte: 47 rot → 45 → 47 Tor 2 in einem Zweig; j4 Indizes: 46 nach 44), Tore 1 bis 3, Abbruchregeln und Aufräumregeln stehen in `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md`, Abschnitt „Ausführung in Wellen". Wartepunkt beim Auftraggeber: E-G3-1 bis E-G3-4 und E-G3-6. Ohne E-G3-1 und E-G3-2 beginnt Aufgabe 50 nicht, ohne E-G3-4 wird Aufgabe 45 nicht nach `main` übernommen. Aufgabe 40 beginnt erst nach Aufgabe 51 mit `Ergebnis G3: gehalten`. Die Regeln unten gelten weiter; Zielverzeichnisse auf `testbox` heißen `~/work/protrack-j<n>`.
 
 **Ausführung auf testbox:**
 
@@ -2143,7 +2199,7 @@ Die Aufgabe läuft in drei Testzyklen. Jeder Zyklus endet mit einem Commit.
 **Schnittstellen:**
 
 - Verbraucht: Views aus Aufgabe 9, `SqlFragment` (Aufgabe 4), `TestData`, `role_permission_action_check` (Aufgabe 7).
-- Liefert: `PermissionAction`, `AccessPredicate`, `WorkItemFilter`, `WorkItemSort`, `KeysetPage`, `WorkItemRow`, `WorkItemPage`, `WorkItemQueries`. Signaturen, Wortlaut der Bedingung und Muster des Alias: Kopf, Abschnitt „Rechteprüfung in SQL". Darüber hinaus:
+- Liefert: `PermissionAction`, `AccessPredicate`, `WorkItemFilter`, `WorkItemSort`, `KeysetPage`, `WorkItemRow`, `WorkItemPage`, `WorkItemQueries`. Signaturen, Wortlaut der Bedingung und Muster des Alias: Kopf, Abschnitt „Rechteprüfung in SQL". Nachtrag 2026-12-11: Ein neuer Wortlaut bei gleicher Signatur ist dort als Vorschlag zu E-G3-4 eingetragen; umgesetzt wird er in Aufgabe 45 (Gruppe E), nicht hier. Darüber hinaus:
   - `org.protrack.query.internal.AccessPredicateSql` ist ein `internal object` mit `fun workItem(itemAlias: String): String`. `AccessPredicate` prüft den Alias und baut das `SqlFragment` mit `params = mapOf("userId" to userId, "action" to action.key)`.
   - `KeysetPage`: `size` außerhalb von 1 bis 200 führt im `init` zu `IllegalArgumentException`.
   - `JdbcWorkItemQueries` (`@Repository`, Konstruktor `(jdbc: JdbcClient)`) liest `v_workitem_item_v1 w` mit `JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id`. `list` und `count` fragen immer mit `PermissionAction.VIEW`.
@@ -3132,7 +3188,7 @@ class GenerateDataTaskTest {
 - [ ] **Schritt 9: Tests ausführen.** Beide Befehle aus Schritt 7 und 8, erwartet grün.
 - [ ] **Schritt 10: Commit.** `git add perf/build.gradle.kts perf/src/main/kotlin/org/protrack/perf/HardwareProfile.kt perf/src/main/kotlin/org/protrack/perf/PerfArgs.kt perf/src/main/kotlin/org/protrack/perf/PerfMain.kt perf/src/test/kotlin/org/protrack/perf/testsupport/PerfPostgres.kt perf/src/test/kotlin/org/protrack/perf/HardwareProfileTest.kt perf/src/test/kotlin/org/protrack/perf/PerfArgsTest.kt perf/src/test/kotlin/org/protrack/perf/PerfMainTest.kt perf/src/test/kotlin/org/protrack/perf/GenerateDataTaskTest.kt` und `git commit -m "feat(perf): starte Datenerzeugung und Messlauf mit Profil S oder M über Gradle"`.
 
-- [ ] **Schritt 11: Erwartung an die Basismessung als fehlschlagenden Test schreiben.** `BaselineCompletenessTest.kt` liest alle Dateien unter `perf/results`, deren Name mit `baseline-` beginnt, mit `ResultJson.read`. Nachtrag 2026-12-07: nur aus Ordnern ohne `FEHLVERSUCH.md`; zusätzlich der Test `the baseline of 2026-12-06 is kept as a failed attempt with its reason` (Datei vorhanden, Zeile `Grund:`, 12 Messdateien im Ordner), und `all baseline runs come from one commit` verlangt auch genau einen Ordner.
+- [ ] **Schritt 11: Erwartung an die Basismessung als fehlschlagenden Test schreiben.** `BaselineCompletenessTest.kt` liest alle Dateien unter `perf/results`, deren Name mit `baseline-` beginnt, mit `ResultJson.read`. Nachtrag 2026-12-07: nur aus Ordnern ohne `FEHLVERSUCH.md`; zusätzlich der Test `the baseline of 2026-12-06 is kept as a failed attempt with its reason` (Datei vorhanden, Zeile `Grund:`, 12 Messdateien im Ordner), und `all baseline runs come from one commit` verlangt auch genau einen Ordner. Nachtrag 2026-12-11 (Aufgabe 42): Ordner mit `ABGELOEST.md` zählen wie Ordner mit `FEHLVERSUCH.md` nicht mit; der Test nutzt den Filter von `PerfMain.readResults` (Ablöseregel, Abschnitt „Messdateien").
 
 | Test | Zusicherung |
 |---|---|
@@ -3621,7 +3677,7 @@ private val withoutA = good().filter { it.suite != "runtime-a" }
 - [ ] **Schritt 19: Test ausführen und Commit.** Derselbe Befehl, erwartet grün. `git add perf/migration-error-cases.json perf/src/test/kotlin/org/protrack/perf/eval/MigrationErrorCaseListTest.kt` und `git commit -m "test(perf): binde die Fehlerfälle der Migration an ihre Tests und an die Antwort zu E2"`.
 - [ ] **Schritt 20: Stand von Bedingung (3) gegen die Antwort zu E2 halten.** Maßgeblich ist allein die Antwort des Auftraggebers zu E2 in ADR 0002. Ist der Test `today's count under answer (a) …` rot, weicht die Zählung von der Vorlage ab: Stopp. Die Vorlage `docs/vorlagen/g1-bedingung-3.md` wird berichtigt und neu vorgelegt; vor der neuen Antwort läuft keine Messung der Suiten `runtime-a` und `runtime-b`. Ist (3) verletzt, belegt die Vergleichsmessung die Bedingungen (1) und (2) für ADR 0003 und liefert die Werte der gewählten Variante für G3.
 
-- [ ] **Schritt 21: Erwartung an die Vergleichsmessung als fehlschlagenden Test schreiben.** `ComparisonCompletenessTest.kt` liest alle Dateien unter `perf/results`, deren Name mit `runtime-` beginnt. Der Test kennt keine Ausnahme für eine Variante.
+- [ ] **Schritt 21: Erwartung an die Vergleichsmessung als fehlschlagenden Test schreiben.** `ComparisonCompletenessTest.kt` liest alle Dateien unter `perf/results`, deren Name mit `runtime-` beginnt. Der Test kennt keine Ausnahme für eine Variante. Nachtrag 2026-12-11 (Aufgabe 42): Gelesen werden nur Ordner, die `PerfMain.readResults` liefert, also ohne `FEHLVERSUCH.md` und ohne `ABGELOEST.md` (Ablöseregel, Abschnitt „Messdateien").
 
 | Test | Zusicherung |
 |---|---|
@@ -3679,7 +3735,7 @@ Festlegungen. Die Bedingungen (1) bis (3) wertet `RuntimeRule` aus Aufgabe 16 au
 - **G2:** `NetLimitEvaluator.netLimit` mit dem Budget `planning.recalculate` des Profils `S`; günstig, wenn das Limit mindestens 5 000 beträgt, sonst ungünstig. Liefert die Funktion `null`, lautet die zweite Zeile `Netzlimit: unter 1000 Aufgaben`. Die Zeile muss der in ADR 0004 gleichen.
 - **G3:** Auf Profil `S` sind alle diese Zeilen `HELD`: Suite `baseline` für die acht Kernoperationen und `db.lock_wait`; Suite der gewählten Variante für `workflow.transition`, `workflow.start`, `workflow.migrate_batch` und `db.lock_wait`; Suite `rechenkern` für `planning.recalculate`, und zwar nur die Läufe mit `dataset.networkTasks = 5000` (die größeren Netze dienen der Suche nach dem Netzlimit und überschreiten das Budget planmäßig). Geprüft werden 95. und 99. Perzentil. Dazu die Messgröße `db.total.bytes` aus der Suite `baseline` und aus der Suite der gewählten Variante. `outbox.backlog.max` erscheint als „ab Stufe 1 gemessen". Die Zeilen für `M` stehen in derselben Tabelle ohne Einfluss auf das Ergebnis. Ist G3 verletzt, endet der Abschnitt mit dem Satz: „G3 ist verletzt. Der Auftraggeber entscheidet vor Stufe 1 zwischen Nacharbeit an Schema und Leseviews und geänderten Hardware-Richtwerten (Roadmap, Abschnitt 5)."
 - **`document`:** liefert genau `"# Nachweisbericht Stufe 0\n\n## G1\n\n$g1\n\n## G2\n\n$g2\n\n## G3\n\n$g3\n\n## Grenzen der Messung\n\n$limits\n"`. `limits` ist der Absatz „Grenzen der Messung" aus dem Kopf; sein dritter Satz lautet hier `Datenträger: siehe ADR 0002, Abschnitt „Folgen".`, weil der Bericht ohne Handeintrag entsteht.
-- **`evaluate`** (ohne Spring-Kontext): liest `perf/budgets.json`, alle Dateien unter `perf/results/` (ohne Ordner mit `FEHLVERSUCH.md`, Nachtrag 2026-12-07; ebenso `DecisionRecordTest`) und `perf/migration-error-cases.json`, ruft `RuntimeRule.decide`, schreibt `docs/nachweise/stufe-0-nachweisbericht.md` jedes Mal ganz neu mit `document(…)` und gibt die drei Ergebniszeilen aus. Handgeschriebene Sätze stehen in den ADR, nie im Bericht. Die Gradle-Aufgabe `evaluate` ist vom Typ `JavaExec` mit dem Argument `evaluate`, `workingDir = rootDir` und `systemProperty("protrack.repo.root", rootDir.absolutePath)`.
+- **`evaluate`** (ohne Spring-Kontext): liest `perf/budgets.json`, alle Dateien unter `perf/results/` (ohne Ordner mit `FEHLVERSUCH.md`, Nachtrag 2026-12-07, und ohne Ordner mit `ABGELOEST.md`, Nachtrag 2026-12-11, Aufgabe 42; ebenso der Berichtstest in `DecisionRecordTest`, während die beiden Tests zu ADR 0003 über `PerfMain.readFolders` fest `2026-12-07` und `2026-12-08` lesen) und `perf/migration-error-cases.json`, ruft `RuntimeRule.decide`, schreibt `docs/nachweise/stufe-0-nachweisbericht.md` jedes Mal ganz neu mit `document(…)` und gibt die drei Ergebniszeilen aus. Handgeschriebene Sätze stehen in den ADR, nie im Bericht. Die Gradle-Aufgabe `evaluate` ist vom Typ `JavaExec` mit dem Argument `evaluate`, `workingDir = rootDir` und `systemProperty("protrack.repo.root", rootDir.absolutePath)`.
 
 - [ ] **Schritt 1: Fehlschlagenden Test für den Bericht schreiben.** `GateReportTest.kt`. Hilfen: `budgets`, `good()` und `equalCases` wie in `RuntimeRuleTest`; `decisionA` aus `good()`, `decisionB` aus `good(p95S = 100.1)`; `allHeld` ergänzt `good()` um Läufe der Suiten `baseline` und `rechenkern`, die jedes Budget halten; `p99ViolatedOnS` und `p99ViolatedOnM` verletzen ein 99. Perzentil der Suite `baseline` auf dem genannten Profil; `netRuns(limit)` baut 72 Läufe der Suite `rechenkern`, deren p95 bis einschließlich `limit` unter dem Budget liegt; `tooBig(suite)` setzt in `allHeld` für den warmen Lauf 1 der Suite auf S `db.total.bytes = 21_474_836_481.0`. `B` steht für `RuntimeVariant.B_ENGINE_ON_DEMAND`.
 

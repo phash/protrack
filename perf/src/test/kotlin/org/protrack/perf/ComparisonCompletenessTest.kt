@@ -4,27 +4,23 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.protrack.perf.result.MeasurementResult
 import org.protrack.perf.result.ResultJson
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.name
 
 /**
- * The comparison measurement A against B (S0-6b) is the set of runtime-* files in folders without FEHLVERSUCH.md (plan header,
- * Nachtrag 2026-12-07). There is no exception for either variant: both are measured completely.
+ * The comparison measurement A against B (S0-6b) is the set of runtime-* files that PerfMain.resultFiles counts, i.e. in folders
+ * without FEHLVERSUCH.md (plan header, Nachtrag 2026-12-07) and without ABGELOEST.md (plan G3 follow-up, task 42). There is no
+ * exception for either variant: both are measured completely.
  */
 class ComparisonCompletenessTest {
     private val results = Path.of(System.getProperty("protrack.perf.root"), "results")
 
     private val comparison: List<Pair<Path, MeasurementResult>> by lazy {
-        Files
-            .walk(results)
-            .use { paths ->
-                paths
-                    .filter { Files.isRegularFile(it) && it.name.startsWith("runtime-") && it.name.endsWith(".json") }
-                    .filter { !Files.exists(it.parent.resolve(FAILED)) }
-                    .sorted()
-                    .toList()
-            }.map { it to ResultJson.read(it) }
+        PerfMain
+            .resultFiles(results)
+            .filter { it.name.startsWith("runtime-") }
+            .sorted()
+            .map { it to ResultJson.read(it) }
     }
 
     @Test
@@ -74,9 +70,5 @@ class ComparisonCompletenessTest {
     @Test
     fun `A and B were measured on the same commit`() {
         assertThat(comparison.map { it.second.gitCommit }.distinct()).hasSize(1)
-    }
-
-    private companion object {
-        const val FAILED = "FEHLVERSUCH.md"
     }
 }

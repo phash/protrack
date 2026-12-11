@@ -126,8 +126,8 @@ object PerfMain {
 
     /**
      * Command evaluate (plan, task 17), without Spring context: reads perf/budgets.json, every result under perf/results (folders
-     * holding FEHLVERSUCH.md excluded) and perf/migration-error-cases.json, decides with RuntimeRule, writes
-     * docs/nachweise/stufe-0-nachweisbericht.md anew and returns the three result lines.
+     * holding FEHLVERSUCH.md or ABGELOEST.md excluded, see [resultFiles]) and perf/migration-error-cases.json, decides with
+     * RuntimeRule, writes docs/nachweise/stufe-0-nachweisbericht.md anew and returns the three result lines.
      */
     fun evaluate(repoRoot: Path): List<String> {
         val budgets = Budgets.load(repoRoot.resolve("perf/budgets.json"))
@@ -149,14 +149,70 @@ object PerfMain {
         return listOf(g1, g2, g3).map { it.lines().first() }
     }
 
-    /** All result files below [resultsRoot]; folders holding FEHLVERSUCH.md count for no evaluation (plan, task 14). */
-    fun readResults(resultsRoot: Path): List<MeasurementResult> =
-        Files.walk(resultsRoot).use { paths ->
+    /** All result files below [resultsRoot] that count for evaluation, read; filter of [resultFiles]. */
+    fun readResults(resultsRoot: Path): List<MeasurementResult> = resultFiles(resultsRoot).map(ResultJson::read)
+
+    /**
+     * Paths of all result files below [resultsRoot] that count for evaluation: folders holding FEHLVERSUCH.md (plan, task 14) or
+     * ABGELOEST.md (plan G3 follow-up, task 42) are left out. The first line of every ABGELOEST.md must name an existing, unmarked
+     * series as "Abgelöst durch: perf/results/<folder>"; otherwise IllegalStateException. ResultFilesTest still reads every file.
+     */
+    fun resultFiles(resultsRoot: Path): List<Path> {
+        val root = resultsRoot.toAbsolutePath().normalize()
+        Files
+            .walk(root)
+            .use { paths ->
+                paths.filter { it.fileName?.toString() == SUPERSEDED }.toList()
+            }.forEach { requireSupersedingSeries(root, it) }
+        return Files.walk(root).use { paths ->
             paths
-                .filter { it.toString().endsWith(".json") }
-                .filter { file -> generateSequence(file.parent) { it.parent }.none { Files.exists(it.resolve("FEHLVERSUCH.md")) } }
-                .map(ResultJson::read)
+                .filter { Files.isRegularFile(it) && it.toString().endsWith(".json") }
+                .filter { file -> generateSequence(file.parent) { it.parent }.takeWhile { it.startsWith(root) }.none(::marked) }
                 .toList()
+        }
+    }
+
+    private const val FAILED = "FEHLVERSUCH.md"
+    private const val SUPERSEDED = "ABGELOEST.md"
+    private const val SUPERSEDED_BY = "Abgelöst durch: perf/results/"
+
+    private fun marked(folder: Path) = Files.exists(folder.resolve(FAILED)) || Files.exists(folder.resolve(SUPERSEDED))
+
+    private fun requireSupersedingSeries(
+        root: Path,
+        marker: Path,
+    ) {
+        val first =
+            Files
+                .readAllLines(marker)
+                .firstOrNull()
+                .orEmpty()
+                .trim()
+        check(first.startsWith(SUPERSEDED_BY)) { "$marker must start with '$SUPERSEDED_BY<folder>' but was '$first'" }
+        val name = first.removePrefix(SUPERSEDED_BY).trim().trimEnd('/')
+        val target = root.resolve(name).normalize()
+        check(name.isNotEmpty() && target != root && target.startsWith(root) && Files.isDirectory(target)) {
+            "superseding series perf/results/$name named in $marker does not exist"
+        }
+        check(!marked(target)) { "superseding series perf/results/$name named in $marker does not exist as an unmarked series" }
+    }
+
+    /**
+     * All result files in exactly the named [folders] below [resultsRoot], without any marker filter (plan G3 follow-up, task 42):
+     * the tests of ADR 0003 read the series 2026-12-07 and 2026-12-08 this way, even after they are superseded.
+     */
+    fun readFolders(
+        resultsRoot: Path,
+        folders: List<String>,
+    ): List<MeasurementResult> =
+        folders.flatMap { folder ->
+            Files.walk(resultsRoot.resolve(folder)).use { paths ->
+                paths
+                    .filter { Files.isRegularFile(it) && it.toString().endsWith(".json") }
+                    .sorted()
+                    .map(ResultJson::read)
+                    .toList()
+            }
         }
 
     /** Arguments of the Spring context: workflow runtime a for suite runtime-a, otherwise b; for Measure the pool size of the profile. */
