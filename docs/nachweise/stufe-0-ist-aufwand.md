@@ -51,8 +51,16 @@
 | 42 (Ablösemarkierung im Auswertewerkzeug, Spur j1) | S0-4 | 0.03 | 2026-12-11 |
 | 43 (Diagnosewerkzeug, Spur j2) | S0-4 | 0.06 | 2026-12-11 |
 | 44 (Diagnoselauf, Tor 1, Spur j2; rund 1,5 h aktive Arbeit, Wartezeit der Läufe auf testbox nicht gezählt) | S0-4 | 0.19 | 2026-12-11 |
+| 37 (Spur g7; Schritt 10, Sichtprüfung durch den Prüfer, offen) | S0-9 | 0.02 | 2026-12-08 |
+| 38 (Schritte 1 bis 9 mit Probelauf, Spur g7; Schritte 10 bis 15 offen) | S0-9 | 0.03 | 2026-12-08 |
+| 38 (Schritte 10 bis 13 und 15, Messung und ADR 0006 vorgeschlagen, Spur g7; Schritt 14 Annahme durch den Prüfer offen) | S0-9 | 0.05 | 2026-12-08 |
+| 37 und 38 (Gegenprüfung Spur g7, ADR 0006 berichtigt) | S0-9 | 0.02 | 2026-12-08 |
+| 37 (Abbruchregel ADR 0006: DHTMLX Gantt 10.1.1 hinter dem Adapter, Spur g7; Schritt 10, Sichtprüfung durch den Prüfer, offen) | S0-9 | 0.05 | 2026-12-08 |
+| 38 (Schritte 10 bis 13 mit DHTMLX Gantt, Messung und Nachtrag ADR 0006, Spur g7; Schritt 14 Annahme durch den Prüfer offen) | S0-9 | 0.04 | 2026-12-09 |
+| 38 (Schritt 14, Annahme ADR 0006 nach Sichtprüfung des Auftraggebers; Wunsch zu Abhängigkeitslinien für S2-3 eingetragen) | S0-9 | 0.02 | 2026-12-11 |
 | 47 (Schritte 1 bis 3, Plan-Form-Tests rot, Spur j3) | S0-4 | 0.06 | 2026-12-11 |
 | 45 (Schritte 1 bis 7, Wortlaut A, Spur j3; Schritt 8 Prüfstunde offen) | S0-2 | 0.05 | 2026-12-11 |
 | 46 (Index für offene Tickets einer Version, openTickets mit Nil-UUID, Spur j4) | S0-2 | 0.06 | 2026-12-11 |
+| 47 (Schritte 4 bis 6, Tor 2 auf arch-1m, Grenze kleiner Abfragen nach E-G3-8, Spur j3) und 45 (Schritt 8, Prüfstunde gemeinsam im Chat) | S0-4 | 0.08 | 2026-12-12 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

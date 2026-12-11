@@ -4,6 +4,14 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// Gantt packages no file may import: SVAR (replaced, ADR 0006), the GPL package and the
+// trial or PRO packages of DHTMLX.
+const FOREIGN_GANTT_PATTERNS = [
+  { group: ['@svar-ui/*'], message: 'SVAR React Gantt was replaced by DHTMLX Gantt (ADR 0006).' },
+  { group: ['wx-react-gantt'], message: 'wx-react-gantt is deprecated and GPL.' },
+  { group: ['@dhx/*', '@dhtmlx/*'], message: 'Only the MIT package dhtmlx-gantt is allowed.' },
+];
+
 export default defineConfig([
   globalIgnores(['dist', 'test-results', 'playwright-report']),
   js.configs.recommended,
@@ -23,8 +31,11 @@ export default defineConfig([
         'error',
         {
           patterns: [
-            { group: ['@svar-ui/*'], message: 'Only src/gantt/GanttChart.tsx may import SVAR.' },
-            { group: ['wx-react-gantt'], message: 'wx-react-gantt is deprecated and GPL.' },
+            ...FOREIGN_GANTT_PATTERNS,
+            {
+              group: ['dhtmlx-gantt', 'dhtmlx-gantt/*'],
+              message: 'Only src/gantt/GanttChart.tsx may import DHTMLX Gantt.',
+            },
           ],
         },
       ],
@@ -33,14 +44,7 @@ export default defineConfig([
   {
     files: ['src/gantt/GanttChart.tsx'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            { group: ['wx-react-gantt'], message: 'wx-react-gantt is deprecated and GPL.' },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { patterns: FOREIGN_GANTT_PATTERNS }],
     },
   },
 ]);

@@ -1,1 +1,4 @@
-{ "chart": { "label": "Projektplan" } }
+{
+  "chart": { "label": "Projektplan" },
+  "column": { "outlineNumber": "Nr.", "title": "Titel", "start": "Anfang", "end": "Ende" }
+}
