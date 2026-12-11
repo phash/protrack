@@ -4,7 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import org.protrack.perf.result.ResultJson
+import org.protrack.perf.PerfMain
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
@@ -73,14 +73,8 @@ class BudgetsTest {
 
     @Test
     fun `baseline covers every kernel budget on S and M`() {
-        val files =
-            Files.walk(results).use { paths ->
-                paths
-                    .filter { it.toString().endsWith(".json") && !Files.exists(it.parent.resolve("FEHLVERSUCH.md")) }
-                    .sorted()
-                    .toList()
-            }
-        val baseline = files.map(ResultJson::read)
+        // Same filter as :perf:evaluate: folders holding FEHLVERSUCH.md or ABGELOEST.md count for no evaluation (task 42).
+        val baseline = PerfMain.readResults(results)
         val kernel = KERNEL_OPERATIONS + "db.lock_wait"
         for (profile in listOf("S", "M")) {
             val lines = BudgetCheck.check(Budgets.load(path), baseline, setOf("baseline"), profile)
