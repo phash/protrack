@@ -39,3 +39,30 @@ Mögliche Wege (Vorlage):
 - **(c)** Beides zusammen. Erwartung `board.load` rund 5 ms und `count` 15–20 ms; zu prüfen in einem zweiten Spike mit derselben Kopie.
 
 Den Kandidaten A für den Workflow-Index trägt der Spike: generisch 17,7 gegen 69,1 ms.
+
+## Zweite Runde (Entscheidung im Chat am 2026-12-12: Vorschlag (a)+(b) prüfen)
+
+Gleiche Kopie, gleiche Spalten, Workflow-Index Kandidat A. Variante a1: `ALTER TABLE work_item_agile SET (parallel_workers = 0)` und dasselbe für `work_item_workflow`. Variante a2: zusätzlich `work_item`. Je Abfrage Custom-Plan (so plant PostgreSQL bei pgjdbc `prepareThreshold=0` jede Ausführung) und generischer Plan, `board` und `count` außerdem `auto` nach zehn Ausführungen. Skripte `skripte/spike2*.{sh,sql}`, Ausgabe `spike2-e1a.txt`; testbox war den ganzen Lauf gesperrt.
+
+| Abfrage | a1 custom (+ Planung) | a1 generisch | a2 custom (+ Planung) | a2 generisch | a2 `auto` nach 10 |
+|---|---|---|---|---|---|
+| `board.load` | 4,8 (+1,5) | 155,5 | 3,7 (+1,5) | 103,0 | 96,6, generisch |
+| `workitem.count` | 29,6 (+1,0) | 32,0 | 26,7 (+1,0) | 17,1 | 16,6, generisch |
+| `workitem.list` erste Seite / Keyset | 0,9 / 0,4 | 1,3 / 0,5 | 0,8 / 0,4 | 0,9 / 0,4 | – |
+| `workitem.get` | 0,1 | 0,1 | 0,1 | 0,1 | – |
+| `gantt.load` Plan / Abhängigkeiten | 20,7 / 16,6 | 5,1 / 31,2 | 20,6 / 47,1 | 4,4 / 15,0 | – |
+
+- **`board.load` im Custom-Plan ohne Worker:** Index Scan auf `work_item_agile_board_idx` in Ausgabereihenfolge, kein Sort, kein Gather, 4 642 Buffer-Hits, 3,7–4,8 ms plus 1,5 ms Planung. Der generische Plan bleibt schlecht (97–156 ms, Sort), und `auto` wählt ihn nach dem Aufwärmen weiter.
+- **`count`** ist generisch am besten, wenn auch `work_item` keine Worker plant (a2: 16,6–17,1 ms, Index Only Scan auf `work_item_workflow_project_idx`, Hash Join mit `work_item_project_id_id_key`). Der Custom-Plan ist langsamer (Nested Loop über 13 313 PK-Proben in `work_item`).
+- **`gantt.load`** ist generisch schneller; der Custom-Plan des Planteils startet einen Worker auf `work_item_schedule` (20,6 ms gegen 4,4 ms).
+- `list` und `get` bleiben unter 2 ms.
+
+## Ergebnis der zweiten Runde
+
+Die Ziele von `board.load` (≤ 10 ms, Index Scan auf dem neuen Index, kein Sort, kein Gather) sind nur im Custom-Plan erreicht, `count` erreicht 17 ms generisch (Ziel dieses Spikes 15 ms, Ziel von Tor 2 40 ms). Tragfähig ist die Kombination:
+
+1. Indizes `work_item_agile_board_idx` und `work_item_workflow_project_idx` (Kandidat A) wie geplant.
+2. `parallel_workers = 0` auf `work_item_agile`, `work_item_workflow` und `work_item`, je als Migration im Besitzer-Modul.
+3. `board.load` ohne serverseitig vorbereitete Anweisung (pgjdbc `prepareThreshold = 0` nur für diese Abfrage), damit jede Ausführung mit dem echten Projekt geplant wird. Alle anderen Lesewege bleiben beim heutigen Verhalten, weil ihr generischer Plan gleich gut oder besser ist.
+
+Erwartung für Tor 2 (Schätzung aus diesen Plänen): `board.load` rund 5–6 ms, `count` rund 17 ms, `gantt.load` rund 20 ms. Punkt 2 und 3 sind im Plan nicht vorgesehen und gehen als Vorlage an den Auftraggeber.

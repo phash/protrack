@@ -1,0 +1,20 @@
+# 2026-12-12T22:19:10Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.0 GB RAM, CPU-Druck 0.46 %):
+  1: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-12T23:18:57+01:00  (pid 109598)
+  2: LÄUFT  protrack:spike2-e1a (cachytop)           seit 2026-12-12T23:10:09+01:00  (pid 108129)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-12T23:10:33+01:00  (pid 109599)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-12T23:10:33+01:00  (pid 109597)
+Queue:
+  1. lumen-light:ci 52012c1 (tb-ci)           wartet seit 2026-12-12T23:10:34+01:00
+Watchdog:
+  ! Platte zu 91 % voll (frei: 21G) (seit 15:13)
+# 2026-12-12T22:20:10Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.5 GB RAM, CPU-Druck 1.20 %):
+  1: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-12T23:18:57+01:00  (pid 109598)
+  2: LÄUFT  protrack:spike2-e1a (cachytop)           seit 2026-12-12T23:10:09+01:00  (pid 108129)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-12T23:10:33+01:00  (pid 109599)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-12T23:10:33+01:00  (pid 109597)
+Queue:
+  1. lumen-light:ci 52012c1 (tb-ci)           wartet seit 2026-12-12T23:10:34+01:00
+Watchdog:
+  ! Platte zu 91 % voll (frei: 21G) (seit 15:13)
