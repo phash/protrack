@@ -72,10 +72,16 @@ class KernelOperations(
 
     fun list(user: VirtualUser): WorkItemPage {
         val after = if (user.random.nextBoolean()) null else user.listCursor
-        val page = queries.list(user.userId, WorkItemFilter(projectId = user.projectId), WorkItemSort.NUMBER_ASC, KeysetPage(50, after))
+        val page = listPage(user, after)
         user.listCursor = page.next
         return page
     }
+
+    /** One page of 50 in the project of [user], ordered by number; [after] is the cursor of the previous page or null. */
+    fun listPage(
+        user: VirtualUser,
+        after: String?,
+    ): WorkItemPage = queries.list(user.userId, WorkItemFilter(projectId = user.projectId), WorkItemSort.NUMBER_ASC, KeysetPage(50, after))
 
     fun count(user: VirtualUser): Long = queries.count(user.userId, WorkItemFilter(projectId = user.projectId, statusCategory = "open"))
 
