@@ -77,7 +77,7 @@ class ConnectionWarmupTest {
         }
     }
 
-    /** Row counts and the sum of revisions of the tables that writing operations change. */
+    /** Row counts, sums of revisions, ranks and statuses of the tables that writing operations change. */
     private fun snapshot(): String =
         pool.connection.use { c ->
             c.createStatement().use { s ->
@@ -111,7 +111,10 @@ class ConnectionWarmupTest {
             )
 
         const val COUNTS =
-            "SELECT concat_ws('/', (SELECT count(*) FROM work_item), (SELECT sum(revision) FROM work_item), " +
-                "(SELECT count(*) FROM work_item_agile), (SELECT count(*) FROM work_item_workflow))"
+            "SELECT concat_ws('/', " +
+                "(SELECT count(*) || ':' || sum(revision) FROM work_item), " +
+                "(SELECT count(*) || ':' || sum(revision) || ':' || md5(string_agg(rank, ',' ORDER BY work_item_id)) FROM work_item_agile), " +
+                "(SELECT count(*) || ':' || sum(revision) || ':' || md5(string_agg(status_id::text, ',' ORDER BY work_item_id)) " +
+                "FROM work_item_workflow))"
     }
 }

@@ -156,7 +156,7 @@ Die Diagnose der G3-Nacharbeit (`perf/diagnose/2026-12-11/befund.md`, Fragen d u
 
 Ab diesem Nachtrag gilt für warme Läufe (Wertungsregel oben unverändert):
 
-- Vor dem Vorlauf hält der Messtreiber alle Verbindungen des Pools gleichzeitig und führt auf jeder Verbindung jede lesende Abfrage des Mix zehnmal aus: `workitem.get`, `workitem.list` (erste Seite und Folgeseite), `workitem.count`, `board.load` und `gantt.load` (Planzeilen und Abhängigkeiten). Schreibende Operationen bleiben aus, damit das Aufwärmen den Datensatz nicht verändert (`ConnectionWarmup`, Test `ConnectionWarmupTest`).
+- Vor dem Vorlauf hält der Messtreiber alle Verbindungen des Pools gleichzeitig und führt auf jeder Verbindung jede lesende Abfrage des Mix zehnmal aus: `workitem.get`, `workitem.list` (erste Seite und, wo das Projekt mehr als eine Seite hat, Folgeseite), `workitem.count`, `board.load` und `gantt.load` (Planzeilen und Abhängigkeiten). Schreibende Operationen und die Workflow-Operationen `workflow.transition` und `workflow.start` (sie schreiben) bleiben aus, damit das Aufwärmen den Datensatz nicht verändert; ihre Lesezugriffe gehen über den Primärschlüssel und waren im Kostenversuch der Diagnose ohne Last schnell (p95 unter 2 ms) (`ConnectionWarmup`, Test `ConnectionWarmupTest`).
 - Danach folgen Vorlauf und Messfenster wie bisher. Kalte Läufe wärmen nicht auf.
 - Jede Messdatei trägt `environment.connectionWarmupRounds` (10 bei warmen Läufen, 0 bei kalten). Messreihen vor diesem Nachtrag tragen den Eintrag nicht; sie sind mit späteren Reihen nur eingeschränkt vergleichbar.
 

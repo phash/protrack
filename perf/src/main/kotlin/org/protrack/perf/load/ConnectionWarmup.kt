@@ -15,7 +15,9 @@ import javax.sql.DataSource
  * connections of the pool at once and runs every reading statement of the mix [rounds] times on each of them. PostgreSQL has then
  * settled its plan choice for these statements on every connection, as in operation with a long-lived pool (diagnosis task 44,
  * questions d and e).
- * Writing operations are left out, so the warm-up does not change the dataset.
+ * Writing operations and the reads inside the workflow operations (`transition`, `start`) are left out, so the warm-up does not
+ * change the dataset. The load reads through [JdbcWorkItemQueries], the only implementation of WorkItemQueries, so the statement
+ * texts are the same.
  */
 class ConnectionWarmup(
     private val dataSource: DataSource,
@@ -52,7 +54,8 @@ class ConnectionWarmup(
             val user = VirtualUser(source.index, source.userId, source.projectId, SplittableRandom(SEED + index * 1_000L + round))
             ops.get(user, workload.randomItem(user))
             val first = ops.listPage(user, null)
-            ops.listPage(user, first.next ?: error("warm-up needs a second list page for user ${user.userId}"))
+            // A project with at most one page has no keyset page in the load either.
+            first.next?.let { ops.listPage(user, it) }
             ops.count(user)
             ops.boardLoad(user)
             ops.ganttLoad(user)
