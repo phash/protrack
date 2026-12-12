@@ -149,3 +149,15 @@ M outbox.backlog.max gauge budget=1000 measured=null NOT_MEASURED
 - Das Einfrieren über Hash gilt ab der Annahme am 2026-12-08. Eine Messung der Suiten `runtime-a`, `runtime-b` oder `rechenkern` trägt den Hash der angenommenen Fassung von `perf/budgets.json`; wer die Zahlen danach ändert, macht sie ungültig.
 
 Alle Messungen stammen von einem einzigen Rechner. Die Profile S und M sind Container- und JVM-Grenzen auf diesem Rechner, keine getrennte Hardware. Datenträger: NVMe-SSD (`nvme0n1`, ROTA 0, Modell HP SSD EX900 250GB laut `lsblk -d -o NAME,ROTA,MODEL` auf `testbox` am 2026-12-07; das Docker-Volume der Messdatenbank liegt unter `/var/lib/docker` auf diesem Datenträger). Die Werte sind auf andere Hardware nicht übertragbar. Sie belegen den Vergleich der Varianten und das Einhalten der Budgets auf diesem Rechner.
+
+## Nachtrag 2026-12-12: Aufwärmen je Verbindung (Entscheidung E-G3-9)
+
+Die Diagnose der G3-Nacharbeit (`perf/diagnose/2026-12-11/befund.md`, Fragen d und e) zeigt: Jeder Lauf startet mit einem frischen Verbindungspool. Auf jeder Verbindung plant PostgreSQL die ersten Ausführungen einer Abfrage einzeln (Custom-Plan); erst ab der zehnten Ausführung je Verbindung (PgJDBC bereitet ab der fünften serverseitig vor, PostgreSQL vergleicht danach fünf Custom-Pläne) steht die Wahl fest: generischer Plan, oder weiter Custom-Pläne, wenn der generische teurer geschätzt wird (so bei der ersten Listenseite auf den Testdaten). Bei den schweren Lesewegen ist der Custom-Plan um ein Vielfaches langsamer (`board.load` ohne Last nach Tor 2: 336–554 ms gegen rund 80 ms generisch). Weil die schweren Lesewege nur einen kleinen Teil des Mix ausmachen, erreichen viele Verbindungen den generischen Plan erst spät oder im Messfenster gar nicht. Im Betrieb mit langlebigem Pool liefe dagegen fast jede Ausführung generisch.
+
+Ab diesem Nachtrag gilt für warme Läufe (Wertungsregel oben unverändert):
+
+- Vor dem Vorlauf hält der Messtreiber alle Verbindungen des Pools gleichzeitig und führt auf jeder Verbindung jede lesende Abfrage des Mix zehnmal aus: `workitem.get`, `workitem.list` (erste Seite und, wo das Projekt mehr als eine Seite hat, Folgeseite), `workitem.count`, `board.load` und `gantt.load` (Planzeilen und Abhängigkeiten). Schreibende Operationen und die Workflow-Operationen `workflow.transition` und `workflow.start` (sie schreiben) bleiben aus, damit das Aufwärmen den Datensatz nicht verändert; ihre Lesezugriffe gehen über den Primärschlüssel und waren im Kostenversuch der Diagnose ohne Last schnell (p95 unter 2 ms) (`ConnectionWarmup`, Test `ConnectionWarmupTest`).
+- Danach folgen Vorlauf und Messfenster wie bisher. Kalte Läufe wärmen nicht auf.
+- Jede Messdatei trägt `environment.connectionWarmupRounds` (10 bei warmen Läufen, 0 bei kalten). Messreihen vor diesem Nachtrag tragen den Eintrag nicht; sie sind mit späteren Reihen nur eingeschränkt vergleichbar.
+
+Budgets und Schwellen ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-11 (E-G3-9, Zusage im Chat, eingetragen durch Claude); die Zahl der Ausführungen am selben Tag auf zehn festgelegt.

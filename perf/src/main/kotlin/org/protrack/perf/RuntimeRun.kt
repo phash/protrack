@@ -5,6 +5,7 @@ import org.protrack.perf.data.DatasetLayout
 import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.data.RegisteredPerfModels
 import org.protrack.perf.data.RuntimeOpenWorkflowWriter
+import org.protrack.perf.load.ConnectionWarmup
 import org.protrack.perf.load.DbGauges
 import org.protrack.perf.load.KernelOperations
 import org.protrack.perf.load.LoadDriver
@@ -13,6 +14,8 @@ import org.protrack.perf.load.LockWaitSampler
 import org.protrack.perf.load.MigrationBatchRunner
 import org.protrack.perf.load.WorkflowOperations
 import org.protrack.perf.load.Workload
+import org.protrack.perf.load.poolSizeOf
+import org.protrack.perf.load.warmupEnvironment
 import org.protrack.perf.result.Dataset
 import org.protrack.perf.result.MeasurementResult
 import org.protrack.perf.result.ResultWriter
@@ -69,6 +72,9 @@ class RuntimeRun(
         val kernel = KernelOperations(jdbc, queries, tx, workload)
         val operations = kernel.all() + WorkflowOperations(runtime, models.simple(), kernel, workload).all()
         val driver = LoadDriver(operations, workload.users, load, dataset.seed)
+        // Decision E-G3-9: warm runs warm up every connection of the pool before the load starts; cold runs stay cold.
+        val warmedUp = state == "warm"
+        if (warmedUp) ConnectionWarmup(dataSource, poolSizeOf(dataSource), workload).run()
         val warm = state == "warm"
         val startedAt = Instant.now()
         val began = System.nanoTime()
@@ -94,7 +100,7 @@ class RuntimeRun(
                 state = state,
                 run = run,
                 dataset = Dataset(dataset.name, dataset.seed, Math.toIntExact(openWorkItems)),
-                environment = environment,
+                environment = environment + warmupEnvironment(warmedUp),
                 operations = stats + extra,
                 gauges = DbGauges.read(jdbc),
             )
