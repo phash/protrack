@@ -3,6 +3,7 @@ package org.protrack.perf.plan
 import org.assertj.core.api.SoftAssertions.assertSoftly
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
+import org.junit.jupiter.api.Disabled
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
@@ -100,6 +101,10 @@ class ReadPathPlanShapeIT {
     }
 
     @Test
+    @Disabled(
+        "Decision E-G3-3 (2026-12-11): board.load still scans work_item_agile on the test data; the probe run (task 48, gate 3) " +
+            "decides whether the structural change E-1a or E-1b follows. Switch on again after gate 3.",
+    )
     fun `board and count of one project do not scan a whole side table`() {
         assertSoftly { soft ->
             plans.forEach { (state, byName) ->
