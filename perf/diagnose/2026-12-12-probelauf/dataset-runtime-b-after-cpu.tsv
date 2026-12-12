@@ -1,0 +1,4 @@
+epoch_ms	source	pid	nr_periods	nr_throttled	throttled_usec	usage_usec	proc_cpu_usec
+1797077840755	postgres	1707089	10	0	0	273426	-
+1797077841799	postgres	1707089	20	5	220307	1177892	-
+1797077842855	postgres	1707089	31	15	1304255	2225266	-

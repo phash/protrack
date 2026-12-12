@@ -1,0 +1,10 @@
+# 2026-12-12T10:24:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.1 GB RAM, CPU-Druck 22.62 %):
+  1: LÄUFT  lumen:n8-t5-gpu2 (cachytop)              seit 2026-12-12T11:22:57+01:00  (pid 1138071)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: LÄUFT  protrack:ci f780cde (tb-ci)              seit 2026-12-12T11:24:28+01:00  (pid 1145055)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)

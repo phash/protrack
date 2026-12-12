@@ -1,0 +1,100 @@
+# 2026-12-12T10:30:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.9 GB RAM, CPU-Druck 4.43 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:31:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.4 GB RAM, CPU-Druck 22.09 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:32:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.2 GB RAM, CPU-Druck 32.74 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:33:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.9 GB RAM, CPU-Druck 43.21 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:34:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.8 GB RAM, CPU-Druck 55.12 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:35:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.6 GB RAM, CPU-Druck 68.41 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:36:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.5 GB RAM, CPU-Druck 68.28 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:37:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.1 GB RAM, CPU-Druck 59.99 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:38:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.0 GB RAM, CPU-Druck 71.91 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)
+# 2026-12-12T10:39:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.0 GB RAM, CPU-Druck 44.03 %):
+  1: LÄUFT  lumen:n8-t5-bench (cachytop)             seit 2026-12-12T11:30:21+01:00  (pid 1196449)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 24G) (seit 18:02)

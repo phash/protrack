@@ -1,0 +1,4 @@
+epoch_ms	source	pid	nr_periods	nr_throttled	throttled_usec	usage_usec	proc_cpu_usec
+1797077820275	postgres	1705341	8	0	0	280919	-
+1797077821301	postgres	1705341	18	5	767895	1180114	-
+1797077822326	postgres	1705341	28	13	2009541	2151343	-

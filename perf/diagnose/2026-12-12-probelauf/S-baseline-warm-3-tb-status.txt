@@ -1,0 +1,100 @@
+# 2026-12-12T11:17:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.9 GB RAM, CPU-Druck 32.95 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:18:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.4 GB RAM, CPU-Druck 32.36 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:19:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.2 GB RAM, CPU-Druck 36.24 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:20:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 5.6 GB RAM, CPU-Druck 33.00 %):
+  1: LÄUFT  lumen:n8-t6-voll (cachytop)              seit 2026-12-12T12:19:59+01:00  (pid 1378373)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:21:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 7.1 GB RAM, CPU-Druck 21.36 %):
+  1: LÄUFT  lumen:n8-t6-voll (cachytop)              seit 2026-12-12T12:19:59+01:00  (pid 1378373)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:22:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 6.5 GB RAM, CPU-Druck 16.49 %):
+  1: LÄUFT  lumen:n8-t6-voll (cachytop)              seit 2026-12-12T12:19:59+01:00  (pid 1378373)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:23:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 5.9 GB RAM, CPU-Druck 12.84 %):
+  1: LÄUFT  lumen:n8-t6-voll (cachytop)              seit 2026-12-12T12:19:59+01:00  (pid 1378373)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:24:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 5.8 GB RAM, CPU-Druck 12.56 %):
+  1: LÄUFT  lumen:n8-t6-voll (cachytop)              seit 2026-12-12T12:19:59+01:00  (pid 1378373)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:25:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 6.9 GB RAM, CPU-Druck 12.91 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)
+# 2026-12-12T11:26:21Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 6.9 GB RAM, CPU-Druck 21.26 %):
+  1: frei
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 90 % voll (frei: 23G) (seit 18:02)

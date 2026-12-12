@@ -1,0 +1,10 @@
+# 2026-12-12T12:17:20Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.5 GB RAM, CPU-Druck 28.14 %):
+  1: LÄUFT  auffi:ci c0caedd (tb-ci)                 seit 2026-12-12T13:13:02+01:00  (pid 1673481)
+  2: LÄUFT  protrack:probelauf-48 (cachytop)         seit 2026-12-12T11:23:54+01:00  (pid 1142505)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  1. SyncVault:ci-local (cachytop)            wartet seit 2026-12-12T13:17:20+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 15G) (seit 18:02)

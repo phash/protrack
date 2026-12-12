@@ -1,0 +1,10 @@
+// Prints the runtime classpath of app (classes, resources, libraries) for Migrate.java.
+allprojects {
+    if (path == ':app') {
+        tasks.register('printRuntimeClasspath') {
+            def cp = sourceSets.main.runtimeClasspath
+            dependsOn 'classes'
+            doLast { println 'CP=' + cp.asPath }
+        }
+    }
+}

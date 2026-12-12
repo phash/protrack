@@ -63,5 +63,6 @@
 | 46 (Index für offene Tickets einer Version, openTickets mit Nil-UUID, Spur j4) | S0-2 | 0.06 | 2026-12-11 |
 | 47 (Schritte 4 bis 6, Tor 2 auf arch-1m, Grenze kleiner Abfragen nach E-G3-8, Spur j3) und 45 (Schritt 8, Prüfstunde gemeinsam im Chat) | S0-4 | 0.08 | 2026-12-12 |
 | E-G3-9 (Aufwärmen je Verbindung vor dem Messfenster, `ConnectionWarmup`, Nachtrag ADR 0002, Spur j5) | S0-4 | 0.06 | 2026-12-12 |
+| 48 (Probelauf nach der Nacharbeit, Tor 3 nicht bestanden, Befund `perf/diagnose/2026-12-12-probelauf/probelauf.md`) | S0-4 | 0.10 | 2026-12-12 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
