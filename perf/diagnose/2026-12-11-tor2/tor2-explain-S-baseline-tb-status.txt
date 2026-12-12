@@ -1,0 +1,10 @@
+# 2026-12-11T19:24:25Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.3 GB RAM, CPU-Druck 0.85 %):
+  1: LÄUFT  protrack:47-tor2 (cachytop/j3)           seit 2026-12-11T20:24:02+01:00  (pid 2675257)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 88 % voll (frei: 28G) (seit 18:02)

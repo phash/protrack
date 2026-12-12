@@ -14,7 +14,8 @@ import java.util.UUID
 /**
  * Stellt die offenen Tickets einer Version stapelweise nach work_item_id um; je Ticket eine Transaktion in
  * [WorkflowRuntime.migrate]. Eine Ausnahme zählt als FAILED und betrifft nur dieses Ticket. Tickets in einem
- * End-Status bleiben auf der alten Version (5.8).
+ * End-Status bleiben auf der alten Version (5.8). Der erste Stapel beginnt nach der Nil-UUID; so bleibt die Bedingung
+ * auf work_item_id ein Bereich im Index (definition_version_id, work_item_id), auch im generischen Plan.
  */
 @Component
 class BatchWorkflowMigrationJob(
@@ -32,7 +33,7 @@ class BatchWorkflowMigrationJob(
         val blocked = mutableListOf<UUID>()
         val failed = mutableListOf<UUID>()
         var total = 0
-        var after: UUID? = null
+        var after = BEFORE_FIRST
         while (true) {
             val batch = openTickets(fromVersionId, after, batchSize)
             for (ticket in batch) {
@@ -64,7 +65,7 @@ class BatchWorkflowMigrationJob(
 
     private fun openTickets(
         fromVersionId: UUID,
-        after: UUID?,
+        after: UUID,
         batchSize: Int,
     ): List<UUID> =
         jdbc
@@ -73,7 +74,7 @@ class BatchWorkflowMigrationJob(
                 SELECT w.work_item_id FROM work_item_workflow w
                 JOIN workflow_status s ON s.id = w.status_id
                 WHERE w.definition_version_id = :from AND NOT s.is_end
-                  AND (CAST(:after AS uuid) IS NULL OR w.work_item_id > :after)
+                  AND w.work_item_id > :after
                 ORDER BY w.work_item_id LIMIT :batchSize
                 """.trimIndent(),
             ).param("from", fromVersionId)
@@ -84,5 +85,8 @@ class BatchWorkflowMigrationJob(
 
     private companion object {
         val log = LoggerFactory.getLogger(BatchWorkflowMigrationJob::class.java)
+
+        /** Startwert des ersten Stapels: die Nil-UUID ist in PostgreSQL die kleinste uuid. */
+        val BEFORE_FIRST = UUID(0, 0)
     }
 }
