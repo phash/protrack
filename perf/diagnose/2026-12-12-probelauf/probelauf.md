@@ -38,7 +38,7 @@ Profil M (ein Lauf): `board.load` p95 6 710 ms, `create` p95 8 793 ms, `count` p
 |---|---|
 | alle p95 und p99 auf S ≤ 80 % des Budgets | nein, nur `get` p99 hält; alle anderen Zeilen reißen, die meisten auch das volle Budget |
 | 0 Fehler | S ja; M nein (5 Zeitüberschreitungen des Pools bei `board.load`) |
-| Durchsatz je Lauf ±20 % um den Median | ja: baseline 16,5 / 16,1 / 17,8 Operationen/s (0 / −2,5 / +7,6 %), runtime-b 17,8 / 16,6 / 17,3 (+2,8 / −3,6 / 0 %) |
+| Durchsatz je Lauf ±20 % um den Median | ja: baseline 23,2 / 22,6 / 25,0 Operationen/s (0 / −2,6 / +7,8 %), runtime-b 24,9 / 24,3 / 24,2 (+2,5 / 0 / −0,4 %); Stichproben je 300-s-Messfenster (`durationSec` 420 enthält 120 s Vorlauf) |
 | Drosselung PostgreSQL ≤ 10 % der Perioden | nein: baseline 80 / 82 / 48 %, runtime-b 50 / 67 / 69 %, M 57 %; PostgreSQL nutzt im Mittel 0,58 bis 0,87 von 1 CPU (M 1,64 von 2) |
 | keine Fremdlast | nein: `some avg10` des Hosts im Mittel 22 bis 56 % je Lauf (Spitzen bis 99 %); in jedem Lauf lief zeitweise ein fremder Slot (`lumen:*`, `onkohub:ci`, `auffi:ci`) |
 
@@ -58,7 +58,7 @@ Die Lesewege sind um eine bis zwei Größenordnungen schneller geworden, die Bud
 ## Deutung
 
 - **PostgreSQL ist an seiner CPU-Grenze.** In 48 bis 82 % der 100-ms-Perioden ist das Kontingent von 1 CPU erschöpft. Leichte Operationen, die allein 0,1 ms brauchen (Tor 2), zeigen unter Last p95 um 90 ms: Das ist die Wartezeit bis zur nächsten Periode, nicht ihre eigene Arbeit.
-- **Die Einzelkosten aus Tor 2 erklären die Last nicht.** Mit den generischen Plänen aus Tor 2 (`board.load` 78–95 ms, `count` 42–100 ms, `gantt.load` rund 20 ms) und den gemessenen Raten (`board.load` rund 1,7/s, `count` 0,75/s, `gantt.load` 0,85/s) ergeben sich grob 0,25 CPU. Gemessen sind 0,58 bis 0,87 CPU bei voller Drosselung. Woher der Rest kommt (Custom-Pläne trotz Aufwärmen, Pufferverdrängung bei 512 MB `shared_buffers` und rund 950 MB Datenbank, Mehrkosten bei Gleichzeitigkeit), lässt sich aus diesem Lauf nicht sagen, weil `pg_stat_statements` hier nicht erlaubt war.
+- **Die Einzelkosten aus Tor 2 erklären die Last nur zum Teil.** Raten im 300-s-Messfenster: `board.load` 2,25–2,49/s, `count` 1,03–1,12/s, `gantt.load` 1,17–1,28/s. `board.load` läuft im generischen Plan als einziger Leseweg mit einem Parallel-Worker (`Gather Merge`, `Workers Launched: 1`, `perf/diagnose/2026-12-11-tor2/tor2-explain-S-baseline.txt`) und verbraucht so etwa 2 × 70 ms CPU je Aufruf. Zusammen mit `count` (42–100 ms) und `gantt.load` (rund 20 ms) ergeben sich grob 0,4 bis 0,5 CPU (abgeleitet); das passt zum ungestörtesten Lauf (baseline 3, 0,47 CPU im Messfenster), nicht aber zu den Läufen mit hohem Host-Druck (bis 0,86 CPU). Ob dort Custom-Pläne, Pufferverdrängung (512 MB `shared_buffers`, rund 950 MB Datenbank) oder Mehrkosten durch Gleichzeitigkeit den Rest tragen, lässt sich ohne `pg_stat_statements` nicht sagen. Nachtrag 2026-12-12: Die erste Fassung dieses Absatzes und der Durchsatzzeile teilte durch 420 statt 300 s.
 - **Die Fremdlast verfälscht die Werte stark.** Die Latenzen folgen dem CPU-Druck des Hosts: baseline 1 und 2 (Druck 53 und 56 %) `board.load` p95 3,3 und 3,7 s, baseline 3 (22 %) 1,0 s; runtime-b 1 bis 3 (24 / 38 / 45 %) 1,8 / 2,9 / 3,1 s. Auch der beste Lauf reißt die Budgets aber noch um den Faktor drei bis vier.
 - **Profil M** erschöpft den Pool (105 Verbindungen belegt): Die Operationen werden langsamer, als Verbindungen frei werden. Das ist eine Folge, keine eigene Ursache.
 
