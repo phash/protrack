@@ -113,7 +113,8 @@ class ConnectionWarmupTest {
         const val COUNTS =
             "SELECT concat_ws('/', " +
                 "(SELECT count(*) || ':' || sum(revision) FROM work_item), " +
-                "(SELECT count(*) || ':' || sum(revision) || ':' || md5(string_agg(rank, ',' ORDER BY work_item_id)) FROM work_item_agile), " +
+                "(SELECT count(*) || ':' || sum(revision) || ':' || md5(string_agg(rank, ',' ORDER BY work_item_id)) " +
+                "FROM work_item_agile), " +
                 "(SELECT count(*) || ':' || sum(revision) || ':' || md5(string_agg(status_id::text, ',' ORDER BY work_item_id)) " +
                 "FROM work_item_workflow))"
     }
