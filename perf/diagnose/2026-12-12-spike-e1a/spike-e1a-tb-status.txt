@@ -1,0 +1,33 @@
+# 2026-12-12T20:37:07Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.6 GB RAM, CPU-Druck 0.70 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-12T21:36:49+01:00  (pid 3837922)
+  2: LÄUFT  protrack:spike-e1a (cachytop)            seit 2026-12-12T21:07:40+01:00  (pid 3831763)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837921)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837919)
+Queue:
+  1. SyncVault:dist-linux-0.12.1 (cachytop)   wartet seit 2026-12-12T21:08:53+01:00
+  2. win:syncvault-build                      wartet seit 2026-12-12T21:09:26+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 12G) (seit 15:13)
+# 2026-12-12T20:38:07Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.1 GB RAM, CPU-Druck 0.82 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-12T21:36:49+01:00  (pid 3837922)
+  2: LÄUFT  protrack:spike-e1a (cachytop)            seit 2026-12-12T21:07:40+01:00  (pid 3831763)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837921)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837919)
+Queue:
+  1. SyncVault:dist-linux-0.12.1 (cachytop)   wartet seit 2026-12-12T21:08:53+01:00
+  2. win:syncvault-build                      wartet seit 2026-12-12T21:09:26+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 12G) (seit 15:13)
+# 2026-12-12T20:39:07Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.0 GB RAM, CPU-Druck 7.13 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-12T21:36:49+01:00  (pid 3837922)
+  2: LÄUFT  protrack:spike-e1a (cachytop)            seit 2026-12-12T21:07:40+01:00  (pid 3831763)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837921)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-12T21:08:53+01:00  (pid 3837919)
+Queue:
+  1. SyncVault:dist-linux-0.12.1 (cachytop)   wartet seit 2026-12-12T21:08:53+01:00
+  2. win:syncvault-build                      wartet seit 2026-12-12T21:09:26+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 12G) (seit 15:13)
