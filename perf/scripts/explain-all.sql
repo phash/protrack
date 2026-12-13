@@ -3,7 +3,8 @@
 -- plan_cache_mode = force_custom_plan, then with force_generic_plan (what the JDBC driver gets after five executions). SET applies to
 -- this psql session only; the server configuration stays as it is.
 -- SQL text as in KernelOperations (get, board, gantt, create, update_title, rerank), JdbcWorkItemQueries (list, count),
--- TableWorkflowRuntime with WorkflowStateStore and JdbcStatusProjector (transition, start, statusBelongsToVersion) and
+-- TableWorkflowRuntime with WorkflowStateStore and JdbcStatusProjector (transition, start, statusBelongsToVersion, workItemExists),
+-- AgileStatusKeyListener (ADR 0008: follows every projection in the same transaction, also for timer and migration) and
 -- BatchWorkflowMigrationJob.openTickets; named parameters became $n, typed as the JDBC driver sends them. The access predicate is
 -- the text of AccessPredicateSql.workItem between the markers below (DiagnoseScriptTest compares it with the code).
 -- Users: :hot_login (default user00000, works in the hot project P000) and :cold_login (default user00024, the last virtual user of
@@ -225,10 +226,13 @@ SELECT definition_version_id, process_instance_id, revision, status_id
 FROM work_item_workflow
 WHERE work_item_id = $1 FOR UPDATE;
 
-PREPARE op_status_belongs_to_version(uuid, uuid) AS
+PREPARE op_status_belongs_to_version(uuid, varchar, uuid) AS
 SELECT count(*) FROM workflow_status s
 JOIN workflow_definition_version v ON v.definition_id = s.definition_id
-WHERE s.id = $1 AND v.id = $2;
+WHERE s.id = $1 AND s.key = $2 AND v.id = $3;
+
+PREPARE op_work_item_exists(uuid) AS
+SELECT count(*) FROM v_workitem_item_v1 WHERE id = $1;
 
 PREPARE op_project_update(uuid, uuid, varchar, uuid, bigint) AS
 UPDATE work_item_workflow
@@ -244,6 +248,10 @@ SELECT $1, w.project_id, $2, $3, $4, 1
   FROM v_workitem_item_v1 w
  WHERE w.id = $5
 ON CONFLICT (work_item_id) DO NOTHING;
+
+PREPARE op_agile_status_key(varchar, uuid, varchar) AS
+UPDATE work_item_agile SET status_key = $1
+WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3;
 
 PREPARE op_open_tickets(uuid, uuid, int) AS
 SELECT w.work_item_id FROM work_item_workflow w
@@ -311,8 +319,9 @@ ROLLBACK;
 \echo '==== op=workflow.transition user=hot plan=custom ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'hot_tr_item');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'hot_tr_item', :hot_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'hot_tr_item', 'in_progress');
 ROLLBACK;
 
 \echo
@@ -324,8 +333,10 @@ SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_s
 EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_work_item_exists(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('open', :'new_id', 'open');
 ROLLBACK;
 
 \echo
@@ -383,8 +394,9 @@ ROLLBACK;
 \echo '==== op=workflow.transition user=cold plan=custom ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'cold_tr_item');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'cold_tr_item', :cold_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'cold_tr_item', 'in_progress');
 ROLLBACK;
 
 \echo
@@ -396,13 +408,15 @@ SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_s
 EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_work_item_exists(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('open', :'new_id', 'open');
 ROLLBACK;
 
 \echo
 \echo '==== op=workflow.status_belongs_to_version user=- plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 \if :has_migration
 
 \echo
@@ -472,8 +486,9 @@ ROLLBACK;
 \echo '==== op=workflow.transition user=hot plan=generic ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'hot_tr_item');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'hot_tr_item', :hot_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'hot_tr_item', 'in_progress');
 ROLLBACK;
 
 \echo
@@ -485,8 +500,10 @@ SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_s
 EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_work_item_exists(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('open', :'new_id', 'open');
 ROLLBACK;
 
 \echo
@@ -544,8 +561,9 @@ ROLLBACK;
 \echo '==== op=workflow.transition user=cold plan=generic ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'cold_tr_item');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'cold_tr_item', :cold_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'cold_tr_item', 'in_progress');
 ROLLBACK;
 
 \echo
@@ -557,13 +575,15 @@ SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_s
 EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_work_item_exists(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('open', :'new_id', 'open');
 ROLLBACK;
 
 \echo
 \echo '==== op=workflow.status_belongs_to_version user=- plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
 \if :has_migration
 
 \echo

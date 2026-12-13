@@ -8,6 +8,7 @@ import org.protrack.common.RevisionConflictException
 import org.protrack.common.UuidV7
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workflow.StatusKey
+import org.protrack.workflow.StatusProjected
 import org.protrack.workflow.StatusProjector
 import org.protrack.workflow.WorkflowFixtures
 import org.protrack.workflow.WorkflowModel
@@ -15,10 +16,15 @@ import org.protrack.workflow.WorkflowModelRegistry
 import org.protrack.workflow.WorkflowState
 import org.protrack.workflow.WorkflowTestModels
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
 import org.springframework.transaction.support.TransactionOperations
 import java.util.UUID
 
+@RecordApplicationEvents
 class JdbcStatusProjectorTest : PostgresTestBase() {
+    @Autowired private lateinit var events: ApplicationEvents
+
     @Autowired private lateinit var projector: StatusProjector
 
     @Autowired private lateinit var registry: WorkflowModelRegistry
@@ -113,6 +119,24 @@ class JdbcStatusProjectorTest : PostgresTestBase() {
             tx.execute { projector.project(id, other.status(StatusKey("open"))!!, model.definitionVersionId, null, null) }
         }
         assertThat(store.read(id, false)).isNull()
+    }
+
+    @Test fun `status with the right id but a wrong key is refused`() {
+        data.agileRow(id, "a")
+        val wrongKey = st("open").copy(key = StatusKey("in_progress"))
+        assertThrows<IllegalArgumentException> {
+            tx.execute { projector.project(id, wrongKey, model.definitionVersionId, null, null) }
+        }
+        assertThat(store.read(id, false)).isNull()
+        assertThat(events.stream(StatusProjected::class.java)).isEmpty()
+        assertThat(
+            jdbc
+                .sql("SELECT status_key FROM work_item_agile WHERE work_item_id = :id")
+                .param("id", id)
+                .query { rs, _ -> rs.getString(1) }
+                .list()
+                .single(),
+        ).isNull()
     }
 
     @Test fun `projection never touches the schedule row`() {

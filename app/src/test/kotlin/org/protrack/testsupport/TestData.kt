@@ -177,6 +177,10 @@ class TestData(
         return statusId to versionId
     }
 
+    /**
+     * Workflow-Zeile mit dem Projekt des Tickets, direkt per SQL am `StatusProjector` vorbei: pflegt `status_key` in
+     * `work_item_agile` nicht (ADR 0008). Deshalb vor [agileRow] aufrufen, die den Schlüssel aus dieser Zeile übernimmt.
+     */
     fun workflowRow(
         workItemId: UUID,
         statusId: UUID,

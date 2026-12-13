@@ -30,7 +30,7 @@ class JdbcStatusProjector(
         check(TransactionSynchronizationManager.isActualTransactionActive()) {
             "StatusProjector.project requires an active transaction"
         }
-        require(statusBelongsToVersion(status.id, definitionVersionId)) {
+        require(statusBelongsToVersion(status, definitionVersionId)) {
             "Status ${status.id} (${status.key.value}) does not belong to the definition of version $definitionVersionId"
         }
         val revision =
@@ -43,8 +43,9 @@ class JdbcStatusProjector(
         return revision
     }
 
+    /** Id und Schlüssel müssen zum selben Status der Definition gehören; sonst trüge die Kopie in `agile` einen fremden Schlüssel. */
     private fun statusBelongsToVersion(
-        statusId: UUID,
+        status: StatusDef,
         definitionVersionId: UUID,
     ): Boolean =
         jdbc
@@ -52,9 +53,10 @@ class JdbcStatusProjector(
                 """
                 SELECT count(*) FROM workflow_status s
                 JOIN workflow_definition_version v ON v.definition_id = s.definition_id
-                WHERE s.id = :statusId AND v.id = :versionId
+                WHERE s.id = :statusId AND s.key = :key AND v.id = :versionId
                 """.trimIndent(),
-            ).param("statusId", statusId)
+            ).param("statusId", status.id)
+            .param("key", status.key.value)
             .param("versionId", definitionVersionId)
             .query(Long::class.java)
             .single() == 1L
