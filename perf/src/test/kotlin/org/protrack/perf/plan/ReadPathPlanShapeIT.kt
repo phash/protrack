@@ -54,6 +54,9 @@ class ReadPathPlanShapeIT {
                 support.session(db).use { s ->
                     accessIndexes = s.accessIndexes
                     val list = s.capture(1) { s.ops.list(s.user) }.single()
+                    // Next page as in the load: cursor of the first page, then the keyset statement (KernelOperations.list).
+                    val cursor = checkNotNull(s.ops.listPage(s.user, null).next) { "$state: first page has no cursor" }
+                    val listNext = s.capture(1) { s.ops.listPage(s.user, cursor) }.single()
                     val count = s.capture(1) { s.ops.count(s.user) }.single()
                     // board.load runs without a server-side prepared statement (task 57), so it gets a custom plan in operation.
                     var chosenRows: List<Map<String, Any?>> = emptyList()
@@ -65,6 +68,7 @@ class ReadPathPlanShapeIT {
                     val get = s.capture(1) { s.ops.get(s.user, s.workload.randomItem(s.user)) }.single()
                     mapOf(
                         "list" to list,
+                        "list next" to listNext,
                         "count" to count,
                         "board" to board,
                         "gantt plan" to ganttPlan,
@@ -96,7 +100,12 @@ class ReadPathPlanShapeIT {
     private fun summary(plan: JsonNode) =
         "access loops=${accessLoops(plan)} access hits=${accessHits(plan)} total hits=${totalHits(plan)} " +
             "time=${plan.path("Plan").path("Actual Total Time").asText()} ms jit=${plan.has("JIT")} " +
-            "seq scans=${nodes(plan).filter { it.path("Node Type").asText() == "Seq Scan" }.map { it.path("Relation Name").asText() }}"
+            "seq scans=${nodes(plan).filter { it.path("Node Type").asText() == "Seq Scan" }.map { it.path("Relation Name").asText() }} " +
+            "item rows read=${rowsRead(plan, ITEM_TABLES)} " +
+            "w-wf join=${runCatching { itemWorkflowJoin(plan) }.getOrNull()?.let {
+                "${it.path("Node Type").asText()} est ${it.path("Plan Rows").asText()} actual ${it.path("Actual Rows").asText()}"
+            }} " +
+            "nodes=${nodes(plan).map { it.path("Node Type").asText() }}"
 
     @Test
     fun `access predicate is evaluated once per query`() {
@@ -201,7 +210,90 @@ class ReadPathPlanShapeIT {
         }
     }
 
+    /** Rows the scan nodes of [tables] read over all their loops, rows removed by filter or recheck included. */
+    private fun rowsRead(
+        plan: JsonNode,
+        tables: Set<String>,
+    ) = nodes(plan)
+        .filter { it.path("Relation Name").asText() in tables }
+        .sumOf {
+            (
+                it.path("Actual Rows").asDouble() + it.path("Rows Removed by Filter").asDouble() +
+                    it.path("Rows Removed by Index Recheck").asDouble()
+            ) * it.path("Actual Loops").asDouble()
+        }
+
+    /** Lowest join node whose subtree reads both work_item and work_item_workflow: the join of w and wf. */
+    private fun itemWorkflowJoin(plan: JsonNode): JsonNode {
+        fun relations(n: JsonNode): Set<String> = setOf(n.path("Relation Name").asText()) + n.path("Plans").flatMap { relations(it) }
+
+        fun lowest(n: JsonNode): JsonNode? =
+            n.path("Plans").firstNotNullOfOrNull { lowest(it) }
+                ?: n.takeIf { it.has("Join Type") && relations(it).containsAll(ITEM_TABLES) }
+        return checkNotNull(lowest(plan.path("Plan"))) { "no join of work_item and work_item_workflow in the plan" }
+    }
+
+    /**
+     * First and next page of list in the generic plan (decision E-G3-11, diagnosis 59; on arch-1m only the next page showed it): w.project_id and wf.project_id were bound as two
+     * parameters; the generic plan multiplied both conditions, estimated the join of w and wf at about 1 row, chose a Hash Join over
+     * all workflow rows of the project plus a Sort and read up to 20 000 rows per page on arch-1m. With the join equality the
+     * planner reads the project in index order and stops after the page. The test bounds the rows read from work_item and
+     * work_item_workflow by [LIST_NEXT_ROWS_READ] (a few pages, far below the 2 000 or 4 000 rows of the hot project; access
+     * predicate and keyset leave rows out, so not exactly one page) and asks for no plain Sort node, which only appears when the
+     * whole remaining project is sorted (Incremental Sort over the index order stays allowed).
+     */
+    @Test
+    fun `list pages read one page instead of the project`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                listOf("list", "list next").forEach { name ->
+                    val plan = byName.getValue(name)
+                    soft
+                        .assertThat(rowsRead(plan, ITEM_TABLES))
+                        .describedAs("$state, $name: rows read from work_item and work_item_workflow")
+                        .isLessThanOrEqualTo(LIST_NEXT_ROWS_READ)
+                    soft
+                        .assertThat(nodes(plan).map { it.path("Node Type").asText() })
+                        .describedAs("$state, $name: node types")
+                        .doesNotContain("Sort")
+                }
+            }
+        }
+    }
+
+    /**
+     * The root cause in count and list (decision E-G3-11): with two parameters the generic plan estimates the project condition
+     * twice and the join of w and wf at a handful of rows, while the hot project has 2 000 or 4 000. Bound: the estimate of the
+     * join is at least a tenth of the rows it returns (count) or of the rows count returns for the same project (list, whose join
+     * stops early under LIMIT, so its actual rows say nothing). A tenth leaves room for the generic estimate of the project
+     * condition (average project size, about 1 100 rows here) and of the status condition.
+     */
+    @Test
+    fun `list and count estimate the project rows once`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                val countJoin = itemWorkflowJoin(byName.getValue("count"))
+                val projectRows = countJoin.path("Actual Rows").asDouble() * countJoin.path("Actual Loops").asDouble()
+                // The dataset must make the project larger than the read bound of the next page, or neither test discriminates.
+                soft.assertThat(projectRows).describedAs("$state, count: actual rows of the join").isGreaterThan(LIST_NEXT_ROWS_READ)
+                listOf("count", "list next").forEach { name ->
+                    val join = itemWorkflowJoin(byName.getValue(name))
+                    soft
+                        .assertThat(join.path("Plan Rows").asDouble() * 10)
+                        .describedAs("$state, $name: estimate of the join of w and wf × 10 against $projectRows rows of the project")
+                        .isGreaterThanOrEqualTo(projectRows)
+                }
+            }
+        }
+    }
+
     private companion object {
+        /** Tables of the join of w and wf. */
+        val ITEM_TABLES = setOf("work_item", "work_item_workflow")
+
+        /** Rows the next page of list may read from [ITEM_TABLES]: ten pages of 51 (page size 50 plus the look-ahead row). */
+        const val LIST_NEXT_ROWS_READ = 510.0
+
         /** Decision E-G3-8 (2026-12-11): the 5 % rule applies to queries with more than this many shared hits. */
         const val SMALL_QUERY_HITS = 1_000L
 
@@ -210,6 +302,14 @@ class ReadPathPlanShapeIT {
 
         /** Number of access predicates in each captured statement (the dependency query checks both items). */
         val PREDICATES_PER_QUERY =
-            mapOf("list" to 1L, "count" to 1L, "board" to 1L, "gantt plan" to 1L, "gantt dependencies" to 2L, "get" to 1L)
+            mapOf(
+                "list" to 1L,
+                "list next" to 1L,
+                "count" to 1L,
+                "board" to 1L,
+                "gantt plan" to 1L,
+                "gantt dependencies" to 2L,
+                "get" to 1L,
+            )
     }
 }

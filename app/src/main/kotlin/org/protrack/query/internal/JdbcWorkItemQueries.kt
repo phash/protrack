@@ -115,7 +115,11 @@ class JdbcWorkItemQueries(
         filter.projectId?.let {
             conditions += "w.project_id = :projectId"
             // Same project on the workflow row (ADR 0008): count reads the open rows of the project from work_item_workflow_project_idx.
-            conditions += "wf.project_id = :projectId"
+            // Join equality instead of a second :projectId (decision E-G3-11): the driver binds every occurrence of a named parameter as
+            // its own $n, and the generic plan multiplied two independent project conditions (join estimated at 1 row, Hash Join and
+            // Sort over the whole project per page). With w.project_id = $n and the equality, PostgreSQL forms one equivalence class,
+            // derives wf.project_id = $n for the index and estimates the project once.
+            conditions += "wf.project_id = w.project_id"
             params["projectId"] = it
         }
         filter.ownerId?.let {

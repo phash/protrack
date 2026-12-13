@@ -5,7 +5,8 @@
 -- SQL text as in KernelOperations (get, board, gantt, create, update_title, rerank), JdbcWorkItemQueries (list, count),
 -- TableWorkflowRuntime with WorkflowStateStore and JdbcStatusProjector (transition, start, statusBelongsToVersion, workItemExists),
 -- AgileStatusKeyListener (ADR 0008: follows every projection in the same transaction, also for timer and migration) and
--- BatchWorkflowMigrationJob.openTickets; named parameters became $n, typed as the JDBC driver sends them. The access predicate is
+-- BatchWorkflowMigrationJob.openTickets; named parameters became $n, typed as the JDBC driver sends them. The driver binds every
+-- occurrence of a named parameter as its own $n, so a name used twice in the code is two parameters here (decision E-G3-11). The access predicate is
 -- the text of AccessPredicateSql.workItem between the markers below (DiagnoseScriptTest compares it with the code).
 -- Users: :hot_login (default user00000, works in the hot project P000) and :cold_login (default user00024, the last virtual user of
 -- profile S, works in his first project besides P000). board.load and gantt.load read the hot project for every user, as in the load.
@@ -44,7 +45,7 @@ SELECT $acc$EXISTS (
 )$acc$ AS acc_template \gset
 -- END access predicate
 SELECT replace(replace(replace(:'acc_template', '$itemAlias', 'w'), ':userId', '$1'), ':action', '$2') AS acc_w \gset
-SELECT replace(replace(replace(:'acc_template', '$itemAlias', 'w2'), ':userId', '$1'), ':action', '$2') AS acc_w2 \gset
+SELECT replace(replace(replace(:'acc_template', '$itemAlias', 'w2'), ':userId', '$4'), ':action', '$5') AS acc_w2 \gset
 \set action view
 
 -- Fixed ids of the dataset.
@@ -149,7 +150,7 @@ SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
   LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
-   AND wf.project_id = $3
+   AND wf.project_id = w.project_id
  ORDER BY w.number, w.id
  LIMIT $4;
 
@@ -160,7 +161,7 @@ SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
   LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
-   AND wf.project_id = $3
+   AND wf.project_id = w.project_id
    AND (w.number, w.id) > ($4, $5)
  ORDER BY w.number, w.id
  LIMIT $6;
@@ -171,17 +172,17 @@ SELECT count(*)
   JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
-   AND wf.project_id = $3
+   AND wf.project_id = w.project_id
    AND wf.status_category = $4;
 
 -- KernelOperations runs board.load without a server-side prepared statement (plan E-1a, task 57): its custom plan is the one that
 -- counts; the generic plan is shown for comparison.
-PREPARE op_board(uuid, varchar, uuid) AS
+PREPARE op_board(uuid, varchar, uuid, uuid) AS
 SELECT w.id, w.number, w.title, wf.status_key, a.rank
   FROM v_workitem_item_v1 w
   JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
   JOIN v_agile_item_v2 a ON a.work_item_id = w.id
- WHERE w.project_id = $3 AND a.project_id = $3 AND wf.status_category <> 'done' AND :acc_w
+ WHERE w.project_id = $3 AND a.project_id = $4 AND wf.status_category <> 'done' AND :acc_w
  ORDER BY a.status_key, a.rank
  LIMIT 500;
 
@@ -191,7 +192,7 @@ SELECT s.*
   JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
  WHERE w.project_id = $3 AND s.start_at IS NOT NULL AND :acc_w;
 
-PREPARE op_gantt_dependencies(uuid, varchar, uuid) AS
+PREPARE op_gantt_dependencies(uuid, varchar, uuid, uuid, varchar) AS
 SELECT d.*
   FROM v_planning_dependency_v1 d
   JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
@@ -201,9 +202,9 @@ SELECT d.*
 PREPARE op_create_number(uuid) AS
 UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1;
 
-PREPARE op_create_item(uuid, uuid, bigint, uuid, varchar, varchar, uuid, uuid) AS
+PREPARE op_create_item(uuid, uuid, bigint, uuid, varchar, varchar, uuid, uuid, uuid) AS
 INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id)
-VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $7, 3, $8);
+VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $8, 3, $9);
 
 PREPARE op_create_workflow(uuid, uuid, uuid, uuid) AS
 INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id)
@@ -282,7 +283,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_count(:'hot_user', :'action', :'
 
 \echo
 \echo '==== op=board.load user=hot plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'hot_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'hot_user', :'action', :'hot', :'hot');
 
 \echo
 \echo '==== op=gantt.load.plan user=hot plan=custom ===='
@@ -290,14 +291,14 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_plan(:'hot_user', :'action
 
 \echo
 \echo '==== op=gantt.load.dependencies user=hot plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'hot_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'hot_user', :'action', :'hot', :'hot_user', :'action');
 
 \echo
 \echo '==== op=workitem.create user=hot plan=custom ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_user', :'hot_level');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'hot_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'hot_project', 'open', lpad(:'new_number', 8, '0'));
@@ -330,7 +331,7 @@ BEGIN;
 -- Work item without workflow row as in WorkflowOperations.Start.prepare (not timed there, not explained here).
 EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
-EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
+EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
@@ -357,7 +358,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_count(:'cold_user', :'action', :
 
 \echo
 \echo '==== op=board.load user=cold plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'cold_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'cold_user', :'action', :'hot', :'hot');
 
 \echo
 \echo '==== op=gantt.load.plan user=cold plan=custom ===='
@@ -365,14 +366,14 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_plan(:'cold_user', :'actio
 
 \echo
 \echo '==== op=gantt.load.dependencies user=cold plan=custom ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'cold_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'cold_user', :'action', :'hot', :'cold_user', :'action');
 
 \echo
 \echo '==== op=workitem.create user=cold plan=custom ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_user', :'cold_level');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'cold_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'cold_project', 'open', lpad(:'new_number', 8, '0'));
@@ -405,7 +406,7 @@ BEGIN;
 -- Work item without workflow row as in WorkflowOperations.Start.prepare (not timed there, not explained here).
 EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
-EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
+EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
@@ -449,7 +450,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_count(:'hot_user', :'action', :'
 
 \echo
 \echo '==== op=board.load user=hot plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'hot_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'hot_user', :'action', :'hot', :'hot');
 
 \echo
 \echo '==== op=gantt.load.plan user=hot plan=generic ===='
@@ -457,14 +458,14 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_plan(:'hot_user', :'action
 
 \echo
 \echo '==== op=gantt.load.dependencies user=hot plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'hot_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'hot_user', :'action', :'hot', :'hot_user', :'action');
 
 \echo
 \echo '==== op=workitem.create user=hot plan=generic ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_user', :'hot_level');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'hot_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'hot_project', 'open', lpad(:'new_number', 8, '0'));
@@ -497,7 +498,7 @@ BEGIN;
 -- Work item without workflow row as in WorkflowOperations.Start.prepare (not timed there, not explained here).
 EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
-EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
+EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
@@ -524,7 +525,7 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_count(:'cold_user', :'action', :
 
 \echo
 \echo '==== op=board.load user=cold plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'cold_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_board(:'cold_user', :'action', :'hot', :'hot');
 
 \echo
 \echo '==== op=gantt.load.plan user=cold plan=generic ===='
@@ -532,14 +533,14 @@ EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_plan(:'cold_user', :'actio
 
 \echo
 \echo '==== op=gantt.load.dependencies user=cold plan=generic ===='
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'cold_user', :'action', :'hot');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_gantt_dependencies(:'cold_user', :'action', :'hot', :'cold_user', :'action');
 
 \echo
 \echo '==== op=workitem.create user=cold plan=generic ===='
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_user', :'cold_level');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'cold_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'cold_project', 'open', lpad(:'new_number', 8, '0'));
@@ -572,7 +573,7 @@ BEGIN;
 -- Work item without workflow row as in WorkflowOperations.Start.prepare (not timed there, not explained here).
 EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
-EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
+EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
 EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', 'open', :'simple_version');
