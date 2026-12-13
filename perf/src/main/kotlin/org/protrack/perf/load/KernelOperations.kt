@@ -1,5 +1,6 @@
 package org.protrack.perf.load
 
+import org.postgresql.PGStatement
 import org.protrack.common.UuidV7
 import org.protrack.perf.data.PerfWorkflowCatalog
 import org.protrack.query.AccessPredicate
@@ -8,6 +9,12 @@ import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemPage
 import org.protrack.query.WorkItemQueries
 import org.protrack.query.WorkItemSort
+import org.springframework.jdbc.core.ArgumentPreparedStatementSetter
+import org.springframework.jdbc.core.ColumnMapRowMapper
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.PreparedStatementCreator
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
+import org.springframework.jdbc.core.namedparam.NamedParameterUtils
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
@@ -15,11 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** The eight kernel operations of the baseline without engine (plan, task 13). No reading operation runs without the access predicate. */
 class KernelOperations(
-    private val jdbc: JdbcClient,
+    private val template: JdbcTemplate,
     private val queries: WorkItemQueries,
     private val tx: TransactionTemplate,
     private val workload: Workload,
 ) {
+    private val jdbc: JdbcClient = JdbcClient.create(template)
     private val taskTypeId: UUID = single("SELECT id FROM v_workitem_type_v1 WHERE key = 'task'")
     private val simpleVersionId: UUID =
         single(
@@ -29,7 +37,7 @@ class KernelOperations(
     private val simpleOpenStatusId: UUID =
         single(
             """SELECT s.id FROM workflow_status s JOIN workflow_definition d ON d.id = s.definition_id
-               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND s.key = 'open'""",
+               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND s.key = '$SIMPLE_OPEN_KEY'""",
         )
     private val publicLevels = ConcurrentHashMap<UUID, UUID>()
 
@@ -85,24 +93,47 @@ class KernelOperations(
 
     fun count(user: VirtualUser): Long = queries.count(user.userId, WorkItemFilter(projectId = user.projectId, statusCategory = "open"))
 
-    /** Spalten id, number, title, status_key, rank. */
+    /**
+     * Spalten id, number, title, status_key, rank. Reads the agile rows of the hot project in output order from
+     * work_item_agile_board_idx (a.status_key is the copy of wf.status_key, ADR 0008). The statement runs without a server-side
+     * prepared statement, so PostgreSQL plans every execution with the real project (plan E-1a, decision of 2026-12-12).
+     */
     fun boardLoad(user: VirtualUser): List<Map<String, Any?>> {
         val acc = AccessPredicate.workItem("w", user.userId)
-        return jdbc
-            .sql(
-                """
-                SELECT w.id, w.number, w.title, wf.status_key, a.rank
-                  FROM v_workitem_item_v1 w
-                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
-                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
-                 WHERE w.project_id = :hot AND wf.status_category <> 'done' AND ${acc.sql}
-                 ORDER BY wf.status_key, a.rank
-                 LIMIT 500
-                """.trimIndent(),
-            ).params(acc.params)
-            .param("hot", workload.hotProjectId)
-            .query()
-            .listOfRows()
+        return queryWithoutServerPrepare(
+            """
+            SELECT w.id, w.number, w.title, wf.status_key, a.rank
+              FROM v_workitem_item_v1 w
+              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+             WHERE w.project_id = :hot AND a.project_id = :hot AND wf.status_category <> 'done' AND ${acc.sql}
+             ORDER BY a.status_key, a.rank
+             LIMIT 500
+            """.trimIndent(),
+            acc.params + ("hot" to workload.hotProjectId),
+        )
+    }
+
+    /**
+     * Runs [sql] with named [params] as an unnamed statement: prepareThreshold 0 on this one statement only, so pgjdbc never
+     * switches it to a named server-side prepared statement and PostgreSQL never settles on a generic plan for it.
+     */
+    private fun queryWithoutServerPrepare(
+        sql: String,
+        params: Map<String, Any?>,
+    ): List<Map<String, Any?>> {
+        val source = MapSqlParameterSource(params)
+        val parsed = NamedParameterUtils.parseSqlStatement(sql)
+        val positional = NamedParameterUtils.substituteNamedParameters(parsed, source)
+        val values = NamedParameterUtils.buildValueArray(parsed, source, null)
+        val creator =
+            PreparedStatementCreator { connection ->
+                connection.prepareStatement(positional).also {
+                    it.unwrap(PGStatement::class.java).prepareThreshold = 0
+                    ArgumentPreparedStatementSetter(values).setValues(it)
+                }
+            }
+        return template.query(creator, ColumnMapRowMapper())
     }
 
     /** Planzeilen, Abhängigkeiten. */
@@ -183,16 +214,23 @@ class KernelOperations(
                 if (withWorkflowRow) {
                     jdbc
                         .sql(
-                            "INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:id, :status, :version)",
+                            """
+                            INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id)
+                            VALUES (:id, :p, :status, :version)
+                            """.trimIndent(),
                         ).param("id", id)
+                        .param("p", user.projectId)
                         .param("status", simpleOpenStatusId)
                         .param("version", simpleVersionId)
                         .update()
                 }
                 jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:id)").param("id", id).update()
+                // status_key copies the workflow status (ADR 0008); without workflow row it stays NULL until start writes it.
                 jdbc
-                    .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:id, :rank)")
+                    .sql("INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank) VALUES (:id, :p, :statusKey, :rank)")
                     .param("id", id)
+                    .param("p", user.projectId)
+                    .param("statusKey", if (withWorkflowRow) SIMPLE_OPEN_KEY else null)
                     .param("rank", number.toString(36).padStart(8, '0'))
                     .update()
                 id
@@ -288,6 +326,7 @@ class KernelOperations(
     }
 
     private companion object {
+        const val SIMPLE_OPEN_KEY = "open"
         const val RANK_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
     }
 }

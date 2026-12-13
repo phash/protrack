@@ -10,8 +10,10 @@ import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.testsupport.PerfPostgres
 import org.protrack.query.AccessPredicate
 import org.protrack.query.internal.JdbcWorkItemQueries
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.SplittableRandom
 import java.util.UUID
@@ -33,7 +35,7 @@ class KernelOperationsTest {
         jdbc = JdbcClient.create(ds)
         workload = Workload(ds, LoadProfile("T", 4, 0.8, 10, 1, 1, LoadProfile.BASELINE_MIX), 1)
         // JdbcWorkItemQueries from task 10 needs only a JdbcClient, so the test uses the real class.
-        ops = KernelOperations(jdbc, JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(ds)), workload)
+        ops = KernelOperations(JdbcTemplate(ds), JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(ds)), workload)
     }
 
     /** Benutzer mit hotProjectId. */
@@ -125,6 +127,34 @@ class KernelOperationsTest {
     }
 
     @Test
+    fun `board load leaves no prepared statement on the connection`() {
+        val user = userByLogin("user00000")
+        ds.connection.use { connection ->
+            val single = SingleConnectionDataSource(connection, true)
+            val onOne = JdbcClient.create(single)
+            val sameConnection =
+                KernelOperations(
+                    JdbcTemplate(single),
+                    JdbcWorkItemQueries(onOne),
+                    TransactionTemplate(DataSourceTransactionManager(single)),
+                    workload,
+                )
+            repeat(10) {
+                sameConnection.boardLoad(user)
+                sameConnection.count(user)
+            }
+            val prepared =
+                onOne
+                    .sql("SELECT statement FROM pg_prepared_statements")
+                    .query(String::class.java)
+                    .list()
+                    .filterNotNull()
+            assertThat(prepared).describedAs("board.load").noneMatch { "LIMIT 500" in it }
+            assertThat(prepared).describedAs("workitem.count").filteredOn { it.trimStart().startsWith("SELECT count(*)") }.hasSize(1)
+        }
+    }
+
+    @Test
     fun `gantt returns only visible plan rows with a start and only dependencies between them`() {
         val (plan, deps) = ops.ganttLoad(userByLogin("user00000"))
         assertThat(plan).hasSize(hotCount(1, "AND p.start_at IS NOT NULL").toInt()).isNotEmpty()
@@ -201,6 +231,28 @@ class KernelOperationsTest {
         assertThat(revision("work_item_workflow", "work_item_id", id)).isEqualTo(1)
         assertThat(revision("work_item_schedule", "work_item_id", id)).isEqualTo(1)
         assertThat(revision("work_item_agile", "work_item_id", id)).isEqualTo(1)
+    }
+
+    @Test
+    fun `create writes the project and the open status key into the agile row`() {
+        val user = workload.users.first()
+
+        fun row(
+            sql: String,
+            id: UUID,
+        ): Map<String, Any?> =
+            jdbc
+                .sql(sql)
+                .param(id)
+                .query()
+                .singleRow()
+        val agile = "SELECT project_id, status_key FROM work_item_agile WHERE work_item_id = ?"
+        val withWorkflow = ops.create(user)
+        assertThat(row("SELECT project_id FROM work_item_workflow WHERE work_item_id = ?", withWorkflow))
+            .isEqualTo(mapOf("project_id" to user.projectId))
+        assertThat(row(agile, withWorkflow)).isEqualTo(mapOf("project_id" to user.projectId, "status_key" to "open"))
+        val withoutWorkflow = ops.create(user, withWorkflowRow = false)
+        assertThat(row(agile, withoutWorkflow)).isEqualTo(mapOf("project_id" to user.projectId, "status_key" to null))
     }
 
     @Test

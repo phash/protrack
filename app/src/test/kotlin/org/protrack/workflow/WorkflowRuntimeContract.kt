@@ -506,4 +506,26 @@ abstract class WorkflowRuntimeContract : PostgresTestBase() {
         assertThat(runtimeService.createProcessInstanceQuery().processInstanceId(pid).count()).isEqualTo(0)
         assertConsistent(id)
     }
+
+    @Test fun `a fired timer updates the agile status key`() {
+        val timed = timed()
+        data.agileRow(id, "a")
+        val pid = runtime.start(id, timed).processInstanceId!!
+        runtime.fire(id, TransitionKey("ask"), 1, ctx)
+        assertThat(agileStatusKey(id)).isEqualTo("waiting")
+        val job = managementService.createTimerJobQuery().processInstanceId(pid).singleResult()
+        managementService.moveTimerToExecutableJob(job.id)
+        managementService.executeJob(job.id)
+        val s = runtime.state(id)!!
+        assertThat(s.status.key.value).isEqualTo("done")
+        assertThat(agileStatusKey(id)).isEqualTo("done")
+    }
+
+    private fun agileStatusKey(workItemId: UUID): String? =
+        jdbc
+            .sql("SELECT status_key FROM work_item_agile WHERE work_item_id = :id")
+            .param("id", workItemId)
+            .query { rs, _ -> rs.getString(1) }
+            .list()
+            .single()
 }

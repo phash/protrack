@@ -54,4 +54,38 @@ class ViewContentIT : PostgresTestBase() {
 
         assertThat(jdbc.sql("SELECT rank FROM v_agile_item_v1 ORDER BY rank").query(String::class.java).list()).containsExactly("B", "a")
     }
+
+    @Test
+    fun `agile item view v2 carries project and status key`() {
+        val p = data.project("PT")
+        val item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val (status, version) = data.workflowStatus(statusKey = "in_review", category = "in_progress")
+        data.workflowRow(item, status, version)
+        data.agileRow(item, "m")
+
+        val row =
+            jdbc
+                .sql("SELECT project_id, status_key, rank FROM v_agile_item_v2 WHERE work_item_id = :id")
+                .param("id", item)
+                .query { rs, _ -> Triple(rs.getObject("project_id", UUID::class.java), rs.getString("status_key"), rs.getString("rank")) }
+                .single()
+        assertThat(row).isEqualTo(Triple(p, "in_review", "m"))
+    }
+
+    @Test
+    fun `workflow item view v2 carries the project`() {
+        val p = data.project("PT")
+        val item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val (status, version) = data.workflowStatus(statusKey = "in_review", category = "in_progress")
+        data.workflowRow(item, status, version)
+
+        val row =
+            jdbc
+                .sql("SELECT project_id, status_key, status_category FROM v_workflow_item_v2 WHERE work_item_id = :id")
+                .param("id", item)
+                .query { rs, _ ->
+                    Triple(rs.getObject("project_id", UUID::class.java), rs.getString("status_key"), rs.getString("status_category"))
+                }.single()
+        assertThat(row).isEqualTo(Triple(p, "in_review", "in_progress"))
+    }
 }

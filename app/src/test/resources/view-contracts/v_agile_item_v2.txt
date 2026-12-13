@@ -1,0 +1,7 @@
+work_item_id uuid
+project_id uuid
+status_key text
+rank text
+sprint_id uuid
+release_id uuid
+revision int8

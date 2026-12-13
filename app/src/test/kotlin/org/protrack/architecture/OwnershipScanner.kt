@@ -33,7 +33,8 @@ data class OwnershipViolation(
 class OwnershipScanner(
     private val kotlinRoot: Path,
     private val migrationRoot: Path,
-    private val viewReadExceptions: Set<String> = setOf("workitem -> v_project_security_level_v1"),
+    private val viewReadExceptions: Set<String> =
+        setOf("workitem -> v_project_security_level_v1", "workflow -> v_workitem_item_v1"),
 ) {
     private data class Created(
         val name: String,

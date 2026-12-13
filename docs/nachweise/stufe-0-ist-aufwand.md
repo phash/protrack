@@ -65,5 +65,11 @@
 | E-G3-9 (Aufwärmen je Verbindung vor dem Messfenster, `ConnectionWarmup`, Nachtrag ADR 0002, Spur j5) | S0-4 | 0.06 | 2026-12-12 |
 | 48 (Probelauf nach der Nacharbeit, Tor 3 nicht bestanden, Befund `perf/diagnose/2026-12-12-probelauf/probelauf.md`) | S0-4 | 0.10 | 2026-12-12 |
 | E-1a Analyse, Plan `2026-12-12-g3-umbau-e1a.md`, E-G3-10 Sperre der testbox und 52 (Spike auf arch-1m, Ziele verfehlt, Befund `perf/diagnose/2026-12-12-spike-e1a/befund.md`) | S0-4 | 0.25 | 2026-12-12 |
+| 53 (ADR 0008 vorgeschlagen, Nachtrag ADR 0002, Roadmap S1-6b und G3-Plan, Spur k1; Annahme durch den Auftraggeber offen) | S0-6b | 0.01 | 2026-12-13 |
+| 54 (E-1a Schema: project_id und status_key in Agile, project_id in Workflow, Indizes, parallel_workers = 0, v2-Views, project_id im StatusProjector; Spur k1, Prüfstunde offen) | S0-2 | 0.02 | 2026-12-13 |
+| 55 (E-1a Kopie von status_key: Ereignis StatusProjected, AgileStatusKeyListener synchron ohne Revision, StatusKeyCopyIT und Timer-Test im Laufzeitvertrag; Spur k1, Prüfstunde offen) | S0-2 | 0.04 | 2026-12-13 |
+| 56 (E-1a perf-Schreibwege: project_id und status_key in create und Generator, storedStatusKey je Writer, VACUUM ANALYZE, explain-all-INSERTs; Spur k1) | S0-2 | 0.02 | 2026-12-13 |
+| 57 (E-1a Lesewege: board.load über work_item_agile_board_idx ohne serverseitig vorbereitete Anweisung, count und list über v_workflow_item_v2 mit wf.project_id, explain-all.sql, Plan-Form-Tests mit Index-Probe für das Board nach E-G3-3, Nachtrag 2026-12-13; Spur k1, Schritt 5 Merge offen) | S0-2 | 0.25 | 2026-12-13 |
+| Gegenprüfung und Nachbesserung spur/k1 (57, Schritt 5 ohne Merge: Befunde 1–5 und 9, Prüfstunde zu 54 und 55, ADR 0008 angenommen) | S0-4 | 0.13 | 2026-12-13 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

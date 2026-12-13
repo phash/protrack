@@ -161,3 +161,15 @@ Ab diesem Nachtrag gilt für warme Läufe (Wertungsregel oben unverändert):
 - Jede Messdatei trägt `environment.connectionWarmupRounds` (10 bei warmen Läufen, 0 bei kalten). Messreihen vor diesem Nachtrag tragen den Eintrag nicht; sie sind mit späteren Reihen nur eingeschränkt vergleichbar.
 
 Budgets und Schwellen ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-11 (E-G3-9, Zusage im Chat, eingetragen durch Claude); die Zahl der Ausführungen am selben Tag auf zehn festgelegt.
+
+## Nachtrag 2026-12-13: `board.load` ohne vorbereitete Anweisung, Parallel-Worker aus (Umbau E-1a, ADR 0008)
+
+Der Spike zu E-1a (`perf/diagnose/2026-12-12-spike-e1a/befund.md`) zeigt zwei Eigenschaften der Messanordnung, die den neuen Index für `board.load` unwirksam machen: Der generische Plan schätzt das heiße Projekt auf ein Zehntel seiner Größe und sortiert (97–156 ms), und nach dem Aufwärmen nach E-G3-9 bleibt PostgreSQL bei diesem Plan. Der Start eines Parallel-Workers kostet im Container mit einer CPU rund 15 ms, mehr als die ganze Abfrage ohne Worker. Ohne Worker und mit Custom-Plan liest `board.load` in Ausgabereihenfolge aus dem Index (3,7–4,8 ms plus 1,5 ms Planung).
+
+Ab diesem Nachtrag gilt, als Ausnahme von „Pool und PostgreSQL-Konfiguration unverändert“ (G3-Plan, Abbruchregel 1):
+
+- **`board.load` läuft ohne serverseitig vorbereitete Anweisung:** PgJDBC `prepareThreshold = 0` nur auf dieser Anweisung (`PGStatement.setPrepareThreshold(0)` per `unwrap`); PostgreSQL plant jede Ausführung mit dem echten Projekt. Alle anderen Anweisungen, der Pool und die Verbindungseinstellungen bleiben unverändert; für `workitem.count`, `workitem.list`, `workitem.get` und `gantt.load` ist der generische Plan gleich gut oder besser.
+- **Das Aufwärmen für `board.load` entfällt in der Wirkung:** `ConnectionWarmup` führt `board.load` weiter aus, es entsteht aber keine vorbereitete Anweisung und kein generischer Plan mehr; der Test der vorbereiteten Anweisungen nimmt `board.load` aus. Für die übrigen lesenden Abfragen gilt der Nachtrag vom 2026-12-12 unverändert.
+- **`parallel_workers = 0` auf drei Tabellen:** `work_item_agile`, `work_item_workflow` und `work_item`, je als Migration im Besitzer-Modul (V0018, V0019, V0020). Das ist keine Server-Konfiguration; `max_parallel_workers_per_gather` und alle übrigen Einstellungen von PostgreSQL bleiben unverändert.
+
+Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-12 nach der zweiten Runde des Spikes (E-G3-3, Nachtrag nach Aufgabe 52; Zusage im Chat, eingetragen durch Claude). Ausführung: `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md`, Aufgaben 54 und 57.

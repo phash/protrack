@@ -15,6 +15,7 @@ import org.protrack.perf.result.Dataset
 import org.protrack.perf.result.MeasurementResult
 import org.protrack.perf.result.ResultWriter
 import org.protrack.query.internal.JdbcWorkItemQueries
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -50,7 +51,12 @@ class BaselineRun(
             jdbc.sql("SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'").query(Long::class.java).single()
         val workload = Workload(dataSource, load, dataset.seed)
         val operations =
-            KernelOperations(jdbc, JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(dataSource)), workload).all()
+            KernelOperations(
+                JdbcTemplate(dataSource),
+                JdbcWorkItemQueries(jdbc),
+                TransactionTemplate(DataSourceTransactionManager(dataSource)),
+                workload,
+            ).all()
         val driver = LoadDriver(operations, workload.users, load, dataset.seed)
         // Decision E-G3-9: warm runs warm up every connection of the pool before the load starts; cold runs stay cold.
         val warmedUp = state == "warm"

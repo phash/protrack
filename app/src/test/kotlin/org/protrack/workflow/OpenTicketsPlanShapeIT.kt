@@ -163,8 +163,8 @@ class OpenTicketsPlanShapeIT : PostgresTestBase() {
         jdbc
             .sql(
                 """
-                INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id)
-                SELECT i.id, CASE WHEN i.number % 10 = 0 THEN :endStatus ELSE :openStatus END, v.id
+                INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id)
+                SELECT i.id, i.project_id, CASE WHEN i.number % 10 = 0 THEN :endStatus ELSE :openStatus END, v.id
                   FROM work_item i
                   JOIN workflow_definition_version v ON v.version = (i.number % :versions) + 1
                   JOIN workflow_definition d ON d.id = v.definition_id AND d.key = 'default'

@@ -177,6 +177,10 @@ class TestData(
         return statusId to versionId
     }
 
+    /**
+     * Workflow-Zeile mit dem Projekt des Tickets, direkt per SQL am `StatusProjector` vorbei: pflegt `status_key` in
+     * `work_item_agile` nicht (ADR 0008). Deshalb vor [agileRow] aufrufen, die den Schlüssel aus dieser Zeile übernimmt.
+     */
     fun workflowRow(
         workItemId: UUID,
         statusId: UUID,
@@ -184,8 +188,8 @@ class TestData(
     ) {
         jdbc
             .sql(
-                "INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) " +
-                    "VALUES (:workItemId, :statusId, :definitionVersionId)",
+                "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
+                    "SELECT id, project_id, :statusId, :definitionVersionId FROM work_item WHERE id = :workItemId",
             ).param("workItemId", workItemId)
             .param("statusId", statusId)
             .param("definitionVersionId", definitionVersionId)
@@ -196,13 +200,22 @@ class TestData(
         jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:workItemId)").param("workItemId", workItemId).update()
     }
 
+    /** Agile-Zeile mit dem Projekt des Tickets; status_key aus der Workflow-Zeile, falls vorhanden, sonst NULL (ADR 0008). */
     fun agileRow(
         workItemId: UUID,
         rank: String,
     ) {
         jdbc
-            .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:workItemId, :rank)")
-            .param("workItemId", workItemId)
+            .sql(
+                """
+                INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank)
+                SELECT w.id, w.project_id, ws.key, :rank
+                  FROM work_item w
+                  LEFT JOIN work_item_workflow wiw ON wiw.work_item_id = w.id
+                  LEFT JOIN workflow_status ws ON ws.id = wiw.status_id
+                 WHERE w.id = :workItemId
+                """.trimIndent(),
+            ).param("workItemId", workItemId)
             .param("rank", rank)
             .update()
     }

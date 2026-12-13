@@ -58,7 +58,7 @@ class JdbcWorkItemQueries(
                     """
                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
                       FROM v_workitem_item_v1 w
-                      JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
                       $agileJoin
                      WHERE ${conditions.joinToString("\n   AND ")}
                      ORDER BY $order
@@ -99,7 +99,7 @@ class JdbcWorkItemQueries(
                 """
                 SELECT count(*)
                   FROM v_workitem_item_v1 w
-                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
                  WHERE ${conditions.joinToString("\n   AND ")}
                 """.trimIndent(),
             ).params(params)
@@ -114,6 +114,8 @@ class JdbcWorkItemQueries(
     ) {
         filter.projectId?.let {
             conditions += "w.project_id = :projectId"
+            // Same project on the workflow row (ADR 0008): count reads the open rows of the project from work_item_workflow_project_idx.
+            conditions += "wf.project_id = :projectId"
             params["projectId"] = it
         }
         filter.ownerId?.let {

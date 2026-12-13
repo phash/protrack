@@ -139,7 +139,7 @@ Wartepunkte beim Auftraggeber: die Annahme von ADR 0001 (sie sperrt S0-2 und dam
 | S1-4 | Migrationsauftrag mit Probelauf, Vorfallsliste | workflow | S1-3, S1-7 | M |
 | S1-5 | Abfragemodell, SQL-Übersetzer, Filter-Baukasten, Volltextsuche (3.4) | query, Oberfläche | S1-2a, S1-2b | M |
 | S1-6a | Tabelle mit Bearbeiten in der Zeile (6.6), Ticketseite | Oberfläche | S1-3, S1-5, S1-7 | G |
-| S1-6b | Kanban-Board mit Rang, Swimlanes und WIP-Limits (7), Rückfrage bei mehreren Transitionen (5.1) | agile, Oberfläche | S1-3, S1-5, S1-7 | M |
+| S1-6b | Kanban-Board mit Rang, Swimlanes und WIP-Limits (7), Rückfrage bei mehreren Transitionen (5.1); Ablauf der Ausnahme nach ADR 0008: Die Kopie von `status_key` in `work_item_agile` wird durch einen eigenen Entwurf des Boards ersetzt oder per neuem ADR bestätigt, dazu erledigte Tickets im geordneten Scan klären | agile, Oberfläche | S1-3, S1-5, S1-7 | M |
 | S1-7 | REST-API mit OpenAPI, `If-Match`, Idempotenz, Tokens; Outbox mit Worker, SSE-Invalidierung; strenge Content Security Policy (12); Ende-zu-Ende-Testgerüst mit Playwright (14) | übergreifend | S1-1a, S1-1b, S1-2a | G |
 | S1-8 | Benachrichtigungen in der Anwendung und per E-Mail, mit signiertem Antwort-Schlüssel und `Message-ID`/`References`-Kopfzeilen (10.4) | notification, Oberfläche | S1-7 | M |
 | S1-9 | Image, Compose-Datei, eigene Instanz mit täglicher Sicherung; Prüfung der Abhängigkeiten auf Schwachstellen und SBOM je Release (12) | Betrieb | S1-1a | K |

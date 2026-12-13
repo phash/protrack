@@ -45,6 +45,9 @@ class RuntimeOpenWorkflowWriter(
         }
     }
 
+    /** start leaves every open ticket in the initial status of its model, not in the drawn status. */
+    override fun storedStatusKey(item: OpenWorkflowItem): String = modelOf(item.definitionKey).initial.value
+
     private fun modelOf(definitionKey: String): WorkflowModel =
         if (definitionKey == PerfWorkflowCatalog.SIMPLE_KEY) {
             models.simple()

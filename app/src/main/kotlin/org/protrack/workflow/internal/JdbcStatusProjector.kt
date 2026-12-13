@@ -2,16 +2,23 @@ package org.protrack.workflow.internal
 
 import org.protrack.common.RevisionConflictException
 import org.protrack.workflow.StatusDef
+import org.protrack.workflow.StatusProjected
 import org.protrack.workflow.StatusProjector
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.UUID
 
-/** Einzige Schreibstelle für `work_item_workflow` (StatusWriteSiteTest); schreibt nie in eine andere Teiltabelle. */
+/**
+ * Einzige Schreibstelle für `work_item_workflow` (StatusWriteSiteTest); schreibt nie in eine andere Teiltabelle.
+ * Beim Anlegen liest er `project_id` des Tickets über `v_workitem_item_v1` (ADR 0008).
+ * Nach jedem erfolgreichen Anlegen oder Ändern veröffentlicht er synchron [StatusProjected] (ADR 0008).
+ */
 @Component
 class JdbcStatusProjector(
     private val jdbc: JdbcClient,
+    private val events: ApplicationEventPublisher,
 ) : StatusProjector {
     override fun project(
         workItemId: UUID,
@@ -23,18 +30,22 @@ class JdbcStatusProjector(
         check(TransactionSynchronizationManager.isActualTransactionActive()) {
             "StatusProjector.project requires an active transaction"
         }
-        require(statusBelongsToVersion(status.id, definitionVersionId)) {
+        require(statusBelongsToVersion(status, definitionVersionId)) {
             "Status ${status.id} (${status.key.value}) does not belong to the definition of version $definitionVersionId"
         }
-        return if (expectedRevision == null) {
-            create(workItemId, status.id, definitionVersionId, processInstanceId)
-        } else {
-            update(workItemId, status.id, definitionVersionId, processInstanceId, expectedRevision)
-        }
+        val revision =
+            if (expectedRevision == null) {
+                create(workItemId, status.id, definitionVersionId, processInstanceId)
+            } else {
+                update(workItemId, status.id, definitionVersionId, processInstanceId, expectedRevision)
+            }
+        events.publishEvent(StatusProjected(workItemId, status.key))
+        return revision
     }
 
+    /** Id und Schlüssel müssen zum selben Status der Definition gehören; sonst trüge die Kopie in `agile` einen fremden Schlüssel. */
     private fun statusBelongsToVersion(
-        statusId: UUID,
+        status: StatusDef,
         definitionVersionId: UUID,
     ): Boolean =
         jdbc
@@ -42,9 +53,10 @@ class JdbcStatusProjector(
                 """
                 SELECT count(*) FROM workflow_status s
                 JOIN workflow_definition_version v ON v.definition_id = s.definition_id
-                WHERE s.id = :statusId AND v.id = :versionId
+                WHERE s.id = :statusId AND s.key = :key AND v.id = :versionId
                 """.trimIndent(),
-            ).param("statusId", statusId)
+            ).param("statusId", status.id)
+            .param("key", status.key.value)
             .param("versionId", definitionVersionId)
             .query(Long::class.java)
             .single() == 1L
@@ -55,12 +67,16 @@ class JdbcStatusProjector(
         definitionVersionId: UUID,
         processInstanceId: String?,
     ): Long {
+        require(workItemExists(workItemId)) { "Work item $workItemId does not exist" }
         val inserted =
             jdbc
                 .sql(
                     """
-                    INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id, process_instance_id, revision)
-                    VALUES (:workItemId, :statusId, :versionId, :processInstanceId, 1)
+                    INSERT INTO work_item_workflow
+                        (work_item_id, project_id, status_id, definition_version_id, process_instance_id, revision)
+                    SELECT :workItemId, w.project_id, :statusId, :versionId, :processInstanceId, 1
+                      FROM v_workitem_item_v1 w
+                     WHERE w.id = :workItemId
                     ON CONFLICT (work_item_id) DO NOTHING
                     """.trimIndent(),
                 ).param("workItemId", workItemId)
@@ -71,6 +87,13 @@ class JdbcStatusProjector(
         if (inserted == 0) throw RevisionConflictException(RESOURCE, workItemId, 0)
         return 1
     }
+
+    private fun workItemExists(workItemId: UUID): Boolean =
+        jdbc
+            .sql("SELECT count(*) FROM v_workitem_item_v1 WHERE id = :workItemId")
+            .param("workItemId", workItemId)
+            .query(Long::class.java)
+            .single() == 1L
 
     private fun update(
         workItemId: UUID,
