@@ -8,6 +8,7 @@ import org.protrack.perf.load.LoadProfile
 import org.protrack.perf.load.VirtualUser
 import org.protrack.perf.load.Workload
 import org.protrack.query.internal.JdbcWorkItemQueries
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.SingleConnectionDataSource
@@ -21,6 +22,8 @@ import java.sql.DriverManager
 /**
  * Plan capture for the plan shape tests (G3 plan, task 47). Own container with role `protrack`; after both datasets are generated,
  * the role gets auto_explain (every statement, ANALYZE, BUFFERS, JSON, nested statements) and `plan_cache_mode = force_generic_plan`.
+ * [Session.withoutForcedGenericPlan] lifts the forced generic plan for statements that run unprepared in operation (board.load);
+ * [Session.withBoardIndexProbe] additionally switches off sort and hash join for the index probe of board.load.
  * The plans are read from the container log. Test only, never in a measurement run.
  */
 class PlanShapeSupport : AutoCloseable {
@@ -85,7 +88,13 @@ class PlanShapeSupport : AutoCloseable {
         private val ds = SingleConnectionDataSource(urlOf(name), ROLE, ROLE, true)
         val jdbc: JdbcClient = JdbcClient.create(ds)
         val workload = Workload(ds, LoadProfile("T", 4, 0.8, 10, 1, 1, LoadProfile.BASELINE_MIX), 1)
-        val ops = KernelOperations(jdbc, JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(ds)), workload)
+        val ops =
+            KernelOperations(
+                JdbcTemplate(ds),
+                JdbcWorkItemQueries(jdbc),
+                TransactionTemplate(DataSourceTransactionManager(ds)),
+                workload,
+            )
         val user: VirtualUser = workload.users.first().also { check(it.projectId == workload.hotProjectId) }
 
         /** Index names of the access tables, for Bitmap Index Scan nodes, which carry no relation name. */
@@ -127,6 +136,36 @@ class PlanShapeSupport : AutoCloseable {
                 Thread.sleep(100)
             }
         }
+
+        /**
+         * Runs [body] with plan_cache_mode = auto instead of the forced generic plan of the role. An unnamed statement (pgjdbc
+         * prepareThreshold 0) is planned anew on every execution and thus always gets a custom plan in mode auto.
+         */
+        fun <T> withoutForcedGenericPlan(body: () -> T): T {
+            jdbc.sql("SET plan_cache_mode = auto").update()
+            try {
+                return body()
+            } finally {
+                jdbc.sql("RESET plan_cache_mode").update()
+            }
+        }
+
+        /**
+         * Runs [body] as an index probe of board.load: custom plan as in [withoutForcedGenericPlan], additionally with
+         * enable_sort = off and enable_hashjoin = off, so the planner takes the index order if the plan exists at all
+         * (decision E-G3-3, addendum 2026-12-13). Both settings are reset afterwards.
+         */
+        fun <T> withBoardIndexProbe(body: () -> T): T =
+            withoutForcedGenericPlan {
+                jdbc.sql("SET enable_sort = off").update()
+                jdbc.sql("SET enable_hashjoin = off").update()
+                try {
+                    body()
+                } finally {
+                    jdbc.sql("RESET enable_sort").update()
+                    jdbc.sql("RESET enable_hashjoin").update()
+                }
+            }
 
         override fun close() = ds.destroy()
     }
@@ -172,7 +211,7 @@ class PlanShapeSupport : AutoCloseable {
         /** Tables behind the access predicate (views v_identity_group_member_v1, v_project_role_grant_v1, v_project_security_level_v1). */
         val ACCESS_TABLES = setOf("group_member", "role_member", "role_permission", "project_role", "security_level")
 
-        /** Side tables of work_item that have no project_id. */
+        /** Side tables of work_item. */
         val SIDE_TABLES = setOf("work_item_agile", "work_item_workflow", "work_item_schedule")
 
         /**

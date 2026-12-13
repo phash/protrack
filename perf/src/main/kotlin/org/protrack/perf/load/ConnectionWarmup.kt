@@ -2,6 +2,7 @@ package org.protrack.perf.load
 
 import com.zaxxer.hikari.HikariDataSource
 import org.protrack.query.internal.JdbcWorkItemQueries
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.jdbc.datasource.SingleConnectionDataSource
@@ -46,7 +47,13 @@ class ConnectionWarmup(
     ) {
         val single = SingleConnectionDataSource(connection, true)
         val jdbc = JdbcClient.create(single)
-        val ops = KernelOperations(jdbc, JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(single)), workload)
+        val ops =
+            KernelOperations(
+                JdbcTemplate(single),
+                JdbcWorkItemQueries(jdbc),
+                TransactionTemplate(DataSourceTransactionManager(single)),
+                workload,
+            )
         val users = workload.users
         repeat(rounds) { round ->
             // A copy with its own random source, so that the warm-up does not shift the random sequence of the load.

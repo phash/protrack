@@ -24,6 +24,7 @@ import org.protrack.workflow.RuntimeVariant
 import org.protrack.workflow.WorkflowMigrationJob
 import org.protrack.workflow.WorkflowModelRegistry
 import org.protrack.workflow.WorkflowRuntime
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.transaction.support.TransactionTemplate
 import java.nio.file.Path
@@ -69,7 +70,7 @@ class RuntimeRun(
         val openWorkItems =
             jdbc.sql("SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'").query(Long::class.java).single()
         val workload = Workload(dataSource, load, dataset.seed)
-        val kernel = KernelOperations(jdbc, queries, tx, workload)
+        val kernel = KernelOperations(JdbcTemplate(dataSource), queries, tx, workload)
         val operations = kernel.all() + WorkflowOperations(runtime, models.simple(), kernel, workload).all()
         val driver = LoadDriver(operations, workload.users, load, dataset.seed)
         // Decision E-G3-9: warm runs warm up every connection of the pool before the load starts; cold runs stay cold.

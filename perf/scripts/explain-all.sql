@@ -144,20 +144,22 @@ SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_a
 PREPARE op_list(uuid, varchar, uuid, int) AS
 SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
   FROM v_workitem_item_v1 w
-  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
   LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
+   AND wf.project_id = $3
  ORDER BY w.number, w.id
  LIMIT $4;
 
 PREPARE op_list_keyset(uuid, varchar, uuid, bigint, uuid, int) AS
 SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
   FROM v_workitem_item_v1 w
-  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
   LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
+   AND wf.project_id = $3
    AND (w.number, w.id) > ($4, $5)
  ORDER BY w.number, w.id
  LIMIT $6;
@@ -165,18 +167,21 @@ SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
 PREPARE op_count(uuid, varchar, uuid, varchar) AS
 SELECT count(*)
   FROM v_workitem_item_v1 w
-  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
  WHERE :acc_w
    AND w.project_id = $3
+   AND wf.project_id = $3
    AND wf.status_category = $4;
 
+-- KernelOperations runs board.load without a server-side prepared statement (plan E-1a, task 57): its custom plan is the one that
+-- counts; the generic plan is shown for comparison.
 PREPARE op_board(uuid, varchar, uuid) AS
 SELECT w.id, w.number, w.title, wf.status_key, a.rank
   FROM v_workitem_item_v1 w
   JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
-  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
- WHERE w.project_id = $3 AND wf.status_category <> 'done' AND :acc_w
- ORDER BY wf.status_key, a.rank
+  JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+ WHERE w.project_id = $3 AND a.project_id = $3 AND wf.status_category <> 'done' AND :acc_w
+ ORDER BY a.status_key, a.rank
  LIMIT 500;
 
 PREPARE op_gantt_plan(uuid, varchar, uuid) AS

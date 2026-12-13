@@ -98,14 +98,16 @@ class ConnectionWarmupTest {
     private companion object {
         const val POOL = 3
 
-        /** Recognises each reading statement of the mix (KernelOperations and JdbcWorkItemQueries) in pg_prepared_statements. */
+        /**
+         * Recognises each reading statement of the mix (KernelOperations and JdbcWorkItemQueries) in pg_prepared_statements. board.load
+         * is left out: it runs without a server-side prepared statement (plan E-1a, task 57).
+         */
         val READING_QUERIES: List<Pair<String, (String) -> Boolean>> =
             listOf(
                 "workitem.get" to { sql -> "WHERE w.id = " in sql },
                 "workitem.list first page" to { sql -> "ORDER BY w.number, w.id" in sql && "(w.number, w.id) >" !in sql },
                 "workitem.list keyset" to { sql -> "(w.number, w.id) >" in sql },
                 "workitem.count" to { sql -> sql.trimStart().startsWith("SELECT count(*)") && "v_workitem_item_v1 w" in sql },
-                "board.load" to { sql -> "LIMIT 500" in sql },
                 "gantt.load plan" to { sql -> "s.start_at IS NOT NULL" in sql },
                 "gantt.load dependencies" to { sql -> "v_planning_dependency_v1" in sql },
             )

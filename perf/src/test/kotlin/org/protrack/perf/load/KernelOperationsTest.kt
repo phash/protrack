@@ -10,8 +10,10 @@ import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.testsupport.PerfPostgres
 import org.protrack.query.AccessPredicate
 import org.protrack.query.internal.JdbcWorkItemQueries
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.SplittableRandom
 import java.util.UUID
@@ -33,7 +35,7 @@ class KernelOperationsTest {
         jdbc = JdbcClient.create(ds)
         workload = Workload(ds, LoadProfile("T", 4, 0.8, 10, 1, 1, LoadProfile.BASELINE_MIX), 1)
         // JdbcWorkItemQueries from task 10 needs only a JdbcClient, so the test uses the real class.
-        ops = KernelOperations(jdbc, JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(ds)), workload)
+        ops = KernelOperations(JdbcTemplate(ds), JdbcWorkItemQueries(jdbc), TransactionTemplate(DataSourceTransactionManager(ds)), workload)
     }
 
     /** Benutzer mit hotProjectId. */
@@ -122,6 +124,34 @@ class KernelOperationsTest {
         assertThat(rows).allMatch { securityRank(it["id"]) <= 1 }
         assertThat(rows.map { "${it["status_key"]}|${it["rank"]}" }).isSorted()
         assertThat(ops.boardLoad(userByLogin("user00049"))).isEmpty()
+    }
+
+    @Test
+    fun `board load leaves no prepared statement on the connection`() {
+        val user = userByLogin("user00000")
+        ds.connection.use { connection ->
+            val single = SingleConnectionDataSource(connection, true)
+            val onOne = JdbcClient.create(single)
+            val sameConnection =
+                KernelOperations(
+                    JdbcTemplate(single),
+                    JdbcWorkItemQueries(onOne),
+                    TransactionTemplate(DataSourceTransactionManager(single)),
+                    workload,
+                )
+            repeat(10) {
+                sameConnection.boardLoad(user)
+                sameConnection.count(user)
+            }
+            val prepared =
+                onOne
+                    .sql("SELECT statement FROM pg_prepared_statements")
+                    .query(String::class.java)
+                    .list()
+                    .filterNotNull()
+            assertThat(prepared).describedAs("board.load").noneMatch { "LIMIT 500" in it }
+            assertThat(prepared).describedAs("workitem.count").filteredOn { it.trimStart().startsWith("SELECT count(*)") }.hasSize(1)
+        }
     }
 
     @Test
