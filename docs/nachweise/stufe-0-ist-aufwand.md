@@ -65,5 +65,6 @@
 | E-G3-9 (Aufwärmen je Verbindung vor dem Messfenster, `ConnectionWarmup`, Nachtrag ADR 0002, Spur j5) | S0-4 | 0.06 | 2026-12-12 |
 | 48 (Probelauf nach der Nacharbeit, Tor 3 nicht bestanden, Befund `perf/diagnose/2026-12-12-probelauf/probelauf.md`) | S0-4 | 0.10 | 2026-12-12 |
 | E-1a Analyse, Plan `2026-12-12-g3-umbau-e1a.md`, E-G3-10 Sperre der testbox und 52 (Spike auf arch-1m, Ziele verfehlt, Befund `perf/diagnose/2026-12-12-spike-e1a/befund.md`) | S0-4 | 0.25 | 2026-12-12 |
+| 53 (ADR 0008 vorgeschlagen, Nachtrag ADR 0002, Roadmap S1-6b und G3-Plan, Spur k1; Annahme durch den Auftraggeber offen) | S0-6b | 0.01 | 2026-12-13 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
