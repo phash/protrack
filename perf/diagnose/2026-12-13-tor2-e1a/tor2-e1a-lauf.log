@@ -1,0 +1,291 @@
+[tb-run] teststellung läuft: slot 2/4 — protrack:tor2-e1a (cachytop)
+### 2026-12-13T16:06:05Z start
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.4 GB RAM, CPU-Druck 3.33 %):
+  1: LÄUFT  lumen:ci review (cachytop)               seit 2026-12-13T16:30:01+01:00  (pid 3384798)
+  2: LÄUFT  protrack:tor2-e1a (cachytop)             seit 2026-12-13T17:06:05+01:00  (pid 3536542)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 91 % voll (frei: 22G) (seit 15:13)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  194G   22G  90% /
+               total        used        free      shared  buff/cache   available
+Mem:           15346        4691        5716         621        5894       10654
+fanhub-s3 Up 2 days (healthy)
+fanhub-nats Up 2 days (healthy)
+fanhub-db Up 2 days (healthy)
+fanhub-valkey Up 2 days (healthy)
+fanhub-db-test Up 2 days (healthy)
+fanhub-mailpit Up 2 days (healthy)
+local     protrack-perf-baseline
+3b7c8cb Merge spur/k1: Umbau E-1a (ADR 0008)
+### 2026-12-13T16:06:13Z remove volume protrack-perf-baseline
+free before baseline: 25 GB
+### 2026-12-13T16:06:13Z rate probe baseline
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+estimate: 175 s from 6267 work items/s (ci-small)
+### 2026-12-13T16:06:40Z generate baseline
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+generated arch-1m: 1100000 work items, 1000000 open, 213 s, 5155 work items/s
+free before runtime-a: 23 GB
+### 2026-12-13T16:10:38Z rate probe runtime-a
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+estimate: 1151 s from 955 work items/s (ci-small)
+### 2026-12-13T16:11:05Z generate runtime-a
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+generated arch-1m: 1100000 work items, 1000000 open, 1397 s, 787 work items/s
+free before runtime-b: 14 GB
+### 2026-12-13T16:34:38Z rate probe runtime-b
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+estimate: 318 s from 3454 work items/s (ci-small)
+### 2026-12-13T16:34:54Z generate runtime-b
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+generated arch-1m: 1100000 work items, 1000000 open, 345 s, 3181 work items/s
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  205G   11G  95% /
+protrack-perf-baseline                                             0         2.298GB
+protrack-perf-runtime-b                                            0         2.287GB
+protrack-perf-runtime-a                                            0         6.109GB
+### 2026-12-13T16:40:57Z dataset protocol baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: dataset-baseline finished with exit code 0; files in /home/manuel/work/protrack-diagnose/tor2-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+ agile_status_key_deviations 
+-----------------------------
+                           0
+### 2026-12-13T16:41:09Z dataset protocol runtime-a
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: dataset-runtime-a finished with exit code 0; files in /home/manuel/work/protrack-diagnose/tor2-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+ agile_status_key_deviations 
+-----------------------------
+                           0
+### 2026-12-13T16:41:18Z dataset protocol runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: dataset-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/tor2-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+ agile_status_key_deviations 
+-----------------------------
+                           0
+### 2026-12-13T16:41:25Z lock
+locking 16:41:26: foreign=1 placeholders=2/3 cpu some avg10=5.12
+locking 16:41:56: foreign=1 placeholders=2/3 cpu some avg10=0.26
+locking 16:42:26: foreign=1 placeholders=2/3 cpu some avg10=0.01
+locking 16:42:57: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:43:27: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:43:57: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:44:27: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:44:58: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:45:28: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:45:58: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:46:28: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:46:59: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:47:29: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:47:59: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:48:30: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:49:00: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:49:30: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:50:00: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:50:30: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:51:01: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:51:31: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:52:01: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:52:31: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:53:01: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:53:32: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:54:02: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:54:32: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:55:03: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:55:33: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:56:03: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:56:33: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:57:03: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:57:34: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:58:04: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:58:34: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:59:05: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 16:59:35: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:00:05: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:00:35: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:01:06: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:01:36: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:02:06: foreign=1 placeholders=2/3 cpu some avg10=0.00
+testbox locked: 3 placeholder slot(s), cpu some avg10=0.00
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 0.00 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:02:26+01:00  (pid 3710665)
+  2: LÄUFT  protrack:tor2-e1a (cachytop)             seit 2026-12-13T17:06:05+01:00  (pid 3536542)
+  3: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T17:41:26+01:00  (pid 3710663)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T17:41:26+01:00  (pid 3710664)
+Queue:
+  1. lumen:perf (cachytop)                    wartet seit 2026-12-13T18:02:35+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 11G) (seit 15:13)
+### 2026-12-13T17:02:37Z tor2 explain S baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: tor2-e1a-explain-S-baseline finished with exit code 0; files in /home/manuel/work/protrack-diagnose/tor2-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:02:42Z lock held (baseline)
+### 2026-12-13T17:02:42Z tor2 explain S runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: tor2-e1a-explain-S-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/tor2-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:02:47Z lock held (runtime-b)
+### 2026-12-13T17:02:47Z unlocked (lock lost: 0)
+### 2026-12-13T17:02:47Z end
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.6 GB RAM, CPU-Druck 0.12 %):
+  1: frei
+  2: LÄUFT  protrack:tor2-e1a (cachytop)             seit 2026-12-13T17:06:05+01:00  (pid 3536542)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  1. lumen:perf (cachytop)                    wartet seit 2026-12-13T18:02:35+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 11G) (seit 15:13)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  204G   13G  95% /
+no protrack container
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+TOR2-E1A END rc=0
+[tb-run] fertig: slot 2 frei (exit 0) — protrack:tor2-e1a (cachytop)

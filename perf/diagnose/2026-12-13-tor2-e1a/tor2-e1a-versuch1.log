@@ -1,0 +1,83 @@
+[tb-run] teststellung läuft: slot 3/4 — protrack:tor2-e1a (cachytop)
+### 2026-12-13T15:58:40Z start
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.5 GB RAM, CPU-Druck 7.00 %):
+  1: LÄUFT  lumen:ci review (cachytop)               seit 2026-12-13T16:30:01+01:00  (pid 3384798)
+  2: LÄUFT  protrack:ci 3b7c8cb (tb-ci)              seit 2026-12-13T16:55:35+01:00  (pid 3495075)
+  3: LÄUFT  protrack:tor2-e1a (cachytop)             seit 2026-12-13T16:58:40+01:00  (pid 3508811)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 91 % voll (frei: 22G) (seit 15:13)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  195G   22G  91% /
+               total        used        free      shared  buff/cache   available
+Mem:           15346        5605        4223         338        6191        9741
+happy_sanderson Up 40 seconds
+quizzical_clarke Up About a minute
+infallible_cannon Up About a minute
+crazy_borg Up 2 minutes
+testcontainers-ryuk-a6d900df-5e45-4e0a-a60d-37ffb133d369 Up 2 minutes
+fanhub-s3 Up 47 hours (healthy)
+fanhub-nats Up 47 hours (healthy)
+fanhub-db Up 47 hours (healthy)
+fanhub-valkey Up 47 hours (healthy)
+fanhub-db-test Up 47 hours (healthy)
+fanhub-mailpit Up 47 hours (healthy)
+local     protrack-perf-baseline
+local     protrack-perf-runtime-b
+3b7c8cb Merge spur/k1: Umbau E-1a (ADR 0008)
+?? perf/diagnose/2026-12-13-tor2-e1a/
+### 2026-12-13T15:59:57Z remove volume protrack-perf-baseline
+### 2026-12-13T16:00:09Z remove volume protrack-perf-runtime-b
+free before baseline: 23 GB
+### 2026-12-13T16:00:20Z rate probe baseline
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+estimate: 193 s from 5675 work items/s (ci-small)
+### 2026-12-13T16:00:38Z generate baseline
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+generated arch-1m: 1100000 work items, 1000000 open, 249 s, 4405 work items/s
+free before runtime-a: 22 GB
+### 2026-12-13T16:05:31Z rate probe runtime-a
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+### 2026-12-13T16:05:47Z ABORT: rate probe runtime-a rc=1
+TOR2-E1A END rc=1
+[tb-run] fertig: slot 3 frei (exit 1) — protrack:tor2-e1a (cachytop)

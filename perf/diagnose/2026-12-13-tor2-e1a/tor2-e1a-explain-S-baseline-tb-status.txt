@@ -1,0 +1,10 @@
+# 2026-12-13T17:02:40Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.6 GB RAM, CPU-Druck 0.03 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:02:26+01:00  (pid 3710665)
+  2: LÄUFT  protrack:tor2-e1a (cachytop)             seit 2026-12-13T17:06:05+01:00  (pid 3536542)
+  3: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T17:41:26+01:00  (pid 3710663)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T17:41:26+01:00  (pid 3710664)
+Queue:
+  1. lumen:perf (cachytop)                    wartet seit 2026-12-13T18:02:35+01:00
+Watchdog:
+  ! Platte zu 95 % voll (frei: 11G) (seit 15:13)
