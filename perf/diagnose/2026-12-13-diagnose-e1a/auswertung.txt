@@ -1,0 +1,118 @@
+
+######## S-baseline-warm-1  startedAt=2026-12-13T17:34:47.837578454Z durationSec=421.8 commit=2565c7f
+window 17:36:47–17:41:49 UTC
+
+## operations (p50 / p95 / p99 ms, samples, errors)
+agile.rerank             4.2 / 97.4 / 185.1  n=399 err=0
+board.load               295.2 / 678.1 / 795.4  n=399 err=0
+db.lock_wait             185.7 / 207.3 / 207.3  n=6 err=0
+gantt.load               1 313.1 / 2 207.7 / 2 505.8  n=200 err=0
+workitem.count           3 198.7 / 7 193.4 / 8 591.4  n=190 err=0
+workitem.create          129.1 / 293.9 / 304.5  n=192 err=0
+workitem.get             11.6 / 96.9 / 184.1  n=1145 err=0
+workitem.list            742.2 / 15 499.3 / 18 695.5  n=826 err=0
+workitem.update_title    4.1 / 98.9 / 194.1  n=563 err=0
+gauges [{"name": "engine.tables.rows", "unit": "rows", "value": 6.0}, {"name": "engine.tables.bytes", "unit": "bytes", "value": 1613824.0}, {"name": "engine.tables.dead_tuple_ratio", "unit": "ratio", "value": 0.0}, {"name": "db.total.bytes", "unit": "bytes", "value": 1200928447.0}]
+
+## cpu.stat
+postgres window 301s periods=3 014 throttled=3 014 (100.0 %) throttled_s=1 457.7 usage_s=301.4 cpu=1.00 proc_cpu=-
+postgres run    461s periods=4 550 throttled=4 228 (92.9 %) throttled_s=2 021.0 usage_s=446.3 cpu=0.97 proc_cpu=-
+jvm      window 301s periods=0 throttled=0 (- %) throttled_s=0.0 usage_s=55.8 cpu=0.19 proc_cpu=0.04
+jvm      run    455s periods=0 throttled=0 (- %) throttled_s=0.0 usage_s=97.4 cpu=0.21 proc_cpu=0.08
+host busy CPU in window: 1.55 of 6 (302 s)
+host cpu some avg10 in window: mean 95.7 %, median 96.2 %, max 97.4 %
+
+## pg_stat_statements window: snapshots 17:36:40–17:41:50 UTC (310 s), sum total_exec 4522.0 s, PG usage in window 301.4 s
+rank	calls	mean_ms	total_s	share_exec_%	share_pg_cpu_%	hit	read	wal	db	query
+1	446	7926.493	3535.2	78.2	1 173.0	118206587	0	527	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $8 FROM 
+2	196	3191.838	625.6	13.8	207.6	19457204	0	251	protrack	SELECT count(*) FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id JOIN v_project
+3	204	838.496	171.1	3.8	56.8	206716	0	21	protrack	SELECT d.* FROM v_planning_dependency_v1 d JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id WHERE d.project_id = $1 AND EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm
+4	203	371.466	75.4	1.7	25.0	97685	0	35	protrack	SELECT s.* FROM v_planning_schedule_v1 s JOIN v_workitem_item_v1 w ON w.id = s.work_item_id WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS ( SELECT $4 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 
+5	402	166.521	66.9	1.5	22.2	1672938	0	35	protrack	SELECT w.id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN v_agile_item_v2 a ON a.work_item_id = w.id WHERE w.project_id = $1 AND a.project_id = $2 AND
+6	4190	4.687	19.6	0.4	6.5	45	0	0	protrack	SELECT l.pid, l.waitstart, l.locktype, l.relation::regclass::text AS relation, l.mode, a.query AS waiting_query, (SELECT string_agg(DISTINCT c.relname, $1) FROM pg_locks h JOIN pg_class c ON c.oid = h.relation WHERE h.pid = l.pid 
+7	403	40.195	16.2	0.4	5.4	196488	0	11	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM 
+8	569	7.650	4.4	0.1	1.4	11203	311	3572	protrack	UPDATE work_item SET title = $1, revision = revision + $4 WHERE id = $2 AND revision = $3
+9	405	4.948	2.0	0.0	0.7	7159	243	1826	protrack	UPDATE work_item_agile SET rank = $1, revision = revision + $4 WHERE work_item_id = $2 AND revision = $3
+10	196	9.054	1.8	0.0	0.6	9086	30	2065	protrack	INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id) VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $8, $10, $9)
+11	1162	1.238	1.4	0.0	0.5	43597	28	40	protrack	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min, s.revision AS schedule_revision, a.rank, a.revision AS agile_revision FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.wo
+12	196	6.087	1.2	0.0	0.4	6354	1	1579	protrack	INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) VALUES ($1, $2, $3, $4)
+13	196	2.633	0.5	0.0	0.2	1198	0	218	protrack	UPDATE work_item_number_seq SET next_number = next_number + $2 WHERE project_id = $1 RETURNING next_number - $3
+14	196	1.119	0.2	0.0	0.1	4129	1	791	protrack	INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank) VALUES ($1, $2, $3, $4)
+15	196	0.735	0.1	0.0	0.0	1657	0	394	protrack	INSERT INTO work_item_schedule (work_item_id) VALUES ($1)
+
+## pg_stat_statements run: snapshots 17:34:08–17:41:50 UTC (462 s), sum total_exec 5877.5 s
+rank	calls	mean_ms	total_s	share_exec_%	share_pg_cpu_%	hit	read	wal	db	query
+1	913	4998.774	4563.9	77.6	-	175303461	704	788	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $8 FROM 
+2	581	1404.255	815.9	13.9	-	40908044	238	353	protrack	SELECT count(*) FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id JOIN v_project
+3	597	382.619	228.4	3.9	-	454293	100	30	protrack	SELECT d.* FROM v_planning_dependency_v1 d JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id WHERE d.project_id = $1 AND EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm
+4	597	173.511	103.6	1.8	-	227506	127	52	protrack	SELECT s.* FROM v_planning_schedule_v1 s JOIN v_workitem_item_v1 w ON w.id = s.work_item_id WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS ( SELECT $4 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 
+5	892	103.231	92.1	1.6	-	3708286	34	47	protrack	SELECT w.id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN v_agile_item_v2 a ON a.work_item_id = w.id WHERE w.project_id = $1 AND a.project_id = $2 AND
+6	6094	4.285	26.1	0.4	-	87	0	0	protrack	SELECT l.pid, l.waitstart, l.locktype, l.relation::regclass::text AS relation, l.mode, a.query AS waiting_query, (SELECT string_agg(DISTINCT c.relname, $1) FROM pg_locks h JOIN pg_class c ON c.oid = h.relation WHERE h.pid = l.pid 
+7	912	23.947	21.8	0.4	-	444906	41	14	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM 
+8	859	9.474	8.1	0.1	-	19227	650	5903	protrack	UPDATE work_item SET title = $1, revision = revision + $4 WHERE id = $2 AND revision = $3
+9	591	7.266	4.3	0.1	-	10565	526	2739	protrack	UPDATE work_item_agile SET rank = $1, revision = revision + $4 WHERE work_item_id = $2 AND revision = $3
+10	287	12.846	3.7	0.1	-	16788	70	3037	protrack	INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id) VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $8, $10, $9)
+11	6	500.274	3.0	0.1	-	4018925	56671	5	protrack	SELECT w.id FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN workflow_definition_version v ON v.id = wf.definition_version_id JOIN workflow_definition d ON d.id = v.definition_id WHERE w.project_
+12	1995	1.190	2.4	0.0	-	74389	629	58	protrack	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min, s.revision AS schedule_revision, a.rank, a.revision AS agile_revision FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.wo
+13	287	6.935	2.0	0.0	-	9596	6	2315	protrack	INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) VALUES ($1, $2, $3, $4)
+14	287	3.243	0.9	0.0	-	1892	7	331	protrack	UPDATE work_item_number_seq SET next_number = next_number + $2 WHERE project_id = $1 RETURNING next_number - $3
+15	287	1.267	0.4	0.0	-	6035	15	1155	protrack	INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank) VALUES ($1, $2, $3, $4)
+
+######## S-runtime-b-warm-1  startedAt=2026-12-13T17:42:47.313883085Z durationSec=420.3 commit=2565c7f
+window 17:44:47–17:49:47 UTC
+
+## operations (p50 / p95 / p99 ms, samples, errors)
+agile.rerank             0.9 / 4.2 / 104.6  n=381 err=0
+board.load               10.4 / 176.0 / 281.6  n=735 err=0
+db.lock_wait             13.3 / 108.7 / 108.7  n=10 err=0
+workflow.migrate_batch   756.0 / 6 637.2 / 12 403.1  n=42 err=0
+workflow.start           2.7 / 85.4 / 165.4  n=380 err=0
+workflow.transition      3.4 / 72.9 / 135.0  n=2969 err=0
+workitem.get             1.4 / 66.6 / 80.3  n=1456 err=0
+workitem.list            69.8 / 2 869.4 / 3 892.7  n=732 err=0
+workitem.update_title    1.1 / 7.2 / 161.4  n=730 err=0
+gauges [{"name": "engine.tables.rows", "unit": "rows", "value": 6.0}, {"name": "engine.tables.bytes", "unit": "bytes", "value": 1613824.0}, {"name": "engine.tables.dead_tuple_ratio", "unit": "ratio", "value": 0.0}, {"name": "db.total.bytes", "unit": "bytes", "value": 1197864639.0}]
+
+## cpu.stat
+postgres window 301s periods=3 005 throttled=1 033 (34.4 %) throttled_s=224.6 usage_s=159.0 cpu=0.53 proc_cpu=-
+postgres run    468s periods=4 622 throttled=1 586 (34.3 %) throttled_s=307.7 usage_s=255.9 cpu=0.55 proc_cpu=-
+jvm      window 301s periods=0 throttled=0 (- %) throttled_s=0.0 usage_s=46.1 cpu=0.15 proc_cpu=0.05
+jvm      run    462s periods=0 throttled=0 (- %) throttled_s=0.0 usage_s=85.2 cpu=0.18 proc_cpu=0.08
+host busy CPU in window: 1.00 of 6 (301 s)
+host cpu some avg10 in window: mean 14.9 %, median 10.6 %, max 60.0 %
+
+## pg_stat_statements window: snapshots 17:44:48–17:49:48 UTC (300 s), sum total_exec 304.1 s, PG usage in window 159.0 s
+rank	calls	mean_ms	total_s	share_exec_%	share_pg_cpu_%	hit	read	wal	db	query
+1	369	748.139	276.1	90.8	173.7	122868221	4	5048	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $8 FROM 
+2	732	16.183	11.8	3.9	7.5	3213448	0	1255	protrack	SELECT w.id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN v_agile_item_v2 a ON a.work_item_id = w.id WHERE w.project_id = $1 AND a.project_id = $2 AND
+3	23861	0.253	6.0	2.0	3.8	9	0	0	protrack	SELECT l.pid, l.waitstart, l.locktype, l.relation::regclass::text AS relation, l.mode, a.query AS waiting_query, (SELECT string_agg(DISTINCT c.relname, $1) FROM pg_locks h JOIN pg_class c ON c.oid = h.relation WHERE h.pid = l.pid 
+4	23959	0.122	2.9	1.0	1.8	617112	639	154111	protrack	UPDATE work_item_workflow SET status_id = $1, definition_version_id = $2, process_instance_id = $3, revision = revision + $6 WHERE work_item_id = $4 AND revision = $5 RETURNING revision
+5	362	4.245	1.5	0.5	1.0	177134	0	50	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM 
+6	24336	0.062	1.5	0.5	1.0	129205	12085	14384	protrack	UPDATE work_item_agile SET status_key = $1 WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+7	23959	0.041	1.0	0.3	0.6	138540	3777	39417	protrack	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_workflow WHERE work_item_id = $1 FOR UPDATE
+8	24336	0.040	1.0	0.3	0.6	97344	0	0	protrack	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_id = s.definition_id WHERE s.id = $1 AND s.key = $2 AND v.id = $3
+9	1451	0.474	0.7	0.2	0.4	54572	164	211	protrack	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min, s.revision AS schedule_revision, a.rank, a.revision AS agile_revision FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.wo
+10	730	0.657	0.5	0.2	0.3	12786	434	3735	protrack	UPDATE work_item SET title = $1, revision = revision + $4 WHERE id = $2 AND revision = $3
+11	377	0.740	0.3	0.1	0.2	17359	75	4016	protrack	INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id) VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $8, $10, $9)
+12	2959	0.058	0.2	0.1	0.1	11975	4	190	protrack	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_workflow WHERE work_item_id = $1
+13	84	1.422	0.1	0.0	0.1	16834	1184	4934	protrack	SELECT w.work_item_id FROM work_item_workflow w JOIN workflow_status s ON s.id = w.status_id WHERE w.definition_version_id = $1 AND NOT s.is_end AND w.work_item_id > $2 ORDER BY w.work_item_id LIMIT $3
+14	377	0.252	0.1	0.0	0.1	15761	1	3410	protrack	INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id, process_instance_id, revision) SELECT $1, w.project_id, $2, $3, $4, $6 FROM v_workitem_item_v1 w WHERE w.id = $5 ON CONFLICT (work_item_id
+15	27749	0.003	0.1	0.0	0.1	0	0	0	protrack	BEGIN
+
+## pg_stat_statements run: snapshots 17:41:59–17:49:48 UTC (469 s), sum total_exec 450.9 s
+rank	calls	mean_ms	total_s	share_exec_%	share_pg_cpu_%	hit	read	wal	db	query
+1	795	483.098	384.1	85.2	-	176602586	673	6507	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $8 FROM 
+2	1339	12.735	17.1	3.8	-	5819777	12	2518	protrack	SELECT w.id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN v_agile_item_v2 a ON a.work_item_id = w.id WHERE w.project_id = $1 AND a.project_id = $2 AND
+3	300	37.844	11.4	2.5	-	25331500	435	3	protrack	SELECT count(*) FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id JOIN v_project
+4	33701	0.247	8.3	1.8	-	128	0	0	protrack	SELECT l.pid, l.waitstart, l.locktype, l.relation::regclass::text AS relation, l.mode, a.query AS waiting_query, (SELECT string_agg(DISTINCT c.relname, $1) FROM pg_locks h JOIN pg_class c ON c.oid = h.relation WHERE h.pid = l.pid 
+5	300	15.815	4.7	1.1	-	174094	100	0	protrack	SELECT d.* FROM v_planning_dependency_v1 d JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id WHERE d.project_id = $1 AND EXISTS ( SELECT $6 FROM v_identity_group_member_v1 gm
+6	34133	0.124	4.2	0.9	-	885074	1347	222020	protrack	UPDATE work_item_workflow SET status_id = $1, definition_version_id = $2, process_instance_id = $3, revision = revision + $6 WHERE work_item_id = $4 AND revision = $5 RETURNING revision
+7	300	12.138	3.6	0.8	-	5500793	96	0	protrack	SELECT s.* FROM v_planning_schedule_v1 s JOIN v_workitem_item_v1 w ON w.id = s.work_item_id WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS ( SELECT $4 FROM v_identity_group_member_v1 gm JOIN v_project_role_grant_v1 
+8	34668	0.097	3.3	0.7	-	180564	20029	20281	protrack	UPDATE work_item_agile SET status_key = $1 WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+9	6	521.730	3.1	0.7	-	4028092	56042	5	protrack	SELECT w.id FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id JOIN workflow_definition_version v ON v.id = wf.definition_version_id JOIN workflow_definition d ON d.id = v.definition_id WHERE w.project_
+10	34133	0.067	2.3	0.5	-	192350	6918	49591	protrack	SELECT definition_version_id, process_instance_id, revision, status_id FROM work_item_workflow WHERE work_item_id = $1 FOR UPDATE
+11	821	2.724	2.2	0.5	-	399327	39	63	protrack	SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank FROM v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id WHERE EXISTS ( SELECT $6 FROM 
+12	34668	0.042	1.5	0.3	-	138672	0	0	protrack	SELECT count(*) FROM workflow_status s JOIN workflow_definition_version v ON v.definition_id = s.definition_id WHERE s.id = $1 AND s.key = $2 AND v.id = $3
+13	2370	0.425	1.0	0.2	-	88596	848	333	protrack	SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min, s.revision AS schedule_revision, a.rank, a.revision AS agile_revision FROM v_workitem_item_v1 w JOIN v_workflow_item_v1 wf ON wf.wo
+14	1029	0.933	1.0	0.2	-	20532	827	5855	protrack	UPDATE work_item SET title = $1, revision = revision + $4 WHERE id = $2 AND revision = $3
+15	535	1.016	0.5	0.1	-	28180	131	5712	protrack	INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id) VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $8, $10, $9)

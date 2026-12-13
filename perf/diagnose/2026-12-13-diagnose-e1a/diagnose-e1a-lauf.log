@@ -1,0 +1,594 @@
+[tb-run] teststellung läuft: slot 2/4 — protrack:diagnose-e1a (cachytop)
+### 2026-12-13T17:14:24Z start
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.8 GB RAM, CPU-Druck 2.28 %):
+  1: LÄUFT  lumen:perf (cachytop)                    seit 2026-12-13T18:14:22+01:00  (pid 3834094)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  204G   13G  95% /
+               total        used        free      shared  buff/cache   available
+Mem:           15346        4241        4239         145        7409       11104
+fanhub-s3 Up 2 days (healthy)
+fanhub-nats Up 2 days (healthy)
+fanhub-db Up 2 days (healthy)
+fanhub-valkey Up 2 days (healthy)
+fanhub-db-test Up 2 days (healthy)
+fanhub-mailpit Up 2 days (healthy)
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+2565c7f docs(perf): halte Tor 2 nach dem Umbau E-1a fest
+free: 13 GB
+### 2026-12-13T17:14:34Z stats check before baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: stats-baseline-before finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:14:38Z stats check before runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: stats-runtime-b-before finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:14:41Z lock
+locking 17:14:41: foreign=1 placeholders=2/3 cpu some avg10=9.88
+locking 17:15:12: foreign=1 placeholders=2/3 cpu some avg10=0.51
+locking 17:15:42: foreign=1 placeholders=2/3 cpu some avg10=0.14
+locking 17:16:12: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:16:42: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:17:12: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:17:43: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:18:13: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:18:43: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:19:13: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:19:43: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:20:14: foreign=1 placeholders=2/3 cpu some avg10=0.48
+locking 17:20:44: foreign=1 placeholders=2/3 cpu some avg10=0.74
+locking 17:21:14: foreign=1 placeholders=2/3 cpu some avg10=1.87
+locking 17:21:44: foreign=1 placeholders=2/3 cpu some avg10=1.86
+locking 17:22:14: foreign=1 placeholders=2/3 cpu some avg10=1.96
+locking 17:22:44: foreign=1 placeholders=2/3 cpu some avg10=0.45
+locking 17:23:15: foreign=1 placeholders=2/3 cpu some avg10=0.35
+locking 17:23:45: foreign=1 placeholders=2/3 cpu some avg10=0.30
+locking 17:24:15: foreign=1 placeholders=2/3 cpu some avg10=0.66
+locking 17:24:45: foreign=1 placeholders=2/3 cpu some avg10=0.59
+locking 17:25:16: foreign=1 placeholders=2/3 cpu some avg10=1.52
+locking 17:25:46: foreign=1 placeholders=2/3 cpu some avg10=1.23
+locking 17:26:16: foreign=1 placeholders=2/3 cpu some avg10=0.73
+locking 17:26:46: foreign=1 placeholders=2/3 cpu some avg10=0.48
+locking 17:27:16: foreign=1 placeholders=2/3 cpu some avg10=0.46
+locking 17:27:47: foreign=1 placeholders=2/3 cpu some avg10=0.48
+locking 17:28:17: foreign=1 placeholders=2/3 cpu some avg10=0.34
+locking 17:28:47: foreign=1 placeholders=2/3 cpu some avg10=0.01
+locking 17:29:17: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:29:48: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:30:18: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:30:48: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:31:19: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:31:49: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:32:19: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:32:50: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 17:33:20: foreign=1 placeholders=2/3 cpu some avg10=0.00
+testbox locked: 3 placeholder slot(s), cpu some avg10=0.00
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.2 GB RAM, CPU-Druck 0.00 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+free: 14 GB
+### 2026-12-13T17:33:52Z load S baseline warm 1
+ Image postgres:18.7 Pulling 
+ 7cb67b3b537a Pulling fs layer 0B
+ c1436cf65049 Pulling fs layer 0B
+ a1361b767ece Pulling fs layer 0B
+ edf2405c6afe Pulling fs layer 0B
+ 1c59edd7eb40 Pulling fs layer 0B
+ 0f12a37b90bb Pulling fs layer 0B
+ 61061a425fb0 Pulling fs layer 0B
+ 0afa8bd0fe3a Pulling fs layer 0B
+ 40748add9f4f Pulling fs layer 0B
+ 7fe3468bf416 Pulling fs layer 0B
+ 84a852dae169 Pulling fs layer 0B
+ 8e4857f35fce Pulling fs layer 0B
+ 1c59edd7eb40 Downloading 19.42kB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 2.097MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 2.097MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 4.194MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ a1361b767ece Downloading 8.204MB
+ edf2405c6afe Downloading 1.049MB
+ 1c59edd7eb40 Downloading 19.42kB
+ edf2405c6afe Downloading 2.097MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ c1436cf65049 Downloading 1.049MB
+ c1436cf65049 Downloading 1.049MB
+ edf2405c6afe Downloading 3.146MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 6.291MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 7.34MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 1.049MB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 1.049MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 8.389MB
+ 1c59edd7eb40 Downloading 19.42kB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 5.243MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 11.53MB
+ 1c59edd7eb40 Downloading 19.42kB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 12.58MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 1.049MB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 13.63MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 2.097MB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ 40748add9f4f Downloading 3.146MB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 14.68MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 7.34MB
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 17.83MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 18.87MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 8.389MB
+ 7fe3468bf416 Downloading 116B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 19.92MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 10.49MB
+ 7fe3468bf416 Downloading 116B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 22.02MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 40748add9f4f Downloading 12.58MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ 61061a425fb0 Downloading 6.101kB
+ 40748add9f4f Downloading 15.73MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 24.12MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 16.78MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 25.17MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 61061a425fb0 Downloading 6.101kB
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 17.83MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 26.21MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 19.92MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 27.26MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 28.31MB
+ 1c59edd7eb40 Downloading 19.42kB
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 20.97MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 31.46MB
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 23.07MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Downloading 8.204MB
+ 0f12a37b90bb Downloading 6.443MB
+ 84a852dae169 Downloading 1.312MB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 33.55MB
+ 1c59edd7eb40 Download complete 0B
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 40748add9f4f Downloading 25.17MB
+ 40748add9f4f Downloading 27.26MB
+ 7fe3468bf416 Downloading 116B
+ 7cb67b3b537a Downloading 183B
+ a1361b767ece Download complete 0B
+ 0f12a37b90bb Downloading 6.443MB
+ 84a852dae169 Downloading 1.312MB
+ 8e4857f35fce Downloading 1.323kB
+ c1436cf65049 Downloading 1.258MB
+ edf2405c6afe Downloading 34.6MB
+ 61061a425fb0 Downloading 6.101kB
+ 0afa8bd0fe3a Downloading 3.142kB
+ 0f12a37b90bb Download complete 0B
+ 84a852dae169 Downloading 1.312MB
+ 8e4857f35fce Downloading 1.323kB
+ c1436cf65049 Download complete 0B
+ edf2405c6afe Downloading 37.75MB
+ 61061a425fb0 Download complete 0B
+ 0afa8bd0fe3a Download complete 0B
+ 40748add9f4f Downloading 29.84MB
+ 7fe3468bf416 Download complete 0B
+ 7cb67b3b537a Download complete 0B
+ 84a852dae169 Download complete 0B
+ 8e4857f35fce Download complete 0B
+ edf2405c6afe Downloading 39.85MB
+ 40748add9f4f Download complete 0B
+ 40748add9f4f Extracting 1B
+ 59e8b6ceb028 Download complete 0B
+ edf2405c6afe Downloading 40.89MB
+ 40748add9f4f Extracting 1B
+ edf2405c6afe Downloading 42.99MB
+ 40748add9f4f Extracting 1B
+ 3c65b9afb00e Downloading 2.097MB
+ edf2405c6afe Downloading 45.09MB
+ 40748add9f4f Extracting 1B
+ 3c65b9afb00e Downloading 4.194MB
+ edf2405c6afe Downloading 47.19MB
+ 40748add9f4f Extracting 1B
+ 3c65b9afb00e Downloading 5.243MB
+ edf2405c6afe Downloading 48.23MB
+ 40748add9f4f Extracting 1B
+ edf2405c6afe Downloading 50.33MB
+ 3c65b9afb00e Download complete 0B
+ 0f12a37b90bb Extracting 1B
+ 8e4857f35fce Pull complete 0B
+ 40748add9f4f Pull complete 0B
+ edf2405c6afe Downloading 52.43MB
+ a1361b767ece Extracting 1B
+ 0f12a37b90bb Pull complete 0B
+ c1436cf65049 Pull complete 0B
+ edf2405c6afe Downloading 54.53MB
+ a1361b767ece Pull complete 0B
+ 84a852dae169 Extracting 1B
+ edf2405c6afe Downloading 56.62MB
+ 0afa8bd0fe3a Pull complete 0B
+ 7fe3468bf416 Pull complete 0B
+ 84a852dae169 Pull complete 0B
+ edf2405c6afe Downloading 58.72MB
+ edf2405c6afe Downloading 60.82MB
+ edf2405c6afe Downloading 63.96MB
+ edf2405c6afe Downloading 66.06MB
+ edf2405c6afe Downloading 69.21MB
+ edf2405c6afe Downloading 72.35MB
+ edf2405c6afe Downloading 75.5MB
+ edf2405c6afe Downloading 76.55MB
+ edf2405c6afe Downloading 78.64MB
+ edf2405c6afe Downloading 81.79MB
+ edf2405c6afe Downloading 83.89MB
+ edf2405c6afe Downloading 88.08MB
+ edf2405c6afe Downloading 89.13MB
+ edf2405c6afe Downloading 92.27MB
+ edf2405c6afe Downloading 94.37MB
+ edf2405c6afe Downloading 98.57MB
+ edf2405c6afe Downloading 99.61MB
+ edf2405c6afe Downloading 103.8MB
+ edf2405c6afe Downloading 105.9MB
+ edf2405c6afe Downloading 108MB
+ edf2405c6afe Downloading 112.2MB
+ edf2405c6afe Downloading 113.2MB
+ edf2405c6afe Downloading 117.4MB
+ edf2405c6afe Downloading 120.6MB
+ edf2405c6afe Downloading 121.4MB
+ edf2405c6afe Download complete 0B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 1B
+ edf2405c6afe Extracting 2B
+ edf2405c6afe Extracting 2B
+ edf2405c6afe Extracting 2B
+ edf2405c6afe Extracting 2B
+ edf2405c6afe Extracting 2B
+ edf2405c6afe Extracting 2B
+ 1c59edd7eb40 Pull complete 0B
+ 61061a425fb0 Pull complete 0B
+ 7cb67b3b537a Pull complete 0B
+ edf2405c6afe Pull complete 0B
+ Image postgres:18.7 Pulled 
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T18:34:15.009+01:00  INFO 3930950 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 3930950 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-13T18:34:15.011+01:00  INFO 3930950 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-13T18:34:16.112+01:00  INFO 3930950 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-13T18:34:16.246+01:00  INFO 3930950 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4fea840f
+2026-12-13T18:34:16.247+01:00  INFO 3930950 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-13T18:34:16.262+01:00  INFO 3930950 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-13T18:34:16.320+01:00  INFO 3930950 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.025s)
+2026-12-13T18:34:16.368+01:00  INFO 3930950 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-13T18:34:16.372+01:00  INFO 3930950 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T18:34:16.618+01:00  INFO 3930950 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-13T18:34:16.619+01:00  INFO 3930950 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-13T18:34:16.619+01:00  INFO 3930950 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-13T18:34:17.465+01:00  INFO 3930950 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-13T18:34:17.485+01:00  INFO 3930950 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-13T18:34:17.569+01:00  INFO 3930950 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-13T18:34:17.579+01:00  INFO 3930950 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-13T18:34:17.579+01:00  INFO 3930950 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-13T18:34:17.579+01:00  INFO 3930950 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-13T18:34:17.586+01:00  INFO 3930950 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-13T18:34:17.595+01:00  INFO 3930950 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.92 seconds (process running for 3.174)
+measured baseline S warm 1: /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13/results/2026-12-13/baseline-S-warm-1.json
+2026-12-13T18:41:49.866+01:00  INFO 3930950 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-13T18:41:49.866+01:00  INFO 3930950 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-13T18:41:49.866+01:00  INFO 3930950 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-13T18:41:49.866+01:00  INFO 3930950 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-13T18:41:49.872+01:00  INFO 3930950 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-13T18:41:49.875+01:00  INFO 3930950 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 41s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-baseline-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:41:53Z lock held (baseline)
+free: 13 GB
+### 2026-12-13T17:41:55Z load S runtime-b warm 1
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-13T18:42:05.659+01:00  INFO 3967311 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 3967311 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-13T18:42:05.662+01:00  INFO 3967311 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-13T18:42:06.713+01:00  INFO 3967311 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-13T18:42:06.841+01:00  INFO 3967311 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36478bce
+2026-12-13T18:42:06.842+01:00  INFO 3967311 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-13T18:42:06.857+01:00  INFO 3967311 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-13T18:42:06.920+01:00  INFO 3967311 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.029s)
+2026-12-13T18:42:07.012+01:00  INFO 3967311 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-13T18:42:07.015+01:00  INFO 3967311 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-13T18:42:07.212+01:00  INFO 3967311 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-13T18:42:07.212+01:00  INFO 3967311 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-13T18:42:07.213+01:00  INFO 3967311 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-13T18:42:08.049+01:00  INFO 3967311 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-13T18:42:08.068+01:00  INFO 3967311 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-13T18:42:08.152+01:00  INFO 3967311 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-13T18:42:08.162+01:00  INFO 3967311 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-13T18:42:08.162+01:00  INFO 3967311 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-13T18:42:08.162+01:00  INFO 3967311 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-13T18:42:08.169+01:00  INFO 3967311 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-13T18:42:08.175+01:00  INFO 3967311 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.828 seconds (process running for 3.106)
+measured runtime-b S warm 1: /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13/results/2026-12-13/runtime-b-S-warm-1.json
+2026-12-13T18:49:47.834+01:00  INFO 3967311 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-13T18:49:47.835+01:00  INFO 3967311 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-13T18:49:47.835+01:00  INFO 3967311 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-13T18:49:47.835+01:00  INFO 3967311 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-13T18:49:47.840+01:00  INFO 3967311 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-13T18:49:47.842+01:00  INFO 3967311 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 49s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-runtime-b-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:49:51Z lock held (runtime-b)
+### 2026-12-13T17:49:51Z unlocked (lock lost: 0)
+### 2026-12-13T17:49:51Z after baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: after-baseline finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:49:59Z after runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: after-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/diagnose-e1a-2026-12-13
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-13T17:50:08Z end
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.2 GB RAM, CPU-Druck 17.14 %):
+  1: frei
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  203G   14G  94% /
+no protrack container
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+DIAGNOSE-E1A END rc=0
+[tb-run] fertig: slot 2 frei (exit 0) — protrack:diagnose-e1a (cachytop)

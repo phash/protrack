@@ -1,0 +1,80 @@
+# 2026-12-13T17:34:08Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.1 GB RAM, CPU-Druck 0.20 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T17:35:08Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 21.98 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T17:36:08Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.4 GB RAM, CPU-Druck 68.72 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T17:37:08Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 84.81 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+# 2026-12-13T17:38:09Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 90.88 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+# 2026-12-13T17:39:09Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.8 GB RAM, CPU-Druck 94.61 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+# 2026-12-13T17:40:09Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.6 GB RAM, CPU-Druck 95.64 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)
+# 2026-12-13T17:41:09Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 8.6 GB RAM, CPU-Druck 96.27 %):
+  1: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T18:33:41+01:00  (pid 3837787)
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837786)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T18:14:41+01:00  (pid 3837785)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)

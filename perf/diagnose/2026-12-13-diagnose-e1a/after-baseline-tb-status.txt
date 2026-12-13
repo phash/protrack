@@ -1,0 +1,10 @@
+# 2026-12-13T17:49:54Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.0 GB RAM, CPU-Druck 20.31 %):
+  1: frei
+  2: LÄUFT  protrack:diagnose-e1a (cachytop)         seit 2026-12-13T18:14:24+01:00  (pid 3834382)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 95 % voll (frei: 13G) (seit 15:13)

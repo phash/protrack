@@ -1,0 +1,6 @@
+fanhub-s3	0.14%	53.9MiB / 14.99GiB
+fanhub-nats	0.22%	9.199MiB / 14.99GiB
+fanhub-db	0.00%	8.312MiB / 14.99GiB
+fanhub-valkey	0.19%	3.574MiB / 14.99GiB
+fanhub-db-test	0.00%	20.64MiB / 14.99GiB
+fanhub-mailpit	0.00%	11.16MiB / 14.99GiB
