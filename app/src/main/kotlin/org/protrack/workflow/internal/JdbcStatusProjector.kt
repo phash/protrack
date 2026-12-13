@@ -2,7 +2,9 @@ package org.protrack.workflow.internal
 
 import org.protrack.common.RevisionConflictException
 import org.protrack.workflow.StatusDef
+import org.protrack.workflow.StatusProjected
 import org.protrack.workflow.StatusProjector
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -11,10 +13,12 @@ import java.util.UUID
 /**
  * Einzige Schreibstelle für `work_item_workflow` (StatusWriteSiteTest); schreibt nie in eine andere Teiltabelle.
  * Beim Anlegen liest er `project_id` des Tickets über `v_workitem_item_v1` (ADR 0008).
+ * Nach jedem erfolgreichen Anlegen oder Ändern veröffentlicht er synchron [StatusProjected] (ADR 0008).
  */
 @Component
 class JdbcStatusProjector(
     private val jdbc: JdbcClient,
+    private val events: ApplicationEventPublisher,
 ) : StatusProjector {
     override fun project(
         workItemId: UUID,
@@ -29,11 +33,14 @@ class JdbcStatusProjector(
         require(statusBelongsToVersion(status.id, definitionVersionId)) {
             "Status ${status.id} (${status.key.value}) does not belong to the definition of version $definitionVersionId"
         }
-        return if (expectedRevision == null) {
-            create(workItemId, status.id, definitionVersionId, processInstanceId)
-        } else {
-            update(workItemId, status.id, definitionVersionId, processInstanceId, expectedRevision)
-        }
+        val revision =
+            if (expectedRevision == null) {
+                create(workItemId, status.id, definitionVersionId, processInstanceId)
+            } else {
+                update(workItemId, status.id, definitionVersionId, processInstanceId, expectedRevision)
+            }
+        events.publishEvent(StatusProjected(workItemId, status.key))
+        return revision
     }
 
     private fun statusBelongsToVersion(
