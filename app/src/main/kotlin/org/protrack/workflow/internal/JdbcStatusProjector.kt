@@ -8,7 +8,10 @@ import org.springframework.stereotype.Component
 import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.UUID
 
-/** Einzige Schreibstelle für `work_item_workflow` (StatusWriteSiteTest); schreibt nie in eine andere Teiltabelle. */
+/**
+ * Einzige Schreibstelle für `work_item_workflow` (StatusWriteSiteTest); schreibt nie in eine andere Teiltabelle.
+ * Beim Anlegen liest er `project_id` des Tickets über `v_workitem_item_v1` (ADR 0008).
+ */
 @Component
 class JdbcStatusProjector(
     private val jdbc: JdbcClient,
@@ -55,12 +58,16 @@ class JdbcStatusProjector(
         definitionVersionId: UUID,
         processInstanceId: String?,
     ): Long {
+        require(workItemExists(workItemId)) { "Work item $workItemId does not exist" }
         val inserted =
             jdbc
                 .sql(
                     """
-                    INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id, process_instance_id, revision)
-                    VALUES (:workItemId, :statusId, :versionId, :processInstanceId, 1)
+                    INSERT INTO work_item_workflow
+                        (work_item_id, project_id, status_id, definition_version_id, process_instance_id, revision)
+                    SELECT :workItemId, w.project_id, :statusId, :versionId, :processInstanceId, 1
+                      FROM v_workitem_item_v1 w
+                     WHERE w.id = :workItemId
                     ON CONFLICT (work_item_id) DO NOTHING
                     """.trimIndent(),
                 ).param("workItemId", workItemId)
@@ -71,6 +78,13 @@ class JdbcStatusProjector(
         if (inserted == 0) throw RevisionConflictException(RESOURCE, workItemId, 0)
         return 1
     }
+
+    private fun workItemExists(workItemId: UUID): Boolean =
+        jdbc
+            .sql("SELECT count(*) FROM v_workitem_item_v1 WHERE id = :workItemId")
+            .param("workItemId", workItemId)
+            .query(Long::class.java)
+            .single() == 1L
 
     private fun update(
         workItemId: UUID,

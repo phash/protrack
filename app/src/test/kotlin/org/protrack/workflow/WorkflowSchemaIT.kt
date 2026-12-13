@@ -71,4 +71,29 @@ class WorkflowSchemaIT : PostgresTestBase() {
         assertSqlState("23001") { jdbc.sql("DELETE FROM work_item WHERE id = :a").param("a", a).update() }
         assertSqlState("23001") { jdbc.sql("DELETE FROM workflow_status WHERE id = :status").param("status", status).update() }
     }
+
+    @Test
+    fun `a workflow row needs the project of its work item`() {
+        val (status, version) = data.workflowStatus()
+        val other = data.project("OT")
+        assertSqlState("23503") {
+            jdbc
+                .sql(
+                    "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
+                        "VALUES (:a, :other, :status, :version)",
+                ).param("a", a)
+                .param("other", other)
+                .param("status", status)
+                .param("version", version)
+                .update()
+        }
+        assertSqlState("23502") {
+            jdbc
+                .sql("INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:a, :status, :version)")
+                .param("a", a)
+                .param("status", status)
+                .param("version", version)
+                .update()
+        }
+    }
 }

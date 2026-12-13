@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.protrack.common.RevisionConflictException
+import org.protrack.common.UuidV7
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workflow.StatusKey
 import org.protrack.workflow.StatusProjector
@@ -42,6 +43,29 @@ class JdbcStatusProjectorTest : PostgresTestBase() {
         val rev = tx.execute { projector.project(id, st("open"), model.definitionVersionId, null, null) }
         assertThat(rev).isEqualTo(1L)
         assertThat(store.read(id, false)).isEqualTo(WorkflowState(id, st("open"), model.definitionVersionId, null, 1))
+    }
+
+    @Test fun `first projection takes the project of the work item`() {
+        tx.execute { projector.project(id, st("open"), model.definitionVersionId, null, null) }
+        val projects =
+            jdbc
+                .sql(
+                    "SELECT wiw.project_id = w.project_id FROM work_item_workflow wiw JOIN work_item w ON w.id = wiw.work_item_id " +
+                        "WHERE wiw.work_item_id = :id",
+                ).param("id", id)
+                .query(Boolean::class.java)
+                .single()
+        assertThat(projects).isTrue()
+    }
+
+    @Test fun `projection for a missing work item is refused`() {
+        val missing = UuidV7.generate()
+        val e =
+            assertThrows<IllegalArgumentException> {
+                tx.execute { projector.project(missing, st("open"), model.definitionVersionId, null, null) }
+            }
+        assertThat(e.message).isEqualTo("Work item $missing does not exist")
+        assertThat(store.read(missing, false)).isNull()
     }
 
     @Test fun `projection with matching revision updates status, instance id and revision`() {
