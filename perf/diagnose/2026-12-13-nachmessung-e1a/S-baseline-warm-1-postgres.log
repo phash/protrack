@@ -1,0 +1,208 @@
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-12-13 18:51:13.551 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-13 18:51:13.551 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-13 18:51:13.551 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-13 18:51:13.553 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-13 18:51:13.556 UTC [32] LOG:  database system was shut down at 2026-12-13 18:51:04 UTC
+2026-12-13 18:51:13.560 UTC [1] LOG:  database system is ready to accept connections
+2026-12-13 18:51:27.888 UTC [92] LOG:  duration: 1988.381 ms  plan:
+	Query Text: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+	Query Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+	Sort  (cost=16326.52..16327.41 rows=357 width=24)
+	  Sort Key: work_item.number
+	  ->  Nested Loop  (cost=8.59..16311.39 rows=357 width=24)
+	        ->  Hash Join  (cost=8.16..4055.51 rows=21469 width=16)
+	              Hash Cond: (wiw.status_id = ws.id)
+	              ->  Nested Loop  (cost=0.57..3975.92 rows=26869 width=32)
+	                    ->  Nested Loop  (cost=0.14..16.09 rows=2 width=16)
+	                          Join Filter: (v.definition_id = d.id)
+	                          ->  Index Scan using workflow_definition_version_pkey on workflow_definition_version v  (cost=0.14..13.36 rows=81 width=32)
+	                          ->  Materialize  (cost=0.00..1.52 rows=1 width=16)
+	                                ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=1 width=16)
+	                                      Filter: (key !~~ 'perf\_mig\_%'::text)
+	                    ->  Index Scan using work_item_workflow_definition_version_idx on work_item_workflow wiw  (cost=0.43..1711.23 rows=26869 width=48)
+	                          Index Cond: (definition_version_id = v.id)
+	              ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	                    ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                          Filter: (category <> 'done'::text)
+	        ->  Index Scan using work_item_pkey on work_item  (cost=0.43..0.57 rows=1 width=24)
+	              Index Cond: (id = wiw.work_item_id)
+	              Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+2026-12-13 18:51:28.186 UTC [92] LOG:  duration: 269.800 ms  plan:
+	Query Text: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+	Query Parameters: $1 = '019b76da-abfd-7ac6-bce3-22b2bdc15452'
+	Sort  (cost=7844.61..7844.71 rows=42 width=24)
+	  Sort Key: work_item.number
+	  ->  Hash Join  (cost=3797.45..7843.47 rows=42 width=24)
+	        Hash Cond: (wiw.status_id = ws.id)
+	        ->  Hash Join  (cost=3789.86..7835.75 rows=53 width=40)
+	              Hash Cond: (wiw.work_item_id = work_item.id)
+	              ->  Nested Loop  (cost=0.57..3975.92 rows=26869 width=32)
+	                    ->  Nested Loop  (cost=0.14..16.09 rows=2 width=16)
+	                          Join Filter: (v.definition_id = d.id)
+	                          ->  Index Scan using workflow_definition_version_pkey on workflow_definition_version v  (cost=0.14..13.36 rows=81 width=32)
+	                          ->  Materialize  (cost=0.00..1.52 rows=1 width=16)
+	                                ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=1 width=16)
+	                                      Filter: (key !~~ 'perf\_mig\_%'::text)
+	                    ->  Index Scan using work_item_workflow_definition_version_idx on work_item_workflow wiw  (cost=0.43..1711.23 rows=26869 width=48)
+	                          Index Cond: (definition_version_id = v.id)
+	              ->  Hash  (cost=3762.32..3762.32 rows=2158 width=24)
+	                    ->  Index Scan using work_item_project_id_number_key on work_item  (cost=0.43..3762.32 rows=2158 width=24)
+	                          Index Cond: (project_id = '019b76da-abfd-7ac6-bce3-22b2bdc15452'::uuid)
+	        ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	              ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                    Filter: (category <> 'done'::text)
+2026-12-13 18:51:28.393 UTC [92] LOG:  duration: 204.520 ms  plan:
+	Query Text: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+	Query Parameters: $1 = '019b76da-abfe-713c-87cf-384dc8de6176'
+	Sort  (cost=7844.61..7844.71 rows=42 width=24)
+	  Sort Key: work_item.number
+	  ->  Hash Join  (cost=3797.45..7843.47 rows=42 width=24)
+	        Hash Cond: (wiw.status_id = ws.id)
+	        ->  Hash Join  (cost=3789.86..7835.75 rows=53 width=40)
+	              Hash Cond: (wiw.work_item_id = work_item.id)
+	              ->  Nested Loop  (cost=0.57..3975.92 rows=26869 width=32)
+	                    ->  Nested Loop  (cost=0.14..16.09 rows=2 width=16)
+	                          Join Filter: (v.definition_id = d.id)
+	                          ->  Index Scan using workflow_definition_version_pkey on workflow_definition_version v  (cost=0.14..13.36 rows=81 width=32)
+	                          ->  Materialize  (cost=0.00..1.52 rows=1 width=16)
+	                                ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=1 width=16)
+	                                      Filter: (key !~~ 'perf\_mig\_%'::text)
+	                    ->  Index Scan using work_item_workflow_definition_version_idx on work_item_workflow wiw  (cost=0.43..1711.23 rows=26869 width=48)
+	                          Index Cond: (definition_version_id = v.id)
+	              ->  Hash  (cost=3762.32..3762.32 rows=2158 width=24)
+	                    ->  Index Scan using work_item_project_id_number_key on work_item  (cost=0.43..3762.32 rows=2158 width=24)
+	                          Index Cond: (project_id = '019b76da-abfe-713c-87cf-384dc8de6176'::uuid)
+	        ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	              ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                    Filter: (category <> 'done'::text)
+2026-12-13 18:51:28.596 UTC [92] LOG:  duration: 202.310 ms  plan:
+	Query Text: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+	Query Parameters: $1 = '019b76da-abff-7aaf-a690-57d8378cdca3'
+	Sort  (cost=7844.61..7844.71 rows=42 width=24)
+	  Sort Key: work_item.number
+	  ->  Hash Join  (cost=3797.45..7843.47 rows=42 width=24)
+	        Hash Cond: (wiw.status_id = ws.id)
+	        ->  Hash Join  (cost=3789.86..7835.75 rows=53 width=40)
+	              Hash Cond: (wiw.work_item_id = work_item.id)
+	              ->  Nested Loop  (cost=0.57..3975.92 rows=26869 width=32)
+	                    ->  Nested Loop  (cost=0.14..16.09 rows=2 width=16)
+	                          Join Filter: (v.definition_id = d.id)
+	                          ->  Index Scan using workflow_definition_version_pkey on workflow_definition_version v  (cost=0.14..13.36 rows=81 width=32)
+	                          ->  Materialize  (cost=0.00..1.52 rows=1 width=16)
+	                                ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=1 width=16)
+	                                      Filter: (key !~~ 'perf\_mig\_%'::text)
+	                    ->  Index Scan using work_item_workflow_definition_version_idx on work_item_workflow wiw  (cost=0.43..1711.23 rows=26869 width=48)
+	                          Index Cond: (definition_version_id = v.id)
+	              ->  Hash  (cost=3762.32..3762.32 rows=2158 width=24)
+	                    ->  Index Scan using work_item_project_id_number_key on work_item  (cost=0.43..3762.32 rows=2158 width=24)
+	                          Index Cond: (project_id = '019b76da-abff-7aaf-a690-57d8378cdca3'::uuid)
+	        ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	              ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                    Filter: (category <> 'done'::text)
+2026-12-13 18:52:14.276 UTC [107] LOG:  duration: 200.072 ms  plan:
+	Query Text:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+	Query Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $3 = 'view', $4 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $5 = 'view'
+	Hash Semi Join  (cost=1788.50..1849.34 rows=832 width=75)
+	  Hash Cond: ((work_item_1.project_id = pr_1.project_id) AND (work_item_1.security_level_id = security_level_1.id))
+	  ->  Merge Join  (cost=1724.46..1761.99 rows=2498 width=107)
+	        Merge Cond: (work_item_1.id = dependency.successor_id)
+	        ->  Index Scan using work_item_pkey on work_item work_item_1  (cost=0.43..63215.98 rows=1101370 width=48)
+	        ->  Sort  (cost=1394.24..1400.49 rows=2498 width=75)
+	              Sort Key: dependency.successor_id
+	              ->  Hash Semi Join  (cost=741.13..1253.27 rows=2498 width=75)
+	                    Hash Cond: ((work_item.project_id = pr.project_id) AND (work_item.security_level_id = security_level.id))
+	                    ->  Merge Join  (cost=677.09..1119.26 rows=7500 width=107)
+	                          Merge Cond: (work_item.id = dependency.predecessor_id)
+	                          ->  Index Scan using work_item_pkey on work_item  (cost=0.43..63215.98 rows=1101370 width=48)
+	                          ->  Sort  (cost=676.48..695.23 rows=7500 width=75)
+	                                Sort Key: dependency.predecessor_id
+	                                ->  Seq Scan on dependency  (cost=0.00..193.75 rows=7500 width=75)
+	                                      Filter: (project_id = $1)
+	                    ->  Hash  (cost=56.54..56.54 rows=500 width=32)
+	                          ->  Nested Loop  (cost=1.40..56.54 rows=500 width=32)
+	                                ->  Nested Loop  (cost=1.12..34.95 rows=1 width=18)
+	                                      Join Filter: (pr.id = rp.role_id)
+	                                      ->  Nested Loop  (cost=0.84..34.58 rows=1 width=32)
+	                                            ->  Nested Loop  (cost=0.56..33.25 rows=3 width=16)
+	                                                  ->  Index Scan using group_member_user_idx on group_member  (cost=0.28..8.33 rows=3 width=16)
+	                                                        Index Cond: (user_id = $2)
+	                                                  ->  Index Scan using role_member_group_idx on role_member rm  (cost=0.28..8.29 rows=1 width=32)
+	                                                        Index Cond: (group_id = group_member.group_id)
+	                                            ->  Index Only Scan using role_permission_pkey on role_permission rp  (cost=0.29..0.44 rows=1 width=16)
+	                                                  Index Cond: ((role_id = rm.role_id) AND (action = ($3)::text))
+	                                      ->  Index Scan using project_role_pkey on project_role pr  (cost=0.28..0.35 rows=1 width=34)
+	                                            Index Cond: (id = rm.role_id)
+	                                ->  Index Scan using security_level_project_id_rank_key on security_level  (cost=0.28..16.59 rows=500 width=18)
+	                                      Index Cond: (rank <= pr.clearance_rank)
+	  ->  Hash  (cost=56.54..56.54 rows=500 width=32)
+	        ->  Nested Loop  (cost=1.40..56.54 rows=500 width=32)
+	              ->  Nested Loop  (cost=1.12..34.95 rows=1 width=18)
+	                    Join Filter: (pr_1.id = rp_1.role_id)
+	                    ->  Nested Loop  (cost=0.84..34.58 rows=1 width=32)
+	                          ->  Nested Loop  (cost=0.56..33.25 rows=3 width=16)
+	                                ->  Index Scan using group_member_user_idx on group_member group_member_1  (cost=0.28..8.33 rows=3 width=16)
+	                                      Index Cond: (user_id = $4)
+	                                ->  Index Scan using role_member_group_idx on role_member rm_1  (cost=0.28..8.29 rows=1 width=32)
+	                                      Index Cond: (group_id = group_member_1.group_id)
+	                          ->  Index Only Scan using role_permission_pkey on role_permission rp_1  (cost=0.29..0.44 rows=1 width=16)
+	                                Index Cond: ((role_id = rm_1.role_id) AND (action = ($5)::text))
+	                    ->  Index Scan using project_role_pkey on project_role pr_1  (cost=0.28..0.35 rows=1 width=34)
+	                          Index Cond: (id = rm_1.role_id)
+	              ->  Index Scan using security_level_project_id_rank_key on security_level security_level_1  (cost=0.28..16.59 rows=500 width=18)
+	                    Index Cond: (rank <= pr_1.clearance_rank)
+2026-12-13 18:56:13.625 UTC [30] LOG:  checkpoint starting: time
+2026-12-13 18:57:56.254 UTC [103] LOG:  duration: 210.540 ms  plan:
+	Query Text: UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1
+	Query Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+	Update on work_item_number_seq  (cost=0.27..8.29 rows=1 width=14)
+	  ->  Index Scan using work_item_number_seq_pkey on work_item_number_seq  (cost=0.27..8.29 rows=1 width=14)
+	        Index Cond: (project_id = $1)
