@@ -204,6 +204,28 @@ class KernelOperationsTest {
     }
 
     @Test
+    fun `create writes the project and the open status key into the agile row`() {
+        val user = workload.users.first()
+
+        fun row(
+            sql: String,
+            id: UUID,
+        ): Map<String, Any?> =
+            jdbc
+                .sql(sql)
+                .param(id)
+                .query()
+                .singleRow()
+        val agile = "SELECT project_id, status_key FROM work_item_agile WHERE work_item_id = ?"
+        val withWorkflow = ops.create(user)
+        assertThat(row("SELECT project_id FROM work_item_workflow WHERE work_item_id = ?", withWorkflow))
+            .isEqualTo(mapOf("project_id" to user.projectId))
+        assertThat(row(agile, withWorkflow)).isEqualTo(mapOf("project_id" to user.projectId, "status_key" to "open"))
+        val withoutWorkflow = ops.create(user, withWorkflowRow = false)
+        assertThat(row(agile, withoutWorkflow)).isEqualTo(mapOf("project_id" to user.projectId, "status_key" to null))
+    }
+
+    @Test
     fun `update title with a stale revision changes nothing`() {
         val id = itemWithRank(1)
         val rev = revision("work_item", "id", id)

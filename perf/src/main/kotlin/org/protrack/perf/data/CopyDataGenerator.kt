@@ -74,10 +74,11 @@ class CopyDataGenerator(
             PgCopy.copy(
                 c,
                 "work_item_workflow",
-                listOf("work_item_id", "status_id", "definition_version_id"),
+                listOf("work_item_id", "project_id", "status_id", "definition_version_id"),
                 Pass(profile, layout, master).items().filterNot { it.open }.map { item ->
                     listOf(
                         item.id,
+                        master.projectIds[item.projectIndex],
                         master.statusId(item.definitionKey, item.statusKey),
                         master.versionIds.getValue(item.definitionKey to 1),
                     )
@@ -86,7 +87,7 @@ class CopyDataGenerator(
         }
         // Everything the writer needs is committed; it works on its own connections of the DataSource.
         openWorkflow.write(
-            Pass(profile, layout, master).items().filter { it.open }.map { OpenWorkflowItem(it.id, it.definitionKey, it.statusKey) },
+            Pass(profile, layout, master).items().filter { it.open }.map { openItem(master, it) },
             dataSource,
         )
         dataSource.connection.use { c ->
@@ -100,8 +101,12 @@ class CopyDataGenerator(
             PgCopy.copy(
                 c,
                 "work_item_agile",
-                listOf("work_item_id", "rank"),
-                Pass(profile, layout, master).items().map { listOf(it.id, it.number.toString(36).padStart(8, '0')) },
+                listOf("work_item_id", "project_id", "status_key", "rank"),
+                Pass(profile, layout, master).items().map { item ->
+                    // Copy of the workflow status key (ADR 0008): drawn status of closed items, stored status of open ones.
+                    val statusKey = if (item.open) openWorkflow.storedStatusKey(openItem(master, item)) else item.statusKey
+                    listOf(item.id, master.projectIds[item.projectIndex], statusKey, item.number.toString(36).padStart(8, '0'))
+                },
             )
             PgCopy.copy(
                 c,
@@ -111,9 +116,15 @@ class CopyDataGenerator(
                     listOf(afterItems.ids.next(), master.projectIds[0], pred, succ, "FS", 0)
                 },
             )
-            c.createStatement().use { it.execute("ANALYZE") }
+            // VACUUM sets the visibility map, so index-only scans on the fresh tables need no heap fetches (task 56).
+            c.createStatement().use { it.execute("VACUUM ANALYZE") }
         }
     }
+
+    private fun openItem(
+        master: MasterData,
+        item: GeneratedItem,
+    ) = OpenWorkflowItem(item.id, master.projectIds[item.projectIndex], item.definitionKey, item.statusKey)
 }
 
 /** One generated work item; the fields are derived, never stored beyond the current row. */

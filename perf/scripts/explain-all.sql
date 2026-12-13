@@ -199,14 +199,15 @@ PREPARE op_create_item(uuid, uuid, bigint, uuid, varchar, varchar, uuid, uuid) A
 INSERT INTO work_item (id, project_id, number, type_id, title, path, owner_id, reporter_id, priority, security_level_id)
 VALUES ($1, $2, $3, $4, $5, CAST($6 AS ltree), $7, $7, 3, $8);
 
-PREPARE op_create_workflow(uuid, uuid, uuid) AS
-INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES ($1, $2, $3);
+PREPARE op_create_workflow(uuid, uuid, uuid, uuid) AS
+INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id)
+VALUES ($1, $2, $3, $4);
 
 PREPARE op_create_schedule(uuid) AS
 INSERT INTO work_item_schedule (work_item_id) VALUES ($1);
 
-PREPARE op_create_agile(uuid, varchar) AS
-INSERT INTO work_item_agile (work_item_id, rank) VALUES ($1, $2);
+PREPARE op_create_agile(uuid, uuid, varchar, varchar) AS
+INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank) VALUES ($1, $2, $3, $4);
 
 PREPARE op_update_title(varchar, uuid, bigint) AS
 UPDATE work_item SET title = $1, revision = revision + 1 WHERE id = $2 AND revision = $3;
@@ -231,9 +232,12 @@ SET status_id = $1, definition_version_id = $2,
 WHERE work_item_id = $4 AND revision = $5
 RETURNING revision;
 
-PREPARE op_project_insert(uuid, uuid, uuid, varchar) AS
-INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id, process_instance_id, revision)
-VALUES ($1, $2, $3, $4, 1)
+PREPARE op_project_insert(uuid, uuid, uuid, varchar, uuid) AS
+INSERT INTO work_item_workflow
+    (work_item_id, project_id, status_id, definition_version_id, process_instance_id, revision)
+SELECT $1, w.project_id, $2, $3, $4, 1
+  FROM v_workitem_item_v1 w
+ WHERE w.id = $5
 ON CONFLICT (work_item_id) DO NOTHING;
 
 PREPARE op_open_tickets(uuid, uuid, int) AS
@@ -281,9 +285,9 @@ BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'hot_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'hot_project', 'open', lpad(:'new_number', 8, '0'));
 ROLLBACK;
 
 \echo
@@ -314,9 +318,9 @@ EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
 EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
-EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
 ROLLBACK;
 
 \echo
@@ -353,9 +357,9 @@ BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'cold_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'cold_project', 'open', lpad(:'new_number', 8, '0'));
 ROLLBACK;
 
 \echo
@@ -386,9 +390,9 @@ EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
 EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
-EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
 ROLLBACK;
 
 \echo
@@ -442,9 +446,9 @@ BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'hot_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'hot_project', 'open', lpad(:'new_number', 8, '0'));
 ROLLBACK;
 
 \echo
@@ -475,9 +479,9 @@ EXECUTE op_create_number(:'hot_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'hot_project' \gset
 EXECUTE op_create_item(:'new_id', :'hot_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'hot_user', :'hot_level');
 EXECUTE op_create_schedule(:'new_id');
-EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXECUTE op_create_agile(:'new_id', :'hot_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
 ROLLBACK;
 
 \echo
@@ -514,9 +518,9 @@ BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'simple_open', :'simple_version');
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_workflow(:'new_id', :'cold_project', :'simple_open', :'simple_version');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_schedule(:'new_id');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_create_agile(:'new_id', :'cold_project', 'open', lpad(:'new_number', 8, '0'));
 ROLLBACK;
 
 \echo
@@ -547,9 +551,9 @@ EXECUTE op_create_number(:'cold_project');
 SELECT next_number - 1 AS new_number, uuidv7() AS new_id FROM work_item_number_seq WHERE project_id = :'cold_project' \gset
 EXECUTE op_create_item(:'new_id', :'cold_project', :new_number, :'type_id', 'Created item by explain-all', :'new_number', :'cold_user', :'cold_level');
 EXECUTE op_create_schedule(:'new_id');
-EXECUTE op_create_agile(:'new_id', lpad(:'new_number', 8, '0'));
+EXECUTE op_create_agile(:'new_id', :'cold_project', NULL, lpad(:'new_number', 8, '0'));
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_open', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_insert(:'new_id', :'simple_open', :'simple_version', NULL, :'new_id');
 ROLLBACK;
 
 \echo

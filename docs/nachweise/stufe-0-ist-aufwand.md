@@ -68,5 +68,6 @@
 | 53 (ADR 0008 vorgeschlagen, Nachtrag ADR 0002, Roadmap S1-6b und G3-Plan, Spur k1; Annahme durch den Auftraggeber offen) | S0-6b | 0.01 | 2026-12-13 |
 | 54 (E-1a Schema: project_id und status_key in Agile, project_id in Workflow, Indizes, parallel_workers = 0, v2-Views, project_id im StatusProjector; Spur k1, Prüfstunde offen) | S0-2 | 0.02 | 2026-12-13 |
 | 55 (E-1a Kopie von status_key: Ereignis StatusProjected, AgileStatusKeyListener synchron ohne Revision, StatusKeyCopyIT und Timer-Test im Laufzeitvertrag; Spur k1, Prüfstunde offen) | S0-2 | 0.04 | 2026-12-13 |
+| 56 (E-1a perf-Schreibwege: project_id und status_key in create und Generator, storedStatusKey je Writer, VACUUM ANALYZE, explain-all-INSERTs; Spur k1) | S0-2 | 0.02 | 2026-12-13 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

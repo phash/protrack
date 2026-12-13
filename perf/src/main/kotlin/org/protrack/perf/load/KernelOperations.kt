@@ -29,7 +29,7 @@ class KernelOperations(
     private val simpleOpenStatusId: UUID =
         single(
             """SELECT s.id FROM workflow_status s JOIN workflow_definition d ON d.id = s.definition_id
-               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND s.key = 'open'""",
+               WHERE d.key = '${PerfWorkflowCatalog.SIMPLE_KEY}' AND s.key = '$SIMPLE_OPEN_KEY'""",
         )
     private val publicLevels = ConcurrentHashMap<UUID, UUID>()
 
@@ -183,16 +183,23 @@ class KernelOperations(
                 if (withWorkflowRow) {
                     jdbc
                         .sql(
-                            "INSERT INTO work_item_workflow (work_item_id, status_id, definition_version_id) VALUES (:id, :status, :version)",
+                            """
+                            INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id)
+                            VALUES (:id, :p, :status, :version)
+                            """.trimIndent(),
                         ).param("id", id)
+                        .param("p", user.projectId)
                         .param("status", simpleOpenStatusId)
                         .param("version", simpleVersionId)
                         .update()
                 }
                 jdbc.sql("INSERT INTO work_item_schedule (work_item_id) VALUES (:id)").param("id", id).update()
+                // status_key copies the workflow status (ADR 0008); without workflow row it stays NULL until start writes it.
                 jdbc
-                    .sql("INSERT INTO work_item_agile (work_item_id, rank) VALUES (:id, :rank)")
+                    .sql("INSERT INTO work_item_agile (work_item_id, project_id, status_key, rank) VALUES (:id, :p, :statusKey, :rank)")
                     .param("id", id)
+                    .param("p", user.projectId)
+                    .param("statusKey", if (withWorkflowRow) SIMPLE_OPEN_KEY else null)
                     .param("rank", number.toString(36).padStart(8, '0'))
                     .update()
                 id
@@ -288,6 +295,7 @@ class KernelOperations(
     }
 
     private companion object {
+        const val SIMPLE_OPEN_KEY = "open"
         const val RANK_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
     }
 }

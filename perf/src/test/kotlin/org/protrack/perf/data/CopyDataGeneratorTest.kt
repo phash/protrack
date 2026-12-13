@@ -6,6 +6,9 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.protrack.perf.PerfContext
 import org.protrack.perf.testsupport.PerfPostgres
 import org.protrack.query.AccessPredicate
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -189,5 +192,40 @@ class CopyDataGeneratorTest {
                 "items" to 10_000L,
             ),
         )
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["copy", "runtime"])
+    fun `agile status key equals the workflow status key for every item`(writer: String) {
+        val deviations =
+            """
+            SELECT count(*) FROM work_item_agile a
+              LEFT JOIN v_workflow_item_v1 wf ON wf.work_item_id = a.work_item_id
+             WHERE a.status_key IS DISTINCT FROM wf.status_key
+            """.trimIndent()
+        if (writer == "copy") {
+            assertThat(count(deviations)).isEqualTo(0)
+            assertThat(count("SELECT count(*) FROM work_item_agile WHERE status_key IS NOT NULL")).isEqualTo(11_000)
+            return
+        }
+        // Runtime writer: every open ticket starts in the initial status of its model, the agile row follows it.
+        PerfContext.start(PerfPostgres.emptyDatabase("gen_runtime"), "protrack.workflow.runtime=b").use { ctx ->
+            val runtimeJdbc = JdbcClient.create(ctx.dataSource)
+            val models = RegisteredPerfModels(runtimeJdbc, ctx.registry)
+            CopyDataGenerator(RuntimeOpenWorkflowWriter(ctx.runtime, models, ctx.tx)).generate(DatasetProfile.CI_SMALL, ctx.dataSource)
+            assertThat(runtimeJdbc.sql(deviations).query(Long::class.java).single()).isEqualTo(0)
+            assertThat(
+                runtimeJdbc.sql("SELECT count(*) FROM work_item_agile WHERE status_key = 'open'").query(Long::class.java).single(),
+            ).isEqualTo(10_000)
+        }
+    }
+
+    @Test
+    fun `side rows carry the project of their work item`() {
+        for (table in listOf("work_item_workflow", "work_item_agile")) {
+            assertThat(
+                count("SELECT count(*) FROM $table x JOIN work_item w ON w.id = x.work_item_id WHERE x.project_id = w.project_id"),
+            ).describedAs(table).isEqualTo(11_000)
+        }
     }
 }
