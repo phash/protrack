@@ -1,0 +1,136 @@
+# before 2026-12-13T21:45:18.257Z
+## tb-status
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.5 GB RAM, CPU-Druck 0.32 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 13G) (seit 15:13)
+## /proc/pressure/cpu
+some avg10=0.19 avg60=0.32 avg300=0.70 total=55077522245
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+## database
+              at              
+------------------------------
+ 2026-12-13 21:45:18.47626+00
+(1 row)
+
+             name              |             setting             | unit 
+-------------------------------+---------------------------------+------
+ auto_explain.log_min_duration | 200                             | ms
+ backend_flush_after           | 0                               | 8kB
+ bgwriter_delay                | 200                             | ms
+ bgwriter_flush_after          | 64                              | 8kB
+ bgwriter_lru_maxpages         | 100                             | 
+ checkpoint_completion_target  | 0.9                             | 
+ checkpoint_flush_after        | 32                              | 8kB
+ checkpoint_timeout            | 300                             | s
+ commit_delay                  | 0                               | 
+ deadlock_timeout              | 1000                            | ms
+ full_page_writes              | on                              | 
+ io_method                     | worker                          | 
+ jit                           | on                              | 
+ log_checkpoints               | on                              | 
+ log_lock_waits                | on                              | 
+ log_min_duration_statement    | 50                              | ms
+ max_connections               | 100                             | 
+ max_wal_size                  | 1024                            | MB
+ min_wal_size                  | 80                              | MB
+ plan_cache_mode               | auto                            | 
+ shared_buffers                | 65536                           | 8kB
+ shared_preload_libraries      | pg_stat_statements,auto_explain | 
+ synchronous_commit            | on                              | 
+ track_io_timing               | on                              | 
+ track_wal_io_timing           | on                              | 
+ wal_buffers                   | 2048                            | 8kB
+ wal_sync_method               | fdatasync                       | 
+ wal_writer_delay              | 200                             | ms
+ wal_writer_flush_after        | 128                             | 8kB
+ work_mem                      | 4096                            | kB
+(30 rows)
+
+           relname           | n_live_tup | n_dead_tup | n_mod_since_analyze | last_analyze |       last_autoanalyze        | last_vacuum | last_autovacuum | autovacuum_count | autoanalyze_count 
+-----------------------------+------------+------------+---------------------+--------------+-------------------------------+-------------+-----------------+------------------+-------------------
+ act_evt_log                 |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ge_bytearray            |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ge_property             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_actinst              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_attachment           |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_comment              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_detail               |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_entitylink           |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_identitylink         |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_procinst             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_taskinst             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_tsk_log              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_hi_varinst              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_procdef_info            |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_re_deployment           |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_re_model                |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_re_procdef              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_actinst              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_deadletter_job       |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_entitylink           |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_event_subscr         |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_execution            |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_external_job         |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_history_job          |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_identitylink         |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_job                  |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_suspended_job        |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_task                 |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_timer_job            |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ act_ru_variable             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ app_user                    |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ dependency                  |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ flw_ru_batch                |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ flw_ru_batch_part           |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ flyway_schema_history       |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ group_member                |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ project                     |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ project_role                |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ role_member                 |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ role_permission             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ security_level              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ user_group                  |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ work_item                   |        820 |        991 |                3244 |              |                               |             |                 |                0 |                 0
+ work_item_agile             |        820 |       1677 |                2457 |              |                               |             |                 |                0 |                 0
+ work_item_number_seq        |        500 |         53 |                   8 |              | 2026-12-13 18:58:43.810695+00 |             |                 |                0 |                 6
+ work_item_schedule          |        820 |         16 |                 820 |              |                               |             |                 |                0 |                 0
+ work_item_type              |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ work_item_workflow          |        820 |         24 |                 820 |              |                               |             |                 |                0 |                 0
+ workflow_definition         |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ workflow_definition_version |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+ workflow_status             |          0 |          0 |                   0 |              |                               |             |                 |                0 |                 0
+(51 rows)
+
+ wal_records | wal_fpi | wal_bytes | wal_buffers_full |          stats_reset          
+-------------+---------+-----------+------------------+-------------------------------
+       54317 |    8624 |  64653868 |                0 | 2026-12-13 16:40:58.347916+00
+(1 row)
+
+ num_timed | num_requested | num_done | restartpoints_timed | restartpoints_req | restartpoints_done | write_time | sync_time | buffers_written | slru_written |          stats_reset          
+-----------+---------------+----------+---------------------+-------------------+--------------------+------------+-----------+-----------------+--------------+-------------------------------
+         2 |            11 |        3 |                   0 |                 0 |                  0 |     324122 |       111 |           72811 |           37 | 2026-12-13 16:40:58.347916+00
+(1 row)
+
+    backend_type     |  object  | context  | reads  | read_bytes | read_time | writes | write_bytes | write_time | writebacks | writeback_time | extends | extend_bytes | extend_time |   hits    | evictions | reuses | fsyncs | fsync_time |          stats_reset          
+---------------------+----------+----------+--------+------------+-----------+--------+-------------+------------+------------+----------------+---------+--------------+-------------+-----------+-----------+--------+--------+------------+-------------------------------
+ client backend      | relation | bulkread |  30992 | 3900227584 |         0 |      0 |           0 |          0 |          0 |              0 |         |              |             |    118383 |      1440 | 470342 |        |            | 2026-12-13 16:40:58.347916+00
+ client backend      | relation | normal   | 161930 | 1960960000 |    30.831 |      0 |           0 |          0 |          0 |              0 |     251 |      2072576 |       0.112 | 251350010 |      7559 |        |      0 |          0 | 2026-12-13 16:40:58.347916+00
+ client backend      | wal      | normal   |      0 |          0 |         0 |   4674 |    94691328 |      0.078 |            |                |         |              |             |           |           |        |   4674 |       0.52 | 2026-12-13 16:40:58.347916+00
+ autovacuum launcher | relation | normal   |      9 |      73728 |         0 |      0 |           0 |          0 |          0 |              0 |         |              |             |        31 |         0 |        |      0 |          0 | 2026-12-13 16:40:58.347916+00
+ autovacuum worker   | relation | normal   |     93 |     761856 |         0 |      0 |           0 |          0 |          0 |              0 |       4 |        32768 |           0 |      7038 |         0 |        |      0 |          0 | 2026-12-13 16:40:58.347916+00
+ autovacuum worker   | relation | vacuum   |     16 |     294912 |         0 |      0 |           0 |          0 |          0 |              0 |       0 |            0 |           0 |       147 |         0 |      0 |        |            | 2026-12-13 16:40:58.347916+00
+ autovacuum worker   | wal      | normal   |        |            |           |      9 |      425984 |          0 |            |                |         |              |             |           |           |        |      9 |          0 | 2026-12-13 16:40:58.347916+00
+ background writer   | relation | normal   |        |            |           |    430 |     3522560 |          0 |        384 |              0 |         |              |             |           |           |        |      0 |          0 | 2026-12-13 16:40:58.347916+00
+ checkpointer        | relation | normal   |        |            |           |  72623 |   594927616 |          0 |      72811 |              0 |         |              |             |           |           |        |    433 |          0 | 2026-12-13 16:40:58.347916+00
+ checkpointer        | wal      | normal   |      0 |          0 |         0 |     17 |      139264 |          0 |            |                |         |              |             |           |           |        |     17 |          0 | 2026-12-13 16:40:58.347916+00
+ startup             | relation | normal   |     54 |     442368 |         0 |   2544 |    20840448 |          0 |          0 |              0 |       0 |            0 |           0 |    527128 |      2641 |        |      0 |          0 | 2026-12-13 16:40:58.347916+00
+ startup             | wal      | normal   |  72228 |  591691776 |     0.755 |      1 |        8192 |          0 |            |                |         |              |             |           |           |        |      1 |          0 | 2026-12-13 16:40:58.347916+00
+ walwriter           | wal      | normal   |        |            |           |    742 |    12582912 |      0.031 |            |                |         |              |             |           |           |        |    742 |      0.293 | 2026-12-13 16:40:58.347916+00
+(13 rows)
+

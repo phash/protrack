@@ -1,0 +1,10 @@
+# 2026-12-13T22:02:18Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.6 GB RAM, CPU-Druck 1.22 %):
+  1: LÄUFT  lumen:ci-review (cachytop)               seit 2026-12-13T23:02:08+01:00  (pid 769511)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)

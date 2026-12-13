@@ -1,0 +1,6 @@
+DROP EXTENSION
+plpgsql
+log_lock_waits|off|default
+log_min_duration_statement|-1|default
+track_io_timing|off|default
+track_wal_io_timing|off|default

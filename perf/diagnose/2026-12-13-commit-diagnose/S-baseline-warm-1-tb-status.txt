@@ -1,0 +1,80 @@
+# 2026-12-13T21:45:18Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.5 GB RAM, CPU-Druck 0.32 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 13G) (seit 15:13)
+# 2026-12-13T21:46:18Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.4 GB RAM, CPU-Druck 2.47 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:47:18Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.3 GB RAM, CPU-Druck 3.15 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:48:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 2.59 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:49:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.0 GB RAM, CPU-Druck 1.99 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:50:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.6 GB RAM, CPU-Druck 1.97 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:51:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.5 GB RAM, CPU-Druck 2.41 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 14G) (seit 15:13)
+# 2026-12-13T21:52:19Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.5 GB RAM, CPU-Druck 2.69 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-13T22:43:28+01:00  (pid 754768)
+  2: LÄUFT  protrack:commit-diagnose (cachytop)      seit 2026-12-13T22:38:43+01:00  (pid 753155)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754769)
+  4: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-13T22:39:11+01:00  (pid 754770)
+Queue:
+  1. lumen:ci-review (cachytop)               wartet seit 2026-12-13T22:43:31+01:00
+Watchdog:
+  ! Platte zu 94 % voll (frei: 13G) (seit 15:13)

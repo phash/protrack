@@ -1,0 +1,40 @@
+# 2026-12-13T22:00:45Z image postgres:18.7, directory /home/manuel/work/protrack-commit-diagnose-fsync
+/dev/mapper/ubuntu--vg-ubuntu--lv ext4
+/dev/mapper/ubuntu--vg-ubuntu--lv ext4
+5 seconds per test
+O_DIRECT supported on this platform for open_datasync and open_sync.
+
+Compare file sync methods using one 8kB write:
+(in "wal_sync_method" preference order, except fdatasync is Linux's default)
+        open_datasync                     43177.820 ops/sec      23 usecs/op
+        fdatasync                          4983.909 ops/sec     201 usecs/op
+        fsync                              3390.528 ops/sec     295 usecs/op
+        fsync_writethrough                              n/a
+        open_sync                          4649.989 ops/sec     215 usecs/op
+
+Compare file sync methods using two 8kB writes:
+(in "wal_sync_method" preference order, except fdatasync is Linux's default)
+        open_datasync                     28247.729 ops/sec      35 usecs/op
+        fdatasync                          4526.630 ops/sec     221 usecs/op
+        fsync                              3045.352 ops/sec     328 usecs/op
+        fsync_writethrough                              n/a
+        open_sync                          1507.562 ops/sec     663 usecs/op
+
+Compare open_sync with different write sizes:
+(This is designed to compare the cost of writing 16kB in different write
+open_sync sizes.)
+         1 * 16kB open_sync write            33.268 ops/sec   30059 usecs/op
+         2 *  8kB open_sync writes            7.784 ops/sec  128467 usecs/op
+         4 *  4kB open_sync writes            3.894 ops/sec  256808 usecs/op
+         8 *  2kB open_sync writes            1.858 ops/sec  538328 usecs/op
+        16 *  1kB open_sync writes          127.349 ops/sec    7852 usecs/op
+
+Test if fsync on non-write file descriptor is honored:
+(If the times are similar, fsync() can sync data written on a different
+descriptor.)
+        write, fsync, close                3831.329 ops/sec     261 usecs/op
+        write, close, fsync                3816.009 ops/sec     262 usecs/op
+
+Non-sync'ed 8kB writes:
+        write                           1048872.171 ops/sec       1 usecs/op
+# end 2026-12-13T22:02:07Z rc=0
