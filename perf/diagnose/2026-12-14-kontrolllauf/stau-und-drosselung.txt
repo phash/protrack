@@ -1,0 +1,8 @@
+S-runtime-b-warm-1: startedAt 2026-12-14T07:49:11.074131393Z, Messfenster 07:51:11-07:56:10 UTC, Sekunden mit Plattenzählern 443
+-- Stauphasen (mittlere Flush-Zeit je Sekunde > 50 ms): ganzer Lauf 0, im Messfenster 0
+-- Stauphasen (mittlere Flush-Zeit je Sekunde > 10 ms): ganzer Lauf 1, im Messfenster 0
+   07:50:09-07:50:15 (+58 s, 7 s, vor dem Fenster): Sekunden 7, Flush je Vorgang max 35.4 ms, Mittel 27.3 ms
+-- Flush je Sekunde im Fenster: max 0.93 ms; ganzer Lauf: max 35.41 ms bei 07:50:15
+-- WAL-Sync Client je Sekunde, ganzer Lauf: Sekunden > 10 ms: 07:50:10 21.4, 07:50:11 22.3, 07:50:12 23.2, 07:50:13 21.4, 07:50:14 34.4, 07:50:15 36.3, 07:50:16 35.9, 07:50:17 12.1
+-- Drosselung postgres im Fenster: 81 von 2987 Perioden = 2.7 %
+-- Drosselung jvm im Fenster: 0 von 0 Perioden = 0.0 %

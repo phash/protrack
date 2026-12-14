@@ -1,0 +1,8 @@
+# 2026-12-14T07:57:39Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.5 GB RAM, CPU-Druck 1.12 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  lumen-light:ci 8ec1d89 (tb-ci)           seit 2026-12-14T08:57:39+01:00  (pid 2508526)
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)

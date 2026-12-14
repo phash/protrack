@@ -1,0 +1,141 @@
+== pg_test_fsync (Image postgres:18.7, Verzeichnis im Dateisystem von /var/lib/docker, 5 s je Test)
+-- pg-test-fsync-nachher.txt
+   # 2026-12-14T07:56:15Z image postgres:18.7, directory /home/manuel/work/protrack-kontrolllauf-fsync
+   /dev/mapper/ubuntu--vg-ubuntu--lv ext4
+   /dev/mapper/ubuntu--vg-ubuntu--lv ext4
+   Compare file sync methods using one 8kB write:
+     open_datasync                     52436.106 ops/sec      19 usecs/op
+     fdatasync                          4880.064 ops/sec     205 usecs/op
+     fsync                              3609.414 ops/sec     277 usecs/op
+     fsync_writethrough                              n/a
+     open_sync                          4576.032 ops/sec     219 usecs/op
+   Compare file sync methods using two 8kB writes:
+     open_datasync                     27197.555 ops/sec      37 usecs/op
+     fdatasync                          3982.461 ops/sec     251 usecs/op
+     fsync                              4557.205 ops/sec     219 usecs/op
+     fsync_writethrough                              n/a
+     open_sync                          1405.933 ops/sec     711 usecs/op
+   Compare open_sync with different write sizes:
+     1 * 16kB open_sync write          2502.519 ops/sec     400 usecs/op
+     2 *  8kB open_sync writes         2197.628 ops/sec     455 usecs/op
+     4 *  4kB open_sync writes          934.202 ops/sec    1070 usecs/op
+     8 *  2kB open_sync writes          335.796 ops/sec    2978 usecs/op
+     16 *  1kB open_sync writes          133.020 ops/sec    7518 usecs/op
+   Test if fsync on non-write file descriptor is honored:
+     write, fsync, close                2337.571 ops/sec     428 usecs/op
+     write, close, fsync                3700.858 ops/sec     270 usecs/op
+   Non-sync'ed 8kB writes:
+     write                           1040872.959 ops/sec       1 usecs/op
+   # end 2026-12-14T07:57:36Z rc=0
+-- pg-test-fsync-vorher.txt
+   # 2026-12-14T07:47:05Z image postgres:18.7, directory /home/manuel/work/protrack-kontrolllauf-fsync
+   /dev/mapper/ubuntu--vg-ubuntu--lv ext4
+   /dev/mapper/ubuntu--vg-ubuntu--lv ext4
+   Compare file sync methods using one 8kB write:
+     open_datasync                     13003.181 ops/sec      77 usecs/op
+     fdatasync                          4722.256 ops/sec     212 usecs/op
+     fsync                              4435.496 ops/sec     225 usecs/op
+     fsync_writethrough                              n/a
+     open_sync                          2340.610 ops/sec     427 usecs/op
+   Compare file sync methods using two 8kB writes:
+     open_datasync                      2411.394 ops/sec     415 usecs/op
+     fdatasync                          4610.280 ops/sec     217 usecs/op
+     fsync                              1439.991 ops/sec     694 usecs/op
+     fsync_writethrough                              n/a
+     open_sync                           408.771 ops/sec    2446 usecs/op
+   Compare open_sync with different write sizes:
+     1 * 16kB open_sync write          1651.771 ops/sec     605 usecs/op
+     2 *  8kB open_sync writes          903.439 ops/sec    1107 usecs/op
+     4 *  4kB open_sync writes          179.174 ops/sec    5581 usecs/op
+     8 *  2kB open_sync writes          211.848 ops/sec    4720 usecs/op
+     16 *  1kB open_sync writes            0.959 ops/sec  1042703 usecs/op
+   Test if fsync on non-write file descriptor is honored:
+     write, fsync, close                2452.153 ops/sec     408 usecs/op
+     write, close, fsync                1873.919 ops/sec     534 usecs/op
+   Non-sync'ed 8kB writes:
+     write                           1055600.322 ops/sec       1 usecs/op
+   # end 2026-12-14T07:48:26Z rc=0
+
+==================== S-runtime-b-warm-1
+startedAt 2026-12-14T07:49:11.074131393Z, Dauer 419 s, Messfenster 07:51:11–07:56:10 UTC
+-- Latenzen (ms, ganzer Lauf laut Ergebnisdatei): Operation Stichproben p50 p95 p99 max Fehler
+   workflow.transition        3019      2.5     12.1     79.4    137.3 0
+   workflow.start              388      1.8     10.5     73.7     79.6 0
+   workitem.get               1476      1.5      4.8     16.2     76.4 0
+   workitem.list               742      3.7     20.1     83.3     97.4 0
+   board.load                  747     10.0     91.6    107.4    118.4 0
+   workitem.update_title       744      1.1      4.0     14.0    132.1 0
+   agile.rerank                384      1.1      3.7      8.4    125.9 0
+   workflow.migrate_batch       42    650.1   1089.8   1128.6   1128.6 0
+   db.lock_wait                 18     10.8     58.6     58.6     58.6 0
+-- Checkpoint-Zeilen im Server-Log
+   07:53:29 (+  258 s) checkpoint starting: time
+-- WAL (pg_stat_io, object wal, track_wal_io_timing) im Messfenster
+   client backend  fsyncs   25594  fsync_time    7792.7 ms  mittel   0.30 ms/sync;  writes   25594  write_time    690.5 ms
+   walwriter       fsyncs     178  fsync_time      94.5 ms  mittel   0.53 ms/sync;  writes     178  write_time     21.8 ms
+   WAL 163.9 MB, Datensätze 255097, FPI 21363, wal_buffers_full 0
+   Checkpointer/Bgwriter Relation: writes 10992, write_time 136 ms, fsyncs 0, fsync_time 0 ms
+   pg_stat_checkpointer ganzer Lauf: num_timed +1, num_requested +0, num_done +0, buffers_written +10120
+   mittlere WAL-Sync-Zeit je Sekunde (Client): p50 0.31  p95 0.77  p99 5.14  max 7.50 ms  (Sekunden mit Sync: 300)
+-- Platte (Hardware-Gerät) im Messfenster
+   Flushes 25856, Flush-Zeit 4686 ms, mittel 0.18 ms/Flush; Schreibvorgänge 59899, mittel 0.20 ms/Schreibvorgang; geschrieben 539 MB
+   mittlere Flush-Zeit je Sekunde: p50 0.18  p95 0.24  max 0.93 ms
+   IO some            Mittel   0.8 %  p95   2.6 %  max  20.1 %
+   IO full            Mittel   0.7 %  p95   2.4 %  max  18.9 %
+   CPU some           Mittel   2.5 %  p95   7.5 %  max  23.1 %
+   Speicher some      Mittel   0.0 %  p95   0.0 %  max   1.9 %
+   PG-Cgroup IO some  Mittel   0.5 %  p95   2.6 %  max  16.4 %
+   Dirty Mittel 7 MB, max 63 MB; Writeback max 0 MB
+-- Wartereignisse aktiver Client-Backends (Proben alle 0,2 s) im Messfenster
+   Proben 1498; Backend-Proben je Ereignis: Client:ClientRead 49, CPU 48, IO:WalSync 22, LWLock:WALWrite 8, IO:DataFileRead 1, IO:WalInitWrite 1
+-- Langsame Anweisungen (Server-Log, >= 50 ms) im Messfenster, nach Art
+   read/other                               Anzahl   106  p50    76.5  max   108.2 ms
+   COMMIT                                   Anzahl    25  p50    74.4  max   133.1 ms
+   DML UPDATE WORK_ITEM_AGILE               Anzahl     5  p50    62.2  max    66.7 ms
+   DML UPDATE WORK_ITEM_WORKFLOW            Anzahl     3  p50    74.0  max    76.4 ms
+   außerhalb des Fensters: 117
+-- Sperrwartefälle (Lasttreiber) im Fenster: 4, davon >= 50 ms: 0
+-- Zeitreihe in 10-s-Schritten (ganzer Lauf; * = im Messfenster; CP = Checkpoint läuft)
+   Zeit     +s  | COMMIT>=50 max   | andere>=50 | WAL-Sync Client: n  mittel max/s | Flush n  mittel | Schreib MB | IO some full | Dirty MB | Warten WALSync WALWrite Lock | Sperr>=50
+     07:49:11    0 |    0       0  |     2      |   1131   0.30    1.50    |  1132   0.19 |     23.3   |   1.4   1.1 |       1  |      0       0    0 |   0
+     07:49:21   10 |    0       0  |     0      |    134   0.49    0.89    |   650   0.18 |     11.9   |   0.8   0.7 |       1  |      0       0    0 |   0
+     07:49:31   20 |    0       0  |     0      |   1119   0.31    1.20    |  1122   0.19 |     17.6   |   1.1   1.0 |       2  |      0       0    0 |   0
+     07:49:41   30 |    0       0  |     0      |   1141   0.23    0.48    |   666   0.17 |     12.0   |   0.7   0.7 |       2  |      0       0    0 |   0
+     07:49:51   40 |    0       0  |     0      |    651   0.29    0.95    |   640   0.19 |      9.9   |   0.7   0.7 |       2  |      0       0    0 |   0
+     07:50:01   50 |    9      64  |     2      |    972   1.57   21.40    |  1018   2.24 |     16.7   |   6.2   5.6 |       2  |      0       1    0 |   1
+     07:50:11   60 |   64     112  |     3      |    294  19.93   36.26    |   695   7.48 |     11.5   |  16.6  15.0 |       2  |      0       3    0 |   1
+     07:50:21   70 |    0       0  |     0      |   1056   0.32    0.93    |  1136   0.19 |     18.2   |   2.4   2.3 |       2  |      0       0    0 |   0
+     07:50:31   80 |    2      67  |     3      |    651   0.30    0.85    |   672   0.28 |     14.1   |   1.0   0.9 |       7  |      0       0    0 |   0
+     07:50:41   90 |    3      53  |     1      |   1137   0.53    6.26    |  1133   0.36 |     18.5   |   1.5   1.3 |       6  |      0       0    0 |   0
+     07:50:51  100 |    0       0  |     0      |    650   0.26    0.44    |   672   0.18 |     11.2   |   0.6   0.6 |       5  |      0       0    0 |   0
+     07:51:01  110 |    0       0  |     0      |   1160   0.25    0.59    |  1160   0.17 |     19.5   |   1.0   0.9 |       4  |      0       0    0 |   0
+ *   07:51:11  120 |    0       0  |     0      |    661   0.25    0.56    |   652   0.20 |      8.9   |   2.8   2.6 |       4  |      0       0    0 |   0
+ *   07:51:21  130 |    0       0  |     0      |   1109   0.29    0.65    |   681   0.18 |      9.5   |   0.7   0.6 |       4  |      0       0    0 |   0
+ *   07:51:31  140 |    0       0  |     0      |    698   0.24    0.53    |  1167   0.17 |     17.0   |   0.8   0.8 |       1  |      0       0    0 |   0
+ *   07:51:41  150 |    0       0  |     0      |    647   0.27    1.37    |   648   0.18 |      9.1   |   0.8   0.7 |       1  |      0       0    0 |   0
+ *   07:51:51  160 |    0       0  |     0      |   1151   0.27    0.62    |  1160   0.19 |     16.2   |   1.3   1.3 |       1  |      0       0    0 |   0
+ *   07:52:01  170 |    0       0  |     6      |    654   0.25    0.77    |   668   0.17 |      9.8   |   0.6   0.5 |      62  |      0       0    0 |   0
+ *   07:52:11  180 |    0       0  |     0      |   1138   0.26    0.73    |   639   0.18 |     16.1   |   0.6   0.5 |      63  |      0       0    0 |   0
+ *   07:52:21  190 |    0       0  |     1      |    660   0.34    1.29    |  1172   0.19 |     16.3   |   0.9   0.7 |      62  |      0       0    0 |   0
+ *   07:52:31  200 |    0       0  |     0      |    660   0.27    0.59    |   672   0.18 |     14.4   |   0.6   0.5 |      62  |      0       0    0 |   0
+ *   07:52:41  210 |    0       0  |     2      |   1139   0.27    0.42    |  1139   0.19 |     15.8   |   0.9   0.8 |       2  |      0       0    0 |   0
+ *   07:52:51  220 |    3      76  |     8      |    659   0.51    4.14    |   684   0.19 |      9.5   |   0.7   0.6 |       1  |      0       0    0 |   0
+ *   07:53:01  230 |    0       0  |     0      |   1149   0.27    0.57    |  1161   0.18 |     16.5   |   0.8   0.7 |       1  |      0       0    0 |   0
+ *   07:53:11  240 |    4      78  |    11      |   1163   0.43    7.50    |   658   0.17 |      8.9   |   0.6   0.5 |       1  |      0       0    0 |   0
+ *   07:53:21  250 |    0       0  |     3      |    651   0.27    0.63    |   777   0.18 |     14.1   |   0.7   0.6 |       1  |      0       0    0 |   0
+ *CP 07:53:31  260 |    0       0  |     0      |    647   0.31    0.52    |  1044   0.19 |     28.5   |   0.8   0.8 |       3  |      0       0    0 |   0
+ *CP 07:53:41  270 |    1      71  |     5      |    651   0.27    0.44    |   672   0.17 |     18.9   |   0.6   0.5 |       2  |      0       0    0 |   0
+ *CP 07:53:51  280 |    1      73  |     0      |   1153   0.39    5.14    |  1170   0.18 |     26.4   |   0.8   0.8 |       2  |      0       0    0 |   0
+ *CP 07:54:01  290 |    0       0  |    11      |    649   0.27    1.37    |   645   0.19 |     18.9   |   0.6   0.6 |       6  |      0       0    0 |   0
+ *CP 07:54:11  300 |    0       0  |     4      |   1150   0.31    0.80    |  1178   0.18 |     22.3   |   0.8   0.7 |       5  |      0       0    0 |   0
+ *CP 07:54:21  310 |    0       0  |     2      |    663   0.25    0.45    |   649   0.17 |     14.3   |   0.6   0.6 |       5  |      0       0    0 |   0
+ *CP 07:54:31  320 |    0       0  |     2      |   1153   0.25    0.63    |   824   0.19 |     22.3   |   0.7   0.7 |       5  |      0       0    0 |   0
+ *CP 07:54:41  330 |    0       0  |     3      |    652   0.25    0.62    |  1018   0.17 |     18.5   |   0.8   0.8 |       1  |      0       0    0 |   0
+ *CP 07:54:51  340 |    6     133  |    10      |    639   0.25    0.47    |   626   0.17 |     30.6   |   0.7   0.5 |       1  |      0       8    0 |   0
+ *CP 07:55:01  350 |    0       0  |     3      |   1586   0.29    0.55    |  1191   0.19 |     22.8   |   0.8   0.7 |       2  |      0       0    0 |   0
+ *CP 07:55:11  360 |    1      67  |     9      |    233   0.60    4.69    |   639   0.18 |     13.8   |   0.6   0.5 |       1  |      0       0    0 |   0
+ *CP 07:55:21  370 |    5      89  |    16      |   1147   0.49    6.27    |  1177   0.19 |     38.3   |   1.3   1.2 |      12  |      0       0    0 |   0
+ *CP 07:55:31  380 |    1      63  |     8      |    662   0.27    0.63    |   649   0.17 |     14.3   |   0.6   0.6 |       2  |      0       0    0 |   0
+ *CP 07:55:41  390 |    0       0  |     5      |   1136   0.24    0.44    |   642   0.17 |     13.9   |   0.6   0.6 |       1  |      0       0    0 |   0
+ *CP 07:55:51  400 |    0       0  |     3      |    662   0.24    0.44    |  1191   0.18 |     21.9   |   0.9   0.8 |       1  |      0       0    0 |   0
+ *CP 07:56:01  410 |    3      60  |     2      |    672   0.37    4.97    |   663   0.18 |     31.4   |   0.6   0.5 |       1  |      0       0    0 |   0

@@ -1,0 +1,16 @@
+# Overlay of the commit diagnosis (rebuild plan E-1a, task 61, decision E-G3-12), only on top of perf/compose/docker-compose.s.yml and
+# perf/compose/docker-compose.diagnose.yml and only through skripte/diagnose-mit-io.sh. Never in formal measuring runs.
+# It replaces the entrypoint of the diagnosis overlay: same two options (pg_stat_statements, auto_explain from 200 ms) plus the timing
+# and logging options of this diagnosis, all on the command line of the container. Nothing is written to postgresql.auto.conf or the
+# volume; cpus, mem_limit, shared_buffers, max_connections and the volume come unchanged from the profile file.
+#   track_wal_io_timing, track_io_timing  time of WAL writes/syncs and data file IO in pg_stat_io
+#   log_checkpoints                       checkpoint start/complete with write, sync and distance (default on since PG 15, set explicitly)
+#   log_lock_waits                        lock waits longer than deadlock_timeout (1 s)
+#   log_min_duration_statement=50ms       every statement over 50 ms with its duration, including COMMIT (time series of slow commits)
+services:
+  postgres:
+    entrypoint:
+      - sh
+      - -c
+      - exec docker-entrypoint.sh "$$@" -c shared_preload_libraries=pg_stat_statements,auto_explain -c auto_explain.log_min_duration=200ms -c track_wal_io_timing=on -c track_io_timing=on -c log_checkpoints=on -c log_lock_waits=on -c log_min_duration_statement=50ms
+      - commit-diagnose-overlay

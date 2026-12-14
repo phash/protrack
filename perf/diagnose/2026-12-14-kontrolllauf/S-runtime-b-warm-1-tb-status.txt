@@ -1,0 +1,64 @@
+# 2026-12-14T07:48:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.6 GB RAM, CPU-Druck 0.40 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:49:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 1.71 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:50:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 1.47 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:51:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 1.13 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:52:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 1.30 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:53:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 1.85 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:54:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.6 GB RAM, CPU-Druck 1.68 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00
+# 2026-12-14T07:55:32Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.7 GB RAM, CPU-Druck 2.26 %):
+  1: LÄUFT  protrack:kontrolllauf (cachytop)         seit 2026-12-14T08:46:11+01:00  (pid 2502563)
+  2: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504286)
+  3: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T08:46:35+01:00  (pid 2504288)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T08:46:38+01:00  (pid 2504287)
+Queue:
+  1. lumen-light:ci 8ec1d89 (tb-ci)           wartet seit 2026-12-14T08:47:32+01:00

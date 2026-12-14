@@ -1,0 +1,2471 @@
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+
+2026-12-14 07:48:29.186 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-14 07:48:29.186 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-14 07:48:29.186 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-14 07:48:29.188 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-14 07:48:29.192 UTC [32] LOG:  database system was shut down at 2026-12-13 22:02:23 UTC
+2026-12-14 07:48:29.200 UTC [1] LOG:  database system is ready to accept connections
+2026-12-14 07:48:32.357 UTC [75] LOG:  duration: 70.106 ms  statement: SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint AS epoch_ms,
+	       coalesce(sum(n), 0) AS active,
+	       coalesce(string_agg(e || '=' || n, ' ' ORDER BY e), '') AS waits
+	  FROM (SELECT coalesce(wait_event_type || ':' || wait_event, 'CPU') AS e, count(*) AS n
+	          FROM pg_stat_activity
+	         WHERE backend_type = 'client backend' AND state = 'active' AND application_name <> 'commit-diagnose'
+	         GROUP BY 1) a
+2026-12-14 07:48:42.036 UTC [106] LOG:  duration: 408.288 ms  execute <unnamed>: SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'
+2026-12-14 07:48:42.036 UTC [106] LOG:  duration: 408.283 ms  plan:
+	Query Text: SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'
+	Aggregate  (cost=29266.79..29266.80 rows=1 width=8)
+	  ->  Hash Join  (cost=8.02..27020.31 rows=898589 width=0)
+	        Hash Cond: (wiw.status_id = ws.id)
+	        ->  Index Only Scan using work_item_workflow_status_idx on work_item_workflow wiw  (cost=0.43..23999.28 rows=1124614 width=16)
+	        ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	              ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                    Filter: (category <> 'done'::text)
+2026-12-14 07:48:44.062 UTC [106] LOG:  duration: 1984.210 ms  execute <unnamed>: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:44.062 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+2026-12-14 07:48:44.062 UTC [106] LOG:  duration: 1984.205 ms  plan:
+	Query Text: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+	Query Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+	Sort  (cost=16558.22..16559.24 rows=409 width=24)
+	  Sort Key: work_item.number
+	  ->  Nested Loop  (cost=8.59..16540.48 rows=409 width=24)
+	        ->  Hash Join  (cost=8.16..4079.62 rows=21917 width=16)
+	              Hash Cond: (wiw.status_id = ws.id)
+	              ->  Nested Loop  (cost=0.57..3998.54 rows=27430 width=32)
+	                    ->  Nested Loop  (cost=0.14..16.09 rows=2 width=16)
+	                          Join Filter: (v.definition_id = d.id)
+	                          ->  Index Scan using workflow_definition_version_pkey on workflow_definition_version v  (cost=0.14..13.36 rows=81 width=32)
+	                          ->  Materialize  (cost=0.00..1.52 rows=1 width=16)
+	                                ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=1 width=16)
+	                                      Filter: (key !~~ 'perf\_mig\_%'::text)
+	                    ->  Index Scan using work_item_workflow_definition_version_idx on work_item_workflow wiw  (cost=0.43..1716.92 rows=27430 width=48)
+	                          Index Cond: (definition_version_id = v.id)
+	              ->  Hash  (cost=5.55..5.55 rows=163 width=16)
+	                    ->  Seq Scan on workflow_status ws  (cost=0.00..5.55 rows=163 width=16)
+	                          Filter: (category <> 'done'::text)
+	        ->  Index Scan using work_item_pkey on work_item  (cost=0.43..0.57 rows=1 width=24)
+	              Index Cond: (id = wiw.work_item_id)
+	              Filter: (project_id = '019b76da-abe8-711b-bad4-700ef447dc87'::uuid)
+2026-12-14 07:48:44.279 UTC [106] LOG:  duration: 198.804 ms  execute <unnamed>: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:44.279 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abfd-7ac6-bce3-22b2bdc15452'
+2026-12-14 07:48:44.479 UTC [106] LOG:  duration: 197.623 ms  execute <unnamed>: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:44.479 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abfe-713c-87cf-384dc8de6176'
+2026-12-14 07:48:44.678 UTC [106] LOG:  duration: 198.144 ms  execute <unnamed>: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:44.678 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abff-7aaf-a690-57d8378cdca3'
+2026-12-14 07:48:44.874 UTC [106] LOG:  duration: 194.453 ms  execute S_10: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:44.874 UTC [106] DETAIL:  Parameters: $1 = '019b76da-ac00-7959-9431-4d672e53ec29'
+2026-12-14 07:48:45.074 UTC [106] LOG:  duration: 198.718 ms  execute S_10: SELECT w.id
+	  FROM v_workitem_item_v1 w
+	  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	  JOIN workflow_definition_version v ON v.id = wf.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE w.project_id = $1 AND wf.status_category <> 'done' AND d.key NOT LIKE 'perf\_mig\_%'
+	 ORDER BY w.number
+2026-12-14 07:48:45.074 UTC [106] DETAIL:  Parameters: $1 = '019b76da-ac01-72c0-92eb-475843202bb5'
+2026-12-14 07:48:45.761 UTC [106] LOG:  duration: 50.225 ms  execute S_14:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:48:45.761 UTC [106] DETAIL:  Parameters: $1 = '019b76da-a805-7aa4-b710-47c6368da4e4', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:48:45.857 UTC [106] LOG:  duration: 50.376 ms  execute S_11:                 SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min,
+	                       s.revision AS schedule_revision, a.rank, a.revision AS agile_revision
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	                  JOIN v_planning_schedule_v1 s ON s.work_item_id = w.id
+	                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                 WHERE w.id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:48:45.857 UTC [106] DETAIL:  Parameters: $1 = '019b76da-d109-791f-9c9b-714f438fd2a6', $2 = '019b76da-a806-79f9-82ee-9e79489a42b7', $3 = 'view'
+2026-12-14 07:48:47.575 UTC [108] LOG:  duration: 69.457 ms  execute S_6:                     SELECT s.*
+	                      FROM v_planning_schedule_v1 s
+	                      JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
+	                     WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:48:47.575 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a807-7b3e-9273-34dfe4de9dcc', $3 = 'view'
+2026-12-14 07:48:47.878 UTC [108] LOG:  duration: 53.360 ms  execute S_5:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:48:47.878 UTC [108] DETAIL:  Parameters: $1 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:48:47.956 UTC [108] LOG:  duration: 57.802 ms  bind S_7:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:48:47.956 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $3 = 'view', $4 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $5 = 'view'
+2026-12-14 07:48:50.063 UTC [111] LOG:  duration: 66.136 ms  execute <unnamed>:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:48:50.063 UTC [111] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a807-7b3e-9273-34dfe4de9dcc', $3 = 'view', $4 = '019b76da-a807-7b3e-9273-34dfe4de9dcc', $5 = 'view'
+2026-12-14 07:48:50.164 UTC [111] LOG:  duration: 77.748 ms  execute <unnamed>:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:48:50.164 UTC [111] DETAIL:  Parameters: $1 = '019b76da-a808-7d8a-a946-2a544225dca0', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:48:52.284 UTC [113] LOG:  duration: 96.171 ms  execute S_6:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:48:52.284 UTC [113] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $3 = 'view', $4 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $5 = 'view'
+2026-12-14 07:48:52.389 UTC [113] LOG:  duration: 87.525 ms  execute S_4:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:48:52.389 UTC [113] DETAIL:  Parameters: $1 = '019b76da-a80e-77e1-b79d-3a4223b92194', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:48:54.483 UTC [116] LOG:  duration: 67.424 ms  execute <unnamed>:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:48:54.483 UTC [116] DETAIL:  Parameters: $1 = '019b76da-a80b-7118-8c3a-76ac52877de8', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:48:56.756 UTC [118] LOG:  duration: 138.724 ms  execute S_5:                     SELECT s.*
+	                      FROM v_planning_schedule_v1 s
+	                      JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
+	                     WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:48:56.756 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $3 = 'view'
+2026-12-14 07:48:56.758 UTC [75] LOG:  duration: 70.496 ms  statement: SELECT (extract(epoch FROM clock_timestamp()) * 1000)::bigint AS epoch_ms,
+	       coalesce(sum(n), 0) AS active,
+	       coalesce(string_agg(e || '=' || n, ' ' ORDER BY e), '') AS waits
+	  FROM (SELECT coalesce(wait_event_type || ':' || wait_event, 'CPU') AS e, count(*) AS n
+	          FROM pg_stat_activity
+	         WHERE backend_type = 'client backend' AND state = 'active' AND application_name <> 'commit-diagnose'
+	         GROUP BY 1) a
+2026-12-14 07:49:00.865 UTC [123] LOG:  duration: 68.893 ms  execute S_4:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:49:00.865 UTC [123] DETAIL:  Parameters: $1 = '019b76da-a800-7219-9b17-606086431011', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:49:02.773 UTC [126] LOG:  duration: 165.992 ms  execute <unnamed>:                     SELECT s.*
+	                      FROM v_planning_schedule_v1 s
+	                      JOIN v_workitem_item_v1 w ON w.id = s.work_item_id
+	                     WHERE w.project_id = $1 AND s.start_at IS NOT NULL AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:49:02.773 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a817-714a-a706-4c2893060b83', $3 = 'view'
+2026-12-14 07:49:02.861 UTC [126] LOG:  duration: 55.960 ms  execute <unnamed>:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:49:02.861 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a817-714a-a706-4c2893060b83', $3 = 'view', $4 = '019b76da-a817-714a-a706-4c2893060b83', $5 = 'view'
+2026-12-14 07:49:02.958 UTC [126] LOG:  duration: 56.531 ms  bind S_6:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:49:02.958 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a818-744b-90c0-6550bd833464', $3 = 'view', $4 = '019b76da-a818-744b-90c0-6550bd833464', $5 = 'view'
+2026-12-14 07:49:05.175 UTC [129] LOG:  duration: 54.340 ms  execute <unnamed>:                     SELECT d.*
+	                      FROM v_planning_dependency_v1 d
+	                      JOIN v_workitem_item_v1 w ON w.id = d.predecessor_id
+	                      JOIN v_workitem_item_v1 w2 ON w2.id = d.successor_id
+	                     WHERE d.project_id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	) AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $4
+	    AND rg.action = $5
+	    AND rg.project_id = w2.project_id
+	    AND sl.id = w2.security_level_id
+	)
+2026-12-14 07:49:05.175 UTC [129] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-a817-714a-a706-4c2893060b83', $3 = 'view', $4 = '019b76da-a817-714a-a706-4c2893060b83', $5 = 'view'
+2026-12-14 07:49:07.265 UTC [131] LOG:  duration: 72.573 ms  execute S_4:                 SELECT count(*)
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                 WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND wf.status_category = $4
+2026-12-14 07:49:07.265 UTC [131] DETAIL:  Parameters: $1 = '019b76da-a805-7aa4-b710-47c6368da4e4', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = 'open'
+2026-12-14 07:49:11.315 UTC [123] LOG:  duration: 228.633 ms  execute <unnamed>: SELECT d.key, min(v.version) AS low, max(v.version) AS high
+	  FROM work_item_workflow ww
+	  JOIN workflow_status s ON s.id = ww.status_id
+	  JOIN workflow_definition_version v ON v.id = ww.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE d.key LIKE 'perf\_mig\_%' AND NOT s.is_end
+	 GROUP BY d.key
+2026-12-14 07:49:11.315 UTC [123] LOG:  duration: 228.629 ms  plan:
+	Query Text: SELECT d.key, min(v.version) AS low, max(v.version) AS high
+	  FROM work_item_workflow ww
+	  JOIN workflow_status s ON s.id = ww.status_id
+	  JOIN workflow_definition_version v ON v.id = ww.definition_version_id
+	  JOIN workflow_definition d ON d.id = v.definition_id
+	 WHERE d.key LIKE 'perf\_mig\_%' AND NOT s.is_end
+	 GROUP BY d.key
+	HashAggregate  (cost=39821.38..39821.78 rows=40 width=20)
+	  Group Key: d.key
+	  ->  Hash Join  (cost=11.91..33246.34 rows=876672 width=16)
+	        Hash Cond: (v.definition_id = d.id)
+	        ->  Hash Join  (cost=9.90..30641.70 rows=898589 width=20)
+	              Hash Cond: (ww.definition_version_id = v.id)
+	              ->  Hash Join  (cost=7.08..28156.66 rows=898589 width=16)
+	                    Hash Cond: (ww.status_id = s.id)
+	                    ->  Seq Scan on work_item_workflow ww  (cost=0.00..25136.14 rows=1124614 width=32)
+	                    ->  Hash  (cost=5.04..5.04 rows=163 width=16)
+	                          ->  Seq Scan on workflow_status s  (cost=0.00..5.04 rows=163 width=16)
+	                                Filter: (NOT is_end)
+	              ->  Hash  (cost=1.81..1.81 rows=81 width=36)
+	                    ->  Seq Scan on workflow_definition_version v  (cost=0.00..1.81 rows=81 width=36)
+	        ->  Hash  (cost=1.51..1.51 rows=40 width=28)
+	              ->  Seq Scan on workflow_definition d  (cost=0.00..1.51 rows=40 width=28)
+	                    Filter: (key ~~ 'perf\_mig\_%'::text)
+2026-12-14 07:50:10.390 UTC [114] LOG:  duration: 57.249 ms  execute S_14: UPDATE work_item SET title = $1, revision = revision + 1 WHERE id = $2 AND revision = $3
+2026-12-14 07:50:10.390 UTC [114] DETAIL:  Parameters: $1 = 'Item updated by 2 at revision 1', $2 = '019b76da-ebbc-78c2-94b8-7729b47a07d7', $3 = '1'
+2026-12-14 07:50:10.414 UTC [109] LOG:  duration: 60.851 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [120] LOG:  duration: 63.866 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [125] LOG:  duration: 63.647 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [122] LOG:  duration: 60.972 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [115] LOG:  duration: 56.986 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [124] LOG:  duration: 56.363 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.414 UTC [123] LOG:  duration: 57.568 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.430 UTC [106] LOG:  duration: 60.922 ms  execute S_1: COMMIT
+2026-12-14 07:50:10.430 UTC [116] LOG:  duration: 60.488 ms  execute S_7: COMMIT
+2026-12-14 07:50:10.430 UTC [128] LOG:  duration: 79.340 ms  execute <unnamed>: UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1
+2026-12-14 07:50:10.430 UTC [128] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+2026-12-14 07:50:12.141 UTC [115] LOG:  duration: 85.729 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.332 UTC [115] LOG:  duration: 50.548 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.391 UTC [114] LOG:  duration: 52.485 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.392 UTC [116] LOG:  duration: 58.321 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.456 UTC [123] LOG:  duration: 103.488 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.456 UTC [113] LOG:  duration: 111.609 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.457 UTC [128] LOG:  duration: 95.570 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.457 UTC [120] LOG:  duration: 98.073 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.457 UTC [119] LOG:  duration: 100.569 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.457 UTC [106] LOG:  duration: 99.705 ms  execute S_1: COMMIT
+2026-12-14 07:50:12.457 UTC [112] LOG:  duration: 98.627 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.457 UTC [109] LOG:  duration: 97.622 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.488 UTC [115] LOG:  duration: 95.561 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.488 UTC [126] LOG:  duration: 95.830 ms  execute S_7: COMMIT
+2026-12-14 07:50:12.488 UTC [127] LOG:  duration: 95.900 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [121] LOG:  duration: 53.806 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [117] LOG:  duration: 57.637 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [110] LOG:  duration: 62.870 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [112] LOG:  duration: 53.686 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [109] LOG:  duration: 58.572 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [107] LOG:  duration: 62.954 ms  execute S_1: COMMIT
+2026-12-14 07:50:13.396 UTC [114] LOG:  duration: 56.694 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [120] LOG:  duration: 55.879 ms  execute S_15: UPDATE work_item_number_seq SET next_number = next_number + 1 WHERE project_id = $1 RETURNING next_number - 1
+2026-12-14 07:50:13.396 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87'
+2026-12-14 07:50:13.396 UTC [113] LOG:  duration: 56.573 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.396 UTC [116] LOG:  duration: 63.131 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.397 UTC [119] LOG:  duration: 52.908 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.431 UTC [106] LOG:  duration: 77.611 ms  execute S_1: COMMIT
+2026-12-14 07:50:13.431 UTC [126] LOG:  duration: 77.599 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.431 UTC [127] LOG:  duration: 74.607 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.431 UTC [128] LOG:  duration: 73.621 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.431 UTC [115] LOG:  duration: 74.568 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.465 UTC [114] LOG:  duration: 65.514 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.465 UTC [118] LOG:  duration: 68.389 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.465 UTC [120] LOG:  duration: 65.634 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.506 UTC [127] LOG:  duration: 68.520 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.506 UTC [115] LOG:  duration: 70.222 ms  execute S_7: COMMIT
+2026-12-14 07:50:13.539 UTC [120] LOG:  duration: 67.360 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.403 UTC [117] LOG:  duration: 68.932 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.403 UTC [122] LOG:  duration: 59.473 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.404 UTC [121] LOG:  duration: 67.789 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.404 UTC [111] LOG:  duration: 71.689 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.404 UTC [106] LOG:  duration: 60.366 ms  execute S_1: COMMIT
+2026-12-14 07:50:14.404 UTC [119] LOG:  duration: 66.708 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.438 UTC [115] LOG:  duration: 67.588 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.438 UTC [126] LOG:  duration: 68.584 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.438 UTC [128] LOG:  duration: 68.671 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.481 UTC [117] LOG:  duration: 72.213 ms  execute S_7: COMMIT
+2026-12-14 07:50:14.517 UTC [115] LOG:  duration: 75.498 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.023 UTC [115] LOG:  duration: 64.579 ms  execute S_8: SELECT definition_version_id, process_instance_id, revision, status_id
+	FROM work_item_workflow
+	WHERE work_item_id = $1 FOR UPDATE
+2026-12-14 07:50:15.023 UTC [115] DETAIL:  Parameters: $1 = '019b76db-86c1-7ded-b01e-27c6db57e73e'
+2026-12-14 07:50:15.399 UTC [111] LOG:  duration: 71.555 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [124] LOG:  duration: 56.949 ms  execute S_20: UPDATE work_item SET title = $1, revision = revision + 1 WHERE id = $2 AND revision = $3
+2026-12-14 07:50:15.400 UTC [124] DETAIL:  Parameters: $1 = 'Item updated by 21 at revision 1', $2 = '019b76db-c547-7c4d-a149-cc5bb6a82409', $3 = '1'
+2026-12-14 07:50:15.400 UTC [110] LOG:  duration: 71.284 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [122] LOG:  duration: 55.119 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [113] LOG:  duration: 66.687 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [108] LOG:  duration: 71.767 ms  execute S_1: COMMIT
+2026-12-14 07:50:15.400 UTC [118] LOG:  duration: 63.897 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [120] LOG:  duration: 59.376 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [125] LOG:  duration: 57.514 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [116] LOG:  duration: 71.426 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.400 UTC [106] LOG:  duration: 56.797 ms  execute S_1: COMMIT
+2026-12-14 07:50:15.400 UTC [123] LOG:  duration: 57.543 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.432 UTC [115] LOG:  duration: 72.607 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.432 UTC [127] LOG:  duration: 73.357 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.432 UTC [121] LOG:  duration: 73.377 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.432 UTC [107] LOG:  duration: 73.447 ms  execute S_1: COMMIT
+2026-12-14 07:50:15.465 UTC [118] LOG:  duration: 63.369 ms  execute S_7: COMMIT
+2026-12-14 07:50:15.506 UTC [115] LOG:  duration: 69.795 ms  execute S_7: COMMIT
+2026-12-14 07:50:40.414 UTC [106] LOG:  duration: 66.595 ms  execute S_1: COMMIT
+2026-12-14 07:50:40.414 UTC [127] LOG:  duration: 66.474 ms  execute S_12: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:50:40.414 UTC [127] DETAIL:  Parameters: $1 = 'in_progress', $2 = '019b76db-d78c-75bb-892e-9d98ec39c1bf', $3 = 'in_progress'
+2026-12-14 07:50:40.414 UTC [126] LOG:  duration: 66.215 ms  execute S_1:                 SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min,
+	                       s.revision AS schedule_revision, a.rank, a.revision AS agile_revision
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	                  JOIN v_planning_schedule_v1 s ON s.work_item_id = w.id
+	                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                 WHERE w.id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:50:40.414 UTC [126] DETAIL:  Parameters: $1 = '019b76db-bc82-7ecc-af7b-0e83ddd024ed', $2 = '019b76da-a814-793d-a70c-0560065ea277', $3 = 'view'
+2026-12-14 07:50:40.414 UTC [108] LOG:  duration: 61.920 ms  execute S_17: UPDATE work_item_agile SET rank = $1, revision = revision + 1 WHERE work_item_id = $2 AND revision = $3
+2026-12-14 07:50:40.414 UTC [108] DETAIL:  Parameters: $1 = '000000hql', $2 = '019b76db-de10-7146-a430-445e566fd297', $3 = '1'
+2026-12-14 07:50:40.414 UTC [128] LOG:  duration: 59.940 ms  execute S_7: COMMIT
+2026-12-14 07:50:42.410 UTC [125] LOG:  duration: 52.498 ms  execute S_7: COMMIT
+2026-12-14 07:50:42.410 UTC [115] LOG:  duration: 50.942 ms  execute S_11: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:50:42.410 UTC [115] DETAIL:  Parameters: $1 = 'open', $2 = '019b76db-3b8c-7a4d-8636-1b26776490df', $3 = 'open'
+2026-12-14 07:50:42.411 UTC [120] LOG:  duration: 53.406 ms  execute S_7: COMMIT
+2026-12-14 07:50:42.411 UTC [124] LOG:  duration: 50.409 ms  execute S_7: COMMIT
+2026-12-14 07:52:02.458 UTC [117] LOG:  duration: 93.793 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:02.458 UTC [117] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80c-7c4c-a4a3-e4888cd93af0', $4 = 'view'
+2026-12-14 07:52:02.459 UTC [125] LOG:  duration: 85.600 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:02.459 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:52:02.460 UTC [119] LOG:  duration: 87.926 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:02.460 UTC [119] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $4 = 'view'
+2026-12-14 07:52:02.461 UTC [118] LOG:  duration: 92.953 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:02.461 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80b-7118-8c3a-76ac52877de8', $4 = 'view'
+2026-12-14 07:52:05.457 UTC [111] LOG:  duration: 83.781 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:05.457 UTC [111] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a818-744b-90c0-6550bd833464', $4 = 'view'
+2026-12-14 07:52:05.458 UTC [126] LOG:  duration: 80.094 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:05.458 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:52:24.457 UTC [126] LOG:  duration: 78.615 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:24.457 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:52:48.461 UTC [118] LOG:  duration: 87.297 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:48.461 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80b-7118-8c3a-76ac52877de8', $4 = 'view'
+2026-12-14 07:52:48.466 UTC [127] LOG:  duration: 86.463 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:48.466 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:52:53.456 UTC [123] LOG:  duration: 75.558 ms  execute S_7: COMMIT
+2026-12-14 07:52:53.456 UTC [128] LOG:  duration: 74.038 ms  execute S_11: UPDATE work_item_workflow
+	SET status_id = $1, definition_version_id = $2,
+	    process_instance_id = $3, revision = revision + 1
+	WHERE work_item_id = $4 AND revision = $5
+	RETURNING revision
+2026-12-14 07:52:53.456 UTC [128] DETAIL:  Parameters: $1 = '019b76da-bfef-7120-8230-bc6f6ea9a49a', $2 = '019b76da-bf9d-78d3-910a-3077838bb7b2', $3 = NULL, $4 = '019b76da-fb11-787c-8d66-0d0dc2ab622f', $5 = '1'
+2026-12-14 07:52:53.456 UTC [125] LOG:  duration: 80.481 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:53.456 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:52:53.456 UTC [107] LOG:  duration: 76.036 ms  execute S_1: COMMIT
+2026-12-14 07:52:53.459 UTC [113] LOG:  duration: 86.115 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:53.459 UTC [113] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a808-7d8a-a946-2a544225dca0', $4 = 'view'
+2026-12-14 07:52:53.460 UTC [121] LOG:  duration: 91.284 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:53.460 UTC [121] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a810-7d05-8f3d-e2297869808f', $4 = 'view'
+2026-12-14 07:52:53.466 UTC [127] LOG:  duration: 85.139 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:53.466 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:52:54.460 UTC [126] LOG:  duration: 79.373 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:54.460 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:52:55.457 UTC [127] LOG:  duration: 74.391 ms  execute S_7: COMMIT
+2026-12-14 07:52:55.457 UTC [125] LOG:  duration: 84.732 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:55.457 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:52:55.464 UTC [114] LOG:  duration: 86.983 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:52:55.464 UTC [114] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a802-76a5-b4f5-3e67d6a94a3e', $4 = 'view'
+2026-12-14 07:53:12.457 UTC [108] LOG:  duration: 71.641 ms  execute S_1: COMMIT
+2026-12-14 07:53:12.458 UTC [124] LOG:  duration: 80.789 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:12.458 UTC [124] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a815-7e62-a1f2-614b0d60f220', $4 = 'view'
+2026-12-14 07:53:12.459 UTC [122] LOG:  duration: 81.136 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:12.459 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:53:12.461 UTC [128] LOG:  duration: 77.661 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:12.461 UTC [128] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $4 = 'view'
+2026-12-14 07:53:16.456 UTC [115] LOG:  duration: 51.432 ms  execute S_7: COMMIT
+2026-12-14 07:53:17.457 UTC [118] LOG:  duration: 89.322 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:17.457 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80b-7118-8c3a-76ac52877de8', $4 = 'view'
+2026-12-14 07:53:17.457 UTC [113] LOG:  duration: 77.218 ms  execute S_7: COMMIT
+2026-12-14 07:53:17.457 UTC [125] LOG:  duration: 76.377 ms  execute S_14: UPDATE work_item_workflow
+	SET status_id = $1, definition_version_id = $2,
+	    process_instance_id = $3, revision = revision + 1
+	WHERE work_item_id = $4 AND revision = $5
+	RETURNING revision
+2026-12-14 07:53:17.457 UTC [125] DETAIL:  Parameters: $1 = '019b76da-bfef-7120-8230-bc6f6ea9a49a', $2 = '019b76da-bf9d-78d3-910a-3077838bb7b2', $3 = NULL, $4 = '019b76da-e08e-7539-b4b9-ad96bd99f60a', $5 = '1'
+2026-12-14 07:53:17.458 UTC [119] LOG:  duration: 77.992 ms  execute S_7: COMMIT
+2026-12-14 07:53:17.460 UTC [127] LOG:  duration: 86.397 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:17.460 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:53:17.460 UTC [111] LOG:  duration: 102.236 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:17.460 UTC [111] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a801-7f17-9d4c-06d67787fc90', $4 = 'view'
+2026-12-14 07:53:17.462 UTC [108] LOG:  duration: 92.563 ms  bind S_3:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:53:17.462 UTC [108] DETAIL:  Parameters: $1 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:53:17.463 UTC [122] LOG:  duration: 88.104 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:53:17.463 UTC [122] DETAIL:  Parameters: $1 = '019b76da-a80e-77e1-b79d-3a4223b92194', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:53:17.465 UTC [107] LOG:  duration: 108.231 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:17.465 UTC [107] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a805-7aa4-b710-47c6368da4e4', $4 = 'view'
+2026-12-14 07:53:19.457 UTC [122] LOG:  duration: 76.165 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:19.457 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:53:24.459 UTC [108] LOG:  duration: 79.979 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:24.459 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:53:29.292 UTC [30] LOG:  checkpoint starting: time
+2026-12-14 07:53:29.458 UTC [122] LOG:  duration: 71.568 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:29.458 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:53:29.464 UTC [127] LOG:  duration: 74.432 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:29.464 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:53:46.458 UTC [128] LOG:  duration: 71.657 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:46.458 UTC [128] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $4 = 'view'
+2026-12-14 07:53:46.459 UTC [127] LOG:  duration: 70.617 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:46.459 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:53:50.456 UTC [124] LOG:  duration: 71.312 ms  execute S_7: COMMIT
+2026-12-14 07:53:50.460 UTC [112] LOG:  duration: 88.038 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:50.460 UTC [112] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a806-79f9-82ee-9e79489a42b7', $4 = 'view'
+2026-12-14 07:53:50.461 UTC [127] LOG:  duration: 79.369 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:50.461 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:53:50.466 UTC [119] LOG:  duration: 82.743 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:53:50.466 UTC [119] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $4 = 'view'
+2026-12-14 07:53:51.457 UTC [127] LOG:  duration: 73.061 ms  execute S_7: COMMIT
+2026-12-14 07:54:03.462 UTC [128] LOG:  duration: 80.130 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:54:03.462 UTC [128] DETAIL:  Parameters: $1 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:54:03.462 UTC [127] LOG:  duration: 77.658 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:54:03.462 UTC [127] DETAIL:  Parameters: $1 = '019b76da-a817-714a-a706-4c2893060b83', $2 = 'view', $3 = '019b76da-ac00-7959-9431-4d672e53ec29', $4 = '51'
+2026-12-14 07:54:03.464 UTC [108] LOG:  duration: 79.526 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:03.464 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:54:06.456 UTC [123] LOG:  duration: 79.725 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:06.456 UTC [123] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a813-764c-bf53-5dc7e53eaf53', $4 = 'view'
+2026-12-14 07:54:06.457 UTC [106] LOG:  duration: 87.815 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:06.457 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a809-783d-a88f-53e396cb67f0', $4 = 'view'
+2026-12-14 07:54:10.456 UTC [114] LOG:  duration: 83.506 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:10.456 UTC [114] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a802-76a5-b4f5-3e67d6a94a3e', $4 = 'view'
+2026-12-14 07:54:10.458 UTC [122] LOG:  duration: 79.900 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:10.458 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:54:10.460 UTC [117] LOG:  duration: 88.397 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:10.460 UTC [117] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80c-7c4c-a4a3-e4888cd93af0', $4 = 'view'
+2026-12-14 07:54:10.462 UTC [126] LOG:  duration: 77.476 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:10.462 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:54:10.463 UTC [128] LOG:  duration: 79.920 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:54:10.463 UTC [128] DETAIL:  Parameters: $1 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:54:10.468 UTC [107] LOG:  duration: 82.660 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:10.468 UTC [107] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a816-70d5-8384-c78b4ff1ef4c', $4 = 'view'
+2026-12-14 07:54:18.460 UTC [110] LOG:  duration: 71.729 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:54:18.460 UTC [110] DETAIL:  Parameters: $1 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:54:18.463 UTC [120] LOG:  duration: 81.304 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:18.463 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:54:18.464 UTC [125] LOG:  duration: 76.086 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:18.464 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:54:18.468 UTC [122] LOG:  duration: 78.561 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:18.468 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:54:27.460 UTC [120] LOG:  duration: 76.469 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:27.460 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:54:27.462 UTC [125] LOG:  duration: 76.313 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:27.462 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:54:31.456 UTC [127] LOG:  duration: 61.052 ms  execute S_12: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:54:31.456 UTC [127] DETAIL:  Parameters: $1 = 'open', $2 = '01a2738b-cc5a-73aa-832c-377239a60c57', $3 = 'open'
+2026-12-14 07:54:37.457 UTC [106] LOG:  duration: 69.530 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:37.457 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a816-70d5-8384-c78b4ff1ef4c', $4 = 'view'
+2026-12-14 07:54:43.457 UTC [122] LOG:  duration: 66.292 ms  execute S_9: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:54:43.457 UTC [122] DETAIL:  Parameters: $1 = 'in_progress', $2 = '019b76da-d003-781e-9ec7-03dc41712b5e', $3 = 'in_progress'
+2026-12-14 07:54:43.460 UTC [124] LOG:  duration: 79.265 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:43.460 UTC [124] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a815-7e62-a1f2-614b0d60f220', $4 = 'view'
+2026-12-14 07:54:43.461 UTC [112] LOG:  duration: 79.863 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:43.461 UTC [112] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a806-79f9-82ee-9e79489a42b7', $4 = 'view'
+2026-12-14 07:54:51.456 UTC [122] LOG:  duration: 66.713 ms  execute S_9: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:54:51.456 UTC [122] DETAIL:  Parameters: $1 = 'in_review', $2 = '019b76da-e246-7ca3-b9a7-250f64895651', $3 = 'in_review'
+2026-12-14 07:54:51.457 UTC [119] LOG:  duration: 69.140 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:54:51.457 UTC [119] DETAIL:  Parameters: $1 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:54:51.457 UTC [123] LOG:  duration: 76.318 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:51.457 UTC [123] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a813-764c-bf53-5dc7e53eaf53', $4 = 'view'
+2026-12-14 07:54:51.457 UTC [106] LOG:  duration: 74.303 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:51.457 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:54:51.458 UTC [112] LOG:  duration: 78.711 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:51.458 UTC [112] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a806-79f9-82ee-9e79489a42b7', $4 = 'view'
+2026-12-14 07:54:53.458 UTC [120] LOG:  duration: 73.638 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:53.458 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:54:53.465 UTC [126] LOG:  duration: 67.264 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:53.465 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:54:54.461 UTC [126] LOG:  duration: 69.756 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:54.461 UTC [126] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a814-793d-a70c-0560065ea277', $4 = 'view'
+2026-12-14 07:54:54.514 UTC [115] LOG:  duration: 133.104 ms  execute S_7: COMMIT
+2026-12-14 07:54:54.515 UTC [107] LOG:  duration: 125.973 ms  execute S_1: COMMIT
+2026-12-14 07:54:54.515 UTC [120] LOG:  duration: 128.395 ms  execute S_7: COMMIT
+2026-12-14 07:54:54.515 UTC [128] LOG:  duration: 57.277 ms  execute S_7: COMMIT
+2026-12-14 07:54:54.515 UTC [123] LOG:  duration: 127.560 ms  execute S_7: COMMIT
+2026-12-14 07:54:54.515 UTC [124] LOG:  duration: 125.272 ms  execute S_7: COMMIT
+2026-12-14 07:54:56.457 UTC [120] LOG:  duration: 69.726 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:54:56.457 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:55:00.464 UTC [122] LOG:  duration: 70.878 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:00.464 UTC [122] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80e-77e1-b79d-3a4223b92194', $4 = 'view'
+2026-12-14 07:55:01.461 UTC [108] LOG:  duration: 68.433 ms  bind S_3:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:01.461 UTC [108] DETAIL:  Parameters: $1 = '019b76da-a818-744b-90c0-6550bd833464', $2 = 'view', $3 = '019b76da-ac01-72c0-92eb-475843202bb5', $4 = '51'
+2026-12-14 07:55:05.456 UTC [127] LOG:  duration: 62.195 ms  execute S_12: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:55:05.456 UTC [127] DETAIL:  Parameters: $1 = 'in_progress', $2 = '019b76db-d4c4-7a9b-8b49-986bb0d5023f', $3 = 'in_progress'
+2026-12-14 07:55:08.466 UTC [127] LOG:  duration: 72.718 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:08.466 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:55:16.456 UTC [119] LOG:  duration: 66.895 ms  execute S_7: COMMIT
+2026-12-14 07:55:16.458 UTC [124] LOG:  duration: 71.685 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:16.458 UTC [124] DETAIL:  Parameters: $1 = '019b76da-a815-7e62-a1f2-614b0d60f220', $2 = 'view', $3 = '019b76da-abfe-713c-87cf-384dc8de6176', $4 = '51'
+2026-12-14 07:55:16.460 UTC [118] LOG:  duration: 77.438 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:16.460 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80b-7118-8c3a-76ac52877de8', $4 = 'view'
+2026-12-14 07:55:16.460 UTC [106] LOG:  duration: 73.470 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:16.460 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:55:16.462 UTC [125] LOG:  duration: 79.654 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:16.462 UTC [125] DETAIL:  Parameters: $1 = '019b76da-a811-7432-9d8c-9a9fab784b56', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:55:16.463 UTC [121] LOG:  duration: 73.040 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:16.463 UTC [121] DETAIL:  Parameters: $1 = '019b76da-a810-7d05-8f3d-e2297869808f', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:55:17.462 UTC [119] LOG:  duration: 70.158 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:17.462 UTC [119] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80d-7d7a-b6e4-d42a0aac10b0', $4 = 'view'
+2026-12-14 07:55:17.466 UTC [124] LOG:  duration: 70.029 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:17.466 UTC [124] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a815-7e62-a1f2-614b0d60f220', $4 = 'view'
+2026-12-14 07:55:19.457 UTC [127] LOG:  duration: 60.073 ms  execute S_12: UPDATE work_item_agile SET status_key = $1
+	WHERE work_item_id = $2 AND status_key IS DISTINCT FROM $3
+2026-12-14 07:55:19.457 UTC [127] DETAIL:  Parameters: $1 = 'in_progress', $2 = '019b76db-d565-7bde-9865-b3933b606769', $3 = 'in_progress'
+2026-12-14 07:55:19.466 UTC [108] LOG:  duration: 64.148 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:19.466 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a818-744b-90c0-6550bd833464', $4 = 'view'
+2026-12-14 07:55:21.458 UTC [108] LOG:  duration: 71.294 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:21.458 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:55:21.464 UTC [121] LOG:  duration: 73.942 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:21.464 UTC [121] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a810-7d05-8f3d-e2297869808f', $4 = 'view'
+2026-12-14 07:55:21.465 UTC [127] LOG:  duration: 72.281 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:21.465 UTC [127] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a817-714a-a706-4c2893060b83', $4 = 'view'
+2026-12-14 07:55:21.470 UTC [113] LOG:  duration: 75.316 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:21.470 UTC [113] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a808-7d8a-a946-2a544225dca0', $4 = 'view'
+2026-12-14 07:55:22.456 UTC [128] LOG:  duration: 64.114 ms  bind S_1:                 SELECT w.*, wf.status_key, wf.revision AS workflow_revision, s.start_at, s.end_at, s.duration_min,
+	                       s.revision AS schedule_revision, a.rank, a.revision AS agile_revision
+	                  FROM v_workitem_item_v1 w
+	                  JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	                  JOIN v_planning_schedule_v1 s ON s.work_item_id = w.id
+	                  JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                 WHERE w.id = $1 AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $2
+	    AND rg.action = $3
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+2026-12-14 07:55:22.456 UTC [128] DETAIL:  Parameters: $1 = '019b76da-d16c-7af0-b932-b667ba5e40ab', $2 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $3 = 'view'
+2026-12-14 07:55:22.458 UTC [106] LOG:  duration: 65.854 ms  execute S_1: COMMIT
+2026-12-14 07:55:22.466 UTC [112] LOG:  duration: 83.699 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:22.466 UTC [112] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a806-79f9-82ee-9e79489a42b7', $4 = 'view'
+2026-12-14 07:55:22.467 UTC [124] LOG:  duration: 71.981 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:22.467 UTC [124] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a815-7e62-a1f2-614b0d60f220', $4 = 'view'
+2026-12-14 07:55:24.456 UTC [122] LOG:  duration: 59.169 ms  execute S_7: COMMIT
+2026-12-14 07:55:24.457 UTC [107] LOG:  duration: 61.519 ms  execute S_4:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND (w.number, w.id) > ($4, $5)
+	                     ORDER BY w.number, w.id
+	                     LIMIT $6
+2026-12-14 07:55:24.457 UTC [107] DETAIL:  Parameters: $1 = '019b76da-a818-744b-90c0-6550bd833464', $2 = 'view', $3 = '019b76da-ac01-72c0-92eb-475843202bb5', $4 = '106', $5 = '019b76db-da3b-74d6-8199-900abb0a2141', $6 = '51'
+2026-12-14 07:55:24.457 UTC [126] LOG:  duration: 60.245 ms  execute S_11: UPDATE work_item_workflow
+	SET status_id = $1, definition_version_id = $2,
+	    process_instance_id = $3, revision = revision + 1
+	WHERE work_item_id = $4 AND revision = $5
+	RETURNING revision
+2026-12-14 07:55:24.457 UTC [126] DETAIL:  Parameters: $1 = '019b76da-bfef-7120-8230-bc6f6ea9a49a', $2 = '019b76da-bf9d-78d3-910a-3077838bb7b2', $3 = NULL, $4 = '019b76db-be9d-7622-8aae-c5e51d6f64a8', $5 = '1'
+2026-12-14 07:55:24.458 UTC [108] LOG:  duration: 68.780 ms  execute S_4:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	   AND (w.number, w.id) > ($4, $5)
+	                     ORDER BY w.number, w.id
+	                     LIMIT $6
+2026-12-14 07:55:24.458 UTC [108] DETAIL:  Parameters: $1 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '462', $5 = '019b76da-c287-784c-9571-5fd7682fbb10', $6 = '51'
+2026-12-14 07:55:24.459 UTC [124] LOG:  duration: 63.367 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:24.459 UTC [124] DETAIL:  Parameters: $1 = '019b76da-a815-7e62-a1f2-614b0d60f220', $2 = 'view', $3 = '019b76da-abfe-713c-87cf-384dc8de6176', $4 = '51'
+2026-12-14 07:55:24.463 UTC [112] LOG:  duration: 80.976 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:24.463 UTC [112] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a806-79f9-82ee-9e79489a42b7', $4 = 'view'
+2026-12-14 07:55:28.460 UTC [108] LOG:  duration: 71.626 ms  bind S_3:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:28.460 UTC [108] DETAIL:  Parameters: $1 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:55:28.461 UTC [120] LOG:  duration: 62.789 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:28.461 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:55:28.463 UTC [127] LOG:  duration: 68.045 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:28.463 UTC [127] DETAIL:  Parameters: $1 = '019b76da-a817-714a-a706-4c2893060b83', $2 = 'view', $3 = '019b76da-ac00-7959-9431-4d672e53ec29', $4 = '51'
+2026-12-14 07:55:28.464 UTC [121] LOG:  duration: 68.760 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:28.464 UTC [121] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a810-7d05-8f3d-e2297869808f', $4 = 'view'
+2026-12-14 07:55:29.482 UTC [127] LOG:  duration: 88.979 ms  execute S_7: COMMIT
+2026-12-14 07:55:29.483 UTC [115] LOG:  duration: 88.823 ms  execute S_7: COMMIT
+2026-12-14 07:55:29.483 UTC [107] LOG:  duration: 86.279 ms  execute S_1: COMMIT
+2026-12-14 07:55:31.456 UTC [126] LOG:  duration: 59.609 ms  execute S_13: SELECT revision FROM v_workitem_item_v1 WHERE id = $1
+2026-12-14 07:55:31.456 UTC [126] DETAIL:  Parameters: $1 = '019b76db-bde9-768c-9d83-128084c8848e'
+2026-12-14 07:55:31.457 UTC [118] LOG:  duration: 72.915 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:31.457 UTC [118] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80b-7118-8c3a-76ac52877de8', $4 = 'view'
+2026-12-14 07:55:31.459 UTC [107] LOG:  duration: 70.727 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:31.459 UTC [107] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a816-70d5-8384-c78b4ff1ef4c', $4 = 'view'
+2026-12-14 07:55:31.463 UTC [121] LOG:  duration: 75.369 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:31.463 UTC [121] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a810-7d05-8f3d-e2297869808f', $4 = 'view'
+2026-12-14 07:55:31.468 UTC [108] LOG:  duration: 70.594 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:31.468 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:55:31.471 UTC [120] LOG:  duration: 80.143 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:31.471 UTC [120] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80f-7100-bbcb-60d643c21c8e', $4 = 'view'
+2026-12-14 07:55:32.457 UTC [113] LOG:  duration: 62.925 ms  execute S_7: COMMIT
+2026-12-14 07:55:32.458 UTC [106] LOG:  duration: 79.530 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:32.458 UTC [106] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a809-783d-a88f-53e396cb67f0', $4 = 'view'
+2026-12-14 07:55:39.457 UTC [107] LOG:  duration: 53.763 ms  execute S_3:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:39.457 UTC [107] DETAIL:  Parameters: $1 = '019b76da-a818-744b-90c0-6550bd833464', $2 = 'view', $3 = '019b76da-ac01-72c0-92eb-475843202bb5', $4 = '51'
+2026-12-14 07:55:42.458 UTC [113] LOG:  duration: 61.743 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:42.458 UTC [113] DETAIL:  Parameters: $1 = '019b76da-a808-7d8a-a946-2a544225dca0', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:55:42.459 UTC [123] LOG:  duration: 71.518 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:42.459 UTC [123] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a813-764c-bf53-5dc7e53eaf53', $4 = 'view'
+2026-12-14 07:55:42.463 UTC [117] LOG:  duration: 82.557 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:42.463 UTC [117] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80c-7c4c-a4a3-e4888cd93af0', $4 = 'view'
+2026-12-14 07:55:42.464 UTC [121] LOG:  duration: 75.006 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:42.464 UTC [121] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a810-7d05-8f3d-e2297869808f', $4 = 'view'
+2026-12-14 07:55:44.457 UTC [128] LOG:  duration: 63.573 ms  bind S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:44.457 UTC [128] DETAIL:  Parameters: $1 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $2 = 'view', $3 = '019b76da-abe8-711b-bad4-700ef447dc87', $4 = '51'
+2026-12-14 07:55:57.461 UTC [107] LOG:  duration: 62.456 ms  bind S_3:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:55:57.461 UTC [107] DETAIL:  Parameters: $1 = '019b76da-a818-744b-90c0-6550bd833464', $2 = 'view', $3 = '019b76da-ac01-72c0-92eb-475843202bb5', $4 = '51'
+2026-12-14 07:55:57.462 UTC [128] LOG:  duration: 64.563 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:57.462 UTC [128] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a812-7f9e-993d-7ec232ead0a5', $4 = 'view'
+2026-12-14 07:55:57.464 UTC [108] LOG:  duration: 69.259 ms  execute <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:55:57.464 UTC [108] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a80a-7646-ba2c-f7f06743e2e9', $4 = 'view'
+2026-12-14 07:56:05.456 UTC [124] LOG:  duration: 59.121 ms  execute S_7: COMMIT
+2026-12-14 07:56:05.457 UTC [123] LOG:  duration: 59.589 ms  execute S_7: COMMIT
+2026-12-14 07:56:05.458 UTC [120] LOG:  duration: 60.314 ms  execute S_7: COMMIT
+2026-12-14 07:56:05.458 UTC [125] LOG:  duration: 70.431 ms  bind <unnamed>:             SELECT w.id, w.number, w.title, wf.status_key, a.rank
+	              FROM v_workitem_item_v1 w
+	              JOIN v_workflow_item_v1 wf ON wf.work_item_id = w.id
+	              JOIN v_agile_item_v2 a ON a.work_item_id = w.id
+	             WHERE w.project_id = $1 AND a.project_id = $2 AND wf.status_category <> 'done' AND EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $3
+	    AND rg.action = $4
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	             ORDER BY a.status_key, a.rank
+	             LIMIT 500
+2026-12-14 07:56:05.458 UTC [125] DETAIL:  Parameters: $1 = '019b76da-abe8-711b-bad4-700ef447dc87', $2 = '019b76da-abe8-711b-bad4-700ef447dc87', $3 = '019b76da-a811-7432-9d8c-9a9fab784b56', $4 = 'view'
+2026-12-14 07:56:05.461 UTC [109] LOG:  duration: 61.796 ms  execute S_2:                     SELECT w.id, w.project_id, w.number, w.title, wf.status_key, a.rank
+	                      FROM v_workitem_item_v1 w
+	                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+	                      LEFT JOIN v_agile_item_v1 a ON a.work_item_id = w.id
+	                     WHERE EXISTS (
+	  SELECT 1
+	  FROM v_identity_group_member_v1 gm
+	  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+	  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+	  WHERE gm.user_id = $1
+	    AND rg.action = $2
+	    AND rg.project_id = w.project_id
+	    AND sl.id = w.security_level_id
+	)
+	   AND w.project_id = $3
+	   AND wf.project_id = w.project_id
+	                     ORDER BY w.number, w.id
+	                     LIMIT $4
+2026-12-14 07:56:05.461 UTC [109] DETAIL:  Parameters: $1 = '019b76da-a816-70d5-8384-c78b4ff1ef4c', $2 = 'view', $3 = '019b76da-abff-7aaf-a690-57d8378cdca3', $4 = '51'
+2026-12-14 07:56:11.480 UTC [75] FATAL:  terminating connection due to administrator command
+2026-12-14 07:56:11.480 UTC [76] FATAL:  terminating connection due to administrator command
