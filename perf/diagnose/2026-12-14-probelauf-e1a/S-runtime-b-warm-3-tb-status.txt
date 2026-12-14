@@ -1,0 +1,96 @@
+# 2026-12-14T09:06:30Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.1 GB RAM, CPU-Druck 1.48 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 54 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 33 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 54 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:07:30Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 2.30 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 54 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 33 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 54 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:08:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 1.63 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 38 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:09:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.0 GB RAM, CPU-Druck 1.27 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 38 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:10:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.0 GB RAM, CPU-Druck 0.99 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 38 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:11:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 1.04 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 38 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:12:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 0.93 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 38 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 59 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+# 2026-12-14T09:13:31Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.2 GB RAM, CPU-Druck 1.32 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  1. onkohub:ci (cachytop)                    wartet seit 2026-12-14T09:59:15+01:00
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 65 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 44 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 65 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)

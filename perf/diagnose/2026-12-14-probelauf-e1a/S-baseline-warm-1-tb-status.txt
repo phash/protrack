@@ -1,0 +1,64 @@
+# 2026-12-14T08:28:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.8 GB RAM, CPU-Druck 0.48 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:29:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.7 GB RAM, CPU-Druck 2.32 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:30:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.5 GB RAM, CPU-Druck 2.37 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:31:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.8 GB RAM, CPU-Druck 2.07 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:32:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.7 GB RAM, CPU-Druck 1.73 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:33:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 1.54 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:34:06Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 1.10 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:35:07Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.3 GB RAM, CPU-Druck 0.98 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)

@@ -1,0 +1,806 @@
+[tb-run] teststellung läuft: slot 3/4 — protrack:probelauf-e1a (cachytop)
+### 2026-12-14T08:03:19Z start
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.9 GB RAM, CPU-Druck 4.63 %):
+  1: LÄUFT  protrack:ci 2c1e3c6 (tb-ci)              seit 2026-12-14T09:01:02+01:00  (pid 2582668)
+  2: LÄUFT  lumen-light:ci 8ec1d89 (tb-ci)           seit 2026-12-14T08:57:39+01:00  (pid 2508526)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: frei (extra)
+Queue:
+  (leer)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  178G   39G  83% /
+               total        used        free      shared  buff/cache   available
+Mem:           15346        5245        1359         320        9693       10100
+fanhub-s3 Up 2 days (healthy)
+fanhub-nats Up 2 days (healthy)
+fanhub-db Up 2 days (healthy)
+fanhub-valkey Up 2 days (healthy)
+fanhub-db-test Up 2 days (healthy)
+fanhub-mailpit Up 2 days (healthy)
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+2c1e3c6 docs(perf): halte den Kontrolllauf nach fstrim fest (E-G3-13)
+free: 39 GB
+free: 39 GB
+### 2026-12-14T08:03:57Z migrate baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: migrate-baseline finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+09:04:02.548 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+09:04:02.761 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+09:04:02.802 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 20 migrations (execution time 00:00.018s)
+09:04:02.833 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "public": 0020
+09:04:02.838 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Schema "public" is up to date. No migration necessary.
+migrated 0, schema version null
+ANALYZE
+free: 39 GB
+### 2026-12-14T08:04:11Z migrate runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: migrate-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+09:04:15.818 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+09:04:15.960 [main] INFO org.flywaydb.core.FlywayExecutor -- Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+09:04:15.992 [main] INFO org.flywaydb.core.internal.command.DbValidate -- Successfully validated 20 migrations (execution time 00:00.019s)
+09:04:16.024 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Current version of schema "public": 0020
+09:04:16.026 [main] INFO org.flywaydb.core.internal.command.DbMigrate -- Schema "public" is up to date. No migration necessary.
+migrated 0, schema version null
+ANALYZE
+### 2026-12-14T08:04:23Z lock
+locking 08:04:23: foreign=2 placeholders=0/3 cpu some avg10=16.97
+locking 08:04:53: foreign=2 placeholders=1/3 cpu some avg10=15.96
+locking 08:05:23: foreign=2 placeholders=1/3 cpu some avg10=15.44
+locking 08:05:54: foreign=2 placeholders=1/3 cpu some avg10=4.93
+locking 08:06:24: foreign=2 placeholders=1/3 cpu some avg10=40.63
+locking 08:06:54: foreign=1 placeholders=2/3 cpu some avg10=3.83
+locking 08:07:24: foreign=1 placeholders=2/3 cpu some avg10=0.66
+locking 08:07:55: foreign=1 placeholders=2/3 cpu some avg10=0.03
+locking 08:08:25: foreign=1 placeholders=2/3 cpu some avg10=0.06
+locking 08:08:55: foreign=1 placeholders=2/3 cpu some avg10=0.18
+locking 08:09:25: foreign=1 placeholders=2/3 cpu some avg10=0.16
+locking 08:09:55: foreign=1 placeholders=2/3 cpu some avg10=0.38
+locking 08:10:25: foreign=1 placeholders=2/3 cpu some avg10=0.20
+locking 08:10:56: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:11:26: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:11:56: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:12:26: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:12:56: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:13:27: foreign=1 placeholders=2/3 cpu some avg10=0.05
+locking 08:13:57: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:14:27: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:14:57: foreign=1 placeholders=2/3 cpu some avg10=0.00
+locking 08:15:27: foreign=1 placeholders=2/3 cpu some avg10=1.72
+locking 08:15:57: foreign=1 placeholders=2/3 cpu some avg10=2.17
+locking 08:16:28: foreign=1 placeholders=2/3 cpu some avg10=1.91
+locking 08:16:58: foreign=1 placeholders=2/3 cpu some avg10=2.24
+locking 08:17:28: foreign=1 placeholders=2/3 cpu some avg10=0.40
+locking 08:17:58: foreign=1 placeholders=2/3 cpu some avg10=0.66
+locking 08:18:28: foreign=1 placeholders=2/3 cpu some avg10=0.68
+locking 08:18:59: foreign=1 placeholders=2/3 cpu some avg10=0.62
+locking 08:19:29: foreign=1 placeholders=2/3 cpu some avg10=0.63
+locking 08:19:59: foreign=1 placeholders=2/3 cpu some avg10=0.17
+locking 08:20:29: foreign=1 placeholders=2/3 cpu some avg10=19.97
+locking 08:21:00: foreign=1 placeholders=2/3 cpu some avg10=5.31
+locking 08:21:30: foreign=1 placeholders=2/3 cpu some avg10=0.43
+locking 08:22:00: foreign=1 placeholders=2/3 cpu some avg10=0.05
+locking 08:22:30: foreign=1 placeholders=2/3 cpu some avg10=0.23
+locking 08:23:00: foreign=1 placeholders=2/3 cpu some avg10=0.24
+locking 08:23:30: foreign=1 placeholders=2/3 cpu some avg10=0.42
+locking 08:24:01: foreign=1 placeholders=2/3 cpu some avg10=1.75
+locking 08:24:31: foreign=1 placeholders=2/3 cpu some avg10=3.16
+locking 08:25:01: foreign=1 placeholders=2/3 cpu some avg10=0.71
+locking 08:25:31: foreign=1 placeholders=2/3 cpu some avg10=0.58
+locking 08:26:01: foreign=1 placeholders=2/3 cpu some avg10=0.61
+locking 08:26:31: foreign=1 placeholders=2/3 cpu some avg10=0.60
+locking 08:27:02: foreign=1 placeholders=2/3 cpu some avg10=0.67
+locking 08:27:32: foreign=0 placeholders=2/3 cpu some avg10=0.78
+testbox locked: 3 placeholder slot(s), cpu some avg10=0.03
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 0.46 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+### 2026-12-14T08:28:02Z locked
+free: 39 GB
+### 2026-12-14T08:28:03Z load S-baseline-warm-1
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T09:28:12.851+01:00  INFO 2718534 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2718534 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T09:28:12.854+01:00  INFO 2718534 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T09:28:13.940+01:00  INFO 2718534 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T09:28:14.070+01:00  INFO 2718534 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4fea840f
+2026-12-14T09:28:14.071+01:00  INFO 2718534 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T09:28:14.086+01:00  INFO 2718534 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T09:28:14.146+01:00  INFO 2718534 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.026s)
+2026-12-14T09:28:14.191+01:00  INFO 2718534 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T09:28:14.194+01:00  INFO 2718534 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T09:28:14.438+01:00  INFO 2718534 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T09:28:14.438+01:00  INFO 2718534 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T09:28:14.439+01:00  INFO 2718534 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T09:28:15.335+01:00  INFO 2718534 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T09:28:15.353+01:00  INFO 2718534 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T09:28:15.439+01:00  INFO 2718534 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:28:15.449+01:00  INFO 2718534 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T09:28:15.449+01:00  INFO 2718534 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:28:15.449+01:00  INFO 2718534 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:28:15.456+01:00  INFO 2718534 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T09:28:15.462+01:00  INFO 2718534 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.94 seconds (process running for 3.19)
+measured baseline S warm 1: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-baseline-warm-1/2026-12-14/baseline-S-warm-1.json
+2026-12-14T09:35:41.718+01:00  INFO 2718534 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:35:41.718+01:00  INFO 2718534 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T09:35:41.718+01:00  INFO 2718534 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T09:35:41.718+01:00  INFO 2718534 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T09:35:41.723+01:00  INFO 2718534 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T09:35:41.725+01:00  INFO 2718534 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 35s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-baseline-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T08:35:43Z VALID S-baseline-warm-1 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T08:35:43Z load S-baseline-warm-2
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T09:35:52.985+01:00  INFO 2760530 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2760530 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T09:35:52.987+01:00  INFO 2760530 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T09:35:54.051+01:00  INFO 2760530 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T09:35:54.181+01:00  INFO 2760530 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4fea840f
+2026-12-14T09:35:54.182+01:00  INFO 2760530 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T09:35:54.196+01:00  INFO 2760530 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T09:35:54.249+01:00  INFO 2760530 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.023s)
+2026-12-14T09:35:54.295+01:00  INFO 2760530 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T09:35:54.297+01:00  INFO 2760530 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T09:35:54.532+01:00  INFO 2760530 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T09:35:54.533+01:00  INFO 2760530 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T09:35:54.533+01:00  INFO 2760530 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T09:35:55.357+01:00  INFO 2760530 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T09:35:55.375+01:00  INFO 2760530 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T09:35:55.459+01:00  INFO 2760530 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:35:55.467+01:00  INFO 2760530 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T09:35:55.467+01:00  INFO 2760530 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:35:55.468+01:00  INFO 2760530 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:35:55.475+01:00  INFO 2760530 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T09:35:55.481+01:00  INFO 2760530 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.815 seconds (process running for 3.066)
+measured baseline S warm 2: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-baseline-warm-2/2026-12-14/baseline-S-warm-2.json
+2026-12-14T09:43:21.376+01:00  INFO 2760530 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:43:21.376+01:00  INFO 2760530 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T09:43:21.376+01:00  INFO 2760530 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T09:43:21.376+01:00  INFO 2760530 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T09:43:21.381+01:00  INFO 2760530 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T09:43:21.388+01:00  INFO 2760530 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 35s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-baseline-warm-2 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T08:43:22Z VALID S-baseline-warm-2 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T08:43:23Z load S-baseline-warm-3
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T09:43:32.861+01:00  INFO 2800958 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2800958 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T09:43:32.863+01:00  INFO 2800958 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T09:43:33.929+01:00  INFO 2800958 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T09:43:34.059+01:00  INFO 2800958 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4fea840f
+2026-12-14T09:43:34.060+01:00  INFO 2800958 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T09:43:34.074+01:00  INFO 2800958 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T09:43:34.127+01:00  INFO 2800958 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.023s)
+2026-12-14T09:43:34.170+01:00  INFO 2800958 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T09:43:34.172+01:00  INFO 2800958 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T09:43:34.405+01:00  INFO 2800958 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T09:43:34.405+01:00  INFO 2800958 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T09:43:34.406+01:00  INFO 2800958 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T09:43:35.217+01:00  INFO 2800958 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T09:43:35.234+01:00  INFO 2800958 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T09:43:35.319+01:00  INFO 2800958 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:43:35.327+01:00  INFO 2800958 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T09:43:35.328+01:00  INFO 2800958 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:43:35.328+01:00  INFO 2800958 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:43:35.335+01:00  INFO 2800958 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T09:43:35.342+01:00  INFO 2800958 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.803 seconds (process running for 3.051)
+measured baseline S warm 3: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-baseline-warm-3/2026-12-14/baseline-S-warm-3.json
+2026-12-14T09:51:01.890+01:00  INFO 2800958 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:51:01.891+01:00  INFO 2800958 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T09:51:01.891+01:00  INFO 2800958 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T09:51:01.891+01:00  INFO 2800958 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T09:51:01.896+01:00  INFO 2800958 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T09:51:01.901+01:00  INFO 2800958 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 35s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-baseline-warm-3 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T08:51:03Z VALID S-baseline-warm-3 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T08:51:03Z load S-runtime-b-warm-1
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T09:51:13.101+01:00  INFO 2842863 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2842863 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T09:51:13.103+01:00  INFO 2842863 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T09:51:14.161+01:00  INFO 2842863 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T09:51:14.287+01:00  INFO 2842863 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36478bce
+2026-12-14T09:51:14.288+01:00  INFO 2842863 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T09:51:14.302+01:00  INFO 2842863 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T09:51:14.361+01:00  INFO 2842863 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.026s)
+2026-12-14T09:51:14.426+01:00  INFO 2842863 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T09:51:14.429+01:00  INFO 2842863 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T09:51:14.632+01:00  INFO 2842863 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T09:51:14.633+01:00  INFO 2842863 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T09:51:14.633+01:00  INFO 2842863 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T09:51:15.453+01:00  INFO 2842863 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T09:51:15.471+01:00  INFO 2842863 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T09:51:15.555+01:00  INFO 2842863 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:51:15.566+01:00  INFO 2842863 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T09:51:15.566+01:00  INFO 2842863 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:51:15.566+01:00  INFO 2842863 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:51:15.573+01:00  INFO 2842863 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T09:51:15.580+01:00  INFO 2842863 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.776 seconds (process running for 3.049)
+measured runtime-b S warm 1: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-runtime-b-warm-1/2026-12-14/runtime-b-S-warm-1.json
+2026-12-14T09:58:44.140+01:00  INFO 2842863 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:58:44.140+01:00  INFO 2842863 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T09:58:44.140+01:00  INFO 2842863 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T09:58:44.140+01:00  INFO 2842863 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T09:58:44.145+01:00  INFO 2842863 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T09:58:44.148+01:00  INFO 2842863 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 37s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-runtime-b-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T08:58:45Z VALID S-runtime-b-warm-1 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T08:58:45Z load S-runtime-b-warm-2
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T09:58:55.594+01:00  INFO 2883802 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2883802 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T09:58:55.596+01:00  INFO 2883802 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T09:58:56.660+01:00  INFO 2883802 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T09:58:56.791+01:00  INFO 2883802 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36478bce
+2026-12-14T09:58:56.792+01:00  INFO 2883802 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T09:58:56.807+01:00  INFO 2883802 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T09:58:56.862+01:00  INFO 2883802 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.024s)
+2026-12-14T09:58:56.947+01:00  INFO 2883802 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T09:58:56.950+01:00  INFO 2883802 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T09:58:57.149+01:00  INFO 2883802 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T09:58:57.149+01:00  INFO 2883802 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T09:58:57.150+01:00  INFO 2883802 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T09:58:57.998+01:00  INFO 2883802 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T09:58:58.015+01:00  INFO 2883802 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T09:58:58.102+01:00  INFO 2883802 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T09:58:58.110+01:00  INFO 2883802 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T09:58:58.110+01:00  INFO 2883802 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:58:58.110+01:00  INFO 2883802 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T09:58:58.118+01:00  INFO 2883802 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T09:58:58.125+01:00  INFO 2883802 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.829 seconds (process running for 3.101)
+measured runtime-b S warm 2: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-runtime-b-warm-2/2026-12-14/runtime-b-S-warm-2.json
+2026-12-14T10:06:25.873+01:00  INFO 2883802 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T10:06:25.874+01:00  INFO 2883802 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T10:06:25.874+01:00  INFO 2883802 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T10:06:25.874+01:00  INFO 2883802 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T10:06:25.878+01:00  INFO 2883802 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T10:06:25.880+01:00  INFO 2883802 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 36s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-runtime-b-warm-2 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T09:06:27Z VALID S-runtime-b-warm-2 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T09:06:27Z load S-runtime-b-warm-3
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T10:06:37.435+01:00  INFO 2929398 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2929398 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T10:06:37.437+01:00  INFO 2929398 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T10:06:38.504+01:00  INFO 2929398 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T10:06:38.633+01:00  INFO 2929398 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36478bce
+2026-12-14T10:06:38.634+01:00  INFO 2929398 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T10:06:38.649+01:00  INFO 2929398 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T10:06:38.704+01:00  INFO 2929398 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.024s)
+2026-12-14T10:06:38.792+01:00  INFO 2929398 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T10:06:38.795+01:00  INFO 2929398 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T10:06:38.996+01:00  INFO 2929398 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T10:06:38.997+01:00  INFO 2929398 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T10:06:38.997+01:00  INFO 2929398 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T10:06:39.823+01:00  INFO 2929398 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T10:06:39.841+01:00  INFO 2929398 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T10:06:39.927+01:00  INFO 2929398 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T10:06:39.935+01:00  INFO 2929398 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T10:06:39.935+01:00  INFO 2929398 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T10:06:39.935+01:00  INFO 2929398 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T10:06:39.943+01:00  INFO 2929398 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T10:06:39.950+01:00  INFO 2929398 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.812 seconds (process running for 3.088)
+measured runtime-b S warm 3: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/S-runtime-b-warm-3/2026-12-14/runtime-b-S-warm-3.json
+2026-12-14T10:14:07.095+01:00  INFO 2929398 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T10:14:07.095+01:00  INFO 2929398 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T10:14:07.095+01:00  INFO 2929398 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T10:14:07.096+01:00  INFO 2929398 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T10:14:07.102+01:00  INFO 2929398 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T10:14:07.112+01:00  INFO 2929398 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 36s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-runtime-b-warm-3 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T09:14:08Z VALID S-runtime-b-warm-3 (lock held, no foreign slot in the samples)
+free: 39 GB
+### 2026-12-14T09:14:09Z load M-baseline-warm-1
+ Network protrack-perf-m_default Creating 
+ Network protrack-perf-m_default Created 
+ Container protrack-perf-m-postgres-1 Creating 
+ Container protrack-perf-m-postgres-1 Created 
+ Container protrack-perf-m-postgres-1 Starting 
+ Container protrack-perf-m-postgres-1 Started 
+ Container protrack-perf-m-postgres-1 Waiting 
+ Container protrack-perf-m-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T10:14:18.764+01:00  INFO 2975636 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 2975636 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T10:14:18.766+01:00  INFO 2975636 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T10:14:19.854+01:00  INFO 2975636 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T10:14:19.994+01:00  INFO 2975636 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6750e381
+2026-12-14T10:14:19.995+01:00  INFO 2975636 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T10:14:20.010+01:00  INFO 2975636 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T10:14:20.066+01:00  INFO 2975636 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.024s)
+2026-12-14T10:14:20.107+01:00  INFO 2975636 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T10:14:20.109+01:00  INFO 2975636 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T10:14:20.317+01:00  INFO 2975636 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T10:14:20.317+01:00  INFO 2975636 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T10:14:20.318+01:00  INFO 2975636 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T10:14:21.180+01:00  INFO 2975636 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T10:14:21.198+01:00  INFO 2975636 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T10:14:21.286+01:00  INFO 2975636 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T10:14:21.294+01:00  INFO 2975636 --- [protrack] [       Thread-3] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T10:14:21.294+01:00  INFO 2975636 --- [protrack] [       Thread-2] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T10:14:21.294+01:00  INFO 2975636 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T10:14:21.302+01:00  INFO 2975636 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T10:14:21.309+01:00  INFO 2975636 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.865 seconds (process running for 3.123)
+2026-12-14T10:15:01.309+01:00  WARN 2975636 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : exception during timer job acquisition for engine bpmn. Exception message: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.executeAcquireAndMoveCycle(AcquireTimerJobsRunnable.java:178) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireTimerJobsRunnable.run(AcquireTimerJobsRunnable.java:119) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=105, active=105, idle=0, waiting=0)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 10 common frames omitted
+
+2026-12-14T10:15:01.309+01:00  WARN 2975636 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : exception for engine bpmn during async job acquisition: Could not open JDBC Connection for transaction
+
+org.springframework.transaction.CannotCreateTransactionException: Could not open JDBC Connection for transaction
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:319) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.startTransaction(AbstractPlatformTransactionManager.java:532) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.AbstractPlatformTransactionManager.getTransaction(AbstractPlatformTransactionManager.java:405) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.springframework.transaction.support.TransactionTemplate.execute(TransactionTemplate.java:134) ~[spring-tx-7.1.0.jar:7.1.0]
+	at org.flowable.common.spring.SpringTransactionInterceptor.execute(SpringTransactionInterceptor.java:57) ~[flowable-spring-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.interceptor.LogInterceptor.execute(LogInterceptor.java:30) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:56) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.common.engine.impl.cfg.CommandExecutorImpl.execute(CommandExecutorImpl.java:51) ~[flowable-engine-common-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.acquireAndExecuteJobs(AcquireAsyncJobsDueRunnable.java:182) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.executeAcquireCycle(AcquireAsyncJobsDueRunnable.java:156) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at org.flowable.job.service.impl.asyncexecutor.AcquireAsyncJobsDueRunnable.run(AcquireAsyncJobsDueRunnable.java:134) ~[flowable-job-service-8.0.0.jar:8.0.0]
+	at java.base/java.lang.Thread.run(Thread.java:1474) ~[na:na]
+Caused by: java.sql.SQLTransientConnectionException: HikariPool-1 - Connection is not available, request timed out after 30000ms (total=105, active=105, idle=0, waiting=0)
+	at com.zaxxer.hikari.pool.HikariPool.createTimeoutException(HikariPool.java:714) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:184) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.pool.HikariPool.getConnection(HikariPool.java:142) ~[HikariCP-7.1.0.jar:na]
+	at com.zaxxer.hikari.HikariDataSource.getConnection(HikariDataSource.java:127) ~[HikariCP-7.1.0.jar:na]
+	at org.springframework.jdbc.datasource.DataSourceTransactionManager.doBegin(DataSourceTransactionManager.java:270) ~[spring-jdbc-7.1.0.jar:7.1.0]
+	... 11 common frames omitted
+
+measured baseline M warm 1: /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14/results/M-baseline-warm-1/2026-12-14/baseline-M-warm-1.json
+2026-12-14T10:22:39.653+01:00  INFO 2975636 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T10:22:39.653+01:00  INFO 2975636 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T10:22:39.653+01:00  INFO 2975636 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T10:22:39.653+01:00  INFO 2975636 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T10:22:39.658+01:00  INFO 2975636 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T10:22:39.676+01:00  INFO 2975636 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 8m 27s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: M-baseline-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-m-postgres-1 Stopping 
+ Container protrack-perf-m-postgres-1 Stopped 
+ Container protrack-perf-m-postgres-1 Removing 
+ Container protrack-perf-m-postgres-1 Removed 
+ Network protrack-perf-m_default Removing 
+ Network protrack-perf-m_default Removed 
+### 2026-12-14T09:22:41Z VALID M-baseline-warm-1 (lock held, no foreign slot in the samples)
+### 2026-12-14T09:22:41Z unlocked
+### 2026-12-14T09:22:41Z dataset protocol after baseline
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: after-baseline finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T09:22:49Z dataset protocol after runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: after-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/probelauf-e1a-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T09:22:59Z end
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.4 GB RAM, CPU-Druck 3.02 %):
+  1: LÄUFT  onkohub:ci (cachytop)                    seit 2026-12-14T10:22:43+01:00  (pid 2885878)
+  2: frei
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 70 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 49 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 70 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  178G   38G  83% /
+no protrack container
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+PROBELAUF END rc=0
+[tb-run] fertig: slot 3 frei (exit 0) — protrack:probelauf-e1a (cachytop)

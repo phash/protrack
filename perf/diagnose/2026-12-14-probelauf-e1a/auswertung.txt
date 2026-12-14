@@ -1,0 +1,193 @@
+Gültige Läufe: S-baseline-warm-1, S-baseline-warm-2, S-baseline-warm-3, S-runtime-b-warm-1, S-runtime-b-warm-2, S-runtime-b-warm-3, M-baseline-warm-1
+Ungültige Versuche: keine
+
+== Je Lauf
+S-baseline-warm-1: startedAt 2026-12-14T08:28:42.285607612Z, Fenster 08:30:42-08:35:41 UTC, gitCommit 2c1e3c6, Datei results/S-baseline-warm-1/2026-12-14/baseline-S-warm-1.json
+   Durchsatz 25.05 Op/s, Fehler 0, Drosselung PG 4.4 %, PG-CPU im Fenster 0.20
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.3/2.4/3.1 %, io some avg10 0.0/0.0/0.0 %
+   Flush je Sekunde: Fenster Mittel 0.20 ms, max 0.50 ms; ganzer Lauf max 0.64 ms bei 08:29:37 (+55 s)
+   Sekunden mit Flush > 50 ms: 0
+   Sekunden mit Flush > 10 ms: 0
+   tb-status-Proben 8, fremde Slots: 0
+     workitem.get             n= 2215 err=0 p95=      3.1 p99=      5.0 max=     51.7
+     workitem.list            n= 1577 err=0 p95=     12.2 p99=     45.9 max=    147.7
+     workitem.count           n=  337 err=0 p95=     90.6 p99=    137.6 max=    184.2
+     workitem.create          n=  384 err=0 p95=     12.3 p99=     54.7 max=     78.8
+     workitem.update_title    n= 1112 err=0 p95=      2.7 p99=      4.7 max=     38.6
+     board.load               n=  747 err=0 p95=     60.8 p99=     87.5 max=    114.3
+     agile.rerank             n=  744 err=0 p95=      2.8 p99=      5.3 max=     37.3
+     gantt.load               n=  384 err=0 p95=    182.7 p99=    296.2 max=    353.6
+     db.lock_wait             n=   16 err=0 p95=     13.6 p99=     13.6 max=     13.6
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1204287167.0
+
+S-baseline-warm-2: startedAt 2026-12-14T08:36:21.934214008Z, Fenster 08:38:21-08:43:21 UTC, gitCommit 2c1e3c6, Datei results/S-baseline-warm-2/2026-12-14/baseline-S-warm-2.json
+   Durchsatz 25.09 Op/s, Fehler 0, Drosselung PG 3.4 %, PG-CPU im Fenster 0.19
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.1/2.1/2.6 %, io some avg10 0.1/1.6/2.0 %
+   Flush je Sekunde: Fenster Mittel 1.12 ms, max 23.33 ms; ganzer Lauf max 28.60 ms bei 08:38:04 (+103 s)
+   Sekunden mit Flush > 50 ms: 0
+   Sekunden mit Flush > 10 ms: 29: 08:38:04 (+103 s) 28.6, 08:38:07 (+106 s) 16.1, 08:38:08 (+106 s) 11.4, 08:38:09 (+108 s) 22.8, 08:38:10 (+109 s) 21.8, 08:38:11 (+109 s) 20.7, 08:38:12 (+110 s) 20.4, 08:38:13 (+111 s) 22.0, 08:38:14 (+112 s) 17.2, 08:38:15 (+113 s) 20.6, 08:38:16 (+115 s) 21.2, 08:38:17 (+116 s) 20.0, 08:38:18 (+117 s) 20.8, 08:38:19 (+118 s) 21.3, 08:38:20 (+119 s) 20.8, 08:38:21 (+120 s) 22.8, 08:38:22 (+121 s) 22.4, 08:38:23 (+122 s) 20.6, 08:38:24 (+123 s) 20.8, 08:38:25 (+124 s) 21.4
+   tb-status-Proben 8, fremde Slots: 0
+     workitem.get             n= 2215 err=0 p95=      3.1 p99=      6.2 max=     53.8
+     workitem.list            n= 1577 err=0 p95=     11.4 p99=     14.9 max=     63.3
+     workitem.count           n=  337 err=0 p95=     92.6 p99=    204.3 max=    304.8
+     workitem.create          n=  384 err=0 p95=     18.2 p99=     67.3 max=     76.4
+     workitem.update_title    n= 1112 err=0 p95=      5.4 p99=     40.2 max=     94.9
+     board.load               n=  747 err=0 p95=     24.0 p99=     87.8 max=    104.8
+     agile.rerank             n=  744 err=0 p95=      8.2 p99=     46.2 max=     60.0
+     gantt.load               n=  384 err=0 p95=    149.4 p99=    381.1 max=    490.1
+     db.lock_wait             n=   28 err=0 p95=     47.3 p99=     50.0 max=     50.0 p95>80%
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1205270207.0
+
+S-baseline-warm-3: startedAt 2026-12-14T08:44:02.309230425Z, Fenster 08:46:02-08:51:01 UTC, gitCommit 2c1e3c6, Datei results/S-baseline-warm-3/2026-12-14/baseline-S-warm-3.json
+   Durchsatz 25.05 Op/s, Fehler 0, Drosselung PG 3.6 %, PG-CPU im Fenster 0.20
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.1/1.9/2.2 %, io some avg10 0.0/0.0/0.0 %
+   Flush je Sekunde: Fenster Mittel 0.20 ms, max 0.64 ms; ganzer Lauf max 1.00 ms bei 08:43:33 (+-29 s)
+   Sekunden mit Flush > 50 ms: 0
+   Sekunden mit Flush > 10 ms: 0
+   tb-status-Proben 8, fremde Slots: 0
+     workitem.get             n= 2215 err=0 p95=      2.8 p99=      5.1 max=     72.5
+     workitem.list            n= 1577 err=0 p95=     11.5 p99=     14.9 max=     79.0
+     workitem.count           n=  337 err=0 p95=     84.6 p99=    120.5 max=    127.0
+     workitem.create          n=  384 err=0 p95=     12.1 p99=     19.8 max=     77.4
+     workitem.update_title    n= 1112 err=0 p95=      2.7 p99=      4.2 max=     68.0
+     board.load               n=  747 err=0 p95=     26.9 p99=    101.9 max=    222.9
+     agile.rerank             n=  744 err=0 p95=      2.7 p99=      4.4 max=     14.3
+     gantt.load               n=  384 err=0 p95=    148.9 p99=    206.0 max=    252.7
+     db.lock_wait             n=   16 err=0 p95=     15.3 p99=     15.3 max=     15.3
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1206253247.0
+
+S-runtime-b-warm-1: startedAt 2026-12-14T08:51:44.528294103Z, Fenster 08:53:44-08:58:43 UTC, gitCommit 2c1e3c6, Datei results/S-runtime-b-warm-1/2026-12-14/runtime-b-S-warm-1.json
+   Durchsatz 25.21 Op/s, Fehler 0, Drosselung PG 2.2 %, PG-CPU im Fenster 0.17
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.3/2.9/3.6 %, io some avg10 1.0/6.4/15.2 %
+   Flush je Sekunde: Fenster Mittel 1.11 ms, max 36.36 ms; ganzer Lauf max 36.36 ms bei 08:58:22 (+398 s)
+   Sekunden mit Flush > 50 ms: 0
+   Sekunden mit Flush > 10 ms: 10: 08:58:14 (+390 s) 18.4, 08:58:15 (+391 s) 21.2, 08:58:16 (+392 s) 19.6, 08:58:17 (+393 s) 20.6, 08:58:18 (+394 s) 21.7, 08:58:19 (+395 s) 19.0, 08:58:20 (+396 s) 26.9, 08:58:21 (+397 s) 35.3, 08:58:22 (+398 s) 36.4, 08:58:24 (+400 s) 22.5
+   tb-status-Proben 8, fremde Slots: 0
+     workflow.transition      n= 3019 err=0 p95=     20.7 p99=     91.4 max=    132.4
+     workflow.start           n=  388 err=0 p95=     18.4 p99=     69.3 max=     84.5
+     workitem.get             n= 1476 err=0 p95=      4.0 p99=      7.8 max=     81.3
+     workitem.list            n=  742 err=0 p95=     16.1 p99=     89.7 max=     97.9
+     board.load               n=  747 err=0 p95=     92.1 p99=    105.2 max=    116.0
+     workitem.update_title    n=  744 err=0 p95=     15.5 p99=     96.6 max=    158.9
+     agile.rerank             n=  384 err=0 p95=     23.3 p99=     89.0 max=    115.6
+     workflow.migrate_batch   n=   42 err=0 p95=   1085.3 p99=   7483.5 max=   7483.5
+     db.lock_wait             n=   21 err=0 p95=     78.9 p99=     82.8 max=     82.8 p95>80%
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1219458751.0
+
+S-runtime-b-warm-2: startedAt 2026-12-14T08:59:26.205620154Z, Fenster 09:01:26-09:06:25 UTC, gitCommit 2c1e3c6, Datei results/S-runtime-b-warm-2/2026-12-14/runtime-b-S-warm-2.json
+   Durchsatz 25.27 Op/s, Fehler 0, Drosselung PG 3.2 %, PG-CPU im Fenster 0.18
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.8/2.8/3.3 %, io some avg10 2.3/11.8/18.6 %
+   Flush je Sekunde: Fenster Mittel 3.68 ms, max 107.56 ms; ganzer Lauf max 107.56 ms bei 09:04:19 (+293 s)
+   Sekunden mit Flush > 50 ms: 6: 09:04:18 (+292 s) 99.1, 09:04:19 (+293 s) 107.6, 09:04:20 (+294 s) 104.1, 09:05:49 (+384 s) 97.2, 09:05:50 (+385 s) 105.7, 09:05:51 (+386 s) 105.1
+   Sekunden mit Flush > 10 ms: 17: 09:03:05 (+220 s) 20.4, 09:03:06 (+221 s) 21.8, 09:03:07 (+222 s) 19.4, 09:04:14 (+288 s) 22.4, 09:04:15 (+289 s) 41.4, 09:04:16 (+290 s) 42.1, 09:04:17 (+291 s) 38.3, 09:04:18 (+292 s) 99.1, 09:04:19 (+293 s) 107.6, 09:04:20 (+294 s) 104.1, 09:05:45 (+379 s) 37.4, 09:05:46 (+380 s) 40.0, 09:05:47 (+382 s) 42.8, 09:05:48 (+383 s) 34.0, 09:05:49 (+384 s) 97.2, 09:05:50 (+385 s) 105.7, 09:05:51 (+386 s) 105.1
+   tb-status-Proben 8, fremde Slots: 0
+     workflow.transition      n= 3019 err=0 p95=     68.3 p99=    193.5 max=    407.6
+     workflow.start           n=  388 err=0 p95=     73.4 p99=    209.9 max=    316.7
+     workitem.get             n= 1476 err=0 p95=      4.6 p99=      6.7 max=     49.4
+     workitem.list            n=  742 err=0 p95=     18.0 p99=     83.4 max=     99.0
+     board.load               n=  747 err=0 p95=     93.0 p99=    106.7 max=    129.7
+     workitem.update_title    n=  744 err=0 p95=     38.2 p99=    186.4 max=    218.4 p99>80%
+     agile.rerank             n=  384 err=0 p95=     51.5 p99=    178.9 max=    209.3 p99>80%
+     workflow.migrate_batch   n=   42 err=0 p95=   4249.7 p99=   8175.6 max=   8175.6 p95>80% p99>80%
+     db.lock_wait             n=   40 err=0 p95=     79.3 p99=    204.9 max=    204.9 p95>80% p99>80%
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1221859007.0
+
+S-runtime-b-warm-3: startedAt 2026-12-14T09:07:07.503894116Z, Fenster 09:09:07-09:14:06 UTC, gitCommit 2c1e3c6, Datei results/S-runtime-b-warm-3/2026-12-14/runtime-b-S-warm-3.json
+   Durchsatz 25.21 Op/s, Fehler 0, Drosselung PG 1.8 %, PG-CPU im Fenster 0.18
+   Host cpu some avg10 im Fenster Mittel/p95/max 1.1/2.0/2.5 %, io some avg10 0.5/1.6/4.5 %
+   Flush je Sekunde: Fenster Mittel 0.28 ms, max 11.97 ms; ganzer Lauf max 72.00 ms bei 09:07:29 (+22 s)
+   Sekunden mit Flush > 50 ms: 2: 09:07:28 (+21 s) 68.9, 09:07:29 (+22 s) 72.0
+   Sekunden mit Flush > 10 ms: 10: 09:07:23 (+16 s) 17.0, 09:07:24 (+17 s) 21.3, 09:07:25 (+18 s) 22.9, 09:07:26 (+19 s) 21.1, 09:07:27 (+20 s) 39.5, 09:07:28 (+21 s) 68.9, 09:07:29 (+22 s) 72.0, 09:07:30 (+23 s) 14.6, 09:10:41 (+214 s) 12.0, 09:10:42 (+215 s) 10.1
+   tb-status-Proben 8, fremde Slots: 0
+     workflow.transition      n= 3019 err=0 p95=     10.9 p99=     28.8 max=     99.0
+     workflow.start           n=  388 err=0 p95=     10.3 p99=     72.0 max=     99.5
+     workitem.get             n= 1476 err=0 p95=      5.0 p99=      9.0 max=     73.8
+     workitem.list            n=  742 err=0 p95=     14.7 p99=     24.4 max=    108.7
+     board.load               n=  747 err=0 p95=     36.6 p99=    103.8 max=    132.4
+     workitem.update_title    n=  744 err=0 p95=      3.7 p99=     14.0 max=     75.2
+     agile.rerank             n=  384 err=0 p95=      3.8 p99=      9.9 max=     15.4
+     workflow.migrate_batch   n=   43 err=0 p95=   1026.0 p99=   3405.6 max=   3405.6
+     db.lock_wait             n=   21 err=0 p95=    169.9 p99=    174.9 max=    174.9 p95>80%
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1224718015.0
+
+M-baseline-warm-1: startedAt 2026-12-14T09:15:40.026174236Z, Fenster 09:17:40-09:22:39 UTC, gitCommit 2c1e3c6, Datei results/M-baseline-warm-1/2026-12-14/baseline-M-warm-1.json
+   Durchsatz 100.56 Op/s, Fehler 0, Drosselung PG 4.0 %, PG-CPU im Fenster 0.46
+   Host cpu some avg10 im Fenster Mittel/p95/max 3.5/5.7/7.1 %, io some avg10 0.0/0.0/0.0 %
+   Flush je Sekunde: Fenster Mittel 0.19 ms, max 0.52 ms; ganzer Lauf max 2.41 ms bei 09:15:54 (+15 s)
+   Sekunden mit Flush > 50 ms: 0
+   Sekunden mit Flush > 10 ms: 0
+   tb-status-Proben 9, fremde Slots: 0
+     workitem.get             n= 8883 err=0 p95=      4.7 p99=     10.6 max=     72.1
+     workitem.list            n= 6120 err=0 p95=     13.2 p99=     24.9 max=    149.6
+     workitem.count           n= 1432 err=0 p95=     72.3 p99=    156.3 max=    384.8
+     workitem.create          n= 1547 err=0 p95=     17.2 p99=     59.5 max=    218.8
+     workitem.update_title    n= 4571 err=0 p95=      3.7 p99=      8.9 max=     55.2
+     board.load               n= 3031 err=0 p95=     30.9 p99=     75.4 max=    274.3
+     agile.rerank             n= 2925 err=0 p95=      3.5 p99=      8.2 max=     65.9
+     gantt.load               n= 1491 err=0 p95=    115.6 p99=    300.5 max=    491.5
+     db.lock_wait             n=  169 err=0 p95=     52.4 p99=     88.1 max=     94.1 p95>80%
+     gauge engine.tables.rows = 6.0
+     gauge engine.tables.bytes = 1613824.0
+     gauge engine.tables.dead_tuple_ratio = 0.0
+     gauge db.total.bytes = 1210103487.0
+
+== Durchsatz je Art (±20 % um den Median)
+S baseline: 25.05 (+0.0 %), 25.09 (+0.2 %), 25.05 (+0.0 %), Median 25.05, ok
+S runtime-b: 25.21 (-0.0 %), 25.27 (+0.2 %), 25.21 (+0.0 %), Median 25.21, ok
+M baseline: 100.56 (+0.0 %), Median 100.56, ok
+
+== Profil S: Maximum über 6 Läufe (beide Suiten), ms
+workitem.get             Budget 50/150 80% 40/120  gemessen 5.0/9.0 (10 %/6 % des Budgets) Fehler 0 ok  | 2026-12-12: 91.7/102.6
+workitem.list            Budget 150/400 80% 120/320  gemessen 18.0/89.7 (12 %/22 % des Budgets) Fehler 0 ok  | 2026-12-12: 270.9/384.7
+workitem.count           Budget 200/500 80% 160/400  gemessen 92.6/204.3 (46 %/41 % des Budgets) Fehler 0 ok  | 2026-12-12: 2891.0/4288.0
+workitem.create          Budget 100/300 80% 80/240  gemessen 18.2/67.3 (18 %/22 % des Budgets) Fehler 0 ok  | 2026-12-12: 199.3/302.0
+workitem.update_title    Budget 75/200 80% 60/160  gemessen 38.2/186.4 (51 %/93 % des Budgets) Fehler 0 ÜBER  | 2026-12-12: 244.8/486.3
+board.load               Budget 300/800 80% 240/640  gemessen 93.0/106.7 (31 %/13 % des Budgets) Fehler 0 ok  | 2026-12-12: 3703.5/5488.8
+agile.rerank             Budget 75/200 80% 60/160  gemessen 51.5/178.9 (69 %/89 % des Budgets) Fehler 0 ÜBER  | 2026-12-12: 283.7/406.4
+gantt.load               Budget 500/1200 80% 400/960  gemessen 182.7/381.1 (37 %/32 % des Budgets) Fehler 0 ok  | 2026-12-12: 2109.0/2624.3
+db.lock_wait             Budget 50/250 80% 40/200  gemessen 169.9/204.9 (340 %/82 % des Budgets) Fehler 0 ÜBER  | 2026-12-12: 1815.9/1815.9
+workflow.transition      Budget 100/300 80% 80/240  gemessen 68.3/193.5 (68 %/64 % des Budgets) Fehler 0 ok  | 2026-12-12: 249.0/391.7
+workflow.start           Budget 100/300 80% 80/240  gemessen 73.4/209.9 (73 %/70 % des Budgets) Fehler 0 ok  | 2026-12-12: 221.3/402.9
+workflow.migrate_batch   Budget 5000/10000 80% 4000/8000  gemessen 4249.7/8175.6 (85 %/82 % des Budgets) Fehler 0 ÜBER  | 2026-12-12: 17889.0/30063.9
+gauge engine.tables.rows               Grenze 3500000  gemessen max 6.0
+gauge engine.tables.bytes              Grenze 2147483648  gemessen max 1613824.0
+gauge engine.tables.dead_tuple_ratio   Grenze 0.2  gemessen max 0.0
+gauge db.total.bytes                   Grenze 21474836480  gemessen max 1224718015.0
+gauge outbox.backlog.max               Grenze 1000  gemessen max nicht gemessen
+-> Profil S: alle p95/p99 ≤ 80 % und 0 Fehler: nein
+
+== Profil M: Maximum über 1 Läufe (beide Suiten), ms
+workitem.get             Budget 50/150 80% 40/120  gemessen 4.7/10.6 (9 %/7 % des Budgets) Fehler 0 ok
+workitem.list            Budget 150/400 80% 120/320  gemessen 13.2/24.9 (9 %/6 % des Budgets) Fehler 0 ok
+workitem.count           Budget 200/500 80% 160/400  gemessen 72.3/156.3 (36 %/31 % des Budgets) Fehler 0 ok
+workitem.create          Budget 100/300 80% 80/240  gemessen 17.2/59.5 (17 %/20 % des Budgets) Fehler 0 ok
+workitem.update_title    Budget 75/200 80% 60/160  gemessen 3.7/8.9 (5 %/4 % des Budgets) Fehler 0 ok
+board.load               Budget 300/800 80% 240/640  gemessen 30.9/75.4 (10 %/9 % des Budgets) Fehler 0 ok
+agile.rerank             Budget 75/200 80% 60/160  gemessen 3.5/8.2 (5 %/4 % des Budgets) Fehler 0 ok
+gantt.load               Budget 500/1200 80% 400/960  gemessen 115.6/300.5 (23 %/25 % des Budgets) Fehler 0 ok
+db.lock_wait             Budget 50/250 80% 40/200  gemessen 52.4/88.1 (105 %/35 % des Budgets) Fehler 0 ÜBER
+gauge engine.tables.rows               Grenze 3500000  gemessen max 6.0
+gauge engine.tables.bytes              Grenze 2147483648  gemessen max 1613824.0
+gauge engine.tables.dead_tuple_ratio   Grenze 0.2  gemessen max 0.0
+gauge db.total.bytes                   Grenze 21474836480  gemessen max 1210103487.0
+gauge outbox.backlog.max               Grenze 1000  gemessen max nicht gemessen
+-> Profil M: alle p95/p99 ≤ 80 % und 0 Fehler: nein
+

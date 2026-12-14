@@ -1,0 +1,12 @@
+# 2026-12-14T09:22:52Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.0 GB RAM, CPU-Druck 2.86 %):
+  1: LÄUFT  onkohub:ci (cachytop)                    seit 2026-12-14T10:22:43+01:00  (pid 2885878)
+  2: frei
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: frei (extra)
+Queue:
+  (leer)
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 70 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:56)
+  ! Slot 2 (protrack:sperre 3 (cachytop)): seit 49 min keine CPU-Aktivität – hängt? (pid 2602696) (seit 10:02)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 70 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:56)

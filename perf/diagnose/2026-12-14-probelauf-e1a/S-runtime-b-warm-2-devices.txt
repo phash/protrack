@@ -1,0 +1,1 @@
+volume device: dm-0, disk: nvme0n1, postgres cgroup: /sys/fs/cgroup/system.slice/docker-0fd1a23d97af5a184e5048fa1a40bb571e3642795ff193efcf41ec1f8ed3d0ac.scope

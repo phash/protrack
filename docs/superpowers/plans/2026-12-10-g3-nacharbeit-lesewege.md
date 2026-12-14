@@ -371,9 +371,9 @@ Nicht in dieser Aufgabe: Covering-Index auf `work_item_agile` (der PK erlaubt di
 
 Vorbedingung: Vermerk aus Aufgabe 45 eingetragen, 45 bis 47 in `main`, sauberer Commit.
 
-- [ ] **Schritt 1:** Auf `testbox`, exklusiv, über `tb-run`: neue Migrationen auf `protrack-perf-baseline` und `protrack-perf-runtime-b` anwenden, je `ANALYZE`, Datensatzprotokoll wie Aufgabe 44 Schritt 1.
-- [ ] **Schritt 2:** Je **drei** warme Läufe S baseline und S runtime-b, ein warmer Lauf M baseline. Bedingungen wie die formale Reihe: `diagnose.sh` **ohne** `--instrumented`, kein Sperrprotokoll, kein `pg_stat_statements`, kein `auto_explain`; nur der passive Mitschnitt von `cpu.stat` und `/proc/pressure/cpu` außerhalb von PostgreSQL (sofern E-G3-6 ihn erlaubt). Ausgabe nur unter `~/work/protrack-diagnose/<datum>/` (`-PresultsRoot`); keine Datei unter `perf/results`.
-- [ ] **Schritt 3:** Auswertung mit dem vorhandenen `BudgetCheck` auf die Diagnosedateien (Maximum über die drei Läufe wie in der formalen Wertung).
+- [x] **Schritt 1:** Auf `testbox`, exklusiv, über `tb-run`: neue Migrationen auf `protrack-perf-baseline` und `protrack-perf-runtime-b` anwenden, je `ANALYZE`, Datensatzprotokoll wie Aufgabe 44 Schritt 1.
+- [x] **Schritt 2:** Je **drei** warme Läufe S baseline und S runtime-b, ein warmer Lauf M baseline. Bedingungen wie die formale Reihe: `diagnose.sh` **ohne** `--instrumented`, kein Sperrprotokoll, kein `pg_stat_statements`, kein `auto_explain`; nur der passive Mitschnitt von `cpu.stat` und `/proc/pressure/cpu` außerhalb von PostgreSQL (sofern E-G3-6 ihn erlaubt). Ausgabe nur unter `~/work/protrack-diagnose/<datum>/` (`-PresultsRoot`); keine Datei unter `perf/results`.
+- [x] **Schritt 3:** Auswertung mit dem vorhandenen `BudgetCheck` auf die Diagnosedateien (Maximum über die drei Läufe wie in der formalen Wertung).
 - [ ] **Schritt 4: Tor 3.** Weiter zu Aufgabe 50 nur, wenn alle diese Bedingungen gelten:
   - alle p95 und p99 auf S liegen bei höchstens 80 % des Budgets (auch `transition` p99 ≤ 240 ms und `start` p99 ≤ 240 ms, heute 298 und 293);
   - es gibt 0 Fehler;
@@ -382,7 +382,7 @@ Vorbedingung: Vermerk aus Aufgabe 45 eingetragen, 45 bis 47 in `main`, sauberer 
   - Fremdlast: `/proc/pressure/cpu` `some avg10` außerhalb der Projekt-Container und `tb-status` während des ganzen Laufs ohne fremden Slot.
 
   Sonst gilt: höchstens zwei Nachbesserungsrunden über 46, 47 oder 49, danach Stopp und Vorlage. Reißt nur `migrate_batch` oder nur leichte Operationen (`get`, `update_title`, `rerank`, `transition`, `start`): Vorlage E-G3-7, keine eigenmächtige Runde.
-- [ ] **Schritt 5:** Dateien nach `perf/diagnose/<datum>/` kopieren, Befund `perf/diagnose/<datum>/probelauf.md`, Commit mit Ist-Aufwand: `git commit -m "docs(perf): halte den Probelauf nach der Nacharbeit fest"`. Danach Aufräumen nach dem Abschnitt „Ausführung in Wellen".
+- [x] **Schritt 5:** Dateien nach `perf/diagnose/<datum>/` kopieren, Befund `perf/diagnose/<datum>/probelauf.md`, Commit mit Ist-Aufwand: `git commit -m "docs(perf): halte den Probelauf nach der Nacharbeit fest"`. Danach Aufräumen nach dem Abschnitt „Ausführung in Wellen".
 
 ### Aufgabe 49: Schreibwege, nur bei Beleg
 

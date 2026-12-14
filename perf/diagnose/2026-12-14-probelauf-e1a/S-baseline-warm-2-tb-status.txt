@@ -1,0 +1,73 @@
+# 2026-12-14T08:35:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 12.0 GB RAM, CPU-Druck 0.95 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:36:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.1 GB RAM, CPU-Druck 2.10 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:37:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.0 GB RAM, CPU-Druck 1.26 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:38:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.8 GB RAM, CPU-Druck 0.99 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:39:46Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.6 GB RAM, CPU-Druck 1.05 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+# 2026-12-14T08:40:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.2 GB RAM, CPU-Druck 1.29 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:40)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:40)
+# 2026-12-14T08:41:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 1.33 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:40)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:40)
+# 2026-12-14T08:42:47Z
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 9.1 GB RAM, CPU-Druck 1.17 %):
+  1: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T09:06:37+01:00  (pid 2602694)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T09:27:34+01:00  (pid 2602696)
+  3: LÄUFT  protrack:probelauf-e1a (cachytop)        seit 2026-12-14T09:03:19+01:00  (pid 2597041)
+  4: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T09:04:26+01:00  (pid 2602695)
+Queue:
+  (leer)
+Watchdog:
+  ! Slot 1 (protrack:sperre 1 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602694) (seit 09:40)
+  ! Slot 4 (protrack:sperre 2 (cachytop)): seit 32 min keine CPU-Aktivität – hängt? (pid 2602695) (seit 09:40)
