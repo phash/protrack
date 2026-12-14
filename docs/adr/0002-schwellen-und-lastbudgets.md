@@ -198,3 +198,7 @@ Auf Entscheidung des Auftraggebers gilt:
 - Das Risiko der Flush-Staus der NVMe bleibt bestehen; fstrim vor jedem Lauf und der freie Platz verringern es nur.
 
 Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
+
+## Nachtrag 2026-12-14: Performance-Gates zurückgestellt (Entscheidung E-G3-16)
+
+Die testbox reicht für die Messungen zu G3 nicht aus (Nachträge E-G3-14 und E-G3-15). Auf Entscheidung des Auftraggebers werden der Probelauf, die Aufgaben 49 bis 51 des Plans `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md` und Tor 3 auf später auf einem größeren Messrechner verschoben. Bis dahin sind die Budgets dieses ADR kein Freigabekriterium der Stufen; die Roadmap geht ohne Performance-Gates weiter. Budgets, Schwellen, Wertungsregel und Lastform bleiben unverändert und gelten für die Nachholung. Auf dem neuen Messrechner laufen vorher `pg_test_fsync` und ein Kontrolllauf wie Aufgabe 62 des Plans `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md`; die Hardware wird als Nachtrag zu diesem ADR festgehalten. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
