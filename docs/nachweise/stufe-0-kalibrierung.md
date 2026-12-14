@@ -108,7 +108,7 @@ Rechnung nach Roadmap Abschnitt 6: untere Aufwandsgrenze ÷ obere Kapazität, ob
 | Stufe 4 | 18–53 | 16–55 | 16–39 | 16–40 | 16–35 | 16–35 |
 | Summe Stufen 1 bis 4 | 79–231 | 55–235 | 62–170 | 55–172 | 55–139 | 55–139 |
 
-Rechnung der neuen oberen Grenzen: 117,5 ÷ 1,6 = 73,4 → 74; 64 ÷ 1,6 = 40,0 → 40; 105 ÷ 1,6 = 65,6 → 66; 86,5 ÷ 1,6 = 54,1 → 55; 117,5 ÷ 2,2 = 53,4 → 54; 64 ÷ 2,2 = 29,1 → 30; 105 ÷ 2,2 = 47,7 → 48; 86,5 ÷ 2,2 = 39,3 → 40; 117,5 ÷ 2,8 = 42,0 → 42; 64 ÷ 3,0 = 21,3 → 27 (Kette); 105 ÷ 3,0 = 35,0 → 35; 86,5 ÷ 2,8 = 30,9 → 35 (Kette). Die neuen unteren Grenzen ergeben aus dem Aufwand höchstens 0,6 Wochen; überall bindet die Untergrenze der Kette. Wartezeiten an Gates, auf die juristische Prüfung und auf die Nachholung von G3 sind wie in der Roadmap nicht enthalten.
+Rechnung der neuen oberen Grenzen: 117,5 ÷ 1,6 = 73,4 → 74; 64 ÷ 1,6 = 40,0 → 40; 105 ÷ 1,6 = 65,6 → 66; 86,5 ÷ 1,6 = 54,1 → 55; 117,5 ÷ 2,2 = 53,4 → 54; 64 ÷ 2,2 = 29,1 → 30; 105 ÷ 2,2 = 47,7 → 48; 86,5 ÷ 2,2 = 39,3 → 40; 117,5 ÷ 2,8 = 42,0 → 42; 64 ÷ 3,0 = 21,3 → 27 (Kette); 105 ÷ 3,0 = 35,0 → 35; 86,5 ÷ 2,8 = 30,9 → 35 (Kette). Die neuen unteren Grenzen ergeben aus dem Aufwand höchstens 0,5 Wochen (1 ÷ 1,9); überall bindet die Untergrenze der Kette. Wartezeiten an Gates, auf die juristische Prüfung und auf die Nachholung von G3 sind wie in der Roadmap nicht enthalten.
 
 ## Grenzen der Messung
 
