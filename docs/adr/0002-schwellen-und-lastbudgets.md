@@ -185,3 +185,16 @@ Folgen:
 - `perf/scripts/db.sh` legt ein fehlendes Volume weiter mit dem Standardtreiber auf der NVMe an. Ein neu erzeugtes Volume muss vor der Messung wie die drei bestehenden auf die USB-Platte umgezogen werden, bis das Skript einen Ablageort kennt.
 
 Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
+
+## Nachtrag 2026-12-14: Messplatte nur für die Messläufe (Entscheidung E-G3-15)
+
+`pg_test_fsync` auf der USB-Platte der testbox (Image `postgres:18.7`, 5 s je Test, Verzeichnis unter `/srv/tbdata/protrack`) ergab für `fdatasync` 35 ms je Vorgang (28 Vorgänge je Sekunde), für `open_sync` 85 ms. Auf der NVMe lag derselbe Wert nach dem fstrim bei 0,2 ms (`perf/diagnose/2026-12-14-kontrolllauf/auswertung.txt`). Jeder Commit wartet auf der USB-Platte mindestens so lange; die Schreibwege können 80 % ihres Budgets dort nicht halten (`db.lock_wait` p95 zum Beispiel 40 ms). Die USB-Platte scheidet als Messplatte aus.
+
+Auf Entscheidung des Auftraggebers gilt:
+
+- Die Volumes `protrack-perf-*` bleiben auf der USB-Platte abgelegt (Nachtrag E-G3-14). Für einen Messlauf kopiert `perf/scripts/messplatte.sh stage <suite>…` die nötigen Volumes nach `~/work/protrack-messvolumes` im Dateisystem von `/var/lib/docker` auf der NVMe, bindet sie dorthin und führt `fstrim /` aus. `perf/scripts/messplatte.sh release <suite>…` kopiert sie nach dem Lauf mit allen Änderungen zurück, bindet sie wieder an die USB-Platte und löscht die Kopie.
+- Vor jedem Probelauf laufen `pg_test_fsync` und ein Kontrolllauf wie Aufgabe 62 des Plans `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md` auf der NVMe-Kopie. Zeigt der Kontrolllauf einen Stau, beginnt der Probelauf nicht.
+- Messreihen nennen im Protokoll die Messplatte. Die Reihen auf der NVMe-Kopie sind mit den früheren Reihen auf der NVMe vergleichbar, nicht mit Reihen auf der USB-Platte.
+- Das Risiko der Flush-Staus der NVMe bleibt bestehen; fstrim vor jedem Lauf und der freie Platz verringern es nur.
+
+Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
