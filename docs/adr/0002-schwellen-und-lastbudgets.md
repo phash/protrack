@@ -173,3 +173,15 @@ Ab diesem Nachtrag gilt, als Ausnahme von „Pool und PostgreSQL-Konfiguration u
 - **`parallel_workers = 0` auf drei Tabellen:** `work_item_agile`, `work_item_workflow` und `work_item`, je als Migration im Besitzer-Modul (V0018, V0019, V0020). Das ist keine Server-Konfiguration; `max_parallel_workers_per_gather` und alle übrigen Einstellungen von PostgreSQL bleiben unverändert.
 
 Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-12 nach der zweiten Runde des Spikes (E-G3-3, Nachtrag nach Aufgabe 52; Zusage im Chat, eingetragen durch Claude). Ausführung: `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md`, Aufgaben 54 und 57.
+
+## Nachtrag 2026-12-14: Messplatte der testbox (Entscheidung E-G3-14)
+
+Der Probelauf nach dem Umbau E-1a (`perf/diagnose/2026-12-14-probelauf-e1a/probelauf.md`) hat Tor 3 nur in Läufen verfehlt, in denen die NVMe der testbox (HP EX900 ohne DRAM-Cache) einzelne Flushes um 50 bis 250 ms verzögert hat; Ursache belegt in `perf/diagnose/2026-12-13-commit-diagnose/befund.md`. Auf Entscheidung des Auftraggebers liegen die Volumes `protrack-perf-baseline`, `-runtime-a` und `-runtime-b` seit dem 2026-12-14 auf der USB-Platte der testbox (`/srv/tbdata/protrack/volumes/<name>`, eingebunden als bind-Volumes unter unverändertem Namen). Die Mess- und Probeläufe sind auf später verschoben.
+
+Folgen:
+
+- Messreihen auf der USB-Platte sind mit früheren Reihen auf der NVMe nicht vergleichbar. Jede neue Messreihe nennt im Protokoll die Messplatte; vor dem nächsten Probelauf laufen `pg_test_fsync` und ein Kontrolllauf wie Aufgabe 62 des Plans `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md` auf der neuen Platte.
+- Ob Tor 3 auf der USB-Platte erreichbar ist, ist offen: Sie ist eine drehende Platte und hat höhere, aber womöglich gleichmäßigere Flush-Zeiten. Das zeigt erst der Kontrolllauf.
+- `perf/scripts/db.sh` legt ein fehlendes Volume weiter mit dem Standardtreiber auf der NVMe an. Ein neu erzeugtes Volume muss vor der Messung wie die drei bestehenden auf die USB-Platte umgezogen werden, bis das Skript einen Ablageort kennt.
+
+Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
