@@ -80,6 +80,6 @@
 | 48 Wdh. (Probelauf nach dem Umbau E-1a unter Sperre über alle Läufe, je drei warme Läufe S baseline und S runtime-b, ein warmer Lauf M baseline, ohne Instrumentierung, mit Plattenzählern und IO-Druck je Sekunde; alle Läufe gültig, kein fremder Slot, 0 Fehler, Durchsatz ±0,2 %, Drosselung 1,8–4,4 %; Tor 3 nicht bestanden: db.lock_wait, migrate_batch, update_title p99 und rerank p99 über 80 %, jeweils in Läufen mit Verzögerung der NVMe, Läufe ohne Verzögerung halten alle Zeilen; Vorlage andere Messplatte; Befund `perf/diagnose/2026-12-14-probelauf-e1a/probelauf.md`) | S0-4 | 0.22 | 2026-12-14 |
 | E-G3-14 (Umzug der Volumes `protrack-perf-*` auf die USB-Platte der testbox, Prüfung je Volume, Nachtrag ADR 0002 und Plan) | S0-4 | 0.05 | 2026-12-14 |
 | E-G3-15 (`pg_test_fsync` auf der USB-Platte, Skript `perf/scripts/messplatte.sh` für die Kopie der Volumes auf die NVMe, Nachtrag ADR 0002 und Plan) | S0-4 | 0.04 | 2026-12-14 |
-| E-G3-16 (Performance-Gates zurückgestellt: Eintrag in Entscheidungsvorlage, ADR 0002, Plan, Nachweisbericht und Roadmap) | S0-4 | 0.02 | 2026-12-14 |
+| E-G3-16 (Performance-Gates zurückgestellt: Eintrag in Entscheidungsvorlage, ADR 0002, Plan und Roadmap) | S0-4 | 0.02 | 2026-12-14 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

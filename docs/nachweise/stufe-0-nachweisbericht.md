@@ -63,8 +63,6 @@ Heißes Projekt: 5000 Aufgaben; Budget `planning.recalculate` p95 auf S: 1000.0 
 
 Ergebnis G3: verletzt
 
-Stand 2026-12-14: Nach der Nacharbeit (Pläne `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md` und `2026-12-12-g3-umbau-e1a.md`) ist die Nachmessung auf einen größeren Messrechner zurückgestellt (Entscheidung E-G3-16); die Roadmap geht bis dahin ohne Performance-Gates weiter. Die Zeile oben bleibt das Ergebnis der Messreihe vom 2026-12-07 und 2026-12-08.
-
 Entscheidend ist Profil S; die Zeilen für M zählen nicht für das Ergebnis.
 
 Suite `baseline`
