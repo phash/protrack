@@ -1,0 +1,66 @@
+# Vorlage zu G5: Zeitrahmen und Teamgröße
+
+Gate G5 (Roadmap, Abschnitt 5): Der Auftraggeber legt nach der ersten Kalibrierung einen Zeitrahmen fest. Vorbedingung ist, dass die Zuordnung der Konzeptteile ohne Stufe bestätigt und eingerechnet ist (B1). Die Felder „Bestätigt am", „Bestätigt von", die Felder unter „Zeitrahmen und Teamgröße" und unter „Stand" füllt der Auftraggeber; ein KI-Agent füllt sie nicht. Stufe 1 beginnt erst nach dem Commit mit diesen Einträgen.
+
+## Kalibrierung
+
+Grundlage ist `docs/nachweise/stufe-0-kalibrierung.md`. Sie ist vorläufig: G3 ist zurückgestellt, und der Ist-Aufwand enthält nur die Laufzeit des KI-Agenten, keinen menschlichen Prüfaufwand. Mit dieser Größe liegen beide Verhältnisse weit unter eins (Routine `r` = 0,02, Nicht-Routine `r` = 0,03); die unteren Grenzen fallen deshalb auf null, die oberen bleiben nach der Rechenregel unverändert.
+
+Neue Spannen (PW):
+
+| Stufe | Spanne alt (PW) | Spanne neu (PW) |
+|---|---|---|
+| Stufe 1 | 47–115 | 0–115 |
+| Stufe 2 | 28–64 | 0–64 |
+| Stufe 3 | 45–105 | 0–105 |
+| Stufe 4 | 36–84 | 0–84 |
+| G1 Variante B (Mehraufwand, hälftig Stufe 1 und 4) | nicht enthalten | 2–5 |
+| Summe Stufen 1 bis 4 | 156–368 | 2–373 |
+
+Kalenderspannen in Wochen (neu mit dem halben Mehraufwand aus G1 in Stufe 1 und 4; die untere Grenze setzt überall die längste Kette):
+
+| Stufe | 2 Personen alt | 2 Personen neu | 3 Personen alt | 3 Personen neu | 5 Personen alt | 5 Personen neu |
+|---|---|---|---|---|---|---|
+| Stufe 1 | 24–72 | 15–74 | 17–53 | 15–54 | 15–42 | 15–42 |
+| Stufe 2 | 14–40 | 13–40 | 13–30 | 13–30 | 13–27 | 13–27 |
+| Stufe 3 | 23–66 | 11–66 | 16–48 | 11–48 | 11–35 | 11–35 |
+| Stufe 4 | 18–53 | 16–55 | 16–39 | 16–40 | 16–35 | 16–35 |
+| Summe Stufen 1 bis 4 | 79–231 | 55–235 | 62–170 | 55–172 | 55–139 | 55–139 |
+
+Ausgang der Gates:
+
+- G1: `Ergebnis G1: Variante B` (ADR 0003); Mehraufwand 2 bis 5 PW auf S1-3, S4-1 und S4-3, oben eingerechnet.
+- G2: `Ergebnis G2: günstig` (ADR 0004, Netzlimit 5 000 Aufgaben); keine Folge für die Spannen.
+- G3: `Ergebnis G3: verletzt` (Messreihe 2026-12-07 und 2026-12-08); Stand: zurückgestellt (E-G3-16, 2026-12-14). Die Budgets aus ADR 0002 sind bis zur Nachholung auf einem größeren Messrechner kein Freigabekriterium; Mehrarbeit nach der Nachholung ist nicht beziffert und in keiner Spanne enthalten.
+
+## Zu bestätigen vor G5
+
+| Nr. | Punkt (Roadmap, Abschnitt 9) | Vorschlag der Roadmap | Bestätigt am | Bestätigt von |
+|---|---|---|---|---|
+| B1 | Zuordnung der Konzeptteile ohne Stufe (Vorbedingung von G5) | Zuordnung wie in Roadmap Abschnitt 9, „Konzeptteile ohne Stufe", eingerechnet |  |  |
+| B2 | Teilung der drei Pakete in Stufe 1 (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b) und die Spanne 47–115 PW | Teilung wie in der Roadmap; Spanne der Stufe 1 47–115 PW statt 40–96 PW |  |  |
+| B3 | Vorabversionen 0.1 bis 0.4 für die Stufen 1, 2, 3a, 3b | 0.1 bis 0.4 für die Stufen 1, 2, 3a und 3b; Stufe 0 trägt keine Version |  |  |
+| B4 | Reihenfolge von Budget und Messung | Basismessung S0-4 vor dem ADR S0-5, Budgets nach Bedienung (Messregel 4); schon mit E3 am 2026-12-07 bestätigt, hier mit Datum übernommen |  |  |
+| B5 | Anteil für Korrekturen aus der Eigennutzung | null bis zur zweiten Kalibrierung, oder eine vom Auftraggeber vorgegebene Höhe |  |  |
+| B6 | Untergrenze der Kalenderspannen | eine Person je Paket, oder G-Pakete zu zweit |  |  |
+| B7 | Überprüfung des Rahmens nach der zweiten Kalibrierung | der Auftraggeber überprüft den Rahmen nach der zweiten Kalibrierung (nach Stufe 1) |  |  |
+
+## Zeitrahmen und Teamgröße
+
+Der Umfang ist fest; ist der Rahmen zu eng, ändert sich die Teamgröße oder der Rahmen.
+
+| Feld | Eintrag |
+|---|---|
+| Teamgröße ab Stufe 1 |  |
+| Zeitrahmen bis Version 1.0 |  |
+| Stufe 3 parallel oder nacheinander |  |
+
+Hinweis zur Teamgröße (Roadmap, Abschnitt 9, „Zeitrahmen und Teamgröße"): Stufe 0 lief nach E1 mit KI-Agenten, die bauen, und einer Person, die jede Änderung prüft. Dieses Modell bilden die Teamgrößen 2, 3 und 5 der Kalenderspannen nicht ab. Gilt es auch ab Stufe 1, braucht Roadmap Abschnitt 6 eine eigene Kapazitätsannahme, die der Auftraggeber vorgibt; das gehört dann in das Feld „Teamgröße ab Stufe 1".
+
+## Stand
+
+| Feld | Eintrag |
+|---|---|
+| Vorgelegt am |  |
+| Entschieden am |  |
+| Entschieden von |  |

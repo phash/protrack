@@ -81,5 +81,6 @@
 | E-G3-14 (Umzug der Volumes `protrack-perf-*` auf die USB-Platte der testbox, Prüfung je Volume, Nachtrag ADR 0002 und Plan) | S0-4 | 0.05 | 2026-12-14 |
 | E-G3-15 (`pg_test_fsync` auf der USB-Platte, Skript `perf/scripts/messplatte.sh` für die Kopie der Volumes auf die NVMe, Nachtrag ADR 0002 und Plan) | S0-4 | 0.04 | 2026-12-14 |
 | E-G3-16 (Performance-Gates zurückgestellt: Eintrag in Entscheidungsvorlage, ADR 0002, Plan und Roadmap) | S0-4 | 0.02 | 2026-12-14 |
+| 40 (Kalibrierung nach Stufe 0 und Vorlage zu G5, Schritte 1 bis 8; Schritt 9, Entscheidung des Auftraggebers, offen) | Kalibrierung | 0.01 | 2026-12-14 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
