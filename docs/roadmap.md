@@ -322,7 +322,7 @@ G1 bis G3 und G5 fallen am Ende von Stufe 0. G4 wird in Stufe 0 beauftragt und m
 
 Die Tabelle nennt je Stufe die Summe der Größenklassen mit Querschnittszuschlag (Abschnitt 2). Die Breite ist Absicht.
 
-Erste Ist-Werte aus Welle 1 der Stufe 0 liegen vor (`docs/nachweise/stufe-0-ist-aufwand.md`). Sie messen nur die Laufzeit des KI-Agenten, nicht die Prüfzeit des Menschen (Abschnitt 2, Ist-Aufwand aus Stufe 0). Die Tabelle bleibt deshalb unverändert. Neu gerechnet wird erst mit der Kalibrierung in Aufgabe 40 des Ausführungsplans, wenn alle Aufgaben der Stufe 0 eingetragen sind.
+Erste Ist-Werte aus Welle 1 der Stufe 0 liegen vor (`docs/nachweise/stufe-0-ist-aufwand.md`). Sie messen nur die Laufzeit des KI-Agenten, nicht die Prüfzeit des Menschen (Abschnitt 2, Ist-Aufwand aus Stufe 0). Die Tabelle bleibt deshalb unverändert, bis auf die Erweiterung des Umfangs in Stufe 1 (Agenten-API, siehe unten). Neu gerechnet wird erst mit der Kalibrierung in Aufgabe 40 des Ausführungsplans, wenn alle Aufgaben der Stufe 0 eingetragen sind.
 
 | Stufe | Aufwand in PW | 2 Personen | 3 Personen | 5 Personen |
 |---|---|---|---|---|
