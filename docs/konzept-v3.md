@@ -62,6 +62,8 @@ kommen über den Jira-Import (Stufe 3).
 8. Free und Open Source, ohne „Open Core"-Funktionssperren.
 9. Mit einem Team von 2 bis 5 Personen mit KI-Unterstützung erreichbar.
 10. E-Mail-Integration, Release- und Versionsmanagement und Jira-Import sind Teil von Version 1.0.
+11. Lokale KI-Agenten auf den Rechnern der Entwickler lesen und dokumentieren über die API im Auftrag
+    eines Entwicklers, mit feingranularen Rechten je Projekt und Aktion (9, 10.1; Nachtrag 2026-12-15).
 
 ### 1.2 Nicht-Ziele für Version 1.0
 
@@ -77,6 +79,8 @@ Bewusst nach 1.0 verschoben (Abschnitt 15, Ausbau):
 - Abfrage-Ausbau: PQL als Textsprache, Suchtabellen für freie Felder, Sichtbarkeit je Ticket in der
   Oberfläche, Dashboards, berechnete Felder.
 - Plugin-Code im Kernprozess (WASM), SAML, SCIM, OpenSearch.
+- Autonome KI-Agenten mit eigener Identität und ein eigener Wissensspeicher für Agenten (Nachtrag
+  2026-12-15). Das Rechtemodell der Agenten im Auftrag (9) bleibt dafür offen.
 
 ### 1.3 Anti-Ziele
 
@@ -643,6 +647,20 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
     einen Knoten nicht lesen darf, sieht ihn anonym mit Termin. Dieses Terminleck ist bewusst und dokumentiert.
   - Abweichende Stufen je Einzelticket in der Oberfläche folgen nach 1.0.
 - **Deploy-Rechte** (Workflow deployen, Migration starten, Plugin freigeben) sind eigene Rechte.
+- **Agenten im Auftrag** (Nachtrag 2026-12-15, Entwurf `docs/superpowers/specs/2026-12-15-agenten-api-design.md`):
+  - Ein lokaler KI-Agent handelt mit einem Token im Auftrag eines Entwicklers. Wirksam ist die
+    Schnittmenge aus den Rechten des Entwicklers, dem Zuschnitt des Tokens (Projekte, Aktionen) und der
+    Agentengrenze des Projekts.
+  - **Agentengrenze je Projekt:** aus, nur lesen, lesen und schreiben (optional mit Aktionsliste). Das
+    Rechteschema trägt einen Vorgabewert, den nur Administratoren ändern; der Projektverwalter setzt die
+    wirksame Grenze und sperrt einzelne Tokens für sein Projekt. Voreinstellung überall „aus“.
+  - **Harte Sperre:** Tokens im Auftrag erhalten nie zustimmen, ablehnen, Release veröffentlichen,
+    Workflow deployen, Migration starten, Plugin freigeben, verwalten und Tokens verwalten. Freigaben
+    und Deploys bleiben bei Menschen.
+  - **Sichtbarkeit** wie beim Entwickler, dieselbe Rechteprüfung in SQL. Ein Agent sieht nie mehr als
+    sein Entwickler.
+  - Agenten schreiben nur in bestehende Objekte (Kommentare, Felder, Links, Anhänge, neue Tickets,
+    Transitionen). Verlauf, Filter und Benachrichtigungen zeigen „Agent X im Auftrag von Y“.
 - **Projektprofile** (Software, Klassisches Projekt, Hybrid, Einfach) sind Vorlagen für Navigation,
   Typen, Workflows und Standardansichten. Jeder Bereich ist je Projekt schaltbar.
 
@@ -651,8 +669,19 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
 ### 10.1 API
 
 REST mit OpenAPI. Die Weboberfläche nutzt ausschließlich diese API. Sitzung für die Oberfläche,
-persönliche Tokens und OAuth2 für Integrationen. `If-Match` und Idempotenzschlüssel wie in 3.3. Webhooks
+Tokens im Auftrag und OAuth2 für Integrationen. `If-Match` und Idempotenzschlüssel wie in 3.3. Webhooks
 mit Signatur, Zustell-ID, Wiederholung, Protokoll. `/api/v1`.
+
+- **Tokens im Auftrag** (Nachtrag 2026-12-15) ersetzen die bisher vorgesehenen nicht zugeschnittenen
+  Tokens. Der Entwickler schneidet jeden Token auf Projekte und Aktionen zu; Ablauf höchstens 90 Tage,
+  Widerruf jederzeit, gespeichert nur als Hash. Ob ein KI-Agent oder ein Skript den Token nutzt, ändert
+  am Modell nichts; beide erscheinen im Verlauf mit Namen „im Auftrag von“ ihrem Entwickler. Rechte und
+  harte Sperre stehen in 9.
+- Eine Ablehnung wegen fehlender Rechte nennt, ob Entwickler, Token oder Agentengrenze das Recht nicht
+  enthält, ohne verborgene Objekte preiszugeben. `GET /api/v1/me` liefert die wirksamen Rechte.
+- **MCP-Server:** ProTrack liefert einen MCP-Server für lokale Agenten mit. Er läuft auf dem Rechner
+  des Entwicklers und übersetzt Werkzeuge auf Aufrufe dieser API, ohne eigene Logik und ohne eigene
+  Rechteprüfung.
 
 ### 10.2 Plugin-Modell
 
@@ -826,7 +855,7 @@ Produkt. Ab Stufe 1 nutzt das Team ProTrack für die eigene Entwicklung.
 | Stufe | Inhalt | Beweist |
 |---|---|---|
 | **0 Nachweise und Fundament** | Modultabellen und Leseviews; Rechteprüfung in SQL; Übersetzungsgerüst; Lastprofil. Spikes: Laufzeit-Varianten A und B mit Entscheidung nach Regel (5.5); eigener Ausdrucksprüfer; Rechenkern mit Netzlimit (6.2); GANTT-Darstellung mit 5 000 Arbeitspaketen; Versionskombination Flowable/Spring/JDK. Lizenzprüfung bpmn-js beauftragen | Status-Invariante, Rechenlatenz und Architekturgrenze tragen, bevor Funktionen entstehen |
-| **1 Kern-Tracker** | Projekte, Rollen, lokale Konten; feste und freie Typen mit Fähigkeiten und freien Feldern; `StatusProjector`, einfache Workflows mit Vorlagen und Listen-Editor, Migrationsauftrag, Vorfallsliste; Kanban-Board, Tabelle, Filter-Baukasten; REST-API; Benachrichtigungen in der Anwendung und per E-Mail | alltagstauglicher Tracker auf getrennten Modultabellen; Eigennutzung beginnt |
+| **1 Kern-Tracker** | Projekte, Rollen, lokale Konten; feste und freie Typen mit Fähigkeiten und freien Feldern; `StatusProjector`, einfache Workflows mit Vorlagen und Listen-Editor, Migrationsauftrag, Vorfallsliste; Kanban-Board, Tabelle, Filter-Baukasten; REST-API mit Tokens im Auftrag; MCP-Server für lokale Agenten; Benachrichtigungen in der Anwendung und per E-Mail | alltagstauglicher Tracker auf getrennten Modultabellen; Eigennutzung beginnt |
 | **2 Gemeinsame Datenbasis** | Planeintrag, Projektkalender, Abhängigkeit Ende-Anfang, Rechenkern, GANTT mit Bedienung und Rückgängig, Meilensteine, Rollup, Gliederungsnummer; Backlog, Sprints, abgeleitete Termine; Releases und Versionen mit Zuordnung, Release-Meilenstein im GANTT; Akzeptanztest Bedienbarkeit | **Kernnutzen:** Board, Sprint und GANTT arbeiten auf denselben Daten |
 | **3 Planung und Team-Praxis** | übrige Abhängigkeitsarten, Versatz, Einschränkungen, kritischer Pfad; Ist-Daten und Soll-Ist; eine Baseline; Zuweisungen, Auslastung, Abwesenheitswarnung; Freigaberegeln; Burndown, Velocity; Release- und Versionsmanagement vollständig (Versions-API für Pipelines, Version abschließen, Änderungsprotokoll, Übersicht, Terminwarnung, Burnup, Veröffentlichen); Jira-Import und CSV-Import; E-Mail-Einstellungen und Sammelmail; OIDC, Zwei-Faktor | produktiver Einsatz mit verbindlicher Terminsteuerung; eigener Umstieg von Jira |
 | **4 BPMN-Editor und Erweiterbarkeit** | bpmn-js-Editor im Profil, Timer-Boundarys, Aktionskatalog; Plugin-Stufe 1 und 2 mit Manifest, Signatur, Referenz-Plugin; Git-Anbindung mit Versionen aus Tags und „behoben in" aus Commits; E-Mail-Eingang; Englisch; DSGVO-Funktionen; Wiederherstellungsprobe; Lastfreigabe Stufe M | **Version 1.0** |
@@ -907,6 +936,7 @@ Migration, konkrete Zahlen der Lastbudgets und des Netzlimits nach Messung.
 | 2026-12-02 | E-Mail-Integration, Releaseplanung und Jira-Import gehören zu 1.0 |
 | 2026-12-02 | Versionsmanagement gehört zu 1.0. Release ist das größere Ziel, Versionen entstehen auf dem Weg |
 | 2026-12-02 | Version ohne Release erlaubt; Versionen entstehen automatisch aus Pipeline oder Git-Tag |
+| 2026-12-15 | Agenten-API (Entscheidungsregister E-AG-1 bis E-AG-4): Lokale KI-Agenten arbeiten im Auftrag eines Entwicklers über `/api/v1` und schreiben nur in bestehende Objekte (E-AG-1). Je Projekt gilt eine Agentengrenze, Voreinstellung „aus“ (E-AG-2). Gebaut wird mit Tokens im Auftrag in derselben API und einem dünnen MCP-Server; Freigaben und Deploys bleiben bei Menschen (E-AG-3). Persönliche Tokens ohne Zuschnitt entfallen; jeder Token außer der Anmelde-Sitzung ist zugeschnitten und im Auftrag (E-AG-4) |
 
 ## 20. Offene Punkte und nächster Schritt
 
