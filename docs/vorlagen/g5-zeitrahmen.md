@@ -10,22 +10,22 @@ Neue Spannen (PW):
 
 | Stufe | Spanne alt (PW) | Spanne neu (PW) |
 |---|---|---|
-| Stufe 1 | 47–115 | 0–115 |
+| Stufe 1 | 48–118 (mit S1-13, B8) | 0–118 |
 | Stufe 2 | 28–64 | 0–64 |
 | Stufe 3 | 45–105 | 0–105 |
 | Stufe 4 | 36–84 | 0–84 |
 | G1 Variante B (Mehraufwand, hälftig Stufe 1 und 4) | nicht enthalten | 2–5 |
-| Summe Stufen 1 bis 4 | 156–368 | 2–373 |
+| Summe Stufen 1 bis 4 | 157–371 | 2–376 |
 
 Kalenderspannen in Wochen (neu mit dem halben Mehraufwand aus G1 in Stufe 1 und 4; die untere Grenze setzt überall die längste Kette):
 
 | Stufe | 2 Personen alt | 2 Personen neu | 3 Personen alt | 3 Personen neu | 5 Personen alt | 5 Personen neu |
 |---|---|---|---|---|---|---|
-| Stufe 1 | 24–72 | 15–74 | 17–53 | 15–54 | 15–42 | 15–42 |
+| Stufe 1 | 25–74 | 15–76 | 17–54 | 15–55 | 15–43 | 15–44 |
 | Stufe 2 | 14–40 | 13–40 | 13–30 | 13–30 | 13–27 | 13–27 |
 | Stufe 3 | 23–66 | 11–66 | 16–48 | 11–48 | 11–35 | 11–35 |
 | Stufe 4 | 18–53 | 16–55 | 16–39 | 16–40 | 16–35 | 16–35 |
-| Summe Stufen 1 bis 4 | 79–231 | 55–235 | 62–170 | 55–172 | 55–139 | 55–139 |
+| Summe Stufen 1 bis 4 | 80–233 | 55–237 | 62–171 | 55–173 | 55–140 | 55–141 |
 
 Ausgang der Gates:
 
@@ -38,12 +38,13 @@ Ausgang der Gates:
 | Nr. | Punkt (Roadmap, Abschnitt 9) | Vorschlag der Roadmap | Bestätigt am | Bestätigt von |
 |---|---|---|---|---|
 | B1 | Zuordnung der Konzeptteile ohne Stufe (Vorbedingung von G5) | Zuordnung wie in Roadmap Abschnitt 9, „Konzeptteile ohne Stufe", eingerechnet |  |  |
-| B2 | Teilung der drei Pakete in Stufe 1 (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b) und die Spanne 47–115 PW | Teilung wie in der Roadmap; Spanne der Stufe 1 47–115 PW statt 40–96 PW |  |  |
+| B2 | Teilung der drei Pakete in Stufe 1 (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b) und die Spanne 47–115 PW (vor E-AG, siehe B8) | Teilung wie in der Roadmap; Spanne der Stufe 1 47–115 PW statt 40–96 PW |  |  |
 | B3 | Vorabversionen 0.1 bis 0.4 für die Stufen 1, 2, 3a, 3b | 0.1 bis 0.4 für die Stufen 1, 2, 3a und 3b; Stufe 0 trägt keine Version |  |  |
 | B4 | Reihenfolge von Budget und Messung | Basismessung S0-4 vor dem ADR S0-5, Budgets nach Bedienung (Messregel 4); schon mit E3 am 2026-12-07 bestätigt, hier mit Datum übernommen |  |  |
 | B5 | Anteil für Korrekturen aus der Eigennutzung | null bis zur zweiten Kalibrierung, oder eine vom Auftraggeber vorgegebene Höhe |  |  |
 | B6 | Untergrenze der Kalenderspannen | eine Person je Paket, oder G-Pakete zu zweit |  |  |
 | B7 | Überprüfung des Rahmens nach der zweiten Kalibrierung | der Auftraggeber überprüft den Rahmen nach der zweiten Kalibrierung (nach Stufe 1) |  |  |
+| B8 | Erweiterung Agenten-API (Entscheidungen E-AG-1 bis E-AG-4) | Pakete wie in Roadmap Stufe 1 ergänzt, neues Paket S1-13 (K), Spanne der Stufe 1 48–118 PW, eingerechnet |  |  |
 
 ## Zeitrahmen und Teamgröße
 
