@@ -83,5 +83,6 @@
 | E-G3-16 (Performance-Gates zurückgestellt: Eintrag in Entscheidungsvorlage, ADR 0002, Plan und Roadmap) | S0-4 | 0.02 | 2026-12-14 |
 | E-G3-17 (Messrechner manuelcachyPC: Eintrag, Nachtrag ADR 0002, Kontrolllauf-Skript für btrfs und ohne testbox-Sperre) | S0-4 | 0.05 | 2026-12-15 |
 | 40 (Kalibrierung nach Stufe 0 und Vorlage zu G5, Schritte 1 bis 8; Schritt 9, Entscheidung des Auftraggebers, offen) | Kalibrierung | 0.01 | 2026-12-14 |
+| Agenten-API (Entwurf, Prüfung durch Claude-Agenten, Plan und Übernahme in Konzept, Roadmap, Kalibrierung und G5-Vorlage) | Erweiterung | 0.05 | 2026-12-15 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.
