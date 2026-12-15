@@ -60,7 +60,7 @@ Festlegungen des Ausführungsplans (`docs/superpowers/plans/2026-12-04-stufe-0-n
 - **Herkunft der Personentage (Vorschlag, Entscheidung des Auftraggebers):** Welle 1 hat nur die Laufzeit des KI-Agenten erfasst (Globale Vorgaben, Ist-Aufwand). Vorschlag: Die Kalibrierung weist Agentenlaufzeit und menschlichen Prüfaufwand je Paket getrennt aus und rechnet `r` mit ihrer Summe. Grund: Die Roadmap setzt die menschliche Prüfung ohne Beschleunigung an (Abschnitt 2) und erwartet dort den Engpass (Abschnitt 6, Grund 3); ohne den Prüfaufwand wäre der Ist-Aufwand zu klein.
 - **Schätzung je Paket:** Größenklasse der Roadmap mit Zuschlag, untere Grenze × 1,15, obere × 1,25. K: 1,15–2,5 PW, Mitte 1,825. M: 2,3–6,25 PW, Mitte 4,275. Gerechnet wird mit diesen Werten; die Tabelle zeigt sie auf eine Nachkommastelle gerundet (K 1,2–2,5; M 2,3–6,3). Pakete und Klassen: S0-1 K, S0-2 M, S0-3 K, S0-4 M, S0-5 K, S0-6a M, S0-6b M, S0-7 K, S0-8 M, S0-9 K. S0-10 und Aufgabe 40 werden genannt, aber nicht in die Summe gerechnet (die Roadmap rechnet S0-10 nicht ein). Stufe 0 gesamt: 17–44 PW.
 - **Zwei Gruppen:** Routine (S0-2, S0-3) und Nicht-Routine (alle anderen). Je Gruppe das Verhältnis `r` = Summe Ist ÷ Summe der Mitten, auf zwei Nachkommastellen. Die Trennung folgt dem Satz der Roadmap, dass Stufe 0 wenig über die Wirkung der KI auf Routinearbeit sagt.
-- **Neue Spanne je Stufe 1 bis 4:** untere Grenze = alte untere Grenze × kleineres `r`, auf ganze PW abgerundet; obere Grenze = alte obere Grenze × max(größeres `r`, 1), auf ganze PW aufgerundet. Die obere Grenze sinkt also nicht (Roadmap, Abschnitt 9: Spannen nicht verengen, bevor Ist-Werte vorliegen). Alte Spannen: Stufe 1 47–115, Stufe 2 28–64, Stufe 3 45–105, Stufe 4 36–84 PW.
+- **Neue Spanne je Stufe 1 bis 4:** untere Grenze = alte untere Grenze × kleineres `r`, auf ganze PW abgerundet; obere Grenze = alte obere Grenze × max(größeres `r`, 1), auf ganze PW aufgerundet. Die obere Grenze sinkt also nicht (Roadmap, Abschnitt 9: Spannen nicht verengen, bevor Ist-Werte vorliegen). Alte Spannen: Stufe 1 48–118 (vor der Erweiterung Agenten-API 47–115), Stufe 2 28–64, Stufe 3 45–105, Stufe 4 36–84 PW.
 - **Gates:** G1 mit Ausgang Variante B: 2 bis 5 PW Mehraufwand, verteilt auf S1-3, S4-1 und S4-3; im Dokument als eigene Zeile, hälftig auf Stufe 1 und Stufe 4 gerechnet. G2 ungünstig: unbeziffert, als Hinweis zu S2-1 und S2-3 („am oberen Rand oder darüber"). G3 verletzt: Stufe 0 ist nicht abgeschlossen; die Kalibrierung nennt den Stand als vorläufig, und der Auftraggeber entscheidet zuerst nach Roadmap Abschnitt 5.
 - **Kalenderspannen:** je Stufe und Teamgröße (2, 3, 5 Personen) nach Roadmap Abschnitt 6: untere Aufwandsgrenze ÷ obere Kapazität, obere ÷ untere, nach außen auf ganze Wochen gerundet, mindestens die Untergrenze der längsten Kette. Kapazitäten und Untergrenzen werden unverändert aus der Roadmap übernommen.
 - Die Kalibrierung ändert weder Roadmap noch Konzept. Sie ist eine Vorlage.
@@ -71,6 +71,7 @@ Anwendung in diesem Dokument:
 - **Zeilen mit zwei Paketen:** Zeile 41 (`S0-4/S0-6b`, 0,03 PT) und die Prüfzeile zu 31, 16 und 17 (`S0-8, S0-6b`, 0,1 PT) sind hälftig auf ihre beiden Pakete verteilt. Die Ist-Aufwand-Datei nennt keine andere Aufteilung.
 - **G3-Nacharbeit:** Ihre Zeilen tragen das Paket, an dem gearbeitet wurde (S0-4, S0-2, S0-6b), und zählen dort voll mit. Sie sind Ist-Aufwand der Stufe 0; ausgewiesen ist ihr Anteil, abgezogen wird er nicht.
 - **G3:** Statt „verletzt" mit Entscheidung nach Roadmap Abschnitt 5 gilt seit dem 2026-12-14 Entscheidung E-G3-16 (Abschnitt „Ausgang der Gates G1 bis G3").
+- **Agenten-API:** Seit den Entscheidungen E-AG-1 bis E-AG-4 (2026-12-15) ist die alte Spanne der Stufe 1 48–118 statt 47–115 PW (Roadmap Abschnitt 6, neues Paket S1-13). Neue Spanne, Summen und Kalenderspannen der Stufe 1 sind nach denselben Regeln neu gerechnet; die Kalenderspannen „alt“ sind die der Roadmap mit S1-13.
 - **Rundung von `r`:** Die neuen Spannen rechnen mit `r` auf zwei Nachkommastellen (0,02 und 0,03).
 
 ## Neue Spannen der Stufen 1 bis 4
@@ -79,12 +80,12 @@ Kleineres `r` = 0,02 (Routine), größeres `r` = 0,03 (Nicht-Routine); max(0,03;
 
 | Stufe | Spanne alt (PW) | Spanne neu (PW) | Rechnung |
 |---|---|---|---|
-| Stufe 1 | 47–115 | 0–115 | 47 × 0,02 = 0,94, abgerundet 0; 115 × 1 = 115, aufgerundet 115 |
+| Stufe 1 | 48–118 | 0–118 | 48 × 0,02 = 0,96, abgerundet 0; 118 × 1 = 118, aufgerundet 118 |
 | Stufe 2 | 28–64 | 0–64 | 28 × 0,02 = 0,56, abgerundet 0; 64 × 1 = 64, aufgerundet 64 |
 | Stufe 3 | 45–105 | 0–105 | 45 × 0,02 = 0,90, abgerundet 0; 105 × 1 = 105, aufgerundet 105 |
 | Stufe 4 | 36–84 | 0–84 | 36 × 0,02 = 0,72, abgerundet 0; 84 × 1 = 84, aufgerundet 84 |
 | G1 Variante B (Mehraufwand) | nicht enthalten | 2–5 | Roadmap Abschnitt 5 und 6; hälftig: Stufe 1 und Stufe 4 je 1–2,5 |
-| Summe Stufen 1 bis 4 | 156–368 | 2–373 | alt: 47 + 28 + 45 + 36 = 156, 115 + 64 + 105 + 84 = 368; neu: 0 + 2 = 2, 368 + 5 = 373 |
+| Summe Stufen 1 bis 4 | 157–371 | 2–376 | alt: 48 + 28 + 45 + 36 = 157, 118 + 64 + 105 + 84 = 371; neu: 0 + 2 = 2, 371 + 5 = 376 |
 
 Die oberen Grenzen bleiben nach der Rechenregel unverändert. Die unteren Grenzen fallen auf null, weil `r` weit unter eins liegt; die Roadmap hat das für einen Vergleich nur mit der Laufzeit des KI-Agenten vorausgesagt (Abschnitt 2, „Ist-Aufwand aus Stufe 0").
 
@@ -98,17 +99,17 @@ Die oberen Grenzen bleiben nach der Rechenregel unverändert. Die unteren Grenze
 
 ## Kalenderspannen
 
-Rechnung nach Roadmap Abschnitt 6: untere Aufwandsgrenze ÷ obere Kapazität, obere Aufwandsgrenze ÷ untere Kapazität, nach außen auf ganze Wochen gerundet, je Grenze mindestens die Untergrenze der längsten Kette. Kapazitäten (PW je Woche): 2 Personen 1,6–1,9; 3 Personen 2,2–2,7; 5 Personen in Stufe 1 und 4 2,8–3,6, in Stufe 2 und 3 3,0–4,0. Untergrenzen der Ketten in Wochen: Stufe 1 15–30, Stufe 2 13–27, Stufe 3 11–23, Stufe 4 16–35. Alt sind die Werte der Roadmap. Neu rechnet mit den neuen Spannen; in Stufe 1 und 4 ist die Hälfte des Mehraufwands aus G1 zugeschlagen (Stufe 1 1–117,5 PW, Stufe 4 1–86,5 PW, Stufe 2 0–64 PW, Stufe 3 0–105 PW).
+Rechnung nach Roadmap Abschnitt 6: untere Aufwandsgrenze ÷ obere Kapazität, obere Aufwandsgrenze ÷ untere Kapazität, nach außen auf ganze Wochen gerundet, je Grenze mindestens die Untergrenze der längsten Kette. Kapazitäten (PW je Woche): 2 Personen 1,6–1,9; 3 Personen 2,2–2,7; 5 Personen in Stufe 1 und 4 2,8–3,6, in Stufe 2 und 3 3,0–4,0. Untergrenzen der Ketten in Wochen: Stufe 1 15–30, Stufe 2 13–27, Stufe 3 11–23, Stufe 4 16–35. Alt sind die Werte der Roadmap. Neu rechnet mit den neuen Spannen; in Stufe 1 und 4 ist die Hälfte des Mehraufwands aus G1 zugeschlagen (Stufe 1 1–120,5 PW, Stufe 4 1–86,5 PW, Stufe 2 0–64 PW, Stufe 3 0–105 PW).
 
 | Stufe | 2 Personen alt | 2 Personen neu | 3 Personen alt | 3 Personen neu | 5 Personen alt | 5 Personen neu |
 |---|---|---|---|---|---|---|
-| Stufe 1 | 24–72 | 15–74 | 17–53 | 15–54 | 15–42 | 15–42 |
+| Stufe 1 | 25–74 | 15–76 | 17–54 | 15–55 | 15–43 | 15–44 |
 | Stufe 2 | 14–40 | 13–40 | 13–30 | 13–30 | 13–27 | 13–27 |
 | Stufe 3 | 23–66 | 11–66 | 16–48 | 11–48 | 11–35 | 11–35 |
 | Stufe 4 | 18–53 | 16–55 | 16–39 | 16–40 | 16–35 | 16–35 |
-| Summe Stufen 1 bis 4 | 79–231 | 55–235 | 62–170 | 55–172 | 55–139 | 55–139 |
+| Summe Stufen 1 bis 4 | 80–233 | 55–237 | 62–171 | 55–173 | 55–140 | 55–141 |
 
-Rechnung der neuen oberen Grenzen: 117,5 ÷ 1,6 = 73,4 → 74; 64 ÷ 1,6 = 40,0 → 40; 105 ÷ 1,6 = 65,6 → 66; 86,5 ÷ 1,6 = 54,1 → 55; 117,5 ÷ 2,2 = 53,4 → 54; 64 ÷ 2,2 = 29,1 → 30; 105 ÷ 2,2 = 47,7 → 48; 86,5 ÷ 2,2 = 39,3 → 40; 117,5 ÷ 2,8 = 42,0 → 42; 64 ÷ 3,0 = 21,3 → 27 (Kette); 105 ÷ 3,0 = 35,0 → 35; 86,5 ÷ 2,8 = 30,9 → 35 (Kette). Die neuen unteren Grenzen ergeben aus dem Aufwand höchstens 0,5 Wochen (1 ÷ 1,9); überall bindet die Untergrenze der Kette. Wartezeiten an Gates, auf die juristische Prüfung und auf die Nachholung von G3 sind wie in der Roadmap nicht enthalten.
+Rechnung der neuen oberen Grenzen: 120,5 ÷ 1,6 = 75,3 → 76; 64 ÷ 1,6 = 40,0 → 40; 105 ÷ 1,6 = 65,6 → 66; 86,5 ÷ 1,6 = 54,1 → 55; 120,5 ÷ 2,2 = 54,8 → 55; 64 ÷ 2,2 = 29,1 → 30; 105 ÷ 2,2 = 47,7 → 48; 86,5 ÷ 2,2 = 39,3 → 40; 120,5 ÷ 2,8 = 43,04 → 44; 64 ÷ 3,0 = 21,3 → 27 (Kette); 105 ÷ 3,0 = 35,0 → 35; 86,5 ÷ 2,8 = 30,9 → 35 (Kette). Die neuen unteren Grenzen ergeben aus dem Aufwand höchstens 0,5 Wochen (1 ÷ 1,9); überall bindet die Untergrenze der Kette. Wartezeiten an Gates, auf die juristische Prüfung und auf die Nachholung von G3 sind wie in der Roadmap nicht enthalten.
 
 ## Grenzen der Messung
 
