@@ -202,3 +202,16 @@ Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Entschieden v
 ## Nachtrag 2026-12-14: Performance-Gates zurückgestellt (Entscheidung E-G3-16)
 
 Die testbox reicht für die Messungen zu G3 nicht aus (Nachträge E-G3-14 und E-G3-15). Auf Entscheidung des Auftraggebers werden der Probelauf, die Aufgaben 49 bis 51 des Plans `docs/superpowers/plans/2026-12-10-g3-nacharbeit-lesewege.md` und Tor 3 auf später auf einem größeren Messrechner verschoben. Bis dahin sind die Budgets dieses ADR kein Freigabekriterium der Stufen; die Roadmap geht ohne Performance-Gates weiter. Budgets, Schwellen, Wertungsregel und Lastform bleiben unverändert und gelten für die Nachholung. Auf dem neuen Messrechner laufen vorher `pg_test_fsync` und ein Kontrolllauf wie Aufgabe 62 des Plans `docs/superpowers/plans/2026-12-12-g3-umbau-e1a.md`; die Hardware wird als Nachtrag zu diesem ADR festgehalten. Entschieden vom Auftraggeber am 2026-12-14 (Zusage im Chat, eingetragen durch Claude).
+
+## Nachtrag 2026-12-15: Messrechner manuelcachyPC (Entscheidung E-G3-17)
+
+Für die Nachholung von G3 (E-G3-16) misst ab sofort manuelcachyPC: AMD Ryzen 5 5600X (6 Kerne, 12 Threads), 31 GiB RAM, CachyOS mit Kernel 7.3.8, Docker mit cgroup v2. Die Volumes `protrack-perf-baseline`, `-runtime-a` und `-runtime-b` liegen in `/var/lib/docker` auf einer Samsung SSD 990 EVO 1 TB (ohne DRAM, Host Memory Buffer), Dateisystem btrfs mit `compress=zstd:1`, `discard=async`, `noatime`; `fstrim.timer` ist aktiv. `pg_test_fsync` (Image `postgres:18.7`, 5 s je Test) ergab am 2026-12-15 in zwei Läufen gleichmäßig 3,9 ms je `fdatasync` ohne Ausreißer. Das ist langsamer als die testbox-NVMe ohne Stau (0,2 ms), aber ohne deren Staus von 150 bis 250 ms. Der Auftraggeber hat diesen Wert als annehmbar bestätigt.
+
+Folgen:
+
+- Die Hardwareprofile S und M bleiben, wie sie sind: Sie begrenzen PostgreSQL und Lasttreiber per Container. Budgets, Schwellen, Wertungsregel und Lastform ändern sich nicht. Reihen von manuelcachyPC sind mit Reihen der testbox nicht vergleichbar; jedes Protokoll nennt den Messrechner.
+- Statt der testbox-Sperre (E-G3-10) gilt auf manuelcachyPC: Ein Lauf startet nur, wenn kein fremder Container läuft und der CPU-Druck des Hosts (`some avg10`) unter 5 % liegt. Er ist ungültig, wenn während der Messung ein fremder Container läuft oder `some avg10` außerhalb der Projekt-Container 10 % übersteigt. `perf/scripts/messplatte.sh` gilt nur für die testbox.
+- Vor dem Probelauf läuft ein Kontrolllauf wie Aufgabe 62 (`perf/diagnose/2026-12-15-kontrolllauf-manuelcachypc/skripte/kontrolllauf.sh`).
+- Kalte Läufe (`perf/scripts/measure.sh`) brauchen passwortloses `sudo` für `drop_caches`. Das ist auf manuelcachyPC noch nicht eingerichtet und braucht die Freigabe des Auftraggebers vor der Messreihe (Aufgabe 50).
+
+Entschieden vom Auftraggeber am 2026-12-15 (Zusage im Chat, eingetragen durch Claude).

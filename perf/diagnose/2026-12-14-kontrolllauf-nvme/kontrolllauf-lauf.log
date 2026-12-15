@@ -1,0 +1,180 @@
+### 2026-12-14T20:47:24Z start
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 13.2 GB RAM, CPU-Druck 0.00 %):
+  1: LÄUFT  protrack:kontrolllauf-nvme (cachytop)    seit 2026-12-14T21:47:24+01:00  (pid 687373)
+  2: frei
+  3: frei (extra)
+  4: frei (extra)
+Queue:
+  (leer)
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  175G   41G  82% /
+               total        used        free      shared  buff/cache   available
+Mem:           15346        1797        5975         107        8282       13548
+protrack-perf-baseline -> /srv/tbdata/protrack/volumes/protrack-perf-baseline
+protrack-perf-runtime-a -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-a
+protrack-perf-runtime-b -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-b
+fanhub-s3 Up 3 days (healthy)
+fanhub-nats Up 3 days (healthy)
+fanhub-db Up 3 days (healthy)
+fanhub-valkey Up 3 days (healthy)
+fanhub-db-test Up 3 days (healthy)
+fanhub-mailpit Up 3 days (healthy)
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+dc89dff docs(perf): kopiere die Messvolumes nur für Messläufe auf die NVMe (E-G3-15)
+free: 41 GB
+### 2026-12-14T20:47:58Z stage runtime-b
+copy /srv/tbdata/protrack/volumes/protrack-perf-runtime-b -> /home/manuel/work/protrack-messvolumes/protrack-perf-runtime-b
+protrack-perf-runtime-b -> /home/manuel/work/protrack-messvolumes/protrack-perf-runtime-b
+/: 43,8 GiB (46985330688 bytes) trimmed
+protrack-perf-baseline -> /srv/tbdata/protrack/volumes/protrack-perf-baseline
+protrack-perf-runtime-a -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-a
+protrack-perf-runtime-b -> /home/manuel/work/protrack-messvolumes/protrack-perf-runtime-b
+free: 40 GB
+### 2026-12-14T20:48:55Z lock
+locking 20:48:55: foreign=1 placeholders=2/3 cpu some avg10=1.28
+locking 20:49:25: foreign=1 placeholders=2/3 cpu some avg10=0.82
+locking 20:49:55: foreign=1 placeholders=2/3 cpu some avg10=0.25
+locking 20:50:25: foreign=1 placeholders=2/3 cpu some avg10=1.03
+locking 20:50:55: foreign=1 placeholders=2/3 cpu some avg10=2.25
+locking 20:51:26: foreign=1 placeholders=2/3 cpu some avg10=6.37
+locking 20:51:56: foreign=1 placeholders=2/3 cpu some avg10=1.27
+locking 20:52:26: foreign=1 placeholders=2/3 cpu some avg10=0.09
+testbox locked: 3 placeholder slot(s), cpu some avg10=1.45
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 11.9 GB RAM, CPU-Druck 2.54 %):
+  1: LÄUFT  protrack:kontrolllauf-nvme (cachytop)    seit 2026-12-14T21:47:24+01:00  (pid 687373)
+  2: LÄUFT  protrack:sperre 3 (cachytop)             seit 2026-12-14T21:52:48+01:00  (pid 699246)
+  3: LÄUFT  protrack:sperre 2 (cachytop)             seit 2026-12-14T21:48:55+01:00  (pid 699245)
+  4: LÄUFT  protrack:sperre 1 (cachytop)             seit 2026-12-14T21:48:55+01:00  (pid 699244)
+Queue:
+  1. musicpath-deps:deps (cachytop)           wartet seit 2026-12-14T21:51:20+01:00
+  2. musicpath-tz:repro (cachytop)            wartet seit 2026-12-14T21:51:47+01:00
+  3. musicpath-abort:test (cachytop)          wartet seit 2026-12-14T21:51:59+01:00
+### 2026-12-14T20:52:57Z locked
+free: 40 GB
+### 2026-12-14T20:52:57Z pg_test_fsync vorher
+### 2026-12-14T20:54:19Z lock held (fsync vorher)
+free: 40 GB
+### 2026-12-14T20:54:21Z load S runtime-b warm 1
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:compileKotlin UP-TO-DATE
+> Task :app:compileJava NO-SOURCE
+> Task :app:processResources UP-TO-DATE
+> Task :app:classes UP-TO-DATE
+> Task :app:jar UP-TO-DATE
+> Task :perf:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :perf:compileKotlin UP-TO-DATE
+> Task :perf:compileJava NO-SOURCE
+> Task :perf:processResources NO-SOURCE
+> Task :perf:classes UP-TO-DATE
+
+> Task :perf:measure
+perf: repo=/home/manuel/work/protrack image=postgres:18.7
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.2.0)
+
+2026-12-14T21:54:32.907+01:00  INFO 728217 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Starting PerfMainKt using Java 25.0.5.1 with PID 728217 (/home/manuel/work/protrack/perf/build/classes/kotlin/main started by manuel in /home/manuel/work/protrack)
+2026-12-14T21:54:32.909+01:00  INFO 728217 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T21:54:33.989+01:00  INFO 728217 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-14T21:54:34.124+01:00  INFO 728217 --- [protrack] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@36478bce
+2026-12-14T21:54:34.125+01:00  INFO 728217 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-14T21:54:34.139+01:00  INFO 728217 --- [protrack] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55432/protrack (PostgreSQL 18.7)
+2026-12-14T21:54:34.198+01:00  INFO 728217 --- [protrack] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 20 migrations (execution time 00:00.026s)
+2026-12-14T21:54:34.289+01:00  INFO 728217 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 0020
+2026-12-14T21:54:34.292+01:00  INFO 728217 --- [protrack] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-14T21:54:34.493+01:00  INFO 728217 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread pool queue of size 100
+2026-12-14T21:54:34.493+01:00  INFO 728217 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating thread factory with naming pattern flowable-async-task-invoker-%d
+2026-12-14T21:54:34.494+01:00  INFO 728217 --- [protrack] [           main] o.f.c.e.i.a.DefaultAsyncTaskExecutor     : Creating executor service with corePoolSize 8, maxPoolSize 8 and keepAliveTime 5000
+2026-12-14T21:54:35.398+01:00  INFO 728217 --- [protrack] [           main] o.f.engine.impl.ProcessEngineImpl        : ProcessEngine default created
+2026-12-14T21:54:35.418+01:00  INFO 728217 --- [protrack] [           main] o.f.e.impl.cmd.ValidateV5EntitiesCmd     : Total of v5 deployments found: 0
+2026-12-14T21:54:35.504+01:00  INFO 728217 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Starting up the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T21:54:35.514+01:00  INFO 728217 --- [protrack] [       Thread-2] o.f.j.s.i.a.ResetExpiredJobsRunnable     : starting to reset expired jobs for engine bpmn
+2026-12-14T21:54:35.514+01:00  INFO 728217 --- [protrack] [       Thread-1] o.f.j.s.i.a.AcquireTimerJobsRunnable     : starting to acquire async jobs due for engine bpmn
+2026-12-14T21:54:35.514+01:00  INFO 728217 --- [protrack] [       Thread-0] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : starting to acquire async jobs due for engine bpmn
+2026-12-14T21:54:35.521+01:00  INFO 728217 --- [protrack] [           main] o.s.s.config.TaskSchedulerRouter         : No TaskScheduler/ScheduledExecutorService bean found for scheduled processing
+2026-12-14T21:54:35.527+01:00  INFO 728217 --- [protrack] [           main] org.protrack.perf.PerfMainKt             : Started PerfMainKt in 2.931 seconds (process running for 3.214)
+measured runtime-b S warm 1: /home/manuel/work/protrack-diagnose/kontrolllauf-nvme-2026-12-14/results/2026-12-14/runtime-b-S-warm-1.json
+2026-12-14T22:02:04.150+01:00  INFO 728217 --- [protrack] [           main] o.f.j.s.i.a.AbstractAsyncExecutor        : Shutting down the async job executor [org.flowable.spring.job.service.SpringAsyncExecutor] for engine bpmn
+2026-12-14T22:02:04.151+01:00  INFO 728217 --- [protrack] [et-expired-jobs] o.f.j.s.i.a.ResetExpiredJobsRunnable     : stopped resetting expired jobs for engine bpmn
+2026-12-14T22:02:04.151+01:00  INFO 728217 --- [protrack] [uire-async-jobs] o.f.j.s.i.a.AcquireAsyncJobsDueRunnable  : stopped async job due acquisition for engine bpmn
+2026-12-14T22:02:04.151+01:00  INFO 728217 --- [protrack] [uire-timer-jobs] o.f.j.s.i.a.AcquireTimerJobsRunnable     : stopped async job due acquisition for engine bpmn
+2026-12-14T22:02:04.156+01:00  INFO 728217 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-14T22:02:04.163+01:00  INFO 728217 --- [protrack] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+
+[Incubating] Problems report is available at: file:///home/manuel/work/protrack/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 7m 38s
+5 actionable tasks: 1 executed, 4 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
+diagnose: S-runtime-b-warm-1 finished with exit code 0; files in /home/manuel/work/protrack-diagnose/kontrolllauf-nvme-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T21:02:09Z lock held (runtime-b)
+free: 40 GB
+### 2026-12-14T21:02:09Z pg_test_fsync nachher
+### 2026-12-14T21:03:29Z lock held (fsync nachher)
+### 2026-12-14T21:03:29Z unlocked (lock lost: 0)
+### 2026-12-14T21:03:29Z after runtime-b
+ Network protrack-perf-s_default Creating 
+ Network protrack-perf-s_default Created 
+ Container protrack-perf-s-postgres-1 Creating 
+ Container protrack-perf-s-postgres-1 Created 
+ Container protrack-perf-s-postgres-1 Starting 
+ Container protrack-perf-s-postgres-1 Started 
+ Container protrack-perf-s-postgres-1 Waiting 
+ Container protrack-perf-s-postgres-1 Healthy 
+diagnose: after-runtime-b finished with exit code 0; files in /home/manuel/work/protrack-diagnose/kontrolllauf-nvme-2026-12-14
+ Container protrack-perf-s-postgres-1 Stopping 
+ Container protrack-perf-s-postgres-1 Stopped 
+ Container protrack-perf-s-postgres-1 Removing 
+ Container protrack-perf-s-postgres-1 Removed 
+ Network protrack-perf-s_default Removing 
+ Network protrack-perf-s_default Removed 
+### 2026-12-14T21:03:40Z release runtime-b
+copy /home/manuel/work/protrack-messvolumes/protrack-perf-runtime-b -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-b
+protrack-perf-runtime-b -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-b
+protrack-perf-baseline -> /srv/tbdata/protrack/volumes/protrack-perf-baseline
+protrack-perf-runtime-a -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-a
+protrack-perf-runtime-b -> /srv/tbdata/protrack/volumes/protrack-perf-runtime-b
+### 2026-12-14T21:03:58Z end
+Slots (2 fest + bis 2 extra bei Leerlauf; frei: 10.3 GB RAM, CPU-Druck 22.87 %):
+  1: LÄUFT  protrack:kontrolllauf-nvme (cachytop)    seit 2026-12-14T21:47:24+01:00  (pid 687373)
+  2: LÄUFT  musicpath-deps:deps (cachytop)           seit 2026-12-14T22:03:32+01:00  (pid 709329)
+  3: LÄUFT  protrack:ci c4a319b (tb-ci)              seit 2026-12-14T22:03:32+01:00  (pid 720926)
+  4: LÄUFT  musicpath-abort:test (cachytop)          seit 2026-12-14T22:03:35+01:00  (pid 712580)
+Queue:
+  1. musicpath-tz:test (cachytop)             wartet seit 2026-12-14T21:56:15+01:00
+  2. musicpath-onset:test (cachytop)          wartet seit 2026-12-14T21:57:10+01:00
+/dev/mapper/ubuntu--vg-ubuntu--lv  226G  177G   40G  82% /
+no protrack container
+local     protrack-perf-baseline
+local     protrack-perf-runtime-a
+local     protrack-perf-runtime-b
+KONTROLLLAUF END rc=0
