@@ -64,3 +64,5 @@ Beauftragung in Stufe 0. Das Ergebnis soll zum Ende von Stufe 3a vorliegen, dami
 | Zugesagte Frist | |
 | Ergebnis liegt vor am | |
 | Ergebnis (Verweis) | |
+
+**Nachtrag 2026-12-16, Anfrage beim Rechteinhaber:** Der Auftraggeber hat die Fragen 1, 4 und 5 sinngemäß und dazu die Bitte um eine ausdrückliche Erlaubnis für ein AGPL-3.0-only-Projekt per E-Mail an Camunda gestellt (foss@camunda.com, auf Deutsch). Antwort ausstehend. Ob eine Antwort von Camunda die juristische Prüfung für G4 ersetzt, entscheidet der Auftraggeber (E8).
