@@ -1,6 +1,6 @@
 # Kalibrierung nach Stufe 0
 
-Erste Kalibrierung nach Roadmap, Abschnitt 2: Vergleich des Ist-Aufwands der Stufe 0 mit der Schätzung und neu gerechnete Spannen der Stufen 1 bis 4. Grundlage für den Zeitrahmen (Gate G5, Vorlage `docs/vorlagen/g5-zeitrahmen.md`). Stand der Eingänge: `docs/nachweise/stufe-0-ist-aufwand.md` mit allen Zeilen bis zum 2026-12-14 (ohne die Zeile dieser Aufgabe), `docs/nachweise/stufe-0-nachweisbericht.md` unverändert, Entscheidung E-G3-16 vom 2026-12-14.
+Erste Kalibrierung nach Roadmap, Abschnitt 2: Vergleich des Ist-Aufwands der Stufe 0 mit der Schätzung und neu gerechnete Spannen der Stufen 1 bis 4. Grundlage für den Zeitrahmen (Gate G5, Vorlage `docs/vorlagen/g5-zeitrahmen.md`). Stand der Eingänge: `docs/nachweise/stufe-0-ist-aufwand.md` mit allen Zeilen bis zum 2026-12-14 (ohne die Zeile dieser Aufgabe), `docs/nachweise/stufe-0-nachweisbericht.md` unverändert, Entscheidung E-G3-16 vom 2026-12-14, Entscheidungen E-AG-1 bis E-AG-4 vom 2026-12-15 (nur Spanne der Stufe 1).
 
 Das Dokument ist vorläufig: G3 ist zurückgestellt (Abschnitt „Ausgang der Gates G1 bis G3"), und der menschliche Prüfaufwand ist in der Ist-Aufwand-Datei nicht erfasst (Abschnitt „Rechenregel", Anwendung).
 

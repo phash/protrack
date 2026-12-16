@@ -3,14 +3,15 @@
 Selbst gehostetes Projekt- und Ticket-Werkzeug: Tickets, Kanban, Scrum (Backlog und Sprints) und klassische Terminplanung (GANTT) auf **einer** Datenbasis, mit konfigurierbaren Workflows.
 *Self-hosted project and issue tracker: issues, Kanban, Scrum and classic scheduling (GANTT) on one shared data model, with configurable workflows.*
 
-> **Status: Stufe 0, frühe Entwicklung, nicht benutzbar.** Bisher stehen nur Nachweise und das Gerüst: Build mit erzwungenen Modulgrenzen, Rechenkern, Ausdrucksprüfer und Weboberflächen-Gerüst. Konten, Tickets und Ansichten (Tabelle, Kanban, Sprints) kommen in Stufe 1 und 2 der [Roadmap](docs/roadmap.md).
+> **Status: Ende von Stufe 0, nicht benutzbar.** Bisher stehen Nachweise und Gerüst: Build mit erzwungenen Modulgrenzen, Rechteprüfung in SQL, Workflow-Laufzeit, Rechenkern, Ausdrucksprüfer, GANTT-Adapter und Weboberflächen-Gerüst. Stufe 1 (Konten, Tickets, Board, Tabelle, REST-API) beginnt nach der Festlegung des Zeitrahmens (Gate G5); Stand und offene Punkte stehen in der [Roadmap](docs/roadmap.md).
 
 ## Architektur
 
 - Modularer Monolith in **Kotlin** auf **Spring Boot 4** (Spring Modulith). Jedes Fachmodul besitzt eigene Tabellen. Über Modulgrenzen wird nur über versionierte SQL-Leseviews gelesen, der Build bricht bei Verstößen.
 - **PostgreSQL** ist die einzige Datenbank. Rechte und Sichtbarkeit werden in SQL geprüft, vor Sortierung und Paginierung.
-- **Flowable** läuft eingebettet als Workflow-Laufzeit hinter einer eigenen Schnittstelle. Ob Variante A (Engine je Ticket) oder B (Tabellen) gilt, entscheidet eine Messung in Stufe 0.
-- Weboberfläche mit **React**, TypeScript und Vite. Alle Texte stehen im Übersetzungskatalog (i18next), erste Sprache ist Deutsch.
+- **Flowable** läuft eingebettet als Workflow-Laufzeit hinter einer eigenen Schnittstelle. Die Messung in Stufe 0 hat Variante B entschieden: Der Zustand steht in Tabellen, Engine-Instanzen entstehen nur für Timer und asynchrone Aktionen ([ADR 0003](docs/adr/0003-workflow-laufzeit.md)).
+- **API** `/api/v1` (REST, OpenAPI) für Oberfläche, Integrationen und lokale KI-Agenten; Agenten arbeiten mit zugeschnittenen Tokens im Auftrag eines Entwicklers, dazu ein mitgelieferter MCP-Server (geplant in Stufe 1).
+- Weboberfläche mit **React**, TypeScript und Vite; GANTT mit DHTMLX Gantt hinter eigenem Adapter ([ADR 0006](docs/adr/0006-gantt-bibliothek.md)). Alle Texte stehen im Übersetzungskatalog (i18next), erste Sprache ist Deutsch.
 
 Details: [Technisches Konzept](docs/konzept-v3.md) · [Roadmap](docs/roadmap.md) · [Architekturentscheidungen](docs/adr/) · [Ausführungsplan Stufe 0](docs/superpowers/plans/)
 
@@ -21,7 +22,7 @@ Modularer Monolith (Kotlin, Spring Boot, Flowable, PostgreSQL). Voraussetzungen:
 - Bauen: `./gradlew build`
 - Testen (Unit-Tests): `./gradlew :app:test`, Stil: `./gradlew ktlintCheck`
 - Ganze Suiten, Testcontainers, Playwright und Messungen laufen auf `testbox` über `tb-run`:
-  `rsync -a --delete --exclude node_modules --exclude build --exclude .gradle ./ testbox:work/protrack/`, dann
+  `rsync -a --delete --exclude node_modules --exclude build --exclude .gradle --exclude .superpowers ./ testbox:work/protrack/`, dann
   `ssh testbox "tb-run 'protrack:<was>' -- bash -lc 'cd ~/work/protrack && <befehl>'"`
 - `ci.sh` ist der einzige Einstieg für vollständige Läufe (auch für die lokale CI `tb-ci`):
   - `./ci.sh` führt alles außer Messungen aus (`./gradlew check` mit `integrationTest`, Skripttests unter `tools/tests/`, sobald `web/` existiert dessen Skript `ci`),
