@@ -10,7 +10,7 @@ class TestData(
 ) {
     fun user(login: String): UUID = insert("INSERT INTO app_user (id, login, display_name) VALUES (:id, :login, :login)", "login" to login)
 
-    fun group(key: String): UUID = insert("INSERT INTO user_group (id, key) VALUES (:id, :key)", "key" to key)
+    fun group(key: String): UUID = insert("INSERT INTO user_group (id, key, name) VALUES (:id, :key, :key)", "key" to key)
 
     fun groupMember(
         groupId: UUID,
