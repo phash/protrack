@@ -105,7 +105,10 @@ class JdbcAccounts(
             .param("admin", newAdmin)
             .param("id", id)
             .update()
-        if (newStatus == AccountStatus.LOCKED && oldStatus != AccountStatus.LOCKED) events.publishEvent(SessionsRevoked(id))
+        if (newStatus == AccountStatus.LOCKED && oldStatus != AccountStatus.LOCKED) {
+            invalidateOpenLinks(id)
+            events.publishEvent(SessionsRevoked(id))
+        }
         return find(id)!!
     }
 
@@ -123,7 +126,13 @@ class JdbcAccounts(
             .param("hash", encoder.encode(newPassword))
             .param("id", id)
             .update()
+        invalidateOpenLinks(id)
         events.publishEvent(SessionsRevoked(id))
+    }
+
+    /** Offene Einladungs-/Rücksetzlinks dürfen eine Sperre oder einen Passwortwechsel nicht überleben. */
+    private fun invalidateOpenLinks(id: UUID) {
+        jdbc.sql("UPDATE password_link SET used_at = now() WHERE user_id = :id AND used_at IS NULL").param("id", id).update()
     }
 
     private fun checkTransition(

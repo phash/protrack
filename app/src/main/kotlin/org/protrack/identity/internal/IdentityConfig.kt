@@ -1,6 +1,5 @@
 package org.protrack.identity.internal
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.crypto.factory.PasswordEncoderFactories
@@ -15,6 +14,5 @@ class IdentityConfig {
 
     /** Zeitquelle für Linkablauf; Tests ersetzen sie. */
     @Bean
-    @ConditionalOnMissingBean(Clock::class)
     fun clock(): Clock = Clock.systemUTC()
 }

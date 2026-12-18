@@ -19,6 +19,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.HexFormat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -54,7 +55,7 @@ class PasswordLinksIT : PostgresTestBase() {
 
     @BeforeEach
     fun resetClock() {
-        clock.now = Instant.now()
+        clock.now = Instant.now().truncatedTo(ChronoUnit.MICROS)
     }
 
     private fun failure(block: () -> Unit) = catchThrowableOfType(IdentityException::class.java) { block() }
@@ -195,5 +196,23 @@ class PasswordLinksIT : PostgresTestBase() {
         val by = jdbc.sql("SELECT created_by FROM password_link WHERE user_id = :id").param("id", u.id).query(java.util.UUID::class.java).single()
         assertThat(by).isEqualTo(admin.id)
         assertThat(failure { links.issue(java.util.UUID.randomUUID(), null) }.key).isEqualTo("user.notFound")
+    }
+
+    @Test
+    fun `link issued before lock stays invalid after unlock`() {
+        val u = active()
+        val link = links.issue(u.id, null)
+        accounts.update(u.id, null, AccountStatus.LOCKED, null)
+        accounts.update(u.id, null, AccountStatus.ACTIVE, null)
+        assertThat(failure { links.inspect(link.token) }.key).isEqualTo("link.invalid")
+        assertThat(failure { links.redeem(link.token, "correct horse battery") }.key).isEqualTo("link.invalid")
+    }
+
+    @Test
+    fun `own password change invalidates open reset link`() {
+        val u = active()
+        val link = links.issue(u.id, null)
+        accounts.changePassword(u.id, "old password 123", "brand new password")
+        assertThat(failure { links.inspect(link.token) }.key).isEqualTo("link.invalid")
     }
 }
