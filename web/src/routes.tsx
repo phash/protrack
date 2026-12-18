@@ -1,11 +1,12 @@
 import type { JSX } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Link, Outlet, Route, Routes } from 'react-router';
+import { Outlet, Route, Routes } from 'react-router';
 import { App } from './App';
 import { RequireAdmin, RequireSession } from './auth/RequireSession';
 import { SessionProvider } from './auth/SessionContext';
 import { GanttSpikePage } from './gantt/GanttSpikePage';
 import { AccountPage } from './pages/AccountPage';
+import { GroupsPage } from './pages/admin/GroupsPage';
+import { UsersPage } from './pages/admin/UsersPage';
 import { LoginPage } from './pages/LoginPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 
@@ -17,17 +18,6 @@ function SessionLayout(): JSX.Element {
         <Outlet />
       </App>
     </SessionProvider>
-  );
-}
-
-/** Platzhalter, bis S1-1b die Verwaltungsseiten liefert. */
-function AdminAreaPage(props: { area: 'accountsTitle' | 'groupsTitle' }): JSX.Element {
-  const { t } = useTranslation(['auth']);
-  return (
-    <section>
-      <h2>{t(`auth:admin.${props.area}`)}</h2>
-      <Link to="/konto">{t('auth:admin.back')}</Link>
-    </section>
   );
 }
 
@@ -48,8 +38,8 @@ export function AppRoutes(): JSX.Element {
         <Route element={<RequireSession />}>
           <Route path="/konto" element={<AccountPage />} />
           <Route element={<RequireAdmin />}>
-            <Route path="/verwaltung/konten" element={<AdminAreaPage area="accountsTitle" />} />
-            <Route path="/verwaltung/gruppen" element={<AdminAreaPage area="groupsTitle" />} />
+            <Route path="/verwaltung/konten" element={<UsersPage />} />
+            <Route path="/verwaltung/gruppen" element={<GroupsPage />} />
           </Route>
         </Route>
       </Route>

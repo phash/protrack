@@ -1,4 +1,5 @@
 import 'i18next';
+import type admin from '../locales/de/admin.json';
 import type auth from '../locales/de/auth.json';
 import type common from '../locales/de/common.json';
 import type errors from '../locales/de/errors.json';
@@ -12,6 +13,7 @@ declare module 'i18next' {
       gantt: typeof gantt;
       auth: typeof auth;
       errors: typeof errors;
+      admin: typeof admin;
     };
   }
 }

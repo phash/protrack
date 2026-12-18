@@ -5,6 +5,7 @@ const EXPECTED = [
   '../locales/de/gantt.json',
   '../locales/de/auth.json',
   '../locales/de/errors.json',
+  '../locales/de/admin.json',
 ];
 const files = import.meta.glob('../locales/de/*.json', {
   eager: true,

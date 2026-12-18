@@ -61,7 +61,7 @@ test('Verwaltung ohne Admin zeigt Kein Zugriff', async () => {
 });
 
 test('Verwaltung mit Admin zeigt die Seite', async () => {
-  mockFetch(() => ({ json: ROOT }));
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ROOT : [] }));
   await renderAt('/verwaltung/gruppen');
   expect(await screen.findByRole('heading', { name: 'Gruppen' })).toBeInTheDocument();
 });
