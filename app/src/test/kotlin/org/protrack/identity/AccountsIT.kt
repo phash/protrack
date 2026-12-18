@@ -1,0 +1,219 @@
+package org.protrack.identity
+
+import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowableOfType
+import org.junit.jupiter.api.Test
+import org.protrack.testsupport.PostgresTestBase
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.test.context.event.ApplicationEvents
+import org.springframework.test.context.event.RecordApplicationEvents
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+
+@RecordApplicationEvents
+class AccountsIT : PostgresTestBase() {
+    @Autowired lateinit var accounts: Accounts
+
+    @Autowired lateinit var encoder: PasswordEncoder
+
+    @Autowired lateinit var events: ApplicationEvents
+
+    private fun activeAdmin(login: String): Account {
+        val a = accounts.create(login, login, true)
+        jdbc.sql("UPDATE app_user SET status = 'active' WHERE id = :id").param("id", a.id).update()
+        return accounts.find(a.id)!!
+    }
+
+    private fun activeUser(
+        login: String,
+        password: String? = null,
+    ): Account {
+        val a = accounts.create(login, login, false)
+        jdbc
+            .sql("UPDATE app_user SET status = 'active', password_hash = :h WHERE id = :id")
+            .param("id", a.id)
+            .param("h", password?.let { encoder.encode(it) })
+            .update()
+        return accounts.find(a.id)!!
+    }
+
+    private fun updatedAt(id: UUID) =
+        jdbc
+            .sql("SELECT updated_at FROM app_user WHERE id = :id")
+            .param("id", id)
+            .query(java.sql.Timestamp::class.java)
+            .single()
+
+    private fun failure(block: () -> Unit) = catchThrowableOfType(IdentityException::class.java) { block() }
+
+    @Test
+    fun `create returns an invited account`() {
+        val a = accounts.create("ada", "Ada L.", false)
+        assertThat(a.status).isEqualTo(AccountStatus.INVITED)
+        assertThat(a.isAdmin).isFalse()
+        assertThat(accounts.find(a.id)).isEqualTo(a)
+        assertThat(accounts.passwordHash(a.id)).isNull()
+    }
+
+    @Test
+    fun `create rejects login differing only in case`() {
+        accounts.create("ada", "Ada", false)
+        val e = failure { accounts.create("Ada", "Ada 2", false) }
+        assertThat(e.key).isEqualTo("user.loginTaken")
+        assertThat(e.status).isEqualTo(409)
+    }
+
+    @Test
+    fun `findByLogin ignores case`() {
+        val a = accounts.create("Ada", "Ada", false)
+        assertThat(accounts.findByLogin("ADA")?.id).isEqualTo(a.id)
+        assertThat(accounts.findByLogin("nobody")).isNull()
+    }
+
+    @Test
+    fun `list is sorted by lower login`() {
+        accounts.create("bob", "Bob", false)
+        accounts.create("Ada", "Ada", false)
+        accounts.create("carl", "Carl", false)
+        assertThat(accounts.list().map { it.login }).containsExactly("Ada", "bob", "carl")
+    }
+
+    @Test
+    fun `update of unknown account is 404`() {
+        val e = failure { accounts.update(UUID.randomUUID(), "x", null, null) }
+        assertThat(e.key).isEqualTo("user.notFound")
+        assertThat(e.status).isEqualTo(404)
+    }
+
+    @Test
+    fun `update changes display name and sets updated_at`() {
+        val a = accounts.create("ada", "Ada", false)
+        val before = updatedAt(a.id)
+        Thread.sleep(5)
+        val updated = accounts.update(a.id, "Ada Lovelace", null, null)
+        assertThat(updated.displayName).isEqualTo("Ada Lovelace")
+        val after = updatedAt(a.id)
+        assertThat(after).isAfter(before)
+    }
+
+    @Test
+    fun `last active admin cannot be locked or demoted`() {
+        val admin = activeAdmin("root")
+        val locked = failure { accounts.update(admin.id, null, AccountStatus.LOCKED, null) }
+        assertThat(locked.key).isEqualTo("user.lastAdmin")
+        assertThat(locked.status).isEqualTo(409)
+        val demoted = failure { accounts.update(admin.id, null, null, false) }
+        assertThat(demoted.key).isEqualTo("user.lastAdmin")
+        assertThat(accounts.find(admin.id)).isEqualTo(admin)
+    }
+
+    @Test
+    fun `an admin can be demoted while another active admin exists`() {
+        val a = activeAdmin("a")
+        activeAdmin("b")
+        assertThat(accounts.update(a.id, null, null, false).isAdmin).isFalse()
+    }
+
+    @Test
+    fun `two concurrent demotions of the only two admins leave one admin`() {
+        val a = activeAdmin("a")
+        val b = activeAdmin("b")
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val futures =
+                listOf(a, b).map { target ->
+                    pool.submit<String?> {
+                        start.await()
+                        try {
+                            accounts.update(target.id, null, null, false)
+                            null
+                        } catch (e: IdentityException) {
+                            e.key
+                        }
+                    }
+                }
+            start.countDown()
+            val results = futures.map { it.get() }
+            assertThat(results.filterNotNull()).containsExactly("user.lastAdmin")
+        } finally {
+            pool.shutdownNow()
+        }
+        val remaining = jdbc.sql("SELECT count(*) FROM app_user WHERE is_admin AND status = 'active'").query(Long::class.java).single()
+        assertThat(remaining).isEqualTo(1L)
+    }
+
+    @Test
+    fun `locking publishes SessionsRevoked`() {
+        activeAdmin("root")
+        val u = activeUser("ada")
+        accounts.update(u.id, null, AccountStatus.LOCKED, null)
+        assertThat(accounts.find(u.id)!!.status).isEqualTo(AccountStatus.LOCKED)
+        assertThat(events.stream(SessionsRevoked::class.java).map { it.userId }).containsExactly(u.id)
+    }
+
+    @Test
+    fun `unlocking does not publish SessionsRevoked`() {
+        val u = activeUser("ada", "correct horse battery")
+        accounts.update(u.id, null, AccountStatus.LOCKED, null)
+        assertThat(accounts.update(u.id, null, AccountStatus.ACTIVE, null).status).isEqualTo(AccountStatus.ACTIVE)
+        assertThat(events.stream(SessionsRevoked::class.java).count()).isEqualTo(1L)
+    }
+
+    @Test
+    fun `locked without password goes back to invited and not to active`() {
+        val u = accounts.create("ada", "Ada", false)
+        accounts.update(u.id, null, AccountStatus.LOCKED, null)
+        assertThat(failure { accounts.update(u.id, null, AccountStatus.ACTIVE, null) }.key).isEqualTo("user.invalidTransition")
+        assertThat(accounts.update(u.id, null, AccountStatus.INVITED, null).status).isEqualTo(AccountStatus.INVITED)
+    }
+
+    @Test
+    fun `locked with password cannot go to invited`() {
+        val u = activeUser("ada", "correct horse battery")
+        accounts.update(u.id, null, AccountStatus.LOCKED, null)
+        assertThat(failure { accounts.update(u.id, null, AccountStatus.INVITED, null) }.key).isEqualTo("user.invalidTransition")
+    }
+
+    @Test
+    fun `invited cannot be set active by update`() {
+        val u = accounts.create("ada", "Ada", false)
+        val e = failure { accounts.update(u.id, null, AccountStatus.ACTIVE, null) }
+        assertThat(e.key).isEqualTo("user.invalidTransition")
+        assertThat(e.status).isEqualTo(409)
+    }
+
+    @Test
+    fun `invited can be locked`() {
+        val u = accounts.create("ada", "Ada", false)
+        assertThat(accounts.update(u.id, null, AccountStatus.LOCKED, null).status).isEqualTo(AccountStatus.LOCKED)
+    }
+
+    @Test
+    fun `changePassword stores a hash, ends other sessions and checks the old password`() {
+        val u = activeUser("ada", "old password 123")
+        accounts.changePassword(u.id, "old password 123", "new password 4567")
+        assertThat(encoder.matches("new password 4567", accounts.passwordHash(u.id))).isTrue()
+        assertThat(accounts.passwordHash(u.id)).startsWith("{bcrypt}")
+        assertThat(events.stream(SessionsRevoked::class.java).map { it.userId }).containsExactly(u.id)
+    }
+
+    @Test
+    fun `changePassword rejects wrong old password`() {
+        val u = activeUser("ada", "old password 123")
+        val e = failure { accounts.changePassword(u.id, "not the password", "new password 4567") }
+        assertThat(e.key).isEqualTo("password.wrongOld")
+        assertThat(e.status).isEqualTo(400)
+        assertThat(encoder.matches("old password 123", accounts.passwordHash(u.id))).isTrue()
+        assertThat(events.stream(SessionsRevoked::class.java).count()).isZero()
+    }
+
+    @Test
+    fun `changePassword applies the password policy`() {
+        val u = activeUser("ada", "old password 123")
+        assertThat(failure { accounts.changePassword(u.id, "old password 123", "short") }.key).isEqualTo("password.tooShort")
+        assertThat(failure { accounts.changePassword(u.id, "old password 123", "ä".repeat(37)) }.key).isEqualTo("password.tooLong")
+    }
+}

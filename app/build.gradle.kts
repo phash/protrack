@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.flyway.postgresql)
     runtimeOnly(libs.postgresql)
     implementation(libs.kotlin.reflect)
+    implementation(libs.spring.security.crypto)
     implementation(platform(libs.spring.modulith.bom))
     implementation(libs.spring.modulith.starter.core)
     implementation(platform(libs.flowable.bom))

@@ -22,6 +22,7 @@ postgresql = { module = "org.postgresql:postgresql" }
 spring-modulith-starter-core = { module = "org.springframework.modulith:spring-modulith-starter-core" }
 spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" }
 flowable-starter-process = { module = "org.flowable:flowable-spring-boot-starter-process" }
+spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
 
