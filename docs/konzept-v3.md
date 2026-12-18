@@ -634,6 +634,11 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
 ## 9. Benutzer, Gruppen, Rechte
 
 - **Anmeldung:** lokale Konten (Stufe 1), OpenID Connect und Zwei-Faktor (Stufe 3). LDAP nach 1.0.
+  - Nachtrag 2026-12-18, Entwurf `docs/superpowers/specs/2026-12-18-s1-1a-konten-anmeldung-design.md`:
+    Konten entstehen per Einladungslink des Administrators; der Link ist einmal nutzbar und 7 Tage gültig.
+    Bis S1-1b trägt ein Konto ein globales Admin-Kennzeichen, das danach dem Recht „verwalten“ auf
+    Systemebene entspricht. Die Sitzung der Oberfläche liegt in PostgreSQL. Sitzungen eines Kontos enden
+    sofort, wenn das Konto gesperrt wird oder sein Passwort sich ändert.
 - **Modell:** Benutzer → Gruppen → Projektrollen → Berechtigungen. Schemata wiederverwendbar.
 - **Aktionen:** ansehen, anlegen, bearbeiten, Transition, zustimmen, planen, Baseline setzen, Version
   abschließen, Release veröffentlichen, Workflow deployen, Migration starten, Plugin freigeben, verwalten.
@@ -937,6 +942,7 @@ Migration, konkrete Zahlen der Lastbudgets und des Netzlimits nach Messung.
 | 2026-12-02 | Versionsmanagement gehört zu 1.0. Release ist das größere Ziel, Versionen entstehen auf dem Weg |
 | 2026-12-02 | Version ohne Release erlaubt; Versionen entstehen automatisch aus Pipeline oder Git-Tag |
 | 2026-12-15 | Agenten-API (Entscheidungsregister E-AG-1 bis E-AG-4): Lokale KI-Agenten arbeiten im Auftrag eines Entwicklers über `/api/v1` und schreiben nur in bestehende Objekte (E-AG-1). Je Projekt gilt eine Agentengrenze, Voreinstellung „aus“ (E-AG-2). Gebaut wird mit Tokens im Auftrag in derselben API und einem dünnen MCP-Server; Freigaben und Deploys bleiben bei Menschen (E-AG-3). Persönliche Tokens ohne Zuschnitt entfallen; jeder Token außer der Anmelde-Sitzung ist zugeschnitten und im Auftrag (E-AG-4) |
+| 2026-12-18 | Konten und Sitzung (S1-1a): Konten entstehen per Einladungslink des Administrators (einmal nutzbar, 7 Tage gültig). Bis S1-1b gilt ein globales Admin-Kennzeichen, danach das Recht „verwalten“ auf Systemebene. Die Sitzung der Oberfläche liegt in PostgreSQL und endet sofort bei Sperrung oder Passwortänderung |
 
 ## 20. Offene Punkte und nächster Schritt
 
