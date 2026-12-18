@@ -151,3 +151,34 @@ test('lastAdmin error is shown translated', async () => {
     'Es muss mindestens ein aktiver Administrator bleiben.',
   );
 });
+
+test('Link erzeugen sendet bei zweitem Klick während der Anfrage keinen zweiten POST', async () => {
+  const { fetch, calls } = api(() => undefined, [ADA]);
+  const answer = fetch.getMockImplementation();
+  let release: (() => void) | undefined;
+  fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+    const reply = answer?.(input, init) as Promise<Response>;
+    if (init?.method !== 'POST') return reply;
+    return new Promise<Response>((resolve) => {
+      release = () =>
+        resolve(
+          new Response(
+            JSON.stringify({
+              url: 'https://x/passwort-setzen/T',
+              expiresAt: '2026-12-25T10:00:00Z',
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          ),
+        );
+    });
+  });
+  await renderApp(page(), '/verwaltung/konten');
+  const user = userEvent.setup();
+  const button = await screen.findByRole('button', { name: 'Link erzeugen: ada' });
+  await user.click(button);
+  await user.click(button);
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+  release?.();
+  expect(await screen.findByRole('dialog', { name: 'Link für ada' })).toBeInTheDocument();
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+});

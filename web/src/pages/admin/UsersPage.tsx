@@ -134,17 +134,15 @@ export function UsersPage(): JSX.Element {
     });
   }
 
-  async function issueLink(account: ManagedAccount): Promise<void> {
-    setError(null);
-    try {
+  /** Über `run`, damit `busy` einen zweiten Klick sperrt: jeder neue Link macht den vorigen ungültig. */
+  function issueLink(account: ManagedAccount): Promise<boolean> {
+    return run(async () => {
       const issued = await apiFetch<{ url: string; expiresAt: string }>(
         'POST',
         `${USERS}/${account.id}/password-links`,
       );
       setLink({ login: account.login, url: issued.url, expiresAt: issued.expiresAt });
-    } catch (e) {
-      setError(errorText(e));
-    }
+    });
   }
 
   const label = (action: string, account: ManagedAccount): string =>
@@ -255,6 +253,7 @@ export function UsersPage(): JSX.Element {
                   {account.status !== 'LOCKED' && (
                     <button
                       type="button"
+                      disabled={busy}
                       aria-label={label(t('admin:users.issueLink'), account)}
                       onClick={() => void issueLink(account)}
                     >
