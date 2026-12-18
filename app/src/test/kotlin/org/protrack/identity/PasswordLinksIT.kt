@@ -78,7 +78,12 @@ class PasswordLinksIT : PostgresTestBase() {
     fun `issued token is stored only as sha256 hash`() {
         val u = invited()
         val link = links.issue(u.id, null)
-        val stored = jdbc.sql("SELECT token_hash FROM password_link WHERE user_id = :id").param("id", u.id).query(String::class.java).single()
+        val stored =
+            jdbc
+                .sql("SELECT token_hash FROM password_link WHERE user_id = :id")
+                .param("id", u.id)
+                .query(String::class.java)
+                .single()
         assertThat(stored).isNotEqualTo(link.token).isEqualTo(sha256Hex(link.token))
         assertThat(link.token).matches("[A-Za-z0-9_-]{43}")
         assertThat(link.expiresAt).isEqualTo(clock.now.plus(Duration.ofDays(7)))
@@ -193,7 +198,12 @@ class PasswordLinksIT : PostgresTestBase() {
         val admin = active("root")
         val u = invited()
         links.issue(u.id, admin.id)
-        val by = jdbc.sql("SELECT created_by FROM password_link WHERE user_id = :id").param("id", u.id).query(java.util.UUID::class.java).single()
+        val by =
+            jdbc
+                .sql("SELECT created_by FROM password_link WHERE user_id = :id")
+                .param("id", u.id)
+                .query(java.util.UUID::class.java)
+                .single()
         assertThat(by).isEqualTo(admin.id)
         assertThat(failure { links.issue(java.util.UUID.randomUUID(), null) }.key).isEqualTo("user.notFound")
     }
