@@ -6,6 +6,7 @@ import org.protrack.identity.Accounts
 import org.protrack.identity.CurrentAccount
 import org.protrack.identity.IdentityException
 import org.protrack.identity.PasswordLinks
+import org.protrack.identity.internal.passwordLinkUrl
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
@@ -75,7 +76,7 @@ class AdminUserController(
         @PathVariable id: UUID,
     ): PasswordLinkResponse {
         val link = links.issue(id, currentAccount.require().id)
-        return PasswordLinkResponse("${baseUrl.trimEnd('/')}/passwort-setzen/${link.token}", link.expiresAt)
+        return PasswordLinkResponse(passwordLinkUrl(baseUrl, link.token), link.expiresAt)
     }
 }
 
