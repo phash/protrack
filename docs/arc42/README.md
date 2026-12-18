@@ -110,6 +110,7 @@ flowchart TB
   subgraph App[ProTrack-Anwendung, zustandslos]
     API[REST-API /api/v1 + SSE]
     subgraph Module
+      WEB[web]
       ID[identity]
       PRJ[project]
       WI[workitem]
@@ -138,7 +139,8 @@ flowchart TB
 
 | Modul | Verantwortung | Eigene Tabellen (Auszug) | Stand |
 |---|---|---|---|
-| `identity` | Konten, Gruppen, Anmeldung, Tokens im Auftrag | Benutzer, Gruppen | Tabellen und Leseviews (Stufe 0) |
+| `identity` | Konten, Gruppen, Anmeldung, Tokens im Auftrag | `app_user`, `user_group`, `group_member`, `password_link`, `spring_session` | Konten, Gruppen, Einladungs- und Rücksetzlinks, erster Administrator, REST-Controller unter `identity.http` (S1-1a) |
+| `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`); nutzt nur die öffentliche API von `identity` | keine | S1-1a |
 | `project` | Projekte, Rollen, Rechteschemata, Sichtbarkeitsstufen, Agentengrenze | Projekte, Rollen, Sichtbarkeitsstufen | Tabellen, Leseviews, Aktionskatalog (`PermissionAction`) |
 | `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item` | Tabellen und Trigger der Sichtbarkeitsvererbung |
 | `workflow` | Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer |
@@ -191,6 +193,28 @@ sequenceDiagram
 ```
 
 Eine Transition nimmt nie eine Planungssperre und schreibt nie in `work_item_schedule`.
+
+### Anmeldung und Ende von Sitzungen (S1-1a)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant W as web (Spring Security)
+  participant ID as identity
+  participant DB as PostgreSQL
+  B->>W: GET /api/v1/session (holt XSRF-TOKEN-Cookie)
+  B->>W: POST /api/v1/session {login, password} + X-XSRF-TOKEN
+  W->>ID: Konto nach Anmeldename (ohne Groß-/Kleinschreibung), nur Status active
+  W->>W: bcrypt prüfen, neue Sitzungs-ID, neues CSRF-Token
+  W->>DB: Sitzung in spring_session
+  W-->>B: 200 Konto / 401 auth.invalid
+```
+
+Bei jeder Anfrage prüft `web`, ob das Konto der Sitzung noch aktiv ist, sonst 401 und die Sitzung endet.
+Sperre, Passwortwechsel und Einlösung eines Links veröffentlichen in `identity` das Ereignis
+`SessionsRevoked`; `SessionRevocationListener` in `web` löscht nach dem Commit die Sitzungen des Kontos in
+`spring_session`. Beim eigenen Passwortwechsel bleibt nur die laufende Sitzung, mit neuer ID. Fehlt beim Start
+ein aktiver Administrator, schreibt `identity` einen Einladungslink für das Konto `admin` ins Log.
 
 ### Board laden
 

@@ -107,7 +107,9 @@ Selbstregistrierung; Spring Security mit Sitzung in der Datenbank.
 - Sitzung: Cookie `HttpOnly`, `SameSite=Lax`, `Secure` außerhalb der Entwicklung; Leerlauf-Ablauf 8 Stunden;
   neue Sitzungs-ID bei der Anmeldung.
 - CSRF-Schutz für alle ändernden Anfragen (Cookie-Token, Kopfzeile `X-XSRF-TOKEN` aus der Oberfläche).
-- Sperren und Passwort-Rücksetzen beenden alle Sitzungen des Kontos.
+- Sperren und das Setzen eines Passworts über einen Link (Einladung oder Rücksetzen) beenden alle Sitzungen des
+  Kontos, auch die der laufenden Anfrage. Ändert jemand sein eigenes Passwort, enden alle anderen Sitzungen des
+  Kontos; die eigene läuft weiter und erhält eine neue Sitzungs-ID. (Nachtrag nach dem Bau, wie umgesetzt.)
 - Der letzte aktive Administrator kann weder sich selbst das Admin-Kennzeichen entziehen noch gesperrt werden.
 - Gruppe löschen entfernt ihre Mitgliedschaften; Konten bleiben.
 
