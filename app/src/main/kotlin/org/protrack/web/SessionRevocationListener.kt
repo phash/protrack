@@ -14,11 +14,10 @@ import org.springframework.web.context.request.ServletRequestAttributes
  * Beendet nach dem Commit alle Sitzungen eines Kontos (Sperre, Passwortwechsel, Linkeinlösung), indem es die Zeilen
  * in `spring_session` löscht.
  *
- * Ausnahme ist die Sitzung der laufenden Anfrage, wenn sie demselben Konto gehört: Beim eigenen Passwortwechsel bleibt
- * der Aufrufer angemeldet und erhält danach eine neue Sitzungs-ID (`SessionController`). Das Ereignis kommt dort
- * synchron nach dem Commit, also noch vor `changeSessionId()`; die Sitzung trägt hier daher noch ihre alte ID, die auch
- * in der Datenbank steht. Sperrt sich ein Administrator selbst, beendet `ActiveAccountFilter` die verschonte Sitzung bei
- * der nächsten Anfrage.
+ * Einzige Ausnahme ist der eigene Passwortwechsel ([SessionsRevoked.keepCurrentSession]): Die Sitzung der laufenden
+ * Anfrage bleibt, wenn sie demselben Konto gehört, und `SessionController` gibt ihr danach eine neue ID. Das Ereignis
+ * kommt dort synchron nach dem Commit, also noch vor `changeSessionId()`; die Sitzung trägt hier daher noch ihre alte
+ * ID, die auch in der Datenbank steht. Sperre und Linkeinlösung löschen jede Sitzung des Kontos, auch die laufende.
  */
 @Component
 internal class SessionRevocationListener(
@@ -27,7 +26,12 @@ internal class SessionRevocationListener(
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: SessionsRevoked) {
         val principal = event.userId.toString()
-        val keep = currentSessionId()?.takeIf { SecurityContextHolder.getContext().authentication?.name == principal }
+        val keep =
+            if (event.keepCurrentSession) {
+                currentSessionId()?.takeIf { SecurityContextHolder.getContext().authentication?.name == principal }
+            } else {
+                null
+            }
         sessions
             .findByPrincipalName(principal)
             .keys

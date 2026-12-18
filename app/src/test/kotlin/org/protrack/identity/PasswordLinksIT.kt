@@ -165,7 +165,7 @@ class PasswordLinksIT : PostgresTestBase() {
         val acc = links.redeem(link.token, "brand new password")
         assertThat(acc.status).isEqualTo(AccountStatus.ACTIVE)
         assertThat(encoder.matches("brand new password", accounts.passwordHash(u.id))).isTrue()
-        assertThat(events.stream(SessionsRevoked::class.java).map { it.userId }).containsExactly(u.id)
+        assertThat(events.stream(SessionsRevoked::class.java)).containsExactly(SessionsRevoked(u.id))
     }
 
     @Test

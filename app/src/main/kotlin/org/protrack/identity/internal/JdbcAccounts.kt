@@ -129,7 +129,7 @@ class JdbcAccounts(
             .param("id", id)
             .update()
         invalidateOpenLinks(id)
-        events.publishEvent(SessionsRevoked(id))
+        events.publishEvent(SessionsRevoked(id, keepCurrentSession = true))
     }
 
     /** Offene Einladungs-/Rücksetzlinks dürfen eine Sperre oder einen Passwortwechsel nicht überleben. */

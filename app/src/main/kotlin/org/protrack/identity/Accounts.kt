@@ -44,7 +44,15 @@ interface Accounts {
 
     fun passwordHash(id: UUID): String?
 
-    /** Veröffentlicht [SessionsRevoked]; der Aufrufer erneuert die eigene Sitzung. */
+    /**
+     * Veröffentlicht [SessionsRevoked] mit `keepCurrentSession = true`: andere Sitzungen des Kontos enden, die der
+     * laufenden Anfrage bleibt, und der Aufrufer erneuert danach ihre ID (`changeSessionId()`).
+     *
+     * Die Ausnahme setzt voraus, dass der Listener im Modul `web` nach dem Commit dieser Methode und noch vor
+     * `changeSessionId()` läuft, solange die Sitzung ihre alte, in der Datenbank stehende ID trägt. Deshalb nicht in eine
+     * äußere Transaktion einbetten: sonst käme das Ereignis erst nach dem ID-Wechsel und die laufende Sitzung würde mit
+     * gelöscht.
+     */
     fun changePassword(
         id: UUID,
         oldPassword: String,

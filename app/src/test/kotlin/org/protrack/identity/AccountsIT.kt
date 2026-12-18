@@ -151,7 +151,7 @@ class AccountsIT : PostgresTestBase() {
         val u = activeUser("ada")
         accounts.update(u.id, null, AccountStatus.LOCKED, null)
         assertThat(accounts.find(u.id)!!.status).isEqualTo(AccountStatus.LOCKED)
-        assertThat(events.stream(SessionsRevoked::class.java).map { it.userId }).containsExactly(u.id)
+        assertThat(events.stream(SessionsRevoked::class.java)).containsExactly(SessionsRevoked(u.id))
     }
 
     @Test
@@ -197,7 +197,7 @@ class AccountsIT : PostgresTestBase() {
         accounts.changePassword(u.id, "old password 123", "new password 4567")
         assertThat(encoder.matches("new password 4567", accounts.passwordHash(u.id))).isTrue()
         assertThat(accounts.passwordHash(u.id)).startsWith("{bcrypt}")
-        assertThat(events.stream(SessionsRevoked::class.java).map { it.userId }).containsExactly(u.id)
+        assertThat(events.stream(SessionsRevoked::class.java)).containsExactly(SessionsRevoked(u.id, keepCurrentSession = true))
     }
 
     @Test

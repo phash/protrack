@@ -82,6 +82,28 @@ class PasswordLinkApiIT : PostgresTestBase() {
         assertThat(rows).isZero()
     }
 
+    @Test
+    fun `redeeming a reset link from an own session of the account ends that session too`() {
+        val admin = activeAccount(accounts, jdbc, encoder, "root", isAdmin = true)
+        val ada = activeAccount(accounts, jdbc, encoder, "ada")
+        val adaSession = loggedIn("ada")
+        val token = links.issue(ada.id, admin.id).token
+
+        mvc.perform(redeem(token, "brand new password").cookie(adaSession)).andExpect(status().isNoContent)
+
+        val rows =
+            jdbc
+                .sql("SELECT count(*) FROM spring_session WHERE principal_name = :id")
+                .param("id", ada.id.toString())
+                .query(Long::class.java)
+                .single()
+        assertThat(rows).isZero()
+        mvc
+            .perform(get("/api/v1/session").cookie(adaSession))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.key").value("auth.required"))
+    }
+
     private fun loggedIn(login: String): Cookie {
         val result =
             mvc
