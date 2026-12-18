@@ -65,16 +65,21 @@ async function toError(response: Response): Promise<ApiError> {
 /**
  * Ruft die API auf. Bei nicht-GET geht das CSRF-Token aus dem Cookie `XSRF-TOKEN` in `X-XSRF-TOKEN`;
  * fehlt das Cookie (nach Anmeldung und Abmeldung löscht der Server es), wird es zuerst per `GET /api/v1/session`
- * geholt. Lehnt der Server mit 403 `auth.forbidden` ab, wird einmal mit frischem Token wiederholt.
+ * geholt. Lehnt der Server mit 403 `auth.forbidden` ab, wird einmal mit frischem Token wiederholt, aber nur, wenn sich das Token nach erneutem Holen geändert hat.
  */
 export async function apiFetch<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
   let response: Response;
   if (method === 'GET') {
     response = await send(method, path, body);
   } else {
-    response = await send(method, path, body, readCookie('XSRF-TOKEN') ?? (await fetchToken()));
+    const sent = readCookie('XSRF-TOKEN') ?? (await fetchToken());
+    response = await send(method, path, body, sent);
     if (response.status === 403 && (await toError(response.clone())).key === 'auth.forbidden') {
-      response = await send(method, path, body, await fetchToken());
+      // Nur wiederholen, wenn das Token veraltet war; ein echtes 403 wird nie noch einmal gesendet.
+      const fresh = await fetchToken();
+      if (fresh !== undefined && fresh !== sent) {
+        response = await send(method, path, body, fresh);
+      }
     }
   }
   if (!response.ok) throw await toError(response);

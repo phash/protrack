@@ -4,9 +4,20 @@ import { Navigate, useSearchParams } from 'react-router';
 import { useErrorText } from '../api/errorText';
 import { useSession } from '../auth/SessionContext';
 
-/** Nur Pfade der eigenen Anwendung als Ziel zulassen (kein `//host`, kein `https://…`). */
+/**
+ * Nur Pfade der eigenen Anwendung als Ziel zulassen: kein `//host`, kein `https://…`, keine Steuerzeichen
+ * (Browser entfernen Tab und Zeilenumbruch beim Auflösen) und kein Ziel, das auf einen anderen Ursprung auflöst.
+ */
 function safeTarget(raw: string | null): string {
-  return raw !== null && /^\/(?![/\\])/.test(raw) ? raw : '/konto';
+  const fallback = '/konto';
+  if (raw === null || !/^\/(?![/\\])/.test(raw)) return fallback;
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return fallback;
+  try {
+    return new URL(raw, window.location.origin).origin === window.location.origin ? raw : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export function LoginPage(): JSX.Element {

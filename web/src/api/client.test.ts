@@ -77,3 +77,31 @@ test('apiFetch wiederholt einmal mit neuem Token, wenn CSRF mit 403 abgelehnt wi
   expect(calls.map((c) => c.method)).toEqual(['POST', 'GET', 'POST']);
   expect(calls[2]?.headers['X-XSRF-TOKEN']).toBe('neu');
 });
+
+test('apiFetch wiederholt nicht, wenn das Token nach erneutem Holen unverändert ist (echtes 403)', async () => {
+  document.cookie = 'XSRF-TOKEN=gleich; path=/';
+  const { calls } = mockFetch((call) => {
+    if (call.method === 'GET') {
+      document.cookie = 'XSRF-TOKEN=gleich; path=/';
+      return { json: {} };
+    }
+    return problem(403, 'auth.forbidden');
+  });
+  await expect(apiFetch('POST', '/api/v1/x', {})).rejects.toMatchObject({
+    status: 403,
+    key: 'auth.forbidden',
+  });
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+});
+
+test('apiFetch wiederholt nach fehlendem Cookie nicht, wenn das frische Token schon gesendet wurde', async () => {
+  const { calls } = mockFetch((call) => {
+    if (call.method === 'GET') {
+      document.cookie = 'XSRF-TOKEN=frisch; path=/';
+      return { json: {} };
+    }
+    return problem(403, 'auth.forbidden');
+  });
+  await expect(apiFetch('POST', '/api/v1/x', {})).rejects.toMatchObject({ status: 403 });
+  expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+});

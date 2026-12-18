@@ -64,3 +64,24 @@ test('angemeldete Person wird von /anmelden weitergeleitet', async () => {
   await renderApp(page(), '/anmelden');
   expect(await screen.findByText('Kontoseite')).toBeInTheDocument();
 });
+
+test.each(['/\t/evil', '/\\evil', '//evil.example', 'https://evil.example', '/\nevil'])(
+  'login ignoriert unsicheres Ziel %j',
+  async (target) => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    mockFetch((call) => (call.method === 'POST' ? { json: ADA } : problem(401, 'auth.required')));
+    await renderApp(page(), `/anmelden?weiter=${encodeURIComponent(target)}`);
+    await fillAndSubmit();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/konto'));
+  },
+);
+
+test('login erlaubt Pfad mit Suchparameter', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  mockFetch((call) => (call.method === 'POST' ? { json: ADA } : problem(401, 'auth.required')));
+  await renderApp(page(), `/anmelden?weiter=${encodeURIComponent('/verwaltung/konten?x=1')}`);
+  await fillAndSubmit();
+  await waitFor(() =>
+    expect(screen.getByTestId('location')).toHaveTextContent('/verwaltung/konten?x=1'),
+  );
+});
