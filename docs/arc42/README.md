@@ -204,13 +204,15 @@ sequenceDiagram
   participant DB as PostgreSQL
   B->>W: GET /api/v1/session (holt XSRF-TOKEN-Cookie)
   B->>W: POST /api/v1/session {login, password} + X-XSRF-TOKEN
-  W->>ID: Konto nach Anmeldename (ohne Groß-/Kleinschreibung), nur Status active
-  W->>W: bcrypt prüfen, neue Sitzungs-ID, neues CSRF-Token
+  W->>ID: Konto nach Anmeldename (ohne Groß-/Kleinschreibung)
+  W->>W: bcrypt prüfen, danach nur Status active, neue Sitzungs-ID, neues CSRF-Token
   W->>DB: Sitzung in spring_session
   W-->>B: 200 Konto / 401 auth.invalid
 ```
 
-Bei jeder Anfrage prüft `web`, ob das Konto der Sitzung noch aktiv ist, sonst 401 und die Sitzung endet.
+Bei jeder Anfrage mit Sitzung prüft `web`, ob das Konto noch aktiv ist; sonst endet die Sitzung, und es gibt
+401 `auth.required`; nur auf den offenen Pfaden (`GET`/`POST /api/v1/session`, `/api/v1/password-links/**`) läuft
+die Anfrage unangemeldet weiter.
 Sperre, Passwortwechsel und Einlösung eines Links veröffentlichen in `identity` das Ereignis
 `SessionsRevoked`; `SessionRevocationListener` in `web` löscht nach dem Commit die Sitzungen des Kontos in
 `spring_session`. Beim eigenen Passwortwechsel bleibt nur die laufende Sitzung, mit neuer ID. Fehlt beim Start
