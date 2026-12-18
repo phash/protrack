@@ -84,5 +84,7 @@
 | E-G3-17 (Messrechner manuelcachyPC: Eintrag, Nachtrag ADR 0002, Kontrolllauf-Skript für btrfs und ohne testbox-Sperre) | S0-4 | 0.05 | 2026-12-15 |
 | 40 (Kalibrierung nach Stufe 0 und Vorlage zu G5, Schritte 1 bis 8; Schritt 9, Entscheidung des Auftraggebers, offen) | Kalibrierung | 0.01 | 2026-12-14 |
 | Agenten-API (Entwurf, Prüfung durch Claude-Agenten, Plan und Übernahme in Konzept, Roadmap, Kalibrierung und G5-Vorlage) | Erweiterung | 0.05 | 2026-12-15 |
+| Prüfzeit des Auftraggebers in Stufe 0 (Nachschätzung für alle Aufgaben zusammen, rund 10 Stunden; Messgröße nach G5) | Prüfung | 1.25 | 2026-12-18 |
+| G5 (Entscheidungen im Chat, Eintrag in Vorlage, Roadmap, Kalibrierung, README) | Kalibrierung | 0.02 | 2026-12-18 |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; der menschliche Prüfaufwand wird getrennt nachgetragen.

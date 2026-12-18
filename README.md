@@ -3,7 +3,7 @@
 Selbst gehostetes Projekt- und Ticket-Werkzeug: Tickets, Kanban, Scrum (Backlog und Sprints) und klassische Terminplanung (GANTT) auf **einer** Datenbasis, mit konfigurierbaren Workflows.
 *Self-hosted project and issue tracker: issues, Kanban, Scrum and classic scheduling (GANTT) on one shared data model, with configurable workflows.*
 
-> **Status: Ende von Stufe 0, nicht benutzbar.** Bisher stehen Nachweise und Gerüst: Build mit erzwungenen Modulgrenzen, Rechteprüfung in SQL, Workflow-Laufzeit, Rechenkern, Ausdrucksprüfer, GANTT-Adapter und Weboberflächen-Gerüst. Stufe 1 (Konten, Tickets, Board, Tabelle, REST-API) beginnt nach der Festlegung des Zeitrahmens (Gate G5); Stand und offene Punkte stehen in der [Roadmap](docs/roadmap.md).
+> **Status: Stufe 0 abgeschlossen bis auf G3 und G4, nicht benutzbar.** Bisher stehen Nachweise und Gerüst: Build mit erzwungenen Modulgrenzen, Rechteprüfung in SQL, Workflow-Laufzeit, Rechenkern, Ausdrucksprüfer, GANTT-Adapter und Weboberflächen-Gerüst. Gate G5 ist am 2026-12-18 entschieden; als Nächstes kommt Stufe 1 (Konten, Tickets, Board, Tabelle, REST-API). Stand und offene Punkte stehen in der [Roadmap](docs/roadmap.md).
 
 ## Architektur
 

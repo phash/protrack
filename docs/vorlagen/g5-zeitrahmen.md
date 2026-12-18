@@ -37,14 +37,14 @@ Ausgang der Gates:
 
 | Nr. | Punkt (Roadmap, Abschnitt 9) | Vorschlag der Roadmap | Bestätigt am | Bestätigt von |
 |---|---|---|---|---|
-| B1 | Zuordnung der Konzeptteile ohne Stufe (Vorbedingung von G5) | Zuordnung wie in Roadmap Abschnitt 9, „Konzeptteile ohne Stufe", eingerechnet |  |  |
-| B2 | Teilung der drei Pakete in Stufe 1 (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b) und die Spanne 47–115 PW (vor E-AG, siehe B8) | Teilung wie in der Roadmap; Spanne der Stufe 1 47–115 PW statt 40–96 PW |  |  |
-| B3 | Vorabversionen 0.1 bis 0.4 für die Stufen 1, 2, 3a, 3b | 0.1 bis 0.4 für die Stufen 1, 2, 3a und 3b; Stufe 0 trägt keine Version |  |  |
-| B4 | Reihenfolge von Budget und Messung | Basismessung S0-4 vor dem ADR S0-5, Budgets nach Bedienung (Messregel 4); schon mit E3 am 2026-12-07 bestätigt, hier mit Datum übernommen |  |  |
-| B5 | Anteil für Korrekturen aus der Eigennutzung | null bis zur zweiten Kalibrierung, oder eine vom Auftraggeber vorgegebene Höhe |  |  |
-| B6 | Untergrenze der Kalenderspannen | eine Person je Paket, oder G-Pakete zu zweit |  |  |
-| B7 | Überprüfung des Rahmens nach der zweiten Kalibrierung | der Auftraggeber überprüft den Rahmen nach der zweiten Kalibrierung (nach Stufe 1) |  |  |
-| B8 | Erweiterung Agenten-API (Entscheidungen E-AG-1 bis E-AG-4) | Pakete wie in Roadmap Stufe 1 ergänzt, neues Paket S1-13 (K), Spanne der Stufe 1 48–118 PW, eingerechnet |  |  |
+| B1 | Zuordnung der Konzeptteile ohne Stufe (Vorbedingung von G5) | Zuordnung wie in Roadmap Abschnitt 9, „Konzeptteile ohne Stufe", eingerechnet | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
+| B2 | Teilung der drei Pakete in Stufe 1 (S1-1a und S1-1b, S1-2a und S1-2b, S1-6a und S1-6b) und die Spanne 47–115 PW (vor E-AG, siehe B8) | Teilung wie in der Roadmap; Spanne der Stufe 1 47–115 PW statt 40–96 PW | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
+| B3 | Vorabversionen 0.1 bis 0.4 für die Stufen 1, 2, 3a, 3b | 0.1 bis 0.4 für die Stufen 1, 2, 3a und 3b; Stufe 0 trägt keine Version | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
+| B4 | Reihenfolge von Budget und Messung | Basismessung S0-4 vor dem ADR S0-5, Budgets nach Bedienung (Messregel 4); schon mit E3 am 2026-12-07 bestätigt, hier mit Datum übernommen | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
+| B5 | Anteil für Korrekturen aus der Eigennutzung | null bis zur zweiten Kalibrierung, oder eine vom Auftraggeber vorgegebene Höhe | 2026-12-18 | MR (Auftraggeber): null bis zur zweiten Kalibrierung (Zusage im Chat, eingetragen durch Claude) |
+| B6 | Untergrenze der Kalenderspannen | eine Person je Paket, oder G-Pakete zu zweit | 2026-12-18 | MR (Auftraggeber): eine Person je Paket (Zusage im Chat, eingetragen durch Claude) |
+| B7 | Überprüfung des Rahmens nach der zweiten Kalibrierung | der Auftraggeber überprüft den Rahmen nach der zweiten Kalibrierung (nach Stufe 1) | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
+| B8 | Erweiterung Agenten-API (Entscheidungen E-AG-1 bis E-AG-4) | Pakete wie in Roadmap Stufe 1 ergänzt, neues Paket S1-13 (K), Spanne der Stufe 1 48–118 PW, eingerechnet | 2026-12-18 | MR (Auftraggeber): wie vorgeschlagen (Zusage im Chat, eingetragen durch Claude) |
 
 ## Zeitrahmen und Teamgröße
 
@@ -52,9 +52,10 @@ Der Umfang ist fest; ist der Rahmen zu eng, ändert sich die Teamgröße oder de
 
 | Feld | Eintrag |
 |---|---|
-| Teamgröße ab Stufe 1 |  |
-| Zeitrahmen bis Version 1.0 |  |
-| Stufe 3 parallel oder nacheinander |  |
+| Teamgröße ab Stufe 1 | Modell wie in Stufe 0: KI-Agenten bauen, MR (Auftraggeber) prüft allein, rund 5 Prüfstunden je Woche; Kapazitätsannahme in Roadmap Abschnitt 6 (Zusage im Chat, eingetragen durch Claude) |
+| Zeitrahmen bis Version 1.0 | vorläufig ohne festen Termin; Festlegung nach der zweiten Kalibrierung aus den gemessenen Werten (B7) (Zusage im Chat, eingetragen durch Claude) |
+| Stufe 3 parallel oder nacheinander | nacheinander: 3a, dann 3b (Zusage im Chat, eingetragen durch Claude) |
+| Messgröße des Ist-Aufwands | Laufzeit des KI-Agenten plus Prüfzeit des Auftraggebers; Prüfzeit ab Stufe 1 je Aufgabe, für Stufe 0 rund 10 Stunden nachgeschätzt (Zusage im Chat, eingetragen durch Claude) |
 
 Hinweis zur Teamgröße (Roadmap, Abschnitt 9, „Zeitrahmen und Teamgröße"): Stufe 0 lief nach E1 mit KI-Agenten, die bauen, und einer Person, die jede Änderung prüft. Dieses Modell bilden die Teamgrößen 2, 3 und 5 der Kalenderspannen nicht ab. Gilt es auch ab Stufe 1, braucht Roadmap Abschnitt 6 eine eigene Kapazitätsannahme, die der Auftraggeber vorgibt; das gehört dann in das Feld „Teamgröße ab Stufe 1".
 
@@ -62,6 +63,6 @@ Hinweis zur Teamgröße (Roadmap, Abschnitt 9, „Zeitrahmen und Teamgröße"): 
 
 | Feld | Eintrag |
 |---|---|
-| Vorgelegt am |  |
-| Entschieden am |  |
-| Entschieden von |  |
+| Vorgelegt am | 2026-12-14 |
+| Entschieden am | 2026-12-18 |
+| Entschieden von | MR (Auftraggeber) (Zusage im Chat, eingetragen durch Claude) |

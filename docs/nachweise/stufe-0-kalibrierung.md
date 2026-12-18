@@ -120,3 +120,14 @@ Alle Messungen stammen von einem einzigen Rechner. Die Profile S und M sind Cont
 Stufe 0 besteht überwiegend aus Messungen, Spikes und Entscheidungen; Routinearbeit sind nur S0-2 und S0-3. Die Wirkung der KI auf Routinearbeit wird an S1-1a, S1-1b und S1-5 gemessen; die zweite Kalibrierung nach Stufe 1 löst die Überprüfung des Rahmens aus (Roadmap, Abschnitte 2 und 9). Ein Anteil für Korrekturen aus der Eigennutzung ist nicht eingerechnet.
 
 Der Ist-Aufwand enthält nur die Laufzeit des KI-Agenten. Die Größenklassen enthalten die menschliche Prüfung jeder Änderung ohne Beschleunigung (Roadmap, Abschnitt 2); `r` misst deshalb nicht dasselbe wie die Schätzung, und die unteren Grenzen von null sind keine belastbare Aussage über den möglichen Aufwand. Wartezeiten auf Messläufe und Prüfer zählen im Ist-Aufwand nicht mit. Knapp zwei Drittel des Ist-Aufwands stammen aus der G3-Nacharbeit; G3 selbst ist offen, und die Nachholung auf einem größeren Messrechner ist weder geschätzt noch eingerechnet.
+
+## Nachtrag 2026-12-18: Messgröße nach G5
+
+Der Auftraggeber hat mit G5 festgelegt: Gemessen wird die Laufzeit des KI-Agenten plus seine Prüfzeit (`docs/vorlagen/g5-zeitrahmen.md`). Für Stufe 0 ist die Prüfzeit mit rund 10 Stunden = 1,25 PT insgesamt nachgeschätzt, ohne Aufteilung auf Pakete (`docs/nachweise/stufe-0-ist-aufwand.md`).
+
+- **Aufteilung (Festlegung durch Claude):** Die 1,25 PT sind im Verhältnis der Agentenlaufzeit auf die Pakete verteilt. Faktor: (3,96 + 1,25) ÷ 3,96 = 1,316.
+- **Ist Stufe 0:** 5,21 PT = 1,04 PW gegen 17–44 PW.
+- **`r` neu:** Routine 0,130 × 1,316 = 0,171 PW ÷ 6,1 = 0,028, gerundet 0,03; Nicht-Routine 0,662 × 1,316 = 0,871 PW ÷ 24,4 = 0,036, gerundet 0,04.
+- **Neue Spannen** nach derselben Rechenregel (untere Grenze × kleineres `r`, abgerundet; obere Grenze × max(größeres `r`, 1)): Stufe 1 48 × 0,03 = 1,44 → 1–118; Stufe 2 28 × 0,03 = 0,84 → 0–64; Stufe 3 45 × 0,03 = 1,35 → 1–105; Stufe 4 36 × 0,03 = 1,08 → 1–84; mit G1 (2–5) zusammen 5–376 PW.
+- **Kalenderspannen:** unverändert; die unteren Grenzen setzt weiter die längste Kette.
+- **Einordnung:** Die Prüfzeit hebt die unteren Grenzen kaum. Im Modell „KI baut, Auftraggeber prüft“ bestimmt die Prüfzeit das Tempo; die Hochrechnung in Prüfstunden steht in Roadmap Abschnitt 6 (Kapazitätsannahme). Belastbar wird sie mit den Prüfzeiten je Aufgabe aus Stufe 1 (zweite Kalibrierung).
