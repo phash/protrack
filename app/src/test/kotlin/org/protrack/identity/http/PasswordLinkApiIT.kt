@@ -1,5 +1,6 @@
 package org.protrack.identity.http
 
+import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.protrack.identity.Accounts
@@ -8,6 +9,7 @@ import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
+import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -22,6 +24,8 @@ class PasswordLinkApiIT : PostgresTestBase() {
     @Autowired lateinit var accounts: Accounts
 
     @Autowired lateinit var links: PasswordLinks
+
+    @Autowired lateinit var encoder: PasswordEncoder
 
     private fun redeem(
         token: String,
@@ -52,6 +56,43 @@ class PasswordLinkApiIT : PostgresTestBase() {
                     .content(loginJson("ada", PASSWORD)),
             ).andExpect(status().isOk)
             .andExpect(jsonPath("$.id").value(ada.id.toString()))
+    }
+
+    @Test
+    fun `redeeming a reset link ends all existing sessions of the account`() {
+        val ada = activeAccount(accounts, jdbc, encoder, "ada")
+        val first = loggedIn("ada")
+        val second = loggedIn("ada")
+        val token = links.issue(ada.id, null).token
+
+        mvc.perform(redeem(token, "brand new password")).andExpect(status().isNoContent)
+
+        listOf(first, second).forEach {
+            mvc
+                .perform(get("/api/v1/session").cookie(it))
+                .andExpect(status().isUnauthorized)
+                .andExpect(jsonPath("$.key").value("auth.required"))
+        }
+        val rows =
+            jdbc
+                .sql("SELECT count(*) FROM spring_session WHERE principal_name = :id")
+                .param("id", ada.id.toString())
+                .query(Long::class.java)
+                .single()
+        assertThat(rows).isZero()
+    }
+
+    private fun loggedIn(login: String): Cookie {
+        val result =
+            mvc
+                .perform(
+                    post("/api/v1/session")
+                        .with(mvc.xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginJson(login, PASSWORD)),
+                ).andReturn()
+        assertThat(result.response.status).isEqualTo(200)
+        return result.sessionCookie()!!
     }
 
     @Test

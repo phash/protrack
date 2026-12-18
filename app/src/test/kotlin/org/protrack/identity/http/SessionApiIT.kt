@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.util.Base64
 
 @AutoConfigureMockMvc
 class SessionApiIT : PostgresTestBase() {
@@ -275,6 +276,73 @@ class SessionApiIT : PostgresTestBase() {
 
         assertThat(login("ada", PASSWORD).response.status).isEqualTo(401)
         assertThat(login("ada", "brand new password").response.status).isEqualTo(200)
+    }
+
+    @Test
+    fun `own password change keeps the caller logged in with a new id and ends the other sessions`() {
+        val ada = active("ada")
+        val caller = loggedIn("ada")
+        val other = loggedIn("ada")
+        assertThat(sessionRows(ada.id)).isEqualTo(2)
+
+        val ok = changePassword(caller, PASSWORD, "brand new password")
+
+        assertThat(ok.response.status).isEqualTo(204)
+        val renewed = ok.sessionCookie()!!
+        assertThat(renewed.value).isNotEqualTo(caller.value)
+        mvc.perform(get("/api/v1/session").cookie(renewed)).andExpect(status().isOk)
+        mvc
+            .perform(get("/api/v1/session").cookie(other))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.key").value("auth.required"))
+        mvc.perform(get("/api/v1/session").cookie(caller)).andExpect(status().isUnauthorized)
+        assertThat(sessionRows(ada.id)).isEqualTo(1)
+        val remaining =
+            jdbc
+                .sql("SELECT session_id FROM spring_session WHERE principal_name = :id")
+                .param("id", ada.id.toString())
+                .query(String::class.java)
+                .single()
+        assertThat(remaining).isEqualTo(Base64.getDecoder().decode(renewed.value).toString(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `change password without csrf token is 403 and keeps the old password`() {
+        active("ada")
+        val cookie = loggedIn("ada")
+
+        mvc
+            .perform(
+                put("/api/v1/session/password")
+                    .cookie(cookie)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"oldPassword":${jsonString(PASSWORD)},"newPassword":"brand new password"}"""),
+            ).andExpect(status().isForbidden)
+            .andExpect(content().contentType(problem))
+            .andExpect(jsonPath("$.key").value("auth.forbidden"))
+
+        assertThat(login("ada", PASSWORD).response.status).isEqualTo(200)
+        mvc.perform(get("/api/v1/session").cookie(cookie)).andExpect(status().isOk)
+    }
+
+    @Test
+    fun `stale session of a locked account does not block the login of another account`() {
+        val ada = active("ada")
+        val bob = active("bob")
+        val adaCookie = loggedIn("ada")
+        jdbc.sql("UPDATE app_user SET status = 'locked' WHERE id = :id").param("id", ada.id).update()
+
+        val result = login("bob", session = adaCookie)
+
+        assertThat(result.response.status).isEqualTo(200)
+        assertThat(result.response.contentAsString).contains("\"id\":\"${bob.id}\"")
+        val bobCookie = result.sessionCookie()!!
+        mvc
+            .perform(get("/api/v1/session").cookie(bobCookie))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(bob.id.toString()))
+        assertThat(sessionRows(ada.id)).isZero()
+        assertThat(sessionRows(bob.id)).isEqualTo(1)
     }
 
     @Test

@@ -30,6 +30,7 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy
 import org.springframework.security.web.csrf.CsrfFilter
 import org.springframework.security.web.csrf.CsrfTokenRepository
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
 
 /**
  * Sitzung in PostgreSQL (Spring Session JDBC), kein Formular-Login, kein Basic. Unangemeldet gibt es 401 ohne
@@ -85,6 +86,13 @@ class SecurityConfig {
         securityContextRepository: SecurityContextRepository,
     ): SecurityFilterChain {
         val path = PathPatternRequestMatcher.withDefaults()
+        val openPaths =
+            OrRequestMatcher(
+                path.matcher(HttpMethod.POST, "/api/v1/session"),
+                path.matcher(HttpMethod.GET, "/api/v1/session"),
+                path.matcher(HttpMethod.GET, "/api/v1/password-links/**"),
+                path.matcher(HttpMethod.POST, "/api/v1/password-links/**"),
+            )
         val adminOnly =
             AuthorizationManager<RequestAuthorizationContext> { _, context ->
                 AuthorizationDecision(ActiveAccountFilter.account(context.request)?.isAdmin == true)
@@ -109,14 +117,11 @@ class SecurityConfig {
                 }
             }.authorizeHttpRequests {
                 it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                it.requestMatchers(path.matcher(HttpMethod.POST, "/api/v1/session")).permitAll()
-                it.requestMatchers(path.matcher(HttpMethod.GET, "/api/v1/session")).permitAll()
-                it.requestMatchers(path.matcher(HttpMethod.GET, "/api/v1/password-links/**")).permitAll()
-                it.requestMatchers(path.matcher(HttpMethod.POST, "/api/v1/password-links/**")).permitAll()
+                it.requestMatchers(openPaths).permitAll()
                 it.requestMatchers(path.matcher("/api/v1/admin/**")).access(adminOnly)
                 it.anyRequest().authenticated()
             }.addFilterAfter(CsrfCookieFilter(), CsrfFilter::class.java)
-            .addFilterBefore(ActiveAccountFilter(accounts), AuthorizationFilter::class.java)
+            .addFilterBefore(ActiveAccountFilter(accounts, openPaths), AuthorizationFilter::class.java)
         return http.build()
     }
 }
