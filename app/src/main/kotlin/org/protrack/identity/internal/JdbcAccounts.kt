@@ -119,7 +119,9 @@ class JdbcAccounts(
     ) {
         val hash =
             hashOf("SELECT password_hash FROM app_user WHERE id = :id FOR UPDATE", id)
-        if (hash == null || !encoder.matches(oldPassword, hash)) throw IdentityException("password.wrongOld", 400)
+        // Über 72 Byte kann kein gespeichertes Passwort liegen; bcrypt bekommt solche Eingaben nie zu sehen.
+        val tooLong = oldPassword.toByteArray(Charsets.UTF_8).size > PasswordPolicy.MAX_BYTES
+        if (hash == null || tooLong || !encoder.matches(oldPassword, hash)) throw IdentityException("password.wrongOld", 400)
         PasswordPolicy.check(newPassword)
         jdbc
             .sql("UPDATE app_user SET password_hash = :hash, updated_at = now() WHERE id = :id")

@@ -1,0 +1,28 @@
+package org.protrack.web
+
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+
+/** Schreibt `application/problem+json` außerhalb von Spring MVC (Filter, Einstiegspunkt); [key] ist ein fester Katalogschlüssel. */
+internal object Problems {
+    const val AUTH_REQUIRED = "auth.required"
+    const val AUTH_FORBIDDEN = "auth.forbidden"
+    const val AUTH_INVALID = "auth.invalid"
+    const val REQUEST_INVALID = "request.invalid"
+
+    private val KEY = Regex("[a-zA-Z.]+")
+
+    fun write(
+        response: HttpServletResponse,
+        status: HttpStatus,
+        key: String,
+    ) {
+        require(KEY.matches(key)) { "unexpected problem key" }
+        response.status = status.value()
+        response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
+        response.writer.write(
+            """{"type":"about:blank","title":"${status.reasonPhrase}","status":${status.value()},"key":"$key"}""",
+        )
+    }
+}
