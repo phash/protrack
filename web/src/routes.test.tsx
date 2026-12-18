@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, useLocation } from 'react-router';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { initI18n } from './i18n';
 import { AppRoutes } from './routes';
@@ -64,4 +65,56 @@ test('Verwaltung mit Admin zeigt die Seite', async () => {
   mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ROOT : [] }));
   await renderAt('/verwaltung/gruppen');
   expect(await screen.findByRole('heading', { name: 'Gruppen' })).toBeInTheDocument();
+});
+
+test('401 während einer Aktion führt zu /anmelden?weiter=…', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  mockFetch((call) => (call.method === 'PUT' ? problem(401, 'auth.required') : { json: ADA }));
+  await renderAt('/konto');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Bisheriges Passwort'), 'altes-passwort-12');
+  await user.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123');
+  await user.type(screen.getByLabelText('Neues Passwort wiederholen'), 'neues-passwort-123');
+  await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+  expect(await screen.findByRole('button', { name: 'Anmelden' })).toBeInTheDocument();
+  const location = new URL(screen.getByTestId('location').textContent, 'http://x');
+  expect(location.pathname).toBe('/anmelden');
+  expect(location.searchParams.get('weiter')).toBe('/konto');
+});
+
+test('Anmeldeseite ist nach Ablauf der Sitzung erreichbar und führt nach der Anmeldung zurück', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  let expired = false;
+  const { calls } = mockFetch((call) => {
+    if (call.path === '/api/v1/session' && call.method === 'POST') return { json: ROOT };
+    if (call.path === '/api/v1/session')
+      return expired ? problem(401, 'auth.required') : { json: ROOT };
+    if (call.method === 'PATCH') {
+      expired = true;
+      return problem(401, 'auth.required');
+    }
+    return {
+      json: [{ id: 'u1', login: 'ada', displayName: 'Ada', status: 'ACTIVE', isAdmin: false }],
+    };
+  });
+  await renderAt('/verwaltung/konten');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Sperren: ada' }));
+  expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+  const login = screen.getByLabelText('Anmeldename');
+  const location = new URL(screen.getByTestId('location').textContent, 'http://x');
+  expect(location.pathname).toBe('/anmelden');
+  expect(location.searchParams.get('weiter')).toBe('/verwaltung/konten');
+  await user.type(login, 'root');
+  await user.type(screen.getByLabelText('Passwort'), 'passwort-123456');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+  expect(await screen.findByRole('heading', { name: 'Konten' })).toBeInTheDocument();
+  expect(calls.some((c) => c.method === 'POST' && c.path === '/api/v1/session')).toBe(true);
+});
+
+test('Fehler beim Prüfen der Sitzung (500) zeigt einen Fehler statt der Anmeldung', async () => {
+  mockFetch(() => problem(500, 'client.unknown'));
+  await renderAt('/konto');
+  expect(await screen.findByRole('alert')).toHaveTextContent('unerwarteter Fehler');
+  expect(screen.getByTestId('location').textContent).toBe('/konto');
 });

@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useSession } from './SessionContext';
 
-/** Schützt Unterrouten: ohne Sitzung weiter nach `/anmelden?weiter=<pfad>`. */
+/** Schützt Unterrouten: ohne Sitzung weiter nach `/anmelden?weiter=<pfad>`; schlug die Prüfung fehl, eine Fehlermeldung. */
 export function RequireSession(): JSX.Element {
-  const { account, loading } = useSession();
+  const { account, loading, failed } = useSession();
   const { pathname, search } = useLocation();
-  const { t } = useTranslation(['auth']);
+  const { t } = useTranslation(['auth', 'errors']);
   if (loading) return <p role="status">{t('auth:session.loading')}</p>;
+  // Ließ sich die Sitzung nicht prüfen, nicht so tun, als sei niemand angemeldet.
+  if (failed && account === null) return <p role="alert">{t('errors:client.unknown')}</p>;
   if (account === null) {
     return <Navigate to={`/anmelden?weiter=${encodeURIComponent(pathname + search)}`} replace />;
   }

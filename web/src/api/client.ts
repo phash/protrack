@@ -17,6 +17,19 @@ export class ApiError extends Error {
 
 const SESSION_PATH = '/api/v1/session';
 
+const sessionRequiredListeners = new Set<() => void>();
+
+/**
+ * Meldet jede Antwort 401 `auth.required` (Sitzung abgelaufen, Konto gesperrt, Passwort über Link gesetzt).
+ * Der `SessionProvider` meldet sich hier an und vergisst daraufhin das Konto; gibt die Abmeldung zurück.
+ */
+export function onSessionRequired(listener: () => void): () => void {
+  sessionRequiredListeners.add(listener);
+  return () => {
+    sessionRequiredListeners.delete(listener);
+  };
+}
+
 function readCookie(name: string): string | undefined {
   const prefix = `${name}=`;
   const entry = document.cookie.split('; ').find((part) => part.startsWith(prefix));
@@ -82,7 +95,13 @@ export async function apiFetch<T>(method: HttpMethod, path: string, body?: unkno
       }
     }
   }
-  if (!response.ok) throw await toError(response);
+  if (!response.ok) {
+    const error = await toError(response);
+    if (error.status === 401 && error.key === 'auth.required') {
+      sessionRequiredListeners.forEach((listener) => listener());
+    }
+    throw error;
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

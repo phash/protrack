@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ApiError, apiFetch } from './client';
+import { ApiError, apiFetch, onSessionRequired } from './client';
 import { mockFetch, problem } from '../test/mockFetch';
 
 function clearCookies(): void {
@@ -104,4 +104,19 @@ test('apiFetch wiederholt nach fehlendem Cookie nicht, wenn das frische Token sc
   });
   await expect(apiFetch('POST', '/api/v1/x', {})).rejects.toMatchObject({ status: 403 });
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
+});
+
+test('onSessionRequired meldet 401 auth.required, nicht andere Fehler, und lässt sich abmelden', async () => {
+  const listener = vi.fn();
+  const unsubscribe = onSessionRequired(listener);
+  mockFetch((call) =>
+    call.path === '/required' ? problem(401, 'auth.required') : problem(401, 'auth.invalid'),
+  );
+  await expect(apiFetch('GET', '/invalid')).rejects.toBeInstanceOf(ApiError);
+  expect(listener).not.toHaveBeenCalled();
+  await expect(apiFetch('GET', '/required')).rejects.toMatchObject({ status: 401 });
+  expect(listener).toHaveBeenCalledTimes(1);
+  unsubscribe();
+  await expect(apiFetch('GET', '/required')).rejects.toMatchObject({ status: 401 });
+  expect(listener).toHaveBeenCalledTimes(1);
 });
