@@ -1,0 +1,62 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { Route, Routes } from 'react-router';
+import { mockFetch, problem } from '../test/mockFetch';
+import { renderApp } from '../test/renderApp';
+import { AccountPage } from './AccountPage';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const ADA = { id: 'u1', login: 'ada', displayName: 'Ada Lovelace', isAdmin: false };
+
+function page() {
+  return (
+    <Routes>
+      <Route path="/konto" element={<AccountPage />} />
+      <Route path="/anmelden" element={<p>Anmeldeseite</p>} />
+    </Routes>
+  );
+}
+
+test('account page changes password', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const { calls } = mockFetch((call) => (call.method === 'PUT' ? { status: 204 } : { json: ADA }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Bisheriges Passwort'), 'altes-passwort-12');
+  await user.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123');
+  await user.type(screen.getByLabelText('Neues Passwort wiederholen'), 'neues-passwort-123');
+  await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Das Passwort wurde geändert.');
+  const put = calls.find((c) => c.method === 'PUT');
+  expect(put).toMatchObject({
+    path: '/api/v1/session/password',
+    body: { oldPassword: 'altes-passwort-12', newPassword: 'neues-passwort-123' },
+  });
+});
+
+test('account page zeigt password.wrongOld übersetzt', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  mockFetch((call) => (call.method === 'PUT' ? problem(400, 'password.wrongOld') : { json: ADA }));
+  await renderApp(page(), '/konto');
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Bisheriges Passwort'), 'falsch-falsch-12');
+  await user.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123');
+  await user.type(screen.getByLabelText('Neues Passwort wiederholen'), 'neues-passwort-123');
+  await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Das bisherige Passwort ist falsch.');
+});
+
+test('account page meldet ab und führt zur Anmeldung', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const { calls } = mockFetch((call) =>
+    call.method === 'DELETE' ? { status: 204 } : { json: ADA },
+  );
+  await renderApp(page(), '/konto');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Abmelden' }));
+  expect(await screen.findByText('Anmeldeseite')).toBeInTheDocument();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
+});

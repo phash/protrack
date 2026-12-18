@@ -1,6 +1,11 @@
 import { expect, test } from 'vitest';
 
-const EXPECTED = ['../locales/de/common.json', '../locales/de/gantt.json'];
+const EXPECTED = [
+  '../locales/de/common.json',
+  '../locales/de/gantt.json',
+  '../locales/de/auth.json',
+  '../locales/de/errors.json',
+];
 const files = import.meta.glob('../locales/de/*.json', {
   eager: true,
   import: 'default',

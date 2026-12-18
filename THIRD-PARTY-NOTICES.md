@@ -17,7 +17,7 @@ Flowable-Starter-Artefakte (`flowable-spring-boot-starter-process`, `flowable-sp
 
 ## Laufzeit Weboberfläche (`dependencies`)
 
-Alle 32 Pakete stehen unter MIT, darunter React, react-dom, i18next, react-i18next und `@svar-ui/react-gantt` (MIT-Kern).
+Alle 32 Pakete stehen unter MIT, darunter React, react-dom, react-router, i18next, react-i18next und `@svar-ui/react-gantt` (MIT-Kern).
 
 ## Nur Build und Test (wird nicht verteilt)
 

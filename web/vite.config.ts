@@ -9,6 +9,9 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}', 'perf/**/*.test.ts'],
     globals: false,
   },
+  server: {
+    proxy: { '/api': 'http://localhost:8080' },
+  },
   preview: {
     host: '127.0.0.1',
     port: 4173,
