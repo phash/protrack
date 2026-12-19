@@ -6,6 +6,9 @@ import { SessionProvider } from './auth/SessionContext';
 import { GanttSpikePage } from './gantt/GanttSpikePage';
 import { AccountPage } from './pages/AccountPage';
 import { GroupsPage } from './pages/admin/GroupsPage';
+import { PermissionSchemesPage } from './pages/admin/PermissionSchemesPage';
+import { RolesPage } from './pages/admin/RolesPage';
+import { SecuritySchemesPage } from './pages/admin/SecuritySchemesPage';
 import { UsersPage } from './pages/admin/UsersPage';
 import { LoginPage } from './pages/LoginPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
@@ -40,6 +43,9 @@ export function AppRoutes(): JSX.Element {
           <Route element={<RequireAdmin />}>
             <Route path="/verwaltung/konten" element={<UsersPage />} />
             <Route path="/verwaltung/gruppen" element={<GroupsPage />} />
+            <Route path="/verwaltung/rollen" element={<RolesPage />} />
+            <Route path="/verwaltung/rechteschemata" element={<PermissionSchemesPage />} />
+            <Route path="/verwaltung/sichtbarkeitsschemata" element={<SecuritySchemesPage />} />
           </Route>
         </Route>
       </Route>

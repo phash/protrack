@@ -62,7 +62,13 @@ export function AccountPage(): JSX.Element | null {
       {account.isAdmin && (
         <nav aria-label={t('auth:account.adminNav')}>
           <Link to="/verwaltung/konten">{t('auth:account.manageAccounts')}</Link>{' '}
-          <Link to="/verwaltung/gruppen">{t('auth:account.manageGroups')}</Link>
+          <Link to="/verwaltung/gruppen">{t('auth:account.manageGroups')}</Link>{' '}
+          <Link to="/verwaltung/rollen">{t('auth:account.manageRoles')}</Link>{' '}
+          <Link to="/verwaltung/rechteschemata">{t('auth:account.managePermissionSchemes')}</Link>{' '}
+          <Link to="/verwaltung/sichtbarkeitsschemata">
+            {t('auth:account.manageSecuritySchemes')}
+          </Link>{' '}
+          <Link to="/verwaltung/projekte">{t('auth:account.manageProjects')}</Link>
         </nav>
       )}
       <h3>{t('auth:account.passwordTitle')}</h3>

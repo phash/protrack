@@ -4,8 +4,12 @@
     "invalid": "Anmeldename oder Passwort ist falsch.",
     "forbidden": "Dafür fehlt die Berechtigung."
   },
-  "request": { "invalid": "Die Eingabe ist ungültig." },
-  "link": { "invalid": "Der Link ist ungültig, abgelaufen oder schon benutzt." },
+  "request": {
+    "invalid": "Die Eingabe ist ungültig."
+  },
+  "link": {
+    "invalid": "Der Link ist ungültig, abgelaufen oder schon benutzt."
+  },
   "password": {
     "tooShort": "Das Passwort ist zu kurz (mindestens 12 Zeichen).",
     "tooLong": "Das Passwort ist zu lang (höchstens 64 Zeichen und 72 Byte).",
@@ -24,5 +28,41 @@
   },
   "client": {
     "unknown": "Es ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut."
+  },
+  "agentLimit": {
+    "actionBlocked": "Diese Aktion ist für Agenten grundsätzlich gesperrt.",
+    "actionsEmpty": "Die Aktionsliste der Agentengrenze darf nicht leer sein.",
+    "actionsOnlyReadWrite": "Eine Aktionsliste ist nur bei der Agentengrenze „Lesen und Schreiben“ möglich."
+  },
+  "level": {
+    "firstFixed": "Die erste Stufe (Rang 0) lässt sich nicht löschen.",
+    "inUse": "Die Stufe wird noch verwendet (Arbeitspaket, Freigabe oder Projekt-Vorgabe).",
+    "keyInvalid": "Der Stufenschlüssel ist ungültig.",
+    "keyTaken": "Dieser Stufenschlüssel ist schon vergeben.",
+    "notFound": "Die Stufe wurde nicht gefunden."
+  },
+  "member": {
+    "roleNotInScheme": "Die Rolle hat im Rechteschema des Projekts keine Rechte."
+  },
+  "project": {
+    "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",
+    "keyInvalid": "Der Projektschlüssel ist ungültig (2 bis 10 Zeichen: Großbuchstaben und Ziffern, mit einem Buchstaben am Anfang).",
+    "keyTaken": "Dieser Projektschlüssel ist schon vergeben.",
+    "leadRoleNotAdmin": "Die Rolle der Projektleitung muss das Recht „Verwalten“ haben.",
+    "levelNotInScheme": "Die Stufe gehört nicht zum Sichtbarkeitsschema des Projekts.",
+    "notFound": "Das Projekt wurde nicht gefunden.",
+    "timeZoneInvalid": "Die Zeitzone ist ungültig."
+  },
+  "role": {
+    "inUse": "Die Rolle wird noch verwendet (Recht, Freigabe oder Mitgliedschaft).",
+    "keyInvalid": "Der Rollenschlüssel ist ungültig.",
+    "keyTaken": "Dieser Rollenschlüssel ist schon vergeben.",
+    "notFound": "Die Rolle wurde nicht gefunden."
+  },
+  "scheme": {
+    "inUse": "Das Schema wird noch von einem Projekt verwendet.",
+    "keyInvalid": "Der Schemaschlüssel ist ungültig.",
+    "keyTaken": "Dieser Schemaschlüssel ist schon vergeben.",
+    "notFound": "Das Schema wurde nicht gefunden."
   }
 }
