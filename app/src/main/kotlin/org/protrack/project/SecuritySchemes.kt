@@ -28,7 +28,7 @@ interface SecuritySchemes {
 
     fun find(id: UUID): SecurityScheme?
 
-    /** Mit genau einer Stufe (Rang 0); `scheme.keyInvalid` 400, `scheme.keyTaken` 409. */
+    /** Mit genau einer Stufe (Rang 0); `scheme.keyInvalid` 400, `level.keyInvalid` 400, `scheme.keyTaken` 409. */
     fun create(
         key: String,
         name: String,
@@ -44,7 +44,7 @@ interface SecuritySchemes {
     /**
      * Fügt die Stufe direkt nach [afterLevelId] ein und nummeriert die Ränge lückenlos neu; die Reihenfolge bestehender Stufen
      * bleibt. Jedes Projekt mit diesem Schema erhält eine Projektstufe dazu. Vor Rang 0 lässt sich nichts einfügen (Ruling
-     * S1-1b: Rang 0 bleibt die offenste Stufe, die jede Rolle sieht). `level.keyTaken` 409, `level.notFound` 404.
+     * S1-1b: Rang 0 bleibt die offenste Stufe, die jede Rolle sieht). `level.keyInvalid` 400, `level.keyTaken` 409, `level.notFound` 404.
      */
     fun addLevel(
         id: UUID,

@@ -69,8 +69,11 @@ class SecuritySchemesIT : PostgresTestBase() {
     @Test
     fun `key rules and rename`() {
         val s = schemes.create("std", "Standard", "public", "Öffentlich")
-        assertThat(failure { schemes.create("std", "x", "a", "a") }.let { it.key to it.status }).isEqualTo("scheme.keyTaken" to 409)
-        assertThat(failure { schemes.create("S", "x", "a", "a") }.let { it.key to it.status }).isEqualTo("scheme.keyInvalid" to 400)
+        assertThat(failure { schemes.create("std", "x", "aa", "a") }.let { it.key to it.status }).isEqualTo("scheme.keyTaken" to 409)
+        assertThat(failure { schemes.create("S", "x", "aa", "a") }.let { it.key to it.status }).isEqualTo("scheme.keyInvalid" to 400)
+        assertThat(failure { schemes.create("other", "x", "A", "a") }.let { it.key to it.status }).isEqualTo("level.keyInvalid" to 400)
+        assertThat(failure { schemes.create("other", "x", "a", "a") }.let { it.key to it.status }).isEqualTo("level.keyInvalid" to 400)
+        assertThat(schemes.list().map { it.key }).containsExactly("std")
         assertThat(schemes.rename(s.id, "Neu").name).isEqualTo("Neu")
         assertThat(failure { schemes.rename(UUID.randomUUID(), "x") }.let { it.key to it.status }).isEqualTo("scheme.notFound" to 404)
     }
@@ -93,14 +96,19 @@ class SecuritySchemesIT : PostgresTestBase() {
 
     @Test
     fun `addLevel errors`() {
-        val ids = data.securityScheme("std", listOf("a", "b"))
+        val ids = data.securityScheme("std", listOf("aa", "bb"))
         val other = data.securityScheme("other", listOf("x"))
-        assertThat(failure { schemes.addLevel(ids.id, "b", "B", ids.levelIds[0]) }.let { it.key to it.status })
+        assertThat(failure { schemes.addLevel(ids.id, "bb", "B", ids.levelIds[0]) }.let { it.key to it.status })
             .isEqualTo("level.keyTaken" to 409)
-        assertThat(failure { schemes.addLevel(ids.id, "n", "N", other.levelIds[0]) }.let { it.key to it.status })
+        assertThat(failure { schemes.addLevel(ids.id, "nn", "N", other.levelIds[0]) }.let { it.key to it.status })
             .isEqualTo("level.notFound" to 404)
-        assertThat(failure { schemes.addLevel(UUID.randomUUID(), "n", "N", ids.levelIds[0]) }.key).isEqualTo("scheme.notFound")
-        assertThat(ranks(schemes.find(ids.id)!!)).containsExactly("a" to 0, "b" to 1)
+        assertThat(failure { schemes.addLevel(UUID.randomUUID(), "nn", "N", ids.levelIds[0]) }.key).isEqualTo("scheme.notFound")
+        listOf("N", "1a", "n", "a_b", "a".repeat(33)).forEach { key ->
+            assertThat(failure { schemes.addLevel(ids.id, key, "N", ids.levelIds[0]) }.let { it.key to it.status })
+                .`as`(key)
+                .isEqualTo("level.keyInvalid" to 400)
+        }
+        assertThat(ranks(schemes.find(ids.id)!!)).containsExactly("aa" to 0, "bb" to 1)
     }
 
     @Test
@@ -143,7 +151,7 @@ class SecuritySchemesIT : PostgresTestBase() {
         val pool = Executors.newFixedThreadPool(2)
         try {
             val futures =
-                listOf("x", "y").map { key ->
+                listOf("xx", "yy").map { key ->
                     pool.submit<SecurityScheme> {
                         start.await()
                         schemes.addLevel(ids.id, key, key, afterLevelId = ids.levelIds[0])
@@ -158,7 +166,7 @@ class SecuritySchemesIT : PostgresTestBase() {
         assertThat(levels.map { it.rank }).containsExactly(0, 1, 2, 3)
         assertThat(levels.first().key).isEqualTo("a")
         assertThat(levels.last().key).isEqualTo("b")
-        assertThat(levels.subList(1, 3).map { it.key }).containsExactlyInAnyOrder("x", "y")
+        assertThat(levels.subList(1, 3).map { it.key }).containsExactlyInAnyOrder("xx", "yy")
     }
 
     @Test
@@ -276,7 +284,7 @@ class SecuritySchemesIT : PostgresTestBase() {
         data.project("PT", data.permissionScheme("std", emptyMap()), used.id)
         val e = failure { schemes.delete(used.id) }
         assertThat(e.key to e.status).isEqualTo("scheme.inUse" to 409)
-        val unused = schemes.create("free", "Frei", "a", "A")
+        val unused = schemes.create("free", "Frei", "aa", "A")
         schemes.setClearance(unused.id, data.role("r"), unused.levels[0].id)
         schemes.delete(unused.id)
         assertThat(schemes.find(unused.id)).isNull()

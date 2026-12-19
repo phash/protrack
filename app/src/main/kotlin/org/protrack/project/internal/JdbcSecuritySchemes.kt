@@ -35,6 +35,7 @@ class JdbcSecuritySchemes(
         firstLevelName: String,
     ): SecurityScheme {
         if (!KEY.matches(key)) throw ProjectException("scheme.keyInvalid", 400)
+        checkLevelKey(firstLevelKey)
         val id = UuidV7.generate()
         try {
             jdbc
@@ -70,6 +71,7 @@ class JdbcSecuritySchemes(
         name: String,
         afterLevelId: UUID,
     ): SecurityScheme {
+        checkLevelKey(key)
         lockScheme(id)
         val afterRank = rankOf(id, afterLevelId)
         // Die Eindeutigkeit des Rangs gilt erst am Ende der Transaktion; dazwischen darf ein Rang kurz doppelt sein.
@@ -80,6 +82,7 @@ class JdbcSecuritySchemes(
             .param("rank", afterRank)
             .update()
         val levelId = insertLevel(id, key, name, afterRank + 1)
+        rankConstraintImmediate()
         // Je Projekt und Stufe seines Schemas genau eine Projektstufe (Spec 7.1).
         jdbc
             .sql("SELECT id FROM project WHERE security_scheme_id = :id")
@@ -148,6 +151,7 @@ class JdbcSecuritySchemes(
             .param("id", id)
             .param("rank", rank)
             .update()
+        rankConstraintImmediate()
         return reload(id)
     }
 
@@ -196,6 +200,19 @@ class JdbcSecuritySchemes(
                 throw ProjectException("scheme.inUse", 409)
             }
         if (deleted == 0) throw schemeNotFound()
+    }
+
+    /**
+     * Prüft die aufgeschobene Eindeutigkeit des Rangs sofort nach dem Neunummerieren, statt erst beim Commit; ein Fehler
+     * fällt so in dieser Methode auf und nicht in einer späteren Anweisung derselben Transaktion.
+     */
+    private fun rankConstraintImmediate() {
+        jdbc.sql("SET CONSTRAINTS security_scheme_level_rank_uq IMMEDIATE").update()
+    }
+
+    /** Stufenschlüssel nach derselben Regel wie Rollen- und Schemaschlüssel; `level.keyInvalid` 400. */
+    private fun checkLevelKey(key: String) {
+        if (!KEY.matches(key)) throw ProjectException("level.keyInvalid", 400)
     }
 
     private fun lockScheme(id: UUID) {
