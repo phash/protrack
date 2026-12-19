@@ -7,8 +7,22 @@ spring:
     password: ${PROTRACK_DB_PASSWORD:protrack}
   flyway:
     locations: classpath:db/migration
+  session:
+    timeout: 8h
+    jdbc:
+      initialize-schema: never
+
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${protrack.cookie-secure}
 
 protrack:
+  cookie-secure: true
+  base-url: ${PROTRACK_BASE_URL:http://localhost:5173}
   workflow:
     runtime: ${PROTRACK_WORKFLOW_RUNTIME:b}
 

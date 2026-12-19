@@ -1,0 +1,28 @@
+{
+  "auth": {
+    "required": "Bitte melden Sie sich an.",
+    "invalid": "Anmeldename oder Passwort ist falsch.",
+    "forbidden": "Dafür fehlt die Berechtigung."
+  },
+  "request": { "invalid": "Die Eingabe ist ungültig." },
+  "link": { "invalid": "Der Link ist ungültig, abgelaufen oder schon benutzt." },
+  "password": {
+    "tooShort": "Das Passwort ist zu kurz (mindestens 12 Zeichen).",
+    "tooLong": "Das Passwort ist zu lang (höchstens 64 Zeichen und 72 Byte).",
+    "wrongOld": "Das bisherige Passwort ist falsch."
+  },
+  "user": {
+    "loginTaken": "Dieser Anmeldename ist schon vergeben.",
+    "notFound": "Das Konto wurde nicht gefunden.",
+    "lastAdmin": "Es muss mindestens ein aktiver Administrator bleiben.",
+    "invalidTransition": "Diese Änderung ist für den aktuellen Kontostatus nicht möglich."
+  },
+  "group": {
+    "keyInvalid": "Der Gruppenschlüssel ist ungültig.",
+    "keyTaken": "Dieser Gruppenschlüssel ist schon vergeben.",
+    "notFound": "Die Gruppe wurde nicht gefunden."
+  },
+  "client": {
+    "unknown": "Es ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut."
+  }
+}

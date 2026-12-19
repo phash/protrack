@@ -335,12 +335,15 @@ internal class MasterData(
         PgCopy.copy(
             c,
             "user_group",
-            listOf("id", "key"),
+            listOf("id", "key", "name"),
             groupIds.asSequence().flatMapIndexed {
                 p,
                 groups,
                 ->
-                groups.mapIndexed { r, id -> listOf(id, "p%03d-%s".format(p, ROLES[r].key)) }
+                groups.mapIndexed { r, id ->
+                    val key = "p%03d-%s".format(p, ROLES[r].key)
+                    listOf(id, key, key)
+                }
             },
         )
         PgCopy.copy(

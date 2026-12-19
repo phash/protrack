@@ -1,0 +1,48 @@
+import type { JSX } from 'react';
+import { Outlet, Route, Routes } from 'react-router';
+import { App } from './App';
+import { RequireAdmin, RequireSession } from './auth/RequireSession';
+import { SessionProvider } from './auth/SessionContext';
+import { GanttSpikePage } from './gantt/GanttSpikePage';
+import { AccountPage } from './pages/AccountPage';
+import { GroupsPage } from './pages/admin/GroupsPage';
+import { UsersPage } from './pages/admin/UsersPage';
+import { LoginPage } from './pages/LoginPage';
+import { SetPasswordPage } from './pages/SetPasswordPage';
+
+/** Rahmen der Seiten mit Sitzung; die Gantt-Spike-Seite unter `/` kommt ohne ihn und ohne API-Aufruf aus. */
+function SessionLayout(): JSX.Element {
+  return (
+    <SessionProvider>
+      <App>
+        <Outlet />
+      </App>
+    </SessionProvider>
+  );
+}
+
+export function AppRoutes(): JSX.Element {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <App>
+            <GanttSpikePage />
+          </App>
+        }
+      />
+      <Route element={<SessionLayout />}>
+        <Route path="/anmelden" element={<LoginPage />} />
+        <Route path="/passwort-setzen/:token" element={<SetPasswordPage />} />
+        <Route element={<RequireSession />}>
+          <Route path="/konto" element={<AccountPage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/verwaltung/konten" element={<UsersPage />} />
+            <Route path="/verwaltung/gruppen" element={<GroupsPage />} />
+          </Route>
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

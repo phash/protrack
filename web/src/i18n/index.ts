@@ -1,10 +1,13 @@
 import { createInstance, type i18n } from 'i18next';
+import admin from '../locales/de/admin.json';
+import auth from '../locales/de/auth.json';
 import common from '../locales/de/common.json';
+import errors from '../locales/de/errors.json';
 import gantt from '../locales/de/gantt.json';
 
-export const NAMESPACES = ['common', 'gantt'] as const;
+export const NAMESPACES = ['common', 'gantt', 'auth', 'errors', 'admin'] as const;
 
-const resources = { de: { common, gantt } };
+const resources = { de: { common, gantt, auth, errors, admin } };
 
 function onMissingKey(_lngs: readonly string[], ns: string, key: string): void {
   const message = `missing translation key: ${ns}:${key}`;

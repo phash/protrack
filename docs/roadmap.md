@@ -148,6 +148,8 @@ Der Ausführungsplan verfeinert die Vorbedingungen auf einzelne Aufgaben. Dort h
 
 Jedes Paket enthält seine Oberfläche; S1-6a und S1-6b enthalten nur Tabelle, Ticketseite und Board. Die Eigennutzung beginnt, sobald Board und Tabelle stehen (S1-6a, S1-6b) und die eigene Instanz läuft (S1-9). S1-4, S1-8 und S1-10 bis S1-13 folgen im laufenden Betrieb. Das eigene ProTrack-Projekt erhält einen Schlüssel, der in Jira nicht vorkommt, weil Jira-Schlüssel beim späteren Import erhalten bleiben (10.5).
 
+**Stand am 2026-12-18:** S1-1a ist gebaut auf dem Zweig `s1-1a` (Entwurf `docs/superpowers/specs/2026-12-18-s1-1a-konten-anmeldung-design.md`, Plan `docs/superpowers/plans/2026-12-18-s1-1a-konten-anmeldung.md`): lokale Konten mit Einladungs- und Rücksetzlink, Anmeldung mit Sitzung in PostgreSQL, Gruppen, erster Administrator per Link im Log, Verwaltungsoberfläche für Konten und Gruppen. `./ci.sh` ist grün, der Rauchtest auf der testbox (Link einlösen, anmelden, Konto und Gruppe anlegen, Mitglied eintragen, Konto sperren) ist bestanden. Offen sind die Prüfung durch den Auftraggeber, die Übernahme nach `main` und die Prüfzeit in `docs/nachweise/stufe-1-ist-aufwand.md`. Die übrigen Pakete der Stufe 1 sind nicht begonnen; vor S1-3 braucht es E10.
+
 **Abnahmekriterien:**
 
 - Das Team verwaltet die eigene Entwicklung zwei Wochen lang nur in ProTrack; die zwei Wochen zählen, sobald Benachrichtigungen (S1-8) und Anhänge (S1-10) im Einsatz sind.
@@ -460,3 +462,5 @@ Dadurch geändert: Jede Stufe hat jetzt eine Untergrenze aus ihrer längsten Ket
 **Nachtrag 2026-12-16 (Stand und Aufräumen):** Der Stand der Stufe 0 in Abschnitt 3 ist auf den 2026-12-16 gebracht und ersetzt den Stand vom 2026-12-06 samt seinen Nachträgen und Wartepunkten. In Abschnitt 9 sind die Risiken zur Prüfung durch eine Person und zu mündlichen Zusagen an den heutigen Stand angepasst; die erledigten offenen Punkte „Schwellenwerte zu G1 bis G3“ (ADR 0002, 0005 und 0006 angenommen) und „ADR 0001“ (angenommen) sind entfernt. Inhalte, Größen und Reihenfolge der Stufen sind unverändert.
 
 **Nachtrag 2026-12-18 (G5):** Die Entscheidungen zu G5 stehen in `docs/vorlagen/g5-zeitrahmen.md`. Eingetragen sind sie im Stand der Stufe 0 (Abschnitt 3), als Kapazitätsannahme mit Hochrechnung in Prüfstunden (Abschnitt 6) und bei den betroffenen offenen Punkten (Abschnitt 9). Die Kalibrierung ist mit der Prüfzeit nachgerechnet (Nachtrag in `docs/nachweise/stufe-0-kalibrierung.md`). Inhalte, Größen und Reihenfolge der Stufen sind unverändert.
+
+**Nachtrag 2026-12-18 (S1-1a):** Der Stand der Stufe 1 in Abschnitt 3 nennt S1-1a als gebaut, mit Gesamtlauf und Rauchtest; die Prüfung durch den Auftraggeber steht aus. Der Ist-Aufwand der Stufe 1 steht in `docs/nachweise/stufe-1-ist-aufwand.md`, mit eigener Zeile für die Prüfzeit. Inhalte, Größen und Reihenfolge der Stufen sind unverändert.

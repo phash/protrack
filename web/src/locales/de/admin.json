@@ -1,0 +1,65 @@
+{
+  "common": {
+    "back": "Zurück zum Konto",
+    "loading": "Wird geladen …",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "save": "Speichern"
+  },
+  "users": {
+    "title": "Konten",
+    "listLabel": "Konten",
+    "login": "Anmeldename",
+    "displayName": "Anzeigename",
+    "status": "Status",
+    "admin": "Administrator",
+    "yes": "ja",
+    "no": "nein",
+    "actions": "Aktionen",
+    "createTitle": "Konto anlegen",
+    "isAdmin": "Als Administrator anlegen",
+    "create": "Anlegen",
+    "lock": "Sperren",
+    "unlock": "Entsperren",
+    "makeAdmin": "Zum Administrator machen",
+    "removeAdmin": "Administratorrecht entziehen",
+    "issueLink": "Link erzeugen",
+    "forAccount": "{{action}}: {{login}}"
+  },
+  "status": {
+    "invited": "eingeladen",
+    "active": "aktiv",
+    "locked": "gesperrt"
+  },
+  "link": {
+    "title": "Link für {{login}}",
+    "url": "Link",
+    "onceHint": "Dieser Link wird nur jetzt angezeigt und kann nicht erneut abgerufen werden. Geben Sie ihn sicher weiter.",
+    "expires": "Gültig bis {{date}}",
+    "copy": "Kopieren",
+    "copied": "In die Zwischenablage kopiert.",
+    "copyFailed": "Kopieren nicht möglich. Markieren Sie den Link und kopieren Sie ihn von Hand."
+  },
+  "groups": {
+    "title": "Gruppen",
+    "createTitle": "Gruppe anlegen",
+    "key": "Schlüssel",
+    "name": "Name",
+    "create": "Anlegen",
+    "empty": "Es gibt noch keine Gruppen.",
+    "rename": "Umbenennen",
+    "renameTitle": "Gruppe umbenennen",
+    "delete": "Löschen",
+    "deleteTitle": "Gruppe löschen?",
+    "deleteText": "Die Gruppe „{{name}}“ wird gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteConfirm": "Endgültig löschen",
+    "members": "Mitglieder",
+    "noMembers": "Keine Mitglieder.",
+    "remove": "Entfernen",
+    "addMember": "Mitglied hinzufügen",
+    "choose": "Konto wählen",
+    "add": "Hinzufügen",
+    "forGroup": "{{action}}: {{name}}",
+    "forMember": "{{action}}: {{login}} aus {{name}}"
+  }
+}

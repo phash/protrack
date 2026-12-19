@@ -1,10 +1,19 @@
 import 'i18next';
+import type admin from '../locales/de/admin.json';
+import type auth from '../locales/de/auth.json';
 import type common from '../locales/de/common.json';
+import type errors from '../locales/de/errors.json';
 import type gantt from '../locales/de/gantt.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
     defaultNS: 'common';
-    resources: { common: typeof common; gantt: typeof gantt };
+    resources: {
+      common: typeof common;
+      gantt: typeof gantt;
+      auth: typeof auth;
+      errors: typeof errors;
+      admin: typeof admin;
+    };
   }
 }

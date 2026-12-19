@@ -3,7 +3,7 @@
 Selbst gehostetes Projekt- und Ticket-Werkzeug: Tickets, Kanban, Scrum (Backlog und Sprints) und klassische Terminplanung (GANTT) auf **einer** Datenbasis, mit konfigurierbaren Workflows.
 *Self-hosted project and issue tracker: issues, Kanban, Scrum and classic scheduling (GANTT) on one shared data model, with configurable workflows.*
 
-> **Status: Stufe 0 abgeschlossen bis auf G3 und G4, nicht benutzbar.** Bisher stehen Nachweise und Gerüst: Build mit erzwungenen Modulgrenzen, Rechteprüfung in SQL, Workflow-Laufzeit, Rechenkern, Ausdrucksprüfer, GANTT-Adapter und Weboberflächen-Gerüst. Gate G5 ist am 2026-12-18 entschieden; als Nächstes kommt Stufe 1 (Konten, Tickets, Board, Tabelle, REST-API). Stand und offene Punkte stehen in der [Roadmap](docs/roadmap.md).
+> **Status: Stufe 0 abgeschlossen bis auf G3 und G4, Stufe 1 begonnen, nicht benutzbar.** Bisher stehen Nachweise und Gerüst: Build mit erzwungenen Modulgrenzen, Rechteprüfung in SQL, Workflow-Laufzeit, Rechenkern, Ausdrucksprüfer, GANTT-Adapter und Weboberflächen-Gerüst. Gate G5 ist am 2026-12-18 entschieden. Stufe 1 hat begonnen: Das erste Paket S1-1a (lokale Konten, Anmeldung, Sitzung, Gruppen mit Verwaltungsoberfläche) ist gebaut und wartet auf die Prüfung; es folgen Projekte und Rechte, Tickets, Board, Tabelle und REST-API. Stand und offene Punkte stehen in der [Roadmap](docs/roadmap.md).
 
 ## Architektur
 
@@ -31,6 +31,7 @@ Modularer Monolith (Kotlin, Spring Boot, Flowable, PostgreSQL). Voraussetzungen:
   - `./ci.sh perf-smoke` führt die Messkette mit dem Datensatz `ci-small` aus.
   - Mit `PROTRACK_CI_DRY_RUN=1` zeigt `ci.sh` nur die Befehle an.
 - Regel: Vor jeder Stufe und bei jedem Abhängigkeits-Update `./ci.sh versions` ausführen und den Bericht mit der Abweichungstabelle in ADR 0001 abgleichen (`docs/adr/0001-versionskombination.md`); jede Zeile `veraltet`, die dort fehlt, geht als Befund an den Auftraggeber.
+- Lokal starten: PostgreSQL bereitstellen (Vorgabe `jdbc:postgresql://localhost:5432/protrack`, Benutzer und Passwort `protrack`, änderbar über `PROTRACK_DB_URL`, `PROTRACK_DB_USER`, `PROTRACK_DB_PASSWORD`), dann `./gradlew :app:bootRun --args=--spring.profiles.active=dev` und `pnpm --dir web run dev`. Ohne aktiven Administrator steht beim Start ein Einladungslink für das Konto `admin` im Log („Kein aktiver Administrator. Einladungslink: …“); er zeigt auf `PROTRACK_BASE_URL` (Vorgabe `http://localhost:5173`, der Vite-Server leitet `/api` an Port 8080 weiter).
 - Plan und Vorgehen: `docs/superpowers/plans/`, Entscheidungen: `docs/adr/`
 
 ## Lizenz
