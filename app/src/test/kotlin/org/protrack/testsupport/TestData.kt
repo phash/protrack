@@ -114,8 +114,10 @@ class TestData(
         val levelIds =
             schemeLevels.map { schemeLevelId ->
                 insert(
-                    "INSERT INTO security_level (id, project_id, scheme_level_id) VALUES (:id, :projectId, :schemeLevelId)",
+                    "INSERT INTO security_level (id, project_id, scheme_id, scheme_level_id) " +
+                        "VALUES (:id, :projectId, :schemeId, :schemeLevelId)",
                     "projectId" to id,
+                    "schemeId" to securitySchemeId,
                     "schemeLevelId" to schemeLevelId,
                 )
             }

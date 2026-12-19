@@ -59,6 +59,8 @@ CREATE TABLE security_scheme (
 
 -- Rang 0 ist die offenste Stufe; höherer Rang ist restriktiver. Die Eindeutigkeit des Rangs ist aufschiebbar, damit der
 -- Server beim Einfügen einer Stufe die Ränge in einer Transaktion lückenlos neu nummerieren kann (Spec 7.3).
+-- UNIQUE (scheme_id, id) ist Ziel der zusammengesetzten Fremdschlüssel unten: Sie binden Freigabe, Vorgabestufe und
+-- Projektstufe an eine Stufe desselben Schemas.
 CREATE TABLE security_scheme_level (
     id        uuid PRIMARY KEY,
     scheme_id uuid NOT NULL REFERENCES security_scheme (id) ON DELETE CASCADE,
@@ -66,31 +68,47 @@ CREATE TABLE security_scheme_level (
     name      text NOT NULL,
     rank      smallint NOT NULL CHECK (rank >= 0),
     UNIQUE (scheme_id, key),
-    CONSTRAINT security_scheme_level_rank_uq UNIQUE (scheme_id, rank) DEFERRABLE INITIALLY IMMEDIATE
+    CONSTRAINT security_scheme_level_rank_uq UNIQUE (scheme_id, rank) DEFERRABLE INITIALLY IMMEDIATE,
+    CONSTRAINT security_scheme_level_scheme_id_uq UNIQUE (scheme_id, id)
 );
 
 -- Strengste Stufe, die die Rolle sieht (gespeichert die Stufe, nicht ihr Rang). Ohne Zeile sieht die Rolle genau Rang 0.
 CREATE TABLE security_scheme_clearance (
     scheme_id uuid NOT NULL REFERENCES security_scheme (id) ON DELETE CASCADE,
     role_id   uuid NOT NULL REFERENCES role (id) ON DELETE RESTRICT,
-    level_id  uuid NOT NULL REFERENCES security_scheme_level (id) ON DELETE RESTRICT,
-    PRIMARY KEY (scheme_id, role_id)
+    level_id  uuid NOT NULL,
+    PRIMARY KEY (scheme_id, role_id),
+    CONSTRAINT security_scheme_clearance_level_fk FOREIGN KEY (scheme_id, level_id)
+        REFERENCES security_scheme_level (scheme_id, id) ON DELETE RESTRICT
 );
 
--- Die Tabellen sind leer (Prüfung oben), deshalb NOT NULL ohne Vorgabewert.
+-- Die Tabellen sind leer (Prüfung oben), deshalb NOT NULL ohne Vorgabewert. Die Vorgabestufe gehört zum
+-- Sichtbarkeitsschema des Projekts; UNIQUE (id, security_scheme_id) ist Ziel des Fremdschlüssels aus security_level.
 ALTER TABLE project
     ADD COLUMN permission_scheme_id uuid NOT NULL REFERENCES permission_scheme (id) ON DELETE RESTRICT,
     ADD COLUMN security_scheme_id   uuid NOT NULL REFERENCES security_scheme (id) ON DELETE RESTRICT,
-    ADD COLUMN default_level_id     uuid NOT NULL REFERENCES security_scheme_level (id) ON DELETE RESTRICT,
+    ADD COLUMN default_level_id     uuid NOT NULL,
     ADD COLUMN created_at           timestamptz NOT NULL DEFAULT now(),
-    ADD COLUMN updated_at           timestamptz NOT NULL DEFAULT now();
+    ADD COLUMN updated_at           timestamptz NOT NULL DEFAULT now(),
+    ADD CONSTRAINT project_default_level_fk FOREIGN KEY (security_scheme_id, default_level_id)
+        REFERENCES security_scheme_level (scheme_id, id) ON DELETE RESTRICT,
+    ADD CONSTRAINT project_id_security_scheme_uq UNIQUE (id, security_scheme_id);
 
 -- security_level bleibt die Stufe eines Projekts (work_item.security_level_id, Trigger und Rechteprüfung zeigen darauf);
--- Schlüssel und Rang kommen aus security_scheme_level. Je Projekt und Stufe seines Schemas genau eine Zeile.
+-- Schlüssel und Rang kommen aus security_scheme_level. Je Projekt und Stufe seines Schemas genau eine Zeile. scheme_id
+-- bindet die Zeile an das Sichtbarkeitsschema ihres Projekts und die Stufe an dasselbe Schema (zwei Fremdschlüssel).
+-- Ein Wechsel des Sichtbarkeitsschemas (nur ohne Arbeitspakete, Spec 7.3) löscht die security_level-Zeilen des
+-- Projekts, ändert Schema und Vorgabestufe in einem UPDATE von project und legt die neuen Zeilen an; dafür muss kein
+-- Fremdschlüssel aufschiebbar sein.
 ALTER TABLE security_level
     DROP COLUMN key,
     DROP COLUMN rank,
-    ADD COLUMN scheme_level_id uuid NOT NULL REFERENCES security_scheme_level (id) ON DELETE RESTRICT,
+    ADD COLUMN scheme_id       uuid NOT NULL,
+    ADD COLUMN scheme_level_id uuid NOT NULL,
+    ADD CONSTRAINT security_level_project_scheme_fk FOREIGN KEY (project_id, scheme_id)
+        REFERENCES project (id, security_scheme_id) ON DELETE RESTRICT,
+    ADD CONSTRAINT security_level_scheme_level_fk FOREIGN KEY (scheme_id, scheme_level_id)
+        REFERENCES security_scheme_level (scheme_id, id) ON DELETE RESTRICT,
     ADD CONSTRAINT security_level_project_scheme_level_key UNIQUE (project_id, scheme_level_id);
 
 -- group_id: ON DELETE RESTRICT nach der Modulregel (user_group gehört identity); Mitgliedschaften beim Löschen einer Gruppe
@@ -105,12 +123,14 @@ CREATE TABLE project_member (
 CREATE INDEX project_member_group_idx ON project_member (group_id);
 
 -- Wirksame Agentengrenze je Projekt. actions NULL = alle Aktionen wie im Token; sonst nur Aktionen außerhalb der harten
--- Sperre und nur bei read_write.
+-- Sperre, nicht leer und nur bei read_write.
 CREATE TABLE project_agent_limit (
     project_id uuid PRIMARY KEY REFERENCES project (id) ON DELETE CASCADE,
     mode       text NOT NULL CONSTRAINT project_agent_limit_mode_check CHECK (mode IN ('off', 'read', 'read_write')),
     actions    text[] NULL,
     CONSTRAINT project_agent_limit_actions_mode_check CHECK (actions IS NULL OR mode = 'read_write'),
+    -- Eine leere Liste gibt es nicht; ohne Aktionen ist die Grenze read oder off.
+    CONSTRAINT project_agent_limit_actions_not_empty_check CHECK (actions IS NULL OR cardinality(actions) > 0),
     CONSTRAINT project_agent_limit_actions_check CHECK (
         actions IS NULL
         OR actions <@ ARRAY['view', 'create', 'edit', 'transition', 'plan', 'set_baseline', 'close_version']::text[]

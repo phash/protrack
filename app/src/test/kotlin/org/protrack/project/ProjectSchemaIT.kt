@@ -70,8 +70,10 @@ class ProjectSchemaIT : PostgresTestBase() {
                 .single()
         assertSqlState("23505") {
             jdbc
-                .sql("INSERT INTO security_level (id, project_id, scheme_level_id) VALUES (:id, :p, :l)")
-                .param("id", UuidV7.generate())
+                .sql(
+                    "INSERT INTO security_level (id, project_id, scheme_id, scheme_level_id) " +
+                        "SELECT :id, :p, scheme_id, id FROM security_scheme_level WHERE id = :l",
+                ).param("id", UuidV7.generate())
                 .param("p", p.id)
                 .param("l", schemeLevel)
                 .update()

@@ -109,13 +109,19 @@ class ViewContractTest : PostgresTestBase() {
         }
     }
 
-    /** Entfernt aus [text] nur die erlaubten Anweisungen aus [redefinedSameContract] für diese Datei. */
+    /**
+     * Entfernt aus [text] nur die erlaubten Anweisungen aus [redefinedSameContract] für diese Datei: genau
+     * `CREATE OR REPLACE VIEW <name> AS` und `DROP VIEW <name>;` mit genau einem erlaubten Namen. Listen, CASCADE,
+     * IF EXISTS, ALTER VIEW und andere Namen bleiben im Text und damit verboten.
+     */
     private fun withoutAllowedRedefinitions(
         fileName: String,
         text: String,
     ): String {
         val allowed = redefinedSameContract[fileName] ?: return text
-        return VIEW_STATEMENT.replace(text) { if (it.groupValues[2].lowercase() in allowed) "" else it.value }
+        return ALLOWED_STATEMENTS.fold(text) { acc, statement ->
+            statement.replace(acc) { if (it.groupValues[1].lowercase() in allowed) "" else it.value }
+        }
     }
 
     @Test
@@ -142,10 +148,17 @@ class ViewContractTest : PostgresTestBase() {
         val otherFile = migrations("otherFile", "V0024__project_other.sql", "DROP VIEW v_project_role_grant_v1;")
         val otherView =
             migrations("otherView", "V0023__project_schemes.sql", "CREATE OR REPLACE VIEW v_workitem_item_v1 AS SELECT 1 AS id;")
+        val list =
+            migrations("list", "V0023__project_schemes.sql", "DROP VIEW v_project_role_grant_v1, v_project_security_level_v1;")
+        val cascade = migrations("cascade", "V0023__project_schemes.sql", "DROP VIEW v_project_role_grant_v1 CASCADE;")
+        val ifExists = migrations("ifExists", "V0023__project_schemes.sql", "DROP VIEW IF EXISTS v_project_role_grant_v1;")
+        val alter = migrations("alter", "V0023__project_schemes.sql", "ALTER VIEW v_project_role_grant_v1 RENAME TO x;")
 
         assertThat(viewReplacingMigrations(allowed)).isEmpty()
         assertThat(viewReplacingMigrations(otherFile)).containsExactly("V0024__project_other.sql")
-        assertThat(viewReplacingMigrations(otherView)).containsExactly("V0023__project_schemes.sql")
+        listOf(otherView, list, cascade, ifExists, alter).forEach { root ->
+            assertThat(viewReplacingMigrations(root)).describedAs(root.fileName.toString()).containsExactly("V0023__project_schemes.sql")
+        }
     }
 
     private companion object {
@@ -157,10 +170,10 @@ class ViewContractTest : PostgresTestBase() {
         val redefinedSameContract =
             mapOf("V0023__project_schemes.sql" to setOf("v_project_security_level_v1", "v_project_role_grant_v1"))
 
-        val VIEW_STATEMENT =
-            Regex(
-                """(?i)\b(CREATE\s+OR\s+REPLACE\s+VIEW|DROP\s+VIEW(?:\s+IF\s+EXISTS)?|ALTER\s+VIEW(?:\s+IF\s+EXISTS)?)""" +
-                    """\s+([A-Za-z_][A-Za-z0-9_]*)""",
+        val ALLOWED_STATEMENTS =
+            listOf(
+                Regex("""(?i)\bCREATE\s+OR\s+REPLACE\s+VIEW\s+([A-Za-z_][A-Za-z0-9_]*)\s+AS\b"""),
+                Regex("""(?i)\bDROP\s+VIEW\s+([A-Za-z_][A-Za-z0-9_]*)\s*;"""),
             )
     }
 }

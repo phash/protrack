@@ -148,6 +148,8 @@ class ProjectSchemeSchemaIT : PostgresTestBase() {
         assertSqlState("23514") { limit("read_write", "{approve}") }
         assertSqlState("23514") { limit("read", "{view}") }
         assertSqlState("23514") { limit("everything", null) }
+        // Eine leere Liste ist keine Grenze; dafür gibt es read und off.
+        assertSqlState("23514") { limit("read_write", "{}") }
         // Gegenprobe: wählbare Aktionen bei read_write sind erlaubt.
         assertThat(limit("read_write", "{view,edit}")).isEqualTo(1)
     }
@@ -196,5 +198,66 @@ class ProjectSchemeSchemaIT : PostgresTestBase() {
                 .param("missing", UuidV7.generate())
                 .update()
         }
+    }
+
+    @Test
+    fun `a clearance must point to a level of its own scheme`() {
+        val role = data.role("r")
+        val a = data.securityScheme("a", listOf("public", "internal"))
+        val b = data.securityScheme("b", listOf("public", "internal"))
+        assertSqlState("23503") {
+            jdbc
+                .sql("INSERT INTO security_scheme_clearance (scheme_id, role_id, level_id) VALUES (:s, :r, :l)")
+                .param("s", a.id)
+                .param("r", role)
+                .param("l", b.levelIds[1])
+                .update()
+        }
+    }
+
+    @Test
+    fun `the default level must belong to the security scheme of the project`() {
+        val ps = data.permissionScheme("ps", emptyMap())
+        val a = data.securityScheme("a", listOf("public"))
+        val b = data.securityScheme("b", listOf("public"))
+        assertSqlState("23503") {
+            jdbc
+                .sql(
+                    "INSERT INTO project (id, key, name, time_zone, permission_scheme_id, security_scheme_id, default_level_id) " +
+                        "VALUES (:id, 'PT', 'PT', 'UTC', :ps, :ss, :level)",
+                ).param("id", UuidV7.generate())
+                .param("ps", ps)
+                .param("ss", a.id)
+                .param("level", b.levelIds[0])
+                .update()
+        }
+    }
+
+    @Test
+    fun `a project level must come from the security scheme of the project`() {
+        val p = data.projectWithLevels("PT")
+        val other = data.securityScheme("other", listOf("public", "internal"))
+        val projectScheme =
+            jdbc
+                .sql("SELECT security_scheme_id FROM project WHERE id = :id")
+                .param("id", p.id)
+                .query(UUID::class.java)
+                .single()
+
+        fun insertLevel(
+            schemeId: UUID,
+            schemeLevelId: UUID,
+        ) = jdbc
+            .sql("INSERT INTO security_level (id, project_id, scheme_id, scheme_level_id) VALUES (:id, :p, :s, :l)")
+            .param("id", UuidV7.generate())
+            .param("p", p.id)
+            .param("s", schemeId)
+            .param("l", schemeLevelId)
+            .update()
+
+        // Stufe aus einem fremden Schema, Schema-Spalte gleich dem Schema des Projekts.
+        assertSqlState("23503") { insertLevel(projectScheme, other.levelIds[1]) }
+        // Stufe und Schema-Spalte passen zueinander, aber nicht zum Schema des Projekts.
+        assertSqlState("23503") { insertLevel(other.id, other.levelIds[1]) }
     }
 }

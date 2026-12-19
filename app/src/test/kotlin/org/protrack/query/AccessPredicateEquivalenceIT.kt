@@ -54,8 +54,11 @@ class AccessPredicateEquivalenceIT : PostgresTestBase() {
         users.forEach { u -> groups.filter { r.nextInt(3) == 0 }.forEach { g -> data.groupMember(g, u) } }
         val actions = PermissionAction.entries
 
-        // Each former project role becomes a global role with its own grants and a clearance on its rank in the security
-        // scheme of its project. Each project has its own schemes with the levels of rank 0 to 9; rank 0 needs no clearance row.
+        // Each former project role becomes a global role with its own grants (one permission scheme per project) and a
+        // clearance on its rank; rank 0 needs no clearance row. All projects share one security scheme with the levels of rank
+        // 0 to 9, because a level row may only move between projects of the same scheme (foreign keys of V0023). Each project
+        // keeps only the level rows of its used ranks; these are unique over all projects, so a moved row never collides
+        // with UNIQUE (project_id, scheme_level_id).
         class RoleSpec(
             val clearance: Int,
             val actions: Set<PermissionAction>,
@@ -67,21 +70,28 @@ class AccessPredicateEquivalenceIT : PostgresTestBase() {
                     RoleSpec(r.nextInt(10), actions.filter { r.nextInt(3) == 0 }.toSet(), groups.filter { r.nextInt(3) == 0 })
                 }
             }
+        val roles = roleSpecs.mapIndexed { pi, specs -> specs.mapIndexed { i, spec -> data.role("r${pi}_$i") to spec } }
+        val securityScheme =
+            data.securityScheme(
+                "shared",
+                List(10) { "l$it" },
+                roles.flatten().filter { (_, spec) -> spec.clearance > 0 }.associate { (role, spec) -> role to spec.clearance },
+            )
         val projects =
             List(projectCount) { pi ->
-                val roles = roleSpecs[pi].mapIndexed { i, spec -> data.role("r${pi}_$i") to spec }
-                val permissionScheme = data.permissionScheme("P$pi", roles.associate { (role, spec) -> role to spec.actions })
-                val securityScheme =
-                    data.securityScheme(
-                        "P$pi",
-                        List(10) { "l$it" },
-                        roles.filter { (_, spec) -> spec.clearance > 0 }.associate { (role, spec) -> role to spec.clearance },
-                    )
+                val permissionScheme = data.permissionScheme("P$pi", roles[pi].associate { (role, spec) -> role to spec.actions })
                 val project = data.project("P$pi", permissionScheme, securityScheme.id)
-                roles.forEach { (role, spec) -> spec.groups.forEach { g -> data.member(project.id, role, g) } }
+                roles[pi].forEach { (role, spec) -> spec.groups.forEach { g -> data.member(project.id, role, g) } }
                 project
             }
         val levels = projects.withIndex().associate { (pi, p) -> p.id to usedRanks[pi].map { p.securityLevelIds[it] } }
+        projects.forEach { p ->
+            jdbc
+                .sql("DELETE FROM security_level WHERE project_id = :p AND id <> ALL (CAST(:keep AS uuid[]))")
+                .param("p", p.id)
+                .param("keep", levels.getValue(p.id).joinToString(",", "{", "}"))
+                .update()
+        }
         val items =
             projects.flatMap { p ->
                 val own = levels.getValue(p.id)
