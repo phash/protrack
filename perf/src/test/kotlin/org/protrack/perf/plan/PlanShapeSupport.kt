@@ -208,7 +208,11 @@ class PlanShapeSupport : AutoCloseable {
         /** Part of the access predicate that no other statement of the test contains (Workload.projectsOf also reads the views). */
         const val PREDICATE_MARK = "sl.rank <= rg.clearance_rank"
 
-        /** Tables behind the access predicate (views v_identity_group_member_v1, v_project_role_grant_v1, v_project_security_level_v1). */
+        /**
+         * Tables behind the access predicate (views v_identity_group_member_v1, v_project_role_grant_v1, v_project_security_level_v1).
+         * `project` is missing on purpose: v_project_role_grant_v1 joins it, but the query reads it for other purposes as well, so
+         * counting it here would blur the access hits. [PROJECT_TABLES] is bounded by its own check.
+         */
         val ACCESS_TABLES =
             setOf(
                 "group_member",
@@ -218,6 +222,9 @@ class PlanShapeSupport : AutoCloseable {
                 "security_scheme_level",
                 "security_level",
             )
+
+        /** project and its primary key index, read by v_project_role_grant_v1 (`p.id = pm.project_id`). */
+        val PROJECT_TABLES = setOf("project", "project_pkey")
 
         /** Side tables of work_item. */
         val SIDE_TABLES = setOf("work_item_agile", "work_item_workflow", "work_item_schedule")
