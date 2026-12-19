@@ -641,6 +641,11 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
     Passworts über einen Link beenden sofort alle Sitzungen des Kontos; ändert jemand sein eigenes Passwort,
     enden die anderen Sitzungen, die eigene läuft mit neuer Sitzungs-ID weiter.
 - **Modell:** Benutzer → Gruppen → Projektrollen → Berechtigungen. Schemata wiederverwendbar.
+  - Nachtrag 2026-12-19, Entwurf `docs/superpowers/specs/2026-12-19-s1-1b-projekte-rechte-design.md`:
+    Rollen sind global. Es gibt zwei wiederverwendbare Schemata: das Rechteschema (Rolle → Aktionen, dazu
+    der Vorgabewert der Agentengrenze) und das Sichtbarkeitsschema (geordnete Stufen, je Rolle die
+    strengste sichtbare Stufe; Rang 0 sieht jede Rolle). Ein Projekt nutzt je ein Schema. Mitglieder sind
+    Gruppen in Rollen je Projekt. Die Ordnung bestehender Stufen ändert sich nie.
 - **Aktionen:** ansehen, anlegen, bearbeiten, Transition, zustimmen, planen, Baseline setzen, Version
   abschließen, Release veröffentlichen, Workflow deployen, Migration starten, Plugin freigeben, verwalten.
 - **Sichtbarkeit:**
@@ -944,6 +949,7 @@ Migration, konkrete Zahlen der Lastbudgets und des Netzlimits nach Messung.
 | 2026-12-02 | Version ohne Release erlaubt; Versionen entstehen automatisch aus Pipeline oder Git-Tag |
 | 2026-12-15 | Agenten-API (Entscheidungsregister E-AG-1 bis E-AG-4): Lokale KI-Agenten arbeiten im Auftrag eines Entwicklers über `/api/v1` und schreiben nur in bestehende Objekte (E-AG-1). Je Projekt gilt eine Agentengrenze, Voreinstellung „aus“ (E-AG-2). Gebaut wird mit Tokens im Auftrag in derselben API und einem dünnen MCP-Server; Freigaben und Deploys bleiben bei Menschen (E-AG-3). Persönliche Tokens ohne Zuschnitt entfallen; jeder Token außer der Anmelde-Sitzung ist zugeschnitten und im Auftrag (E-AG-4) |
 | 2026-12-18 | Konten und Sitzung (S1-1a): Konten entstehen per Einladungslink des Administrators (einmal nutzbar, 7 Tage gültig). Bis S1-1b gilt ein globales Admin-Kennzeichen, danach das Recht „verwalten“ auf Systemebene. Die Sitzung der Oberfläche liegt in PostgreSQL; Sperre und Passwort über Link beenden alle Sitzungen des Kontos, das eigene Passwort zu ändern beendet die anderen (die eigene erhält eine neue ID) |
+| 2026-12-19 | Rechte und Sichtbarkeit (S1-1b): Rollen sind global. Zwei wiederverwendbare Schemata, das Rechteschema (Rolle → Aktionen, Vorgabewert der Agentengrenze) und das Sichtbarkeitsschema (geordnete Stufen, je Rolle die strengste sichtbare Stufe, Rang 0 sieht jede Rolle); ein Projekt nutzt je eines. Mitglieder sind Gruppen in Rollen je Projekt. Die Ordnung bestehender Stufen ändert sich nie |
 
 ## 20. Offene Punkte und nächster Schritt
 
