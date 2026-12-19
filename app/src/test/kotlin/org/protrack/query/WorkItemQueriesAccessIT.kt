@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.UuidV7
+import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.TestData
 import org.springframework.beans.factory.annotation.Autowired
@@ -16,8 +17,8 @@ import java.util.UUID
 class AccessScenario(
     data: TestData,
 ) {
-    val pt: UUID = data.project("PT")
-    val qq: UUID = data.project("QQ")
+    val pt: UUID
+    val qq: UUID
     val ptItems: Map<Long, UUID>
     val low: UUID
     val mid: UUID
@@ -30,8 +31,31 @@ class AccessScenario(
     val unknown: UUID = UuidV7.generate()
 
     init {
+        // Globale Rollen; die Freigabe (Rang) kommt aus dem Sichtbarkeitsschema des jeweiligen Projekts (S1-1b).
+        val r0 = data.role("r0")
+        val r1 = data.role("r1")
+        val r2 = data.role("r2")
+        val editRole = data.role("editOnly")
+        val q0 = data.role("q0")
+        val view = setOf(PermissionAction.VIEW)
+        val ptProject =
+            data.project(
+                "PT",
+                data.permissionScheme("PT", mapOf(r0 to view, r1 to view, r2 to view, editRole to setOf(PermissionAction.EDIT))),
+                data.securityScheme("PT", listOf("public", "internal", "secret"), mapOf(r0 to 0, r1 to 1, r2 to 2, editRole to 2)).id,
+            )
+        val qqProject =
+            data.project(
+                "QQ",
+                data.permissionScheme("QQ", mapOf(q0 to view)),
+                data.securityScheme("QQ", listOf("public"), mapOf(q0 to 0)).id,
+            )
+        pt = ptProject.id
+        qq = qqProject.id
+        val projectOf = mapOf(r0 to pt, r1 to pt, r2 to pt, editRole to pt, q0 to qq)
+
         val type = data.type("task")
-        val levels = listOf(data.securityLevel(pt, "public", 0), data.securityLevel(pt, "internal", 1), data.securityLevel(pt, "secret", 2))
+        val levels = ptProject.securityLevelIds
         val (open, version) = data.workflowStatus(statusKey = "open", category = "open")
         val (done, _) = data.workflowStatus(statusKey = "done", category = "done", isEnd = true)
         ptItems =
@@ -44,14 +68,8 @@ class AccessScenario(
                 item
             }
         check(ptItems.keys == (1L..30L).toSet())
-        val qqPublic = data.securityLevel(qq, "public", 0)
+        val qqPublic = qqProject.securityLevelIds[0]
         repeat(5) { i -> data.workflowRow(data.workItem(qq, type, qqPublic, title = "QQ-${i + 1}"), open, version) }
-
-        val r0 = data.role(pt, "r0", clearanceRank = 0, actions = setOf("view"))
-        val r1 = data.role(pt, "r1", clearanceRank = 1, actions = setOf("view"))
-        val r2 = data.role(pt, "r2", clearanceRank = 2, actions = setOf("view"))
-        val editRole = data.role(pt, "editOnly", clearanceRank = 2, actions = setOf("edit"))
-        val q0 = data.role(qq, "q0", clearanceRank = 0, actions = setOf("view"))
 
         fun member(
             login: String,
@@ -61,7 +79,7 @@ class AccessScenario(
             roles.forEachIndexed { i, role ->
                 val group = data.group("$login-$i")
                 data.groupMember(group, user)
-                data.roleMember(role, group)
+                data.member(projectOf.getValue(role), role, group)
             }
             return user
         }

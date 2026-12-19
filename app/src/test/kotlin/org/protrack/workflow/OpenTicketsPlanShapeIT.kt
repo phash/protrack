@@ -80,8 +80,9 @@ class OpenTicketsPlanShapeIT : PostgresTestBase() {
         val (openStatus, version) = data.workflowStatus(statusKey = "open")
         val (endStatus, _) = data.workflowStatus(statusKey = "done", category = "done", isEnd = true)
         val (otherStatus, otherVersion) = data.workflowStatus(definitionKey = "other", statusKey = "open")
-        val project = data.project("OT")
-        val level = data.securityLevel(project, "public", 0)
+        val ot = data.projectWithLevels("OT")
+        val project = ot.id
+        val level = ot.securityLevelIds[0]
         val type = data.type("ot_task")
         repeat(500) { data.workflowRow(data.workItem(project, type, level), openStatus, version) }
         repeat(3) { data.workflowRow(data.workItem(project, type, level), endStatus, version) }
@@ -145,8 +146,9 @@ class OpenTicketsPlanShapeIT : PostgresTestBase() {
                 """.trimIndent(),
             ).param("versions", versions)
             .update()
-        val project = data.project("PLAN")
-        val level = data.securityLevel(project, "public", 0)
+        val plan = data.projectWithLevels("PLAN")
+        val project = plan.id
+        val level = plan.securityLevelIds[0]
         val type = data.type("plan_task")
         jdbc
             .sql(

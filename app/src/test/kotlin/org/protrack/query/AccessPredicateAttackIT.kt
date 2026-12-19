@@ -21,7 +21,7 @@ class AccessPredicateAttackIT : PostgresTestBase() {
 
     private fun levelRank(item: UUID): Int =
         jdbc
-            .sql("SELECT sl.rank FROM work_item w JOIN security_level sl ON sl.id = w.security_level_id WHERE w.id = :id")
+            .sql("SELECT sl.rank FROM work_item w JOIN v_project_security_level_v1 sl ON sl.id = w.security_level_id WHERE w.id = :id")
             .param("id", item)
             .query(Int::class.java)
             .single()
@@ -119,8 +119,8 @@ class AccessPredicateAttackIT : PostgresTestBase() {
         // twoRoles keeps r0 after losing the group of r2: back to the 10 public items on the next call.
         jdbc
             .sql(
-                """DELETE FROM role_member WHERE group_id IN (SELECT group_id FROM group_member WHERE user_id = :u)
-                   AND role_id IN (SELECT id FROM project_role WHERE key = 'r2')""",
+                """DELETE FROM project_member WHERE group_id IN (SELECT group_id FROM group_member WHERE user_id = :u)
+                   AND role_id IN (SELECT id FROM role WHERE key = 'r2')""",
             ).param("u", s.twoRoles)
             .update()
         assertThat(queries.count(s.twoRoles, inPt)).isEqualTo(10)

@@ -15,9 +15,10 @@ class WorkItemSchemaIT : PostgresTestBase() {
 
     @BeforeEach
     fun projectTypeAndLevel() {
-        p = data.project("PT")
+        val project = data.projectWithLevels("PT")
+        p = project.id
         t = data.type("task")
-        s = data.securityLevel(p, "public", 0)
+        s = project.securityLevelIds[0]
     }
 
     @Test
@@ -55,8 +56,8 @@ class WorkItemSchemaIT : PostgresTestBase() {
 
     @Test
     fun `parent must be in the same project`() {
-        val q = data.project("QQ")
-        val foreignParent = data.workItem(q, t, data.securityLevel(q, "public", 0))
+        val q = data.projectWithLevels("QQ")
+        val foreignParent = data.workItem(q.id, t, q.securityLevelIds[0])
         assertSqlState("23503") { data.workItem(p, t, s, parentId = foreignParent) }
     }
 

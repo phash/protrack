@@ -26,8 +26,8 @@ class RevisionPerPartIT : PostgresTestBase() {
     private lateinit var item: UUID
 
     @BeforeEach fun item() {
-        val p = data.project("PT")
-        item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val p = data.projectWithLevels("PT")
+        item = data.workItem(p.id, data.type("task"), p.securityLevelIds[0])
         val (status, version) = data.workflowStatus()
         data.workflowRow(item, status, version)
         data.scheduleRow(item)

@@ -1,6 +1,7 @@
 package org.protrack.testsupport
 
 import org.protrack.common.UuidV7
+import org.protrack.project.PermissionAction
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.util.UUID
 
@@ -23,57 +24,121 @@ class TestData(
             .update()
     }
 
-    fun project(
-        key: String,
-        timeZone: String = "Europe/Berlin",
-    ): UUID =
-        insert(
-            "INSERT INTO project (id, key, name, time_zone) VALUES (:id, :key, :key, :timeZone)",
-            "key" to key,
-            "timeZone" to timeZone,
-        )
+    /** Globale Rolle; `name` gleich dem Schlüssel. */
+    fun role(key: String): UUID = insert("INSERT INTO role (id, key, name) VALUES (:id, :key, :key)", "key" to key)
 
-    fun securityLevel(
-        projectId: UUID,
+    /** Rechteschema mit Vorgabe Agentengrenze `off`; [grants] Rolle -> Aktionen. */
+    fun permissionScheme(
         key: String,
-        rank: Int,
-    ): UUID =
-        insert(
-            "INSERT INTO security_level (id, project_id, key, rank) VALUES (:id, :projectId, :key, :rank)",
-            "projectId" to projectId,
-            "key" to key,
-            "rank" to rank,
-        )
-
-    fun role(
-        projectId: UUID,
-        key: String,
-        clearanceRank: Int = 0,
-        actions: Set<String> = setOf("view"),
+        grants: Map<UUID, Set<PermissionAction>>,
     ): UUID {
-        val id =
-            insert(
-                "INSERT INTO project_role (id, project_id, key, clearance_rank) VALUES (:id, :projectId, :key, :clearanceRank)",
-                "projectId" to projectId,
-                "key" to key,
-                "clearanceRank" to clearanceRank,
-            )
-        actions.forEach { action ->
-            jdbc
-                .sql("INSERT INTO role_permission (role_id, action) VALUES (:roleId, :action)")
-                .param("roleId", id)
-                .param("action", action)
-                .update()
+        val id = insert("INSERT INTO permission_scheme (id, key, name) VALUES (:id, :key, :key)", "key" to key)
+        grants.forEach { (roleId, actions) ->
+            actions.forEach { action ->
+                jdbc
+                    .sql("INSERT INTO permission_scheme_grant (scheme_id, role_id, action) VALUES (:schemeId, :roleId, :action)")
+                    .param("schemeId", id)
+                    .param("roleId", roleId)
+                    .param("action", action.key)
+                    .update()
+            }
         }
         return id
     }
 
-    fun roleMember(
+    data class SecuritySchemeIds(
+        val id: UUID,
+        val levelIds: List<UUID>,
+    )
+
+    /**
+     * Sichtbarkeitsschema mit den Stufen [levels]; der Index ist der Rang (0 = offenste Stufe). [clearances] Rolle -> Rang der
+     * Freigabestufe; eine Rolle ohne Eintrag sieht nur Rang 0.
+     */
+    fun securityScheme(
+        key: String,
+        levels: List<String>,
+        clearances: Map<UUID, Int> = emptyMap(),
+    ): SecuritySchemeIds {
+        val id = insert("INSERT INTO security_scheme (id, key, name) VALUES (:id, :key, :key)", "key" to key)
+        val levelIds =
+            levels.mapIndexed { rank, levelKey ->
+                insert(
+                    "INSERT INTO security_scheme_level (id, scheme_id, key, name, rank) VALUES (:id, :schemeId, :key, :key, :rank)",
+                    "schemeId" to id,
+                    "key" to levelKey,
+                    "rank" to rank,
+                )
+            }
+        clearances.forEach { (roleId, rank) ->
+            jdbc
+                .sql("INSERT INTO security_scheme_clearance (scheme_id, role_id, level_id) VALUES (:schemeId, :roleId, :levelId)")
+                .param("schemeId", id)
+                .param("roleId", roleId)
+                .param("levelId", levelIds[rank])
+                .update()
+        }
+        return SecuritySchemeIds(id, levelIds)
+    }
+
+    data class ProjectIds(
+        val id: UUID,
+        val securityLevelIds: List<UUID>,
+    )
+
+    /** Projekt mit einer `security_level`-Zeile je Stufe des Sichtbarkeitsschemas (Index = Rang); Vorgabestufe ist Rang 0. */
+    fun project(
+        key: String,
+        permissionSchemeId: UUID,
+        securitySchemeId: UUID,
+        timeZone: String = "Europe/Berlin",
+    ): ProjectIds {
+        val schemeLevels =
+            jdbc
+                .sql("SELECT id FROM security_scheme_level WHERE scheme_id = :schemeId ORDER BY rank")
+                .param("schemeId", securitySchemeId)
+                .query(UUID::class.java)
+                .list()
+        val id =
+            insert(
+                """
+                INSERT INTO project (id, key, name, time_zone, permission_scheme_id, security_scheme_id, default_level_id)
+                VALUES (:id, :key, :key, :timeZone, :permissionSchemeId, :securitySchemeId, :defaultLevelId)
+                """.trimIndent(),
+                "key" to key,
+                "timeZone" to timeZone,
+                "permissionSchemeId" to permissionSchemeId,
+                "securitySchemeId" to securitySchemeId,
+                "defaultLevelId" to schemeLevels.first(),
+            )
+        val levelIds =
+            schemeLevels.map { schemeLevelId ->
+                insert(
+                    "INSERT INTO security_level (id, project_id, scheme_level_id) VALUES (:id, :projectId, :schemeLevelId)",
+                    "projectId" to id,
+                    "schemeLevelId" to schemeLevelId,
+                )
+            }
+        return ProjectIds(id, levelIds)
+    }
+
+    /**
+     * Projekt mit eigenem leeren Rechteschema und eigenem Sichtbarkeitsschema mit den Stufen [levels] (Index = Rang), für Tests,
+     * die nur Projekt und Stufen brauchen; Schlüssel der Schemata gleich [key].
+     */
+    fun projectWithLevels(
+        key: String,
+        levels: List<String> = listOf("public"),
+    ): ProjectIds = project(key, permissionScheme(key, emptyMap()), securityScheme(key, levels).id)
+
+    fun member(
+        projectId: UUID,
         roleId: UUID,
         groupId: UUID,
     ) {
         jdbc
-            .sql("INSERT INTO role_member (role_id, group_id) VALUES (:roleId, :groupId)")
+            .sql("INSERT INTO project_member (project_id, role_id, group_id) VALUES (:projectId, :roleId, :groupId)")
+            .param("projectId", projectId)
             .param("roleId", roleId)
             .param("groupId", groupId)
             .update()

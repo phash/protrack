@@ -15,9 +15,10 @@ class AgileSchemaIT : PostgresTestBase() {
 
     @BeforeEach
     fun twoWorkItems() {
-        p = data.project("PT")
+        val project = data.projectWithLevels("PT")
+        p = project.id
         val t = data.type("task")
-        val s = data.securityLevel(p, "public", 0)
+        val s = project.securityLevelIds[0]
         a = data.workItem(p, t, s)
         b = data.workItem(p, t, s)
     }
@@ -53,7 +54,7 @@ class AgileSchemaIT : PostgresTestBase() {
 
     @Test
     fun `an agile row needs the project of its work item`() {
-        val other = data.project("OT")
+        val other = data.projectWithLevels("OT").id
         assertSqlState("23503") {
             jdbc
                 .sql("INSERT INTO work_item_agile (work_item_id, project_id, rank) VALUES (:a, :other, 'm')")

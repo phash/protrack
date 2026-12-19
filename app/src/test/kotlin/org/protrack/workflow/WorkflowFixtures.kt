@@ -15,8 +15,8 @@ class WorkflowFixtures(
         val (projectId, levelId, typeId) =
             base ?: run {
                 val suffix = UUID.randomUUID().toString().take(8)
-                val p = data.project("WF-$suffix")
-                Triple(p, data.securityLevel(p, "public", 0), data.type("wf_task_$suffix")).also { base = it }
+                val p = data.projectWithLevels("WF-$suffix")
+                Triple(p.id, p.securityLevelIds[0], data.type("wf_task_$suffix")).also { base = it }
             }
         return data.workItem(projectId, typeId, levelId)
     }

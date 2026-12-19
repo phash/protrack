@@ -2,19 +2,26 @@ package org.protrack.architecture
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
 import java.util.UUID
 
 class ViewContentIT : PostgresTestBase() {
     @Test
     fun `role grant view yields one row per role, action and member group`() {
-        val p = data.project("PT")
         val g1 = data.group("g1")
         val g2 = data.group("g2")
-        val editor = data.role(p, "editor", clearanceRank = 1, actions = setOf("view", "edit"))
-        data.roleMember(editor, g1)
-        data.roleMember(editor, g2)
-        data.role(p, "empty", actions = setOf("view"))
+        val editor = data.role("editor")
+        val empty = data.role("empty")
+        val ps =
+            data.permissionScheme(
+                "ps",
+                mapOf(editor to setOf(PermissionAction.VIEW, PermissionAction.EDIT), empty to setOf(PermissionAction.VIEW)),
+            )
+        val ss = data.securityScheme("ss", listOf("public", "internal"), mapOf(editor to 1))
+        val p = data.project("PT", ps, ss.id).id
+        data.member(p, editor, g1)
+        data.member(p, editor, g2)
 
         val rows =
             jdbc
@@ -30,8 +37,9 @@ class ViewContentIT : PostgresTestBase() {
 
     @Test
     fun `workflow item view carries key and category of the current status`() {
-        val p = data.project("PT")
-        val item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val project = data.projectWithLevels("PT")
+        val p = project.id
+        val item = data.workItem(p, data.type("task"), project.securityLevelIds[0])
         val (status, version) = data.workflowStatus(statusKey = "in_review", category = "in_progress")
         data.workflowRow(item, status, version)
 
@@ -46,9 +54,10 @@ class ViewContentIT : PostgresTestBase() {
 
     @Test
     fun `rank keeps bytewise order through the agile view`() {
-        val p = data.project("PT")
+        val project = data.projectWithLevels("PT")
+        val p = project.id
         val t = data.type("task")
-        val s = data.securityLevel(p, "public", 0)
+        val s = project.securityLevelIds[0]
         data.agileRow(data.workItem(p, t, s), "a")
         data.agileRow(data.workItem(p, t, s), "B")
 
@@ -57,8 +66,9 @@ class ViewContentIT : PostgresTestBase() {
 
     @Test
     fun `agile item view v2 carries project and status key`() {
-        val p = data.project("PT")
-        val item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val project = data.projectWithLevels("PT")
+        val p = project.id
+        val item = data.workItem(p, data.type("task"), project.securityLevelIds[0])
         val (status, version) = data.workflowStatus(statusKey = "in_review", category = "in_progress")
         data.workflowRow(item, status, version)
         data.agileRow(item, "m")
@@ -74,8 +84,9 @@ class ViewContentIT : PostgresTestBase() {
 
     @Test
     fun `workflow item view v2 carries the project`() {
-        val p = data.project("PT")
-        val item = data.workItem(p, data.type("task"), data.securityLevel(p, "public", 0))
+        val project = data.projectWithLevels("PT")
+        val p = project.id
+        val item = data.workItem(p, data.type("task"), project.securityLevelIds[0])
         val (status, version) = data.workflowStatus(statusKey = "in_review", category = "in_progress")
         data.workflowRow(item, status, version)
 
