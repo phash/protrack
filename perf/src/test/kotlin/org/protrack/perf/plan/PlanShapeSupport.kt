@@ -209,7 +209,15 @@ class PlanShapeSupport : AutoCloseable {
         const val PREDICATE_MARK = "sl.rank <= rg.clearance_rank"
 
         /** Tables behind the access predicate (views v_identity_group_member_v1, v_project_role_grant_v1, v_project_security_level_v1). */
-        val ACCESS_TABLES = setOf("group_member", "role_member", "role_permission", "project_role", "security_level")
+        val ACCESS_TABLES =
+            setOf(
+                "group_member",
+                "project_member",
+                "permission_scheme_grant",
+                "security_scheme_clearance",
+                "security_scheme_level",
+                "security_level",
+            )
 
         /** Side tables of work_item. */
         val SIDE_TABLES = setOf("work_item_agile", "work_item_workflow", "work_item_schedule")

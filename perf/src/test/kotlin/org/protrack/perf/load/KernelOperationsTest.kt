@@ -53,7 +53,7 @@ class KernelOperationsTest {
     private fun itemWithRank(rank: Int): UUID =
         jdbc
             .sql(
-                """SELECT w.id FROM work_item w JOIN security_level sl ON sl.id = w.security_level_id
+                """SELECT w.id FROM work_item w JOIN v_project_security_level_v1 sl ON sl.id = w.security_level_id
                    WHERE w.project_id = ? AND sl.rank = ? ORDER BY w.number LIMIT 1""",
             ).params(workload.hotProjectId, rank)
             .query(UUID::class.java)
@@ -78,7 +78,7 @@ class KernelOperationsTest {
         jdbc
             .sql(
                 """SELECT count(*) FROM work_item w
-        JOIN security_level sl ON sl.id = w.security_level_id JOIN work_item_workflow ww ON ww.work_item_id = w.id
+        JOIN v_project_security_level_v1 sl ON sl.id = w.security_level_id JOIN work_item_workflow ww ON ww.work_item_id = w.id
         JOIN workflow_status s ON s.id = ww.status_id JOIN work_item_schedule p ON p.work_item_id = w.id
         WHERE w.project_id = ? AND sl.rank <= ? $extra""",
             ).params(workload.hotProjectId, maxRank)
@@ -87,7 +87,7 @@ class KernelOperationsTest {
 
     private fun securityRank(id: Any?): Int =
         jdbc
-            .sql("SELECT sl.rank FROM work_item w JOIN security_level sl ON sl.id = w.security_level_id WHERE w.id = ?")
+            .sql("SELECT sl.rank FROM work_item w JOIN v_project_security_level_v1 sl ON sl.id = w.security_level_id WHERE w.id = ?")
             .param(id)
             .query(Int::class.java)
             .single()

@@ -37,7 +37,13 @@ class CopyDataGeneratorTest {
                 "app_user" to 50L,
                 "project" to 5L,
                 "security_level" to 15L,
-                "project_role" to 15L,
+                "role" to 6L, // 3 Startdaten aus V0023 + 3 perf_
+                "permission_scheme" to 2L,
+                "permission_scheme_grant" to 19L + 13L + 5L + 1L,
+                "security_scheme" to 2L,
+                "security_scheme_level" to 4L,
+                "security_scheme_clearance" to 6L,
+                "project_member" to 15L,
                 "work_item" to 11_000L,
                 "work_item_workflow" to 11_000L,
                 "work_item_schedule" to 11_000L,
@@ -84,8 +90,8 @@ class CopyDataGeneratorTest {
     fun `no child is more restrictive than its parent`() {
         assertThat(
             count(
-                """SELECT count(*) FROM work_item c JOIN security_level cl ON cl.id = c.security_level_id
-                   JOIN work_item p ON p.id = c.parent_id JOIN security_level pl ON pl.id = p.security_level_id
+                """SELECT count(*) FROM work_item c JOIN v_project_security_level_v1 cl ON cl.id = c.security_level_id
+                   JOIN work_item p ON p.id = c.parent_id JOIN v_project_security_level_v1 pl ON pl.id = p.security_level_id
                    WHERE cl.rank > pl.rank""",
             ),
         ).isEqualTo(0)
