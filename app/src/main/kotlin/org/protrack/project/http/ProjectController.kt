@@ -1,11 +1,17 @@
 package org.protrack.project.http
 
 import org.protrack.identity.CurrentAccount
+import org.protrack.identity.Groups
 import org.protrack.project.Membership
 import org.protrack.project.PermissionAction
+import org.protrack.project.PermissionSchemes
 import org.protrack.project.Project
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
+import org.protrack.project.Role
+import org.protrack.project.Roles
+import org.protrack.project.SchemeLevel
+import org.protrack.project.SecuritySchemes
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -38,6 +44,13 @@ data class ProjectResponse(
     }
 }
 
+/** Gruppe ohne Mitgliederliste, für die Auswahl beim Hinzufügen von Mitgliedern. */
+data class GroupResponse(
+    val id: UUID,
+    val key: String,
+    val name: String,
+)
+
 /** [levelId] ist eine Stufe des Sichtbarkeitsschemas des Projekts. */
 data class DefaultLevelRequest(
     val levelId: UUID,
@@ -54,6 +67,10 @@ class ProjectController(
     private val access: ProjectAccess,
     private val guard: ProjectGuard,
     private val currentAccount: CurrentAccount,
+    private val roles: Roles,
+    private val permissionSchemes: PermissionSchemes,
+    private val securitySchemes: SecuritySchemes,
+    private val groups: Groups,
 ) {
     /** Projekte, in denen der Benutzer „ansehen“ hat; das Admin-Kennzeichen erweitert die Liste nicht (Spec 7.4). */
     @GetMapping
@@ -108,4 +125,41 @@ class ProjectController(
         @PathVariable key: String,
         @RequestBody body: DefaultLevelRequest,
     ): ProjectResponse = ProjectResponse.of(projects.setDefaultLevel(guard.administrable(key).id, body.levelId), true)
+
+    /** Stufen des Sichtbarkeitsschemas nach Rang; `id` ist die Schemastufe, wie sie `PUT …/default-level` erwartet. */
+    @GetMapping("/{key}/security-levels")
+    fun securityLevels(
+        @PathVariable key: String,
+    ): List<SchemeLevel> {
+        val project = guard.visible(key).first
+        return securitySchemes
+            .find(project.securitySchemeId)
+            ?.levels
+            .orEmpty()
+            .sortedBy { it.rank }
+    }
+
+    /** Rollen mit mindestens einer Aktion im Rechteschema des Projekts, nach Schlüssel. */
+    @GetMapping("/{key}/roles")
+    fun roles(
+        @PathVariable key: String,
+    ): List<Role> {
+        val project = guard.visible(key).first
+        val granted =
+            permissionSchemes
+                .find(project.permissionSchemeId)
+                ?.grants
+                ?.keys
+                .orEmpty()
+        return roles.list().filter { it.id in granted }
+    }
+
+    /** Alle Gruppen ohne Mitglieder, nach Schlüssel; nur für Projektverwalter und Administratoren. */
+    @GetMapping("/{key}/groups")
+    fun groups(
+        @PathVariable key: String,
+    ): List<GroupResponse> {
+        guard.administrable(key)
+        return groups.list().map { GroupResponse(it.id, it.key, it.name) }.sortedBy { it.key }
+    }
 }

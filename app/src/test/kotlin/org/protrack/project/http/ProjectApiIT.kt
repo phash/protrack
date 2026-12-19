@@ -162,4 +162,44 @@ class ProjectApiIT : ApiTestBase() {
         assertThat(missing.status).isEqualTo(404)
         assertThat(missing.key).isEqualTo("project.notFound")
     }
+
+    @Test
+    fun `settings read paths for viewer, project administrator, outsider and admin`() {
+        val s = Setup()
+        data.role("unused")
+        val vic = loggedIn("vic")
+        val levels =
+            """[{"id":"${s.security.levelIds[0]}","key":"public","name":"public","rank":0},""" +
+                """{"id":"${s.security.levelIds[1]}","key":"internal","name":"internal","rank":1}]"""
+        val roles = """[{"id":"${s.manager}","key":"manager","name":"manager"},{"id":"${s.viewer}","key":"viewer","name":"viewer"}]"""
+        val groups =
+            """[{"id":"${s.managers}","key":"managers","name":"managers"},""" +
+                """{"id":"${s.viewers}","key":"viewers","name":"viewers"}]"""
+
+        assertThat(call(GET, "/api/v1/projects/PT/security-levels", vic).json).isEqualTo(levels)
+        assertThat(call(GET, "/api/v1/projects/PT/roles", vic).json).isEqualTo(roles)
+        val viewerGroups = call(GET, "/api/v1/projects/PT/groups", vic)
+        assertThat(viewerGroups.status).isEqualTo(403)
+        assertThat(viewerGroups.key).isEqualTo("auth.forbidden")
+
+        val managerGroups = call(GET, "/api/v1/projects/PT/groups", loggedIn("mia"))
+        assertThat(managerGroups.status).isEqualTo(200)
+        assertThat(managerGroups.json).isEqualTo(groups).doesNotContain("memberIds")
+
+        val otto = loggedIn("otto")
+        listOf("security-levels", "roles", "groups").forEach { sub ->
+            val foreign = call(GET, "/api/v1/projects/PT/$sub", otto)
+            val missing = call(GET, "/api/v1/projects/XX/$sub", otto)
+            assertThat(foreign.status).`as`(sub).isEqualTo(404)
+            assertThat(foreign.key).`as`(sub).isEqualTo("project.notFound")
+            assertThat(foreign.json.replace("/api/v1/projects/PT/", "{path}"))
+                .`as`(sub)
+                .isEqualTo(missing.json.replace("/api/v1/projects/XX/", "{path}"))
+        }
+
+        val root = loggedIn("root")
+        assertThat(call(GET, "/api/v1/projects/PT/security-levels", root).json).isEqualTo(levels)
+        assertThat(call(GET, "/api/v1/projects/PT/roles", root).json).isEqualTo(roles)
+        assertThat(call(GET, "/api/v1/projects/PT/groups", root).json).isEqualTo(groups)
+    }
 }
