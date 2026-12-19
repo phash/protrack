@@ -188,6 +188,8 @@ function AgentLimitSection(props: {
     setSelected(next);
   }
   function save(): void {
+    // Nie eine leere Liste senden: alle sieben gewählt heißt „keine Einschränkung“ (actions null).
+    if (mode === 'read_write' && selected.size === 0) return;
     const restricted = mode === 'read_write' && selected.size < AGENT_SELECTABLE_ACTIONS.length;
     props.onSave({
       mode,
@@ -233,7 +235,10 @@ function AgentLimitSection(props: {
           ))}
         </fieldset>
       )}
-      <button type="submit" disabled={props.busy}>
+      {mode === 'read_write' && selected.size === 0 && (
+        <p>{t('project:settings.agentActionsEmpty')}</p>
+      )}
+      <button type="submit" disabled={props.busy || (mode === 'read_write' && selected.size === 0)}>
         {t('project:settings.saveAgentLimit')}
       </button>
     </form>
@@ -242,9 +247,15 @@ function AgentLimitSection(props: {
 
 /** Einstellungen eines Projekts für Projektverwalter; nutzt nur `/api/v1/projects/{key}/…`, nie Admin-Pfade. */
 export function ProjectSettingsPage(): JSX.Element {
+  const { key = '' } = useParams();
+  // `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück.
+  return <ProjectSettings key={key} projectKey={key} />;
+}
+
+function ProjectSettings(props: { projectKey: string }): JSX.Element {
   const { t } = useTranslation(['project', 'errors']);
   const errorText = useErrorText();
-  const { key = '' } = useParams();
+  const key = props.projectKey;
   const base = `/api/v1/projects/${encodeURIComponent(key)}`;
   const [project, setProject] = useState<Project | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);

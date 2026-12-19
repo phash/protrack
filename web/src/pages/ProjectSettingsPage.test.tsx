@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockFetch';
 import { renderApp } from '../test/renderApp';
 import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
@@ -201,16 +201,41 @@ test('Vorgabestufe wählbar aus den Stufen des Schemas', async () => {
   });
 });
 
-test('Serverfehler der Agentengrenze erscheint als Katalogtext', async () => {
-  api({}, (call) => (call.method === 'PUT' ? problem(400, 'agentLimit.actionsEmpty') : undefined));
+test('ohne gewählte Aktion: kein PUT, Hinweis sichtbar, Speichern gesperrt', async () => {
+  const { calls } = api();
   await renderApp(page(), '/projekte/PT/einstellungen');
   const user = userEvent.setup();
   await screen.findByRole('group', { name: 'Erlaubte Aktionen' });
   for (const label of SELECTABLE) await user.click(screen.getByRole('checkbox', { name: label }));
-  await user.click(screen.getByRole('button', { name: 'Agentengrenze speichern' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Die Aktionsliste der Agentengrenze darf nicht leer sein.',
+  expect(screen.getByText('Wählen Sie mindestens eine Aktion aus.')).toBeInTheDocument();
+  const save = screen.getByRole('button', { name: 'Agentengrenze speichern' });
+  expect(save).toBeDisabled();
+  await user.click(save);
+  expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+});
+
+test('Wechsel des Projektschlüssels verwirft den alten Stand', async () => {
+  mockFetch((call) => {
+    if (call.path === '/api/v1/session') return { json: ADA };
+    if (call.path.startsWith('/api/v1/projects/XX')) return problem(404, 'project.notFound');
+    if (call.path === '/api/v1/projects/PT') return { json: PROJECT };
+    if (call.path.endsWith('/security-levels')) return { json: LEVELS };
+    if (call.path.endsWith('/agent-limit')) return { json: { mode: 'off', actions: null } };
+    return { json: [] };
+  });
+  await renderApp(
+    <>
+      <Link to="/projekte/XX/einstellungen">weiter</Link>
+      {page()}
+    </>,
+    '/projekte/PT/einstellungen',
   );
+  const user = userEvent.setup();
+  expect(await screen.findByLabelText('Vorgabestufe')).toBeInTheDocument();
+  await user.click(screen.getByRole('link', { name: 'weiter' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt wurde nicht gefunden.');
+  expect(screen.queryByLabelText('Vorgabestufe')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Einstellungen: Pilot' })).toBeNull();
 });
 
 test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {

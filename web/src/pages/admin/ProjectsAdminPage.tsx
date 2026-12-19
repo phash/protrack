@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { apiFetch } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
+import { Dialog } from '../../components/Dialog';
 import { useAdminAction } from './adminShared';
 
 interface Named {
@@ -13,6 +14,16 @@ interface Named {
 
 interface Project extends Named {
   timeZone: string;
+  permissionSchemeId: string;
+  securitySchemeId: string;
+}
+
+interface Level extends Named {
+  rank: number;
+}
+
+interface SecurityScheme extends Named {
+  levels: Level[];
 }
 
 interface PermissionScheme extends Named {
@@ -24,7 +35,7 @@ interface Catalog {
   roles: Named[];
   groups: Named[];
   permissionSchemes: PermissionScheme[];
-  securitySchemes: Named[];
+  securitySchemes: SecurityScheme[];
 }
 
 const ADMIN = '/api/v1/admin';
@@ -36,7 +47,7 @@ function loadCatalog(): Promise<Catalog> {
     apiFetch<Named[]>('GET', `${ADMIN}/roles`),
     apiFetch<Named[]>('GET', `${ADMIN}/groups`),
     apiFetch<PermissionScheme[]>('GET', `${ADMIN}/permission-schemes`),
-    apiFetch<Named[]>('GET', `${ADMIN}/security-schemes`),
+    apiFetch<SecurityScheme[]>('GET', `${ADMIN}/security-schemes`),
   ]).then(([projects, roles, groups, permissionSchemes, securitySchemes]) => ({
     projects,
     roles,
@@ -166,12 +177,112 @@ function ProjectForm(props: {
   );
 }
 
+interface Changes {
+  name: string;
+  timeZone: string;
+  permissionSchemeId: string;
+  securitySchemeId: string;
+  defaultLevelId: string;
+}
+
+/** Bearbeiten eines Projekts; der Schlüssel bleibt unveränderlich (nur angezeigt). */
+function EditDialog(props: {
+  project: Project;
+  catalog: Catalog;
+  onSave(changes: Changes): void;
+  onClose(): void;
+}): JSX.Element {
+  const { t } = useTranslation(['project']);
+  const { project, catalog } = props;
+  const [name, setName] = useState(project.name);
+  const [timeZone, setTimeZone] = useState(project.timeZone);
+  const [permissionSchemeId, setPermissionSchemeId] = useState(project.permissionSchemeId);
+  const [securitySchemeId, setSecuritySchemeId] = useState(project.securitySchemeId);
+  const [levelChoice, setLevelChoice] = useState('');
+  const schemeChanged = securitySchemeId !== project.securitySchemeId;
+  const levels = catalog.securitySchemes.find((s) => s.id === securitySchemeId)?.levels ?? [];
+  const defaultLevelId =
+    levelChoice !== '' && levels.some((l) => l.id === levelChoice)
+      ? levelChoice
+      : (levels[0]?.id ?? '');
+  const select = (
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    options: Named[],
+  ): JSX.Element => (
+    <p>
+      <label>
+        {label}
+        <select value={value} onChange={(e) => set(e.target.value)}>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </p>
+  );
+  return (
+    <Dialog title={t('project:projects.editTitle')} onClose={props.onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onSave({ name, timeZone, permissionSchemeId, securitySchemeId, defaultLevelId });
+        }}
+      >
+        <p>
+          <label>
+            {t('project:common.key')}
+            <input disabled value={project.key} readOnly />
+          </label>
+        </p>
+        <p>
+          <label>
+            {t('project:common.name')}
+            <input required value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+        </p>
+        <p>
+          <label>
+            {t('project:projects.timeZone')}
+            <input required value={timeZone} onChange={(e) => setTimeZone(e.target.value)} />
+          </label>
+        </p>
+        {select(
+          t('project:projects.permissionScheme'),
+          permissionSchemeId,
+          setPermissionSchemeId,
+          catalog.permissionSchemes,
+        )}
+        {select(
+          t('project:projects.securityScheme'),
+          securitySchemeId,
+          (v) => {
+            setSecuritySchemeId(v);
+            setLevelChoice('');
+          },
+          catalog.securitySchemes,
+        )}
+        {schemeChanged &&
+          select(t('project:projects.newDefaultLevel'), defaultLevelId, setLevelChoice, levels)}
+        <button type="submit">{t('project:common.save')}</button>{' '}
+        <button type="button" onClick={props.onClose}>
+          {t('project:common.cancel')}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
 export function ProjectsAdminPage(): JSX.Element {
   const { t } = useTranslation(['project']);
   const errorText = useErrorText();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { error, busy, run } = useAdminAction();
+  const [editing, setEditing] = useState<Project | null>(null);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -191,6 +302,25 @@ export function ProjectsAdminPage(): JSX.Element {
     });
     reload();
     return ok;
+  }
+
+  async function update(project: Project, c: Changes): Promise<void> {
+    const path = `${ADMIN}/projects/${encodeURIComponent(project.key)}`;
+    await run(async () => {
+      if (c.name !== project.name || c.timeZone !== project.timeZone) {
+        await apiFetch('PATCH', path, { name: c.name, timeZone: c.timeZone });
+      }
+      if (c.permissionSchemeId !== project.permissionSchemeId) {
+        await apiFetch('PUT', `${path}/permission-scheme`, { schemeId: c.permissionSchemeId });
+      }
+      if (c.securitySchemeId !== project.securitySchemeId) {
+        await apiFetch('PUT', `${path}/security-scheme`, {
+          schemeId: c.securitySchemeId,
+          defaultLevelId: c.defaultLevelId,
+        });
+      }
+    });
+    reload();
   }
 
   return (
@@ -220,10 +350,32 @@ export function ProjectsAdminPage(): JSX.Element {
                     })}
                   >
                     {t('project:projects.settings')}
-                  </Link>
+                  </Link>{' '}
+                  <button
+                    type="button"
+                    aria-label={t('project:common.forName', {
+                      action: t('project:projects.edit'),
+                      name: project.name,
+                    })}
+                    onClick={() => setEditing(project)}
+                  >
+                    {t('project:projects.edit')}
+                  </button>
                 </li>
               ))}
             </ul>
+          )}
+          {editing !== null && (
+            <EditDialog
+              project={editing}
+              catalog={catalog}
+              onClose={() => setEditing(null)}
+              onSave={(changes) => {
+                const target = editing;
+                setEditing(null);
+                void update(target, changes);
+              }}
+            />
           )}
         </>
       )}

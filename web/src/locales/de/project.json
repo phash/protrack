@@ -85,7 +85,10 @@
     "securityScheme": "Sichtbarkeitsschema",
     "leadGroup": "Startgruppe",
     "leadRole": "Rolle der Startgruppe",
-    "noLead": "– keine Auswahl –"
+    "noLead": "– keine Auswahl –",
+    "edit": "Bearbeiten",
+    "editTitle": "Projekt bearbeiten",
+    "newDefaultLevel": "Vorgabestufe im neuen Schema"
   },
   "settings": {
     "title": "Projekteinstellungen",
@@ -105,6 +108,7 @@
     "agentLimitTitle": "Agentengrenze",
     "agentMode": "Modus der Agentengrenze",
     "agentActions": "Erlaubte Aktionen",
-    "saveAgentLimit": "Agentengrenze speichern"
+    "saveAgentLimit": "Agentengrenze speichern",
+    "agentActionsEmpty": "Wählen Sie mindestens eine Aktion aus."
   }
 }

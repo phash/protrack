@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
@@ -23,15 +23,34 @@ const PERMISSION_SCHEMES = [
   SCHEME('ps1', 'Standard', { r1: ['view', 'administer'], r2: ['view'] }),
   SCHEME('ps2', 'Zwei Verwalter', { r1: ['administer'], r2: ['administer'] }),
 ];
-const SECURITY_SCHEMES = [{ id: 'ss1', key: 'ss1', name: 'Offen', levels: [], clearances: {} }];
+const SECURITY_SCHEMES = [
+  {
+    id: 'ss1',
+    key: 'ss1',
+    name: 'Offen',
+    levels: [{ id: 'a0', key: 'open', name: 'Öffentlich', rank: 0 }],
+    clearances: {},
+  },
+  {
+    id: 'ss2',
+    key: 'ss2',
+    name: 'Streng',
+    levels: [
+      { id: 'b0', key: 'open', name: 'Grundstufe', rank: 0 },
+      { id: 'b1', key: 'secret', name: 'Vertraulich', rank: 1 },
+    ],
+    clearances: {},
+  },
+];
 
 beforeEach(() => {
   document.cookie = 'XSRF-TOKEN=t; path=/';
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function api(createReply?: ReturnType<typeof problem>) {
+function api(createReply?: ReturnType<typeof problem>, mutate?: ReturnType<typeof problem>) {
   return mockFetch((call) => {
+    if (mutate !== undefined && (call.method === 'PATCH' || call.method === 'PUT')) return mutate;
     if (call.method === 'POST' && call.path === '/api/v1/admin/projects') {
       return createReply ?? { status: 201, json: {} };
     }
@@ -39,7 +58,19 @@ function api(createReply?: ReturnType<typeof problem>) {
       case '/api/v1/session':
         return { json: ROOT };
       case '/api/v1/admin/projects':
-        return { json: [{ id: 'p1', key: 'PT', name: 'Pilot', timeZone: 'Europe/Berlin' }] };
+        return {
+          json: [
+            {
+              id: 'p1',
+              key: 'PT',
+              name: 'Pilot',
+              timeZone: 'Europe/Berlin',
+              permissionSchemeId: 'ps1',
+              securitySchemeId: 'ss1',
+              defaultLevelId: 'a0',
+            },
+          ],
+        };
       case '/api/v1/admin/roles':
         return { json: ROLES };
       case '/api/v1/admin/groups':
@@ -110,4 +141,79 @@ test('listet die Projekte mit Link zu den Einstellungen', async () => {
     'href',
     '/projekte/PT/einstellungen',
   );
+});
+
+async function openEditor() {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Pilot' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Projekt bearbeiten' });
+  return { user, dialog };
+}
+
+test('Bearbeiten: Schlüssel ist schreibgeschützt, Umbenennen sendet PATCH', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/verwaltung/projekte');
+  const { user, dialog } = await openEditor();
+  expect(within(dialog).getByLabelText('Schlüssel')).toBeDisabled();
+  const name = within(dialog).getByLabelText('Name');
+  await user.clear(name);
+  await user.type(name, 'Pilot 2');
+  const zone = within(dialog).getByLabelText('Zeitzone');
+  await user.clear(zone);
+  await user.type(zone, 'Europe/Paris');
+  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  const writes = calls.filter((c) => c.method !== 'GET');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    method: 'PATCH',
+    path: '/api/v1/admin/projects/PT',
+    body: { name: 'Pilot 2', timeZone: 'Europe/Paris' },
+  });
+});
+
+test('Bearbeiten: Rechteschema wechseln sendet PUT mit schemeId', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/verwaltung/projekte');
+  const { user, dialog } = await openEditor();
+  await user.selectOptions(within(dialog).getByLabelText('Rechteschema'), 'ps2');
+  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  const writes = calls.filter((c) => c.method !== 'GET');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    method: 'PUT',
+    path: '/api/v1/admin/projects/PT/permission-scheme',
+    body: { schemeId: 'ps2' },
+  });
+});
+
+test('Bearbeiten: Sichtbarkeitsschema wechseln sendet schemeId und gewählte Vorgabestufe', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/verwaltung/projekte');
+  const { user, dialog } = await openEditor();
+  expect(within(dialog).queryByLabelText('Vorgabestufe im neuen Schema')).toBeNull();
+  await user.selectOptions(within(dialog).getByLabelText('Sichtbarkeitsschema'), 'ss2');
+  const level = within(dialog).getByLabelText('Vorgabestufe im neuen Schema');
+  expect(
+    within(level)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['Grundstufe', 'Vertraulich']);
+  await user.selectOptions(level, 'b1');
+  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  const writes = calls.filter((c) => c.method !== 'GET');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({
+    method: 'PUT',
+    path: '/api/v1/admin/projects/PT/security-scheme',
+    body: { schemeId: 'ss2', defaultLevelId: 'b1' },
+  });
+});
+
+test('Bearbeiten: project.hasWorkItems erscheint als Katalogtext', async () => {
+  api(undefined, problem(409, 'project.hasWorkItems'));
+  await renderApp(page(), '/verwaltung/projekte');
+  const { user, dialog } = await openEditor();
+  await user.selectOptions(within(dialog).getByLabelText('Sichtbarkeitsschema'), 'ss2');
+  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt hat noch Arbeitspakete.');
 });
