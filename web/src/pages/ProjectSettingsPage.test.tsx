@@ -244,6 +244,7 @@ test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {
   expect(await screen.findByText('Dafür fehlt die Berechtigung.')).toBeInTheDocument();
   expect(screen.queryByLabelText('Vorgabestufe')).toBeNull();
   expect(calls.some((c) => c.path.endsWith('/groups'))).toBe(false);
+  expect(calls.some((c) => c.path.includes('/members'))).toBe(false);
 });
 
 test('unbekanntes Projekt zeigt project.notFound', async () => {

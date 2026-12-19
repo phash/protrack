@@ -46,7 +46,7 @@ class ProjectApiIT : ApiTestBase() {
 
     @Test
     fun `foreign project looks like missing project`() {
-        Setup()
+        val s = Setup()
         val otto = loggedIn("otto")
 
         val foreign = call(GET, "/api/v1/projects/PT", otto)
@@ -61,9 +61,27 @@ class ProjectApiIT : ApiTestBase() {
         listOf("/api/v1/projects/PT/members", "/api/v1/projects/PT/agent-limit").forEach { path ->
             assertThat(call(GET, path, otto).key).`as`(path).isEqualTo("project.notFound")
         }
-        val change = call(PUT, "/api/v1/projects/PT/agent-limit", otto, """{"mode":"read"}""")
-        assertThat(change.status).isEqualTo(404)
-        assertThat(change.key).isEqualTo("project.notFound")
+        // Ändernde Pfade: für Außenstehende wie ein fehlendes Projekt, bevor Rumpf oder Rechte geprüft werden.
+        val member = """{"roleId":"${s.viewer}","groupId":"${s.viewers}"}"""
+        val changes =
+            listOf(
+                Triple(PUT, "agent-limit", """{"mode":"read"}"""),
+                Triple(POST, "members", member),
+                Triple(DELETE, "members?roleId=${s.viewer}&groupId=${s.viewers}", null),
+                Triple(PUT, "default-level", """{"levelId":"${s.security.levelIds[1]}"}"""),
+            )
+        changes.forEach { (method, path, body) ->
+            val foreignChange = call(method, "/api/v1/projects/PT/$path", otto, body)
+            val missingChange = call(method, "/api/v1/projects/XX/$path", otto, body)
+            assertThat(foreignChange.status).`as`("$method $path").isEqualTo(404)
+            assertThat(foreignChange.key).`as`("$method $path").isEqualTo("project.notFound")
+            assertThat(foreignChange.json.replace("/api/v1/projects/PT", "{path}"))
+                .`as`("$method $path")
+                .isEqualTo(missingChange.json.replace("/api/v1/projects/XX", "{path}"))
+        }
+        val unchanged = listOf(Membership(s.manager, s.managers), Membership(s.viewer, s.viewers))
+        assertThat(projects.members(s.project.id)).containsExactlyInAnyOrderElementsOf(unchanged)
+        assertThat(projects.findByKey("PT")!!.defaultLevelId).isEqualTo(s.project.defaultLevelId)
         assertThat(call(GET, "/api/v1/projects", otto).json).isEqualTo("[]")
     }
 
@@ -118,7 +136,7 @@ class ProjectApiIT : ApiTestBase() {
     }
 
     @Test
-    fun `manager maintains members and default level, viewer may only read`() {
+    fun `manager maintains and reads members and default level, viewer may not`() {
         val s = Setup()
         val newcomers = data.group("newcomers")
         val mia = loggedIn("mia")
@@ -128,7 +146,11 @@ class ProjectApiIT : ApiTestBase() {
         assertThat(call(POST, "/api/v1/projects/PT/members", vic, member).status).isEqualTo(403)
         assertThat(call(POST, "/api/v1/projects/PT/members", mia, member).status).isEqualTo(204)
         assertThat(projects.members(s.project.id)).contains(Membership(s.viewer, newcomers))
-        val list = call(GET, "/api/v1/projects/PT/members", vic)
+        // Mitglieder gehören zu den Einstellungen des Projektverwalters (Spec 7.7).
+        val viewerList = call(GET, "/api/v1/projects/PT/members", vic)
+        assertThat(viewerList.status).isEqualTo(403)
+        assertThat(viewerList.key).isEqualTo("auth.forbidden")
+        val list = call(GET, "/api/v1/projects/PT/members", mia)
         assertThat(list.status).isEqualTo(200)
         assertThat(list.json).contains("{\"roleId\":\"${s.viewer}\",\"groupId\":\"$newcomers\"}")
         val unknownGroup = call(POST, "/api/v1/projects/PT/members", mia, """{"roleId":"${s.viewer}","groupId":"${UUID.randomUUID()}"}""")

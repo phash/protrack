@@ -121,6 +121,23 @@ class ProjectAccessIT : PostgresTestBase() {
     }
 
     @Test
+    fun `switching to a scheme without rights for the role ends visibility`() {
+        val s = Scenario()
+        val (user, group) = userInGroup("reader")
+        projects.addMember(s.pt.id, Membership(s.reader, group))
+        assertThat(visibleTitles(user)).containsExactly("public", "internal")
+        assertThat(access.visibleProjects(user)).containsExactly(s.pt)
+        assertThat(access.can(user, s.pt.id, VIEW)).isTrue()
+        // Im neuen Schema hat `reader` keine Aktion; die Mitgliedschaft bleibt bestehen.
+        val withoutReader = data.permissionScheme("other", mapOf(s.admin to PermissionAction.entries.toSet()))
+        projects.assignPermissionScheme(s.pt.id, withoutReader)
+        assertThat(projects.members(s.pt.id)).contains(Membership(s.reader, group))
+        assertThat(visibleTitles(user)).isEmpty()
+        assertThat(access.visibleProjects(user)).isEmpty()
+        assertThat(access.can(user, s.pt.id, VIEW)).isFalse()
+    }
+
+    @Test
     fun `can administer`() {
         val s = Scenario()
         val (admin, adminGroup) = userInGroup("admin")

@@ -72,9 +72,18 @@ class JdbcGroups(
      * (z. B. Projektmitgliedschaften) und rollen bei einem Fehler mit zurück.
      */
     override fun delete(id: UUID) {
+        // Sperrt die Gruppenzeile zuerst: ein gleichzeitiges Einfügen mit Verweis auf die Gruppe (Fremdschlüsselprüfung)
+        // wartet bis zum Ende dieser Transaktion, ein schon eingefügter Verweis wird vor dem Ereignis bestätigt.
+        val locked =
+            jdbc
+                .sql("SELECT id FROM user_group WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+        if (locked.isEmpty) throw groupNotFound()
         events.publishEvent(GroupDeleting(id))
         jdbc.sql("DELETE FROM group_member WHERE group_id = :id").param("id", id).update()
-        if (jdbc.sql("DELETE FROM user_group WHERE id = :id").param("id", id).update() == 0) throw groupNotFound()
+        jdbc.sql("DELETE FROM user_group WHERE id = :id").param("id", id).update()
     }
 
     override fun addMember(

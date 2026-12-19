@@ -57,8 +57,9 @@ data class DefaultLevelRequest(
 )
 
 /**
- * Projektpfade (Spec S1-1b 7.6): lesen mit „ansehen“, ändern mit „verwalten“ im Projekt; der Administrator darf alles, auch
- * ohne Mitgliedschaft. Die Regeln setzt [ProjectGuard] durch.
+ * Projektpfade (Spec S1-1b 7.6): lesen mit „ansehen“, ändern mit „verwalten“ im Projekt; Mitglieder gehören zu den
+ * Einstellungen des Projektverwalters (7.7) und brauchen auch lesend „verwalten“. Der Administrator darf alles, auch ohne
+ * Mitgliedschaft. Die Regeln setzt [ProjectGuard] durch.
  */
 @RestController
 @RequestMapping("/api/v1/projects")
@@ -89,7 +90,7 @@ class ProjectController(
     @GetMapping("/{key}/members")
     fun members(
         @PathVariable key: String,
-    ): List<Membership> = projects.members(guard.visible(key).first.id)
+    ): List<Membership> = projects.members(guard.administrable(key).id)
 
     @PostMapping("/{key}/members")
     @ResponseStatus(HttpStatus.NO_CONTENT)

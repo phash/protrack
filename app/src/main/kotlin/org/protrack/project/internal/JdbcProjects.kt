@@ -17,7 +17,6 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
-import java.time.DateTimeException
 import java.time.ZoneId
 import java.util.UUID
 
@@ -373,12 +372,9 @@ class JdbcProjects(
         if (!exists) throw projectNotFound()
     }
 
+    /** Nur IANA-Kennungen (Spec 7.3); `ZoneId.of` nähme auch `Z`, `+01:00` oder `UTC+1` an. */
     private fun checkTimeZone(timeZone: String) {
-        try {
-            ZoneId.of(timeZone)
-        } catch (e: DateTimeException) {
-            throw ProjectException("project.timeZoneInvalid", 400)
-        }
+        if (timeZone !in ZoneId.getAvailableZoneIds()) throw ProjectException("project.timeZoneInvalid", 400)
     }
 
     private fun reload(id: UUID): Project =

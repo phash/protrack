@@ -13,7 +13,12 @@ import org.protrack.project.PermissionAction.VIEW
 import org.protrack.project.internal.JdbcProjects
 import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class ProjectsIT : PostgresTestBase() {
     @Autowired lateinit var projects: Projects
@@ -21,6 +26,8 @@ class ProjectsIT : PostgresTestBase() {
     @Autowired lateinit var permissionSchemes: PermissionSchemes
 
     @Autowired lateinit var groups: Groups
+
+    @Autowired lateinit var transactionManager: PlatformTransactionManager
 
     private fun failure(block: () -> Unit) = catchThrowableOfType(ProjectException::class.java) { block() }
 
@@ -72,8 +79,12 @@ class ProjectsIT : PostgresTestBase() {
         }
         projects.create(s.newProject("PT"))
         assertThat(keyAndStatus { projects.create(s.newProject("PT")) }).isEqualTo("project.keyTaken" to 409)
-        assertThat(keyAndStatus { projects.create(s.newProject("QQ", timeZone = "Mars/Base")) })
-            .isEqualTo("project.timeZoneInvalid" to 400)
+        // Nur IANA-Kennungen (Spec 7.3); `ZoneId.of` nähme auch feste Versätze und Präfixformen an.
+        listOf("Mars/Base", "+01:00", "Z", "UTC+1").forEach { zone ->
+            assertThat(keyAndStatus { projects.create(s.newProject("QQ", timeZone = zone)) })
+                .`as`(zone)
+                .isEqualTo("project.timeZoneInvalid" to 400)
+        }
         assertThat(projects.list().map { it.key }).containsExactly("PT")
     }
 
@@ -117,6 +128,7 @@ class ProjectsIT : PostgresTestBase() {
         val updated = projects.update(p.id, "Neu", "America/New_York")
         assertThat(updated).isEqualTo(p.copy(name = "Neu", timeZone = "America/New_York"))
         assertThat(keyAndStatus { projects.update(p.id, "x", "Mars/Base") }).isEqualTo("project.timeZoneInvalid" to 400)
+        assertThat(keyAndStatus { projects.update(p.id, "x", "+01:00") }).isEqualTo("project.timeZoneInvalid" to 400)
         assertThat(keyAndStatus { projects.update(UUID.randomUUID(), "x", "UTC") }).isEqualTo("project.notFound" to 404)
     }
 
@@ -213,6 +225,55 @@ class ProjectsIT : PostgresTestBase() {
             .isEqualTo("group.notFound" to 404)
     }
 
+    /**
+     * Rennen zwischen `Groups.delete` und `Projects.addMember`: Die Mitgliedschaft ist eingefügt, aber noch nicht bestätigt,
+     * während die Gruppe gelöscht wird. Das Löschen wartet auf die Gruppenzeile und entfernt danach auch die neue
+     * Mitgliedschaft, statt am Fremdschlüssel zu scheitern.
+     */
+    @Test
+    fun `group delete waits for a concurrent addMember and removes its membership`() {
+        val s = Setup()
+        val p = projects.create(s.newProject())
+        val inserted = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val adding =
+                pool.submit {
+                    TransactionTemplate(transactionManager).executeWithoutResult {
+                        projects.addMember(p.id, Membership(s.dev, s.group))
+                        inserted.countDown()
+                        release.await(WAIT_SECONDS, TimeUnit.SECONDS)
+                    }
+                }
+            assertThat(inserted.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue()
+            val deleting = pool.submit { groups.delete(s.group) }
+            awaitLockOnGroupRow()
+            release.countDown()
+            adding.get(WAIT_SECONDS, TimeUnit.SECONDS)
+            deleting.get(WAIT_SECONDS, TimeUnit.SECONDS)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+        assertThat(projects.members(p.id)).isEmpty()
+        assertThat(groups.list().map { it.id }).doesNotContain(s.group)
+    }
+
+    /** Wartet, bis eine andere Verbindung auf eine Sperre an `user_group` wartet. */
+    private fun awaitLockOnGroupRow() {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        while (
+            jdbc
+                .sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%user_group%'")
+                .query(Long::class.java)
+                .single() == 0L
+        ) {
+            check(System.nanoTime() < deadline) { "Das Löschen der Gruppe wartet nicht auf die Gruppenzeile." }
+            Thread.sleep(20)
+        }
+    }
+
     @Test
     fun `assignPermissionScheme switches the scheme`() {
         val s = Setup()
@@ -259,5 +320,9 @@ class ProjectsIT : PostgresTestBase() {
         assertThat(projects.setAgentLimit(p.id, all)).isEqualTo(all)
         assertThat(keyAndStatus { projects.agentLimit(UUID.randomUUID()) }).isEqualTo("project.notFound" to 404)
         assertThat(keyAndStatus { projects.setAgentLimit(UUID.randomUUID(), limited) }).isEqualTo("project.notFound" to 404)
+    }
+
+    private companion object {
+        const val WAIT_SECONDS = 30L
     }
 }
