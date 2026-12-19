@@ -15,9 +15,10 @@ class PlanningSchemaIT : PostgresTestBase() {
 
     @BeforeEach
     fun twoWorkItems() {
-        p = data.project("PT")
+        val project = data.projectWithLevels("PT")
+        p = project.id
         val t = data.type("task")
-        val s = data.securityLevel(p, "public", 0)
+        val s = project.securityLevelIds[0]
         a = data.workItem(p, t, s)
         b = data.workItem(p, t, s)
     }

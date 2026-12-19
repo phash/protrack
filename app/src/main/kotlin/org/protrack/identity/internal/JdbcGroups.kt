@@ -2,8 +2,10 @@ package org.protrack.identity.internal
 
 import org.protrack.common.UuidV7
 import org.protrack.identity.Group
+import org.protrack.identity.GroupDeleting
 import org.protrack.identity.Groups
 import org.protrack.identity.IdentityException
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
@@ -14,6 +16,7 @@ import java.util.UUID
 @Transactional
 class JdbcGroups(
     private val jdbc: JdbcClient,
+    private val events: ApplicationEventPublisher,
 ) : Groups {
     @Transactional(readOnly = true)
     override fun list(): List<Group> {
@@ -64,9 +67,23 @@ class JdbcGroups(
         return list().single { it.id == id }
     }
 
+    /**
+     * Veröffentlicht vorher [GroupDeleting] synchron in dieser Transaktion; Zuhörer entfernen ihre Verweise auf die Gruppe
+     * (z. B. Projektmitgliedschaften) und rollen bei einem Fehler mit zurück.
+     */
     override fun delete(id: UUID) {
+        // Sperrt die Gruppenzeile zuerst: ein gleichzeitiges Einfügen mit Verweis auf die Gruppe (Fremdschlüsselprüfung)
+        // wartet bis zum Ende dieser Transaktion, ein schon eingefügter Verweis wird vor dem Ereignis bestätigt.
+        val locked =
+            jdbc
+                .sql("SELECT id FROM user_group WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+        if (locked.isEmpty) throw groupNotFound()
+        events.publishEvent(GroupDeleting(id))
         jdbc.sql("DELETE FROM group_member WHERE group_id = :id").param("id", id).update()
-        if (jdbc.sql("DELETE FROM user_group WHERE id = :id").param("id", id).update() == 0) throw groupNotFound()
+        jdbc.sql("DELETE FROM user_group WHERE id = :id").param("id", id).update()
     }
 
     override fun addMember(

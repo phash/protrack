@@ -20,11 +20,12 @@ class SecurityInheritanceIT : PostgresTestBase() {
 
     @BeforeEach
     fun levels() {
-        p = data.project("PT")
+        val project = data.projectWithLevels("PT", listOf("public", "internal", "secret"))
+        p = project.id
         t = data.type("task")
-        public = data.securityLevel(p, "public", 0)
-        internal = data.securityLevel(p, "internal", 1)
-        secret = data.securityLevel(p, "secret", 2)
+        public = project.securityLevelIds[0]
+        internal = project.securityLevelIds[1]
+        secret = project.securityLevelIds[2]
     }
 
     private fun setLevel(
@@ -82,8 +83,7 @@ class SecurityInheritanceIT : PostgresTestBase() {
     }
 
     @Test fun `a level of another project is rejected`() {
-        val q = data.project("QQ")
-        val foreign = data.securityLevel(q, "public", 0)
+        val foreign = data.projectWithLevels("QQ").securityLevelIds[0]
         assertRejected { data.workItem(p, t, foreign) }
     }
 

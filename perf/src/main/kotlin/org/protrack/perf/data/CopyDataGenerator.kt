@@ -293,7 +293,10 @@ internal class MasterData(
     val projectIds = List(profile.projects) { ids.next() }
     val securityLevelIds = List(profile.projects) { List(LEVELS.size) { ids.next() } }
     val groupIds = List(profile.projects) { List(ROLES.size) { ids.next() } }
-    val roleIds = List(profile.projects) { List(ROLES.size) { ids.next() } }
+    val roleIds = List(ROLES.size) { ids.next() }
+    val permissionSchemeId = ids.next()
+    val securitySchemeId = ids.next()
+    val schemeLevelIds = List(LEVELS.size) { ids.next() }
     val typeIds = TYPES.keys.associateWith { ids.next() }
     private val definitionKeys = listOf(PerfWorkflowCatalog.SIMPLE_KEY) + (1..layout.migrationGroups).map(PerfWorkflowCatalog::migrationKey)
     private val definitionIds = definitionKeys.associateWith { ids.next() }
@@ -305,7 +308,8 @@ internal class MasterData(
     /** Number of ids drawn for the master data; work item ids follow after them. */
     val idCount =
         userIds.size + projectIds.size + securityLevelIds.sumOf { it.size } +
-            groupIds.sumOf { it.size } + roleIds.sumOf { it.size } + typeIds.size + definitionIds.size + versionIds.size + statusIds.size
+            groupIds.sumOf { it.size } + roleIds.size + 2 + schemeLevelIds.size +
+            typeIds.size + definitionIds.size + versionIds.size + statusIds.size
 
     val membersOfProject: List<IntArray> =
         (0 until profile.projects)
@@ -354,45 +358,81 @@ internal class MasterData(
                 layout.projectsOfUser(u).map { (p, role) -> listOf(groupIds[p][ROLES.indexOfFirst { it.key == role }], userId) }
             },
         )
+        // Globale Rollen und je ein Rechte- und Sichtbarkeitsschema; Schlüssel mit Präfix perf_, damit sie nicht mit den Startdaten
+        // aus V0023 (lead, developer, guest, standard) kollidieren. Die Reihenfolge folgt den Fremdschlüsseln.
+        PgCopy.copy(
+            c,
+            "role",
+            listOf("id", "key", "name"),
+            roleIds.asSequence().mapIndexed { r, id -> listOf(id, "perf_${ROLES[r].key}", "perf_${ROLES[r].key}") },
+        )
+        PgCopy.copy(
+            c,
+            "permission_scheme",
+            listOf("id", "key", "name"),
+            sequenceOf(listOf(permissionSchemeId, "perf_permissions", "perf_permissions")),
+        )
+        PgCopy.copy(
+            c,
+            "permission_scheme_grant",
+            listOf("scheme_id", "role_id", "action"),
+            roleIds.asSequence().flatMapIndexed { r, id -> ROLES[r].actions.map { listOf(permissionSchemeId, id, it) } },
+        )
+        PgCopy.copy(
+            c,
+            "security_scheme",
+            listOf("id", "key", "name"),
+            sequenceOf(listOf(securitySchemeId, "perf_visibility", "perf_visibility")),
+        )
+        PgCopy.copy(
+            c,
+            "security_scheme_level",
+            listOf("id", "scheme_id", "key", "name", "rank"),
+            schemeLevelIds.asSequence().mapIndexed { rank, id -> listOf(id, securitySchemeId, LEVELS[rank], LEVELS[rank], rank) },
+        )
+        PgCopy.copy(
+            c,
+            "security_scheme_clearance",
+            listOf("scheme_id", "role_id", "level_id"),
+            roleIds.asSequence().mapIndexed { r, id -> listOf(securitySchemeId, id, schemeLevelIds[ROLES[r].clearance]) },
+        )
         PgCopy.copy(
             c,
             "project",
-            listOf("id", "key", "name", "time_zone"),
-            projectIds.asSequence().mapIndexed { p, id -> listOf(id, projectKey(p), "Project ${projectKey(p)}", "Europe/Berlin") },
+            listOf("id", "key", "name", "time_zone", "permission_scheme_id", "security_scheme_id", "default_level_id"),
+            projectIds.asSequence().mapIndexed { p, id ->
+                listOf(
+                    id,
+                    projectKey(p),
+                    "Project ${projectKey(p)}",
+                    "Europe/Berlin",
+                    permissionSchemeId,
+                    securitySchemeId,
+                    schemeLevelIds[0],
+                )
+            },
         )
         PgCopy.copy(
             c,
             "security_level",
-            listOf("id", "project_id", "key", "rank"),
+            listOf("id", "project_id", "scheme_id", "scheme_level_id"),
             securityLevelIds.asSequence().flatMapIndexed {
                 p,
                 levels,
                 ->
-                levels.mapIndexed { rank, id -> listOf(id, projectIds[p], LEVELS[rank], rank) }
+                levels.mapIndexed { rank, id -> listOf(id, projectIds[p], securitySchemeId, schemeLevelIds[rank]) }
             },
         )
         PgCopy.copy(
             c,
-            "project_role",
-            listOf("id", "project_id", "key", "clearance_rank"),
-            roleIds.asSequence().flatMapIndexed {
+            "project_member",
+            listOf("project_id", "role_id", "group_id"),
+            projectIds.asSequence().flatMapIndexed {
                 p,
-                roles,
+                projectId,
                 ->
-                roles.mapIndexed { r, id -> listOf(id, projectIds[p], ROLES[r].key, ROLES[r].clearance) }
+                roleIds.mapIndexed { r, id -> listOf(projectId, id, groupIds[p][r]) }
             },
-        )
-        PgCopy.copy(
-            c,
-            "role_permission",
-            listOf("role_id", "action"),
-            roleIds.asSequence().flatMap { roles -> roles.flatMapIndexed { r, id -> ROLES[r].actions.map { listOf(id, it) } } },
-        )
-        PgCopy.copy(
-            c,
-            "role_member",
-            listOf("role_id", "group_id"),
-            roleIds.asSequence().flatMapIndexed { p, roles -> roles.mapIndexed { r, id -> listOf(id, groupIds[p][r]) } },
         )
         PgCopy.copy(
             c,

@@ -141,7 +141,7 @@ flowchart TB
 |---|---|---|---|
 | `identity` | Konten, Gruppen, Anmeldung, Tokens im Auftrag | `app_user`, `user_group`, `group_member`, `password_link`, `spring_session` | Konten, Gruppen, Einladungs- und Rücksetzlinks, erster Administrator, REST-Controller unter `identity.http` (S1-1a) |
 | `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`); nutzt nur die öffentliche API von `identity` | keine | S1-1a |
-| `project` | Projekte, Rollen, Rechteschemata, Sichtbarkeitsstufen, Agentengrenze | Projekte, Rollen, Sichtbarkeitsstufen | Tabellen, Leseviews, Aktionskatalog (`PermissionAction`) |
+| `project` | Projekte, globale Rollen, Rechteschemata, Sichtbarkeitsschemata, Projektmitglieder, Agentengrenze | `role`, `permission_scheme`, `permission_scheme_grant`, `security_scheme`, `security_scheme_level`, `security_scheme_clearance`, `security_level`, `project_member`, `project_agent_limit` | Tabellen, versionierte Leseviews, Aktionskatalog (`PermissionAction`); Dienste, Prüfung `ProjectAccess` und REST-Controller unter `project.http` (S1-1b) |
 | `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item` | Tabellen und Trigger der Sichtbarkeitsvererbung |
 | `workflow` | Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer |
 | `planning` | Plan-, Ist-, Aufwandsfelder, Abhängigkeiten, Kalender, Rechenkern | `work_item_schedule` | Rechenkern als reine Funktion |
@@ -150,6 +150,26 @@ flowchart TB
 | `notification` | Benachrichtigungen in der Anwendung und per E-Mail | | Stufe 1 |
 | `plugin-host` | Manifest, Rechte, Erweiterungspunkte, Webhooks | | Stufe 4 |
 | `attachment` | Anhänge, Dateiablage | | Stufe 1 |
+
+Rollen sind global: Ein Rechteschema ordnet jeder Rolle eine Menge von Aktionen zu, ein Sichtbarkeitsschema
+nennt geordnete Stufen (Rang 0 ist die offenste) und je Rolle die strengste Stufe, die sie sieht. Jedes Projekt
+verweist auf genau ein Rechteschema und ein Sichtbarkeitsschema; `project_member` verbindet Projekt, Rolle und
+Gruppe, `project_agent_limit` hält die wirksame Agentengrenze (`off`, `read`, `read_write`, Vorgabe `off`).
+`V0023` löst die Projektrollen aus `V0003` ab und bricht ab, wenn schon Projektdaten vorhanden sind, statt sie zu
+verwerfen. Die Views `v_project_security_level_v1` und `v_project_role_grant_v1` behalten Namen, Spalten und
+Bedeutung, ihre Quelle ist in `V0023` neu definiert; der Wortlaut von `AccessPredicateSql` und der Trigger
+`work_item_security_inheritance` bleiben unverändert. Seit `V0023` tragen beide Views zusätzliche Joins (`project`,
+`security_scheme_clearance`, `security_scheme_level`); die Planform-Tests sind grün, und `ReadPathPlanShapeIT`
+begrenzt die Zugriffe auf `project` getrennt. Die Messung ist bei der G3-Nacharbeit (E-G3-16) neu zu bewerten.
+
+Zwei Kanten zwischen den Modulen sind bewusst eng gehalten. Erstens liest `project` als neue, eng benannte Ausnahme in
+`OwnershipScanner` den View `v_identity_group_member_v1` (`ProjectAccess` prüft mit denselben Views wie die Rechteprüfung
+in SQL). Zweitens sperrt `identity` beim Löschen einer Gruppe zuerst deren Zeile und veröffentlicht dann synchron und in
+derselben Transaktion das Ereignis `GroupDeleting`; `project` entfernt darauf die Mitgliedschaften der Gruppe, weil `project_member.group_id` per
+`ON DELETE RESTRICT` auf eine Tabelle von `identity` zeigt. Lesepfade für die Oberfläche unter
+`/api/v1/projects/{key}`: `security-levels` und `roles` (mit „ansehen“), `groups` und `members` (nur mit „verwalten“
+oder als Administrator). Verwaltungspfade für Rollen und Schemata liegen unter `/api/v1/admin/…` und stehen nur
+Administratoren offen.
 
 Daneben: Web-App unter `web/` (React, i18next, GANTT-Adapter mit DHTMLX Gantt nach ADR 0006),
 Messkette unter `perf/` (Lastprofil, Datengenerator, Auswertung der Gates), MCP-Server als eigenes
@@ -217,6 +237,29 @@ Sperre, Passwortwechsel und Einlösung eines Links veröffentlichen in `identity
 `SessionsRevoked`; `SessionRevocationListener` in `web` löscht nach dem Commit die Sitzungen des Kontos in
 `spring_session`. Beim eigenen Passwortwechsel bleibt nur die laufende Sitzung, mit neuer ID. Fehlt beim Start
 ein aktiver Administrator, schreibt `identity` einen Einladungslink für das Konto `admin` ins Log.
+
+### Zugriff auf ein Projekt prüfen (S1-1b)
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant C as project.http (ProjectGuard)
+  participant A as ProjectAccess
+  participant DB as PostgreSQL
+  B->>C: GET /api/v1/projects/PT (mit Sitzung)
+  C->>A: kann Konto „ansehen“ in PT?
+  A->>DB: Gruppen des Kontos, project_member, Aktionen der Rolle im Rechteschema
+  DB-->>A: Treffer oder keiner
+  A-->>C: ja / nein
+  C-->>B: 200 Projekt / 404 project.notFound
+```
+
+Ein Administrator darf jedes Projekt lesen und ändern, auch ohne Mitgliedschaft; sein Kennzeichen erweitert aber
+nicht die Projektliste unter `GET /api/v1/projects`, die nur Projekte mit „ansehen“ zeigt. Wer ein Projekt nicht sehen
+darf, bekommt dieselbe Antwort wie bei einem nicht vorhandenen Projekt (404 `project.notFound`), damit sich der
+Schlüssel nicht erraten lässt. Wer es sehen darf, aber eine Änderung ohne „verwalten“ versucht, bekommt 403.
+Die Agentengrenze (`off`, `read`, `read_write` mit wählbaren Aktionen; harte Sperre für `approve`, `publish_release`,
+`deploy_workflow`, `start_migration`, `approve_plugin` und `administer`) wird in S1-7 bei Tokens ausgewertet.
 
 ### Board laden
 

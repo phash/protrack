@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.protrack.perf.plan.PlanShapeSupport.Companion.ACCESS_TABLES
+import org.protrack.perf.plan.PlanShapeSupport.Companion.PROJECT_TABLES
 import org.protrack.perf.plan.PlanShapeSupport.Companion.SIDE_TABLES
 import org.protrack.perf.plan.PlanShapeSupport.Companion.nodes
 import org.protrack.perf.plan.PlanShapeSupport.Companion.ownHits
@@ -106,6 +107,21 @@ class ReadPathPlanShapeIT {
                 "${it.path("Node Type").asText()} est ${it.path("Plan Rows").asText()} actual ${it.path("Actual Rows").asText()}"
             }} " +
             "nodes=${nodes(plan).map { it.path("Node Type").asText() }}"
+
+    @Test
+    fun `access predicate reads project at most as often as the access tables`() {
+        assertSoftly { soft ->
+            plans.forEach { (state, byName) ->
+                byName.forEach { (name, plan) ->
+                    val onProject = { n: JsonNode ->
+                        n.path("Relation Name").asText() in PROJECT_TABLES || n.path("Index Name").asText() in PROJECT_TABLES
+                    }
+                    val loops = nodes(plan).filter(onProject).sumOf { it.path("Actual Loops").asLong() }
+                    soft.assertThat(loops).describedAs("$state, $name: sum of loops on project").isLessThanOrEqualTo(50)
+                }
+            }
+        }
+    }
 
     @Test
     fun `access predicate is evaluated once per query`() {

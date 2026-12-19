@@ -22,4 +22,23 @@ class PermissionActionTest {
             "administer",
         )
     }
+
+    @Test
+    fun `exactly the six actions of the hard limit are blocked for agents`() {
+        assertThat(PermissionAction.entries.filter { it.agentBlocked }).containsExactlyInAnyOrder(
+            PermissionAction.APPROVE,
+            PermissionAction.PUBLISH_RELEASE,
+            PermissionAction.DEPLOY_WORKFLOW,
+            PermissionAction.START_MIGRATION,
+            PermissionAction.APPROVE_PLUGIN,
+            PermissionAction.ADMINISTER,
+        )
+    }
+
+    @Test
+    fun `fromKey finds every action by its key and nothing else`() {
+        PermissionAction.entries.forEach { assertThat(PermissionAction.fromKey(it.key)).isEqualTo(it) }
+        assertThat(PermissionAction.fromKey("delete")).isNull()
+        assertThat(PermissionAction.fromKey("VIEW")).isNull()
+    }
 }

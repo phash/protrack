@@ -45,30 +45,63 @@ class AccessPredicateEquivalenceIT : PostgresTestBase() {
         cleanDatabase()
         val r = SplittableRandom(seed)
         val type = data.type("task")
-        val projects = List(1 + r.nextInt(3)) { data.project("P$it") }
-        // Ranks are unique over all projects, so that a level can move to any project without breaking UNIQUE (project_id, rank).
+        val projectCount = 1 + r.nextInt(3)
+        // Ranks of the used levels are unique over all projects, as before S1-1b (when UNIQUE (project_id, rank) required it).
         val ranks = (0..9).shuffled(java.util.Random(r.nextLong())).iterator()
-        val levels = projects.associateWith { p -> List(1 + r.nextInt(3)) { i -> data.securityLevel(p, "l$p$i", ranks.next()) } }
+        val usedRanks = List(projectCount) { List(1 + r.nextInt(3)) { ranks.next() } }
         val groups = List(1 + r.nextInt(4)) { data.group("g$it") }
         val users = List(1 + r.nextInt(4)) { data.user("u$it") }
         users.forEach { u -> groups.filter { r.nextInt(3) == 0 }.forEach { g -> data.groupMember(g, u) } }
-        val actions = PermissionAction.entries.map { it.key }
-        projects.forEach { p ->
-            repeat(r.nextInt(4)) { i ->
-                val role = data.role(p, "r$i", clearanceRank = r.nextInt(10), actions = actions.filter { r.nextInt(3) == 0 }.toSet())
-                groups.filter { r.nextInt(3) == 0 }.forEach { g -> data.roleMember(role, g) }
+        val actions = PermissionAction.entries
+
+        // Each former project role becomes a global role with its own grants (one permission scheme per project) and a
+        // clearance on its rank; rank 0 needs no clearance row. All projects share one security scheme with the levels of rank
+        // 0 to 9, because a level row may only move between projects of the same scheme (foreign keys of V0023). Each project
+        // keeps only the level rows of its used ranks; these are unique over all projects, so a moved row never collides
+        // with UNIQUE (project_id, scheme_level_id).
+        class RoleSpec(
+            val clearance: Int,
+            val actions: Set<PermissionAction>,
+            val groups: List<UUID>,
+        )
+        val roleSpecs =
+            List(projectCount) {
+                List(r.nextInt(4)) {
+                    RoleSpec(r.nextInt(10), actions.filter { r.nextInt(3) == 0 }.toSet(), groups.filter { r.nextInt(3) == 0 })
+                }
             }
+        val roles = roleSpecs.mapIndexed { pi, specs -> specs.mapIndexed { i, spec -> data.role("r${pi}_$i") to spec } }
+        val securityScheme =
+            data.securityScheme(
+                "shared",
+                List(10) { "l$it" },
+                roles.flatten().filter { (_, spec) -> spec.clearance > 0 }.associate { (role, spec) -> role to spec.clearance },
+            )
+        val projects =
+            List(projectCount) { pi ->
+                val permissionScheme = data.permissionScheme("P$pi", roles[pi].associate { (role, spec) -> role to spec.actions })
+                val project = data.project("P$pi", permissionScheme, securityScheme.id)
+                roles[pi].forEach { (role, spec) -> spec.groups.forEach { g -> data.member(project.id, role, g) } }
+                project
+            }
+        val levels = projects.withIndex().associate { (pi, p) -> p.id to usedRanks[pi].map { p.securityLevelIds[it] } }
+        projects.forEach { p ->
+            jdbc
+                .sql("DELETE FROM security_level WHERE project_id = :p AND id <> ALL (CAST(:keep AS uuid[]))")
+                .param("p", p.id)
+                .param("keep", levels.getValue(p.id).joinToString(",", "{", "}"))
+                .update()
         }
         val items =
             projects.flatMap { p ->
-                val own = levels.getValue(p)
-                List(r.nextInt(7)) { data.workItem(p, type, own[r.nextInt(own.size)]) }
+                val own = levels.getValue(p.id)
+                List(r.nextInt(7)) { data.workItem(p.id, type, own[r.nextInt(own.size)]) }
             }
         var moved = 0
         if (projects.size > 1) {
             levels.values.flatten().filter { r.nextInt(4) == 0 }.forEach { level ->
                 // Only a move into another project counts; each counted move violates the invariant of V0006.
-                val target = projects[r.nextInt(projects.size)]
+                val target = projects[r.nextInt(projects.size)].id
                 moved +=
                     jdbc
                         .sql("UPDATE security_level SET project_id = :p WHERE id = :id AND project_id <> :p")

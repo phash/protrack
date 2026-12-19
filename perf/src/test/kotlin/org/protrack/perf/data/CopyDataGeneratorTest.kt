@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.protrack.perf.PerfContext
 import org.protrack.perf.testsupport.PerfPostgres
+import org.protrack.project.PermissionAction
 import org.protrack.query.AccessPredicate
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.util.UUID
@@ -37,7 +38,7 @@ class CopyDataGeneratorTest {
                 "app_user" to 50L,
                 "project" to 5L,
                 "security_level" to 15L,
-                "project_role" to 15L,
+                "project_member" to 15L,
                 "work_item" to 11_000L,
                 "work_item_workflow" to 11_000L,
                 "work_item_schedule" to 11_000L,
@@ -46,6 +47,56 @@ class CopyDataGeneratorTest {
             )
         assertThat(expected.mapValues { (table, _) -> count("SELECT count(*) FROM $table") }).isEqualTo(expected)
         assertThat(count("SELECT count(*) FROM v_workflow_item_v1 WHERE status_category <> 'done'")).isEqualTo(10_000)
+    }
+
+    @Test
+    fun `generator rows of roles and schemes are counted by the perf_ prefix, not by the seed data of V0023`() {
+        val expected =
+            mapOf(
+                "role" to 3L,
+                "permission_scheme" to 1L,
+                "permission_scheme_grant" to 19L,
+                "security_scheme" to 1L,
+                "security_scheme_level" to 3L,
+            )
+        val actual =
+            expected.mapValues { (table, _) ->
+                val perf = "key LIKE 'perf\\_%'"
+                val scheme = mapOf("permission_scheme_grant" to "permission_scheme", "security_scheme_level" to "security_scheme")[table]
+                val sql =
+                    if (scheme == null) {
+                        "SELECT count(*) FROM $table WHERE $perf"
+                    } else {
+                        "SELECT count(*) FROM $table WHERE scheme_id IN (SELECT id FROM $scheme WHERE $perf)"
+                    }
+                count(sql)
+            }
+        assertThat(actual).isEqualTo(expected)
+        assertThat(count("SELECT count(*) FROM security_scheme_clearance WHERE role_id IN (SELECT id FROM role WHERE key LIKE 'perf\\_%')"))
+            .isEqualTo(3L)
+    }
+
+    @Test
+    fun `effective rights per group equal the role definition`() {
+        val p = jdbc.sql("SELECT id FROM project WHERE key = 'P000'").query(UUID::class.java).single()
+        val expected =
+            mapOf(
+                "p000-viewer" to (setOf("view") to 0),
+                "p000-member" to (setOf("view", "create", "edit", "transition", "plan") to 1),
+                "p000-lead" to (PermissionAction.entries.map { it.key }.toSet() to 2),
+            )
+        val rows =
+            jdbc
+                .sql(
+                    """SELECT g.key AS gkey, rg.action, rg.clearance_rank FROM v_project_role_grant_v1 rg
+                       JOIN user_group g ON g.id = rg.group_id WHERE rg.project_id = ?""",
+                ).param(p)
+                .query { rs, _ -> Triple(rs.getString("gkey"), rs.getString("action"), rs.getInt("clearance_rank")) }
+                .list()
+        val actual =
+            rows.groupBy { it.first }.mapValues { (_, r) -> r.map { it.second }.toSet() to r.map { it.third }.toSet().single() }
+        assertThat(actual).isEqualTo(expected)
+        assertThat(rows).hasSize(expected.values.sumOf { it.first.size })
     }
 
     @Test
@@ -84,8 +135,8 @@ class CopyDataGeneratorTest {
     fun `no child is more restrictive than its parent`() {
         assertThat(
             count(
-                """SELECT count(*) FROM work_item c JOIN security_level cl ON cl.id = c.security_level_id
-                   JOIN work_item p ON p.id = c.parent_id JOIN security_level pl ON pl.id = p.security_level_id
+                """SELECT count(*) FROM work_item c JOIN v_project_security_level_v1 cl ON cl.id = c.security_level_id
+                   JOIN work_item p ON p.id = c.parent_id JOIN v_project_security_level_v1 pl ON pl.id = p.security_level_id
                    WHERE cl.rank > pl.rank""",
             ),
         ).isEqualTo(0)
@@ -153,6 +204,8 @@ class CopyDataGeneratorTest {
         assertThat(lead).isEqualTo(2_000)
         assertThat(viewer).isBetween(1_450L, 1_800L) // rund 82 Prozent: Kinder erben höchstens den Rang des Elternteils
         assertThat(member).isGreaterThan(viewer).isLessThan(lead)
+        // feste Werte für den festen Seed (CI_SMALL),
+        assertThat(listOf(viewer, member, lead)).isEqualTo(listOf(1_665L, 1_954L, 2_000L))
         assertThat(visible("user00049")).isEqualTo(0)
     }
 

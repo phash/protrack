@@ -3,15 +3,18 @@ package org.protrack.architecture
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.SoftAssertions
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.protrack.testsupport.PostgresTestBase
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.io.path.createDirectories
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.name
 import kotlin.io.path.nameWithoutExtension
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
+import kotlin.io.path.writeText
 
 class ViewContractTest : PostgresTestBase() {
     private val root: Path = Path.of(System.getProperty("protrack.rootDir"))
@@ -91,20 +94,86 @@ class ViewContractTest : PostgresTestBase() {
         }
     }
 
-    @Test
-    fun `no migration replaces or drops a published view`() {
+    /** Migrationsdateien unter [root], die eine veröffentlichte View ersetzen, droppen oder ändern oder `SELECT *` nutzen. */
+    private fun viewReplacingMigrations(root: Path): List<String> {
         val forbidden = listOf("OR REPLACE VIEW", "DROP VIEW", "ALTER VIEW")
         val selectStar = Regex("""(?i)CREATE\s+VIEW[\s\S]*?SELECT\s+\*""")
-        val offenders =
-            Files.walk(migrationRoot).use { paths ->
-                paths
-                    .filter { it.isRegularFile() && it.extension == "sql" }
-                    .toList()
-                    .filter { file ->
-                        val text = file.readText()
-                        forbidden.any { text.contains(it, ignoreCase = true) } || selectStar.containsMatchIn(text)
-                    }.map { it.name }
-            }
-        assertThat(offenders).isEmpty()
+        return Files.walk(root).use { paths ->
+            paths
+                .filter { it.isRegularFile() && it.extension == "sql" }
+                .toList()
+                .filter { file ->
+                    val text = withoutAllowedRedefinitions(file.name, file.readText())
+                    forbidden.any { text.contains(it, ignoreCase = true) } || selectStar.containsMatchIn(text)
+                }.map { it.name }
+        }
+    }
+
+    /**
+     * Entfernt aus [text] nur die erlaubten Anweisungen aus [redefinedSameContract] für diese Datei: genau
+     * `CREATE OR REPLACE VIEW <name> AS` und `DROP VIEW <name>;` mit genau einem erlaubten Namen. Listen, CASCADE,
+     * IF EXISTS, ALTER VIEW und andere Namen bleiben im Text und damit verboten.
+     */
+    private fun withoutAllowedRedefinitions(
+        fileName: String,
+        text: String,
+    ): String {
+        val allowed = redefinedSameContract[fileName] ?: return text
+        return ALLOWED_STATEMENTS.fold(text) { acc, statement ->
+            statement.replace(acc) { if (it.groupValues[1].lowercase() in allowed) "" else it.value }
+        }
+    }
+
+    @Test
+    fun `no migration replaces or drops a published view`() {
+        assertThat(viewReplacingMigrations(migrationRoot)).isEmpty()
+    }
+
+    @Test
+    fun `the exception covers only the named views in the named migration`(
+        @TempDir dir: Path,
+    ) {
+        fun migrations(
+            name: String,
+            fileName: String,
+            sql: String,
+        ): Path = dir.resolve(name).createDirectories().also { it.resolve(fileName).writeText(sql) }
+
+        val allowed =
+            migrations(
+                "allowed",
+                "V0023__project_schemes.sql",
+                "DROP VIEW v_project_role_grant_v1;\nCREATE OR REPLACE VIEW v_project_security_level_v1 AS SELECT 1 AS id;",
+            )
+        val otherFile = migrations("otherFile", "V0024__project_other.sql", "DROP VIEW v_project_role_grant_v1;")
+        val otherView =
+            migrations("otherView", "V0023__project_schemes.sql", "CREATE OR REPLACE VIEW v_workitem_item_v1 AS SELECT 1 AS id;")
+        val list =
+            migrations("list", "V0023__project_schemes.sql", "DROP VIEW v_project_role_grant_v1, v_project_security_level_v1;")
+        val cascade = migrations("cascade", "V0023__project_schemes.sql", "DROP VIEW v_project_role_grant_v1 CASCADE;")
+        val ifExists = migrations("ifExists", "V0023__project_schemes.sql", "DROP VIEW IF EXISTS v_project_role_grant_v1;")
+        val alter = migrations("alter", "V0023__project_schemes.sql", "ALTER VIEW v_project_role_grant_v1 RENAME TO x;")
+
+        assertThat(viewReplacingMigrations(allowed)).isEmpty()
+        assertThat(viewReplacingMigrations(otherFile)).containsExactly("V0024__project_other.sql")
+        listOf(otherView, list, cascade, ifExists, alter).forEach { root ->
+            assertThat(viewReplacingMigrations(root)).describedAs(root.fileName.toString()).containsExactly("V0023__project_schemes.sql")
+        }
+    }
+
+    private companion object {
+        /**
+         * Benannte Ausnahme: V0023 definiert diese beiden Views neu. Spalten und Bedeutung bleiben unverändert, nur die Quelle
+         * ändert sich (Spec docs/superpowers/specs/2026-12-19-s1-1b-projekte-rechte-design.md, Abschnitt 7.1). Neue Versionen
+         * scheiden aus, weil AccessPredicateSql und der Trigger aus V0006 die v1-Views lesen. Für alles andere gilt die Regel.
+         */
+        val redefinedSameContract =
+            mapOf("V0023__project_schemes.sql" to setOf("v_project_security_level_v1", "v_project_role_grant_v1"))
+
+        val ALLOWED_STATEMENTS =
+            listOf(
+                Regex("""(?i)\bCREATE\s+OR\s+REPLACE\s+VIEW\s+([A-Za-z_][A-Za-z0-9_]*)\s+AS\b"""),
+                Regex("""(?i)\bDROP\s+VIEW\s+([A-Za-z_][A-Za-z0-9_]*)\s*;"""),
+            )
     }
 }
