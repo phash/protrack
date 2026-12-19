@@ -1,14 +1,16 @@
 package org.protrack.project
 
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.catchThrowable
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.Test
+import org.protrack.identity.Group
+import org.protrack.identity.Groups
 import org.protrack.identity.IdentityException
 import org.protrack.project.PermissionAction.ADMINISTER
 import org.protrack.project.PermissionAction.APPROVE
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
+import org.protrack.project.internal.JdbcProjects
 import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
@@ -17,6 +19,8 @@ class ProjectsIT : PostgresTestBase() {
     @Autowired lateinit var projects: Projects
 
     @Autowired lateinit var permissionSchemes: PermissionSchemes
+
+    @Autowired lateinit var groups: Groups
 
     private fun failure(block: () -> Unit) = catchThrowableOfType(ProjectException::class.java) { block() }
 
@@ -194,6 +198,22 @@ class ProjectsIT : PostgresTestBase() {
     }
 
     @Test
+    fun `group deleted between check and insert is group not found`() {
+        val s = Setup()
+        val p = projects.create(s.newProject())
+        val vanished = UUID.randomUUID()
+        // identity meldet die Gruppe noch, die Zeile fehlt aber schon: wie ein gleichzeitiges Löschen.
+        val staleGroups =
+            object : Groups by groups {
+                override fun list() = groups.list() + Group(vanished, "gone", "gone", emptyList())
+            }
+        val stale = JdbcProjects(jdbc, staleGroups)
+        assertThat(keyAndStatus { stale.addMember(p.id, Membership(s.dev, vanished)) }).isEqualTo("group.notFound" to 404)
+        assertThat(keyAndStatus { stale.create(s.newProject("QQ", lead = Membership(s.lead, vanished))) })
+            .isEqualTo("group.notFound" to 404)
+    }
+
+    @Test
     fun `assignPermissionScheme switches the scheme`() {
         val s = Setup()
         val p = projects.create(s.newProject())
@@ -238,6 +258,6 @@ class ProjectsIT : PostgresTestBase() {
         val all = AgentLimit(AgentLimitMode.READ_WRITE, null)
         assertThat(projects.setAgentLimit(p.id, all)).isEqualTo(all)
         assertThat(keyAndStatus { projects.agentLimit(UUID.randomUUID()) }).isEqualTo("project.notFound" to 404)
-        assertThat(catchThrowable { projects.setAgentLimit(UUID.randomUUID(), limited) }).isInstanceOf(ProjectException::class.java)
+        assertThat(keyAndStatus { projects.setAgentLimit(UUID.randomUUID(), limited) }).isEqualTo("project.notFound" to 404)
     }
 }

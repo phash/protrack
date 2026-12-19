@@ -322,13 +322,19 @@ class JdbcProjects(
         projectId: UUID,
         m: Membership,
     ) {
-        jdbc
-            .sql(
-                "INSERT INTO project_member (project_id, role_id, group_id) VALUES (:projectId, :roleId, :groupId) ON CONFLICT DO NOTHING",
-            ).param("projectId", projectId)
-            .param("roleId", m.roleId)
-            .param("groupId", m.groupId)
-            .update()
+        try {
+            jdbc
+                .sql(
+                    "INSERT INTO project_member (project_id, role_id, group_id) VALUES (:projectId, :roleId, :groupId) ON CONFLICT DO NOTHING",
+                ).param("projectId", projectId)
+                .param("roleId", m.roleId)
+                .param("groupId", m.groupId)
+                .update()
+        } catch (e: DataIntegrityViolationException) {
+            // Die Gruppe wurde zwischen requireGroup und dem Einfügen gelöscht (Fremdschlüssel auf user_group).
+            if (e.mostSpecificCause.message?.contains(MEMBER_GROUP_FK) == true) throw ProjectException("group.notFound", 404)
+            throw e
+        }
     }
 
     private fun actionsOf(
@@ -389,6 +395,9 @@ class JdbcProjects(
     internal companion object {
         /** Projektschlüssel (Global Constraints S1-1b): nur hier geprüft, kein CHECK in der Datenbank. */
         val PROJECT_KEY = Regex("^[A-Z][A-Z0-9]{1,9}$")
+
+        /** Name des Fremdschlüssels `project_member.group_id` (Vorgabename von PostgreSQL, V0023). */
+        private const val MEMBER_GROUP_FK = "project_member_group_id_fkey"
 
         const val COLUMNS = "id, key, name, time_zone, permission_scheme_id, security_scheme_id, default_level_id"
 

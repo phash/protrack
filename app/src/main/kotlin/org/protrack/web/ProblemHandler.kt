@@ -1,6 +1,7 @@
 package org.protrack.web
 
 import org.protrack.identity.IdentityException
+import org.protrack.project.ProjectException
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.ProblemDetail
@@ -19,6 +20,9 @@ import java.net.URI
 class ProblemHandler {
     @ExceptionHandler(IdentityException::class)
     fun identity(e: IdentityException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
+
+    @ExceptionHandler(ProjectException::class)
+    fun project(e: ProjectException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
 
     /** Jede fehlgeschlagene Anmeldung gleich: verrät nicht, ob der Anmeldename existiert. */
     @ExceptionHandler(AuthenticationException::class)
