@@ -60,3 +60,12 @@ test('account page meldet ab und führt zur Anmeldung', async () => {
   expect(await screen.findByText('Anmeldeseite')).toBeInTheDocument();
   expect(calls.some((c) => c.method === 'DELETE')).toBe(true);
 });
+
+test('account page verlinkt die Projekte für jeden Angemeldeten', async () => {
+  mockFetch(() => ({ json: ADA }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Projekte' })).toHaveAttribute(
+    'href',
+    '/projekte',
+  );
+});

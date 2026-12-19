@@ -74,5 +74,37 @@
     "role": "Rolle",
     "noRoles": "Es gibt noch keine Rollen, denen Freigaben erteilt werden könnten.",
     "cell": "{{role}} sieht {{level}} ({{scheme}})"
+  },
+  "projects": {
+    "title": "Projekte",
+    "empty": "Es gibt noch keine Projekte.",
+    "settings": "Einstellungen",
+    "createTitle": "Projekt anlegen",
+    "timeZone": "Zeitzone",
+    "permissionScheme": "Rechteschema",
+    "securityScheme": "Sichtbarkeitsschema",
+    "leadGroup": "Startgruppe",
+    "leadRole": "Rolle der Startgruppe",
+    "noLead": "– keine Auswahl –"
+  },
+  "settings": {
+    "title": "Projekteinstellungen",
+    "titleFor": "Einstellungen: {{name}}",
+    "backToProjects": "Zurück zu den Projekten",
+    "saved": "Gespeichert.",
+    "choose": "– bitte wählen –",
+    "defaultLevelTitle": "Vorgabestufe",
+    "defaultLevel": "Vorgabestufe",
+    "saveDefaultLevel": "Vorgabestufe speichern",
+    "membersTitle": "Mitglieder",
+    "noMembers": "Das Projekt hat noch keine Mitglieder.",
+    "group": "Gruppe",
+    "role": "Rolle",
+    "add": "Hinzufügen",
+    "remove": "Entfernen",
+    "agentLimitTitle": "Agentengrenze",
+    "agentMode": "Modus der Agentengrenze",
+    "agentActions": "Erlaubte Aktionen",
+    "saveAgentLimit": "Agentengrenze speichern"
   }
 }

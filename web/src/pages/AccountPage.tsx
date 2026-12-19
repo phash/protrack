@@ -59,6 +59,9 @@ export function AccountPage(): JSX.Element | null {
         <dt>{t('auth:account.login')}</dt>
         <dd>{account.login}</dd>
       </dl>
+      <nav aria-label={t('auth:account.mainNav')}>
+        <Link to="/projekte">{t('auth:account.projects')}</Link>
+      </nav>
       {account.isAdmin && (
         <nav aria-label={t('auth:account.adminNav')}>
           <Link to="/verwaltung/konten">{t('auth:account.manageAccounts')}</Link>{' '}

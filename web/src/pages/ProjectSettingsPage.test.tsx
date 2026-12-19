@@ -1,0 +1,230 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { Route, Routes } from 'react-router';
+import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockFetch';
+import { renderApp } from '../test/renderApp';
+import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
+import { ProjectSettingsPage } from './ProjectSettingsPage';
+
+const ADA = { id: 'u1', login: 'ada', displayName: 'Ada', isAdmin: false };
+const PROJECT = {
+  id: 'p1',
+  key: 'PT',
+  name: 'Pilot',
+  timeZone: 'Europe/Berlin',
+  permissionSchemeId: 'ps',
+  securitySchemeId: 'ss',
+  defaultLevelId: 'l0',
+  canAdminister: true,
+};
+const LEVELS = [
+  { id: 'l0', key: 'open', name: 'Offen', rank: 0 },
+  { id: 'l1', key: 'secret', name: 'Geheim', rank: 1 },
+];
+const ROLES = [
+  { id: 'r1', key: 'lead', name: 'Leitung' },
+  { id: 'r2', key: 'dev', name: 'Entwickler' },
+];
+const GROUPS = [
+  { id: 'g1', key: 'team', name: 'Team' },
+  { id: 'g2', key: 'qa', name: 'Qualität' },
+];
+
+beforeEach(() => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function api(
+  options: { project?: unknown; limit?: unknown } = {},
+  extra: (call: MockCall) => MockReply | undefined = () => undefined,
+) {
+  return mockFetch((call) => {
+    const custom = extra(call);
+    if (custom !== undefined) return custom;
+    if (call.method !== 'GET') return { status: 204 };
+    switch (call.path) {
+      case '/api/v1/session':
+        return { json: ADA };
+      case '/api/v1/projects/PT':
+        return { json: options.project ?? PROJECT };
+      case '/api/v1/projects/PT/security-levels':
+        return { json: LEVELS };
+      case '/api/v1/projects/PT/roles':
+        return { json: ROLES };
+      case '/api/v1/projects/PT/groups':
+        return { json: GROUPS };
+      case '/api/v1/projects/PT/members':
+        return { json: [{ roleId: 'r2', groupId: 'g2' }] };
+      case '/api/v1/projects/PT/agent-limit':
+        return { json: options.limit ?? { mode: 'read_write', actions: null } };
+      default:
+        return { status: 404 };
+    }
+  });
+}
+
+function page() {
+  return (
+    <Routes>
+      <Route path="/projekte/:key/einstellungen" element={<ProjectSettingsPage />} />
+    </Routes>
+  );
+}
+
+const SELECTABLE = [
+  'Ansehen',
+  'Anlegen',
+  'Bearbeiten',
+  'Statuswechsel',
+  'Planen',
+  'Basisplan setzen',
+  'Version schließen',
+];
+const BLOCKED = [
+  'Freigeben',
+  'Release veröffentlichen',
+  'Workflow ausrollen',
+  'Migration starten',
+  'Plugin freigeben',
+  'Verwalten',
+];
+
+test('Sperrliste hat die sechs harten Sperren', () => {
+  expect([...AGENT_BLOCKED_ACTIONS].sort()).toEqual(
+    [
+      'approve',
+      'publish_release',
+      'deploy_workflow',
+      'start_migration',
+      'approve_plugin',
+      'administer',
+    ].sort(),
+  );
+});
+
+test('read_write zeigt die sieben wählbaren Aktionen, die gesperrten nicht', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const group = await screen.findByRole('group', { name: 'Erlaubte Aktionen' });
+  for (const label of SELECTABLE) {
+    expect(within(group).getByRole('checkbox', { name: label })).toBeChecked();
+  }
+  expect(within(group).getAllByRole('checkbox')).toHaveLength(7);
+  for (const label of BLOCKED) {
+    expect(screen.queryByRole('checkbox', { name: label })).toBeNull();
+  }
+  expect(calls.some((c) => c.path.startsWith('/api/v1/admin'))).toBe(false);
+});
+
+test('Modus read blendet die Aktionsliste aus', async () => {
+  api({ limit: { mode: 'read', actions: null } });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  const mode = await screen.findByLabelText('Modus der Agentengrenze');
+  expect(screen.queryByRole('group', { name: 'Erlaubte Aktionen' })).toBeNull();
+  await user.selectOptions(mode, 'read_write');
+  expect(screen.getByRole('group', { name: 'Erlaubte Aktionen' })).toBeInTheDocument();
+  await user.selectOptions(mode, 'read');
+  expect(screen.queryByRole('group', { name: 'Erlaubte Aktionen' })).toBeNull();
+});
+
+test('speichert die Agentengrenze: ohne Einschränkung actions null, sonst Liste', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  await screen.findByRole('group', { name: 'Erlaubte Aktionen' });
+  await user.click(screen.getByRole('button', { name: 'Agentengrenze speichern' }));
+  await user.click(screen.getByRole('checkbox', { name: 'Planen' }));
+  await user.click(screen.getByRole('button', { name: 'Agentengrenze speichern' }));
+  const puts = calls.filter((c) => c.method === 'PUT');
+  expect(puts[0]).toMatchObject({
+    path: '/api/v1/projects/PT/agent-limit',
+    body: { mode: 'read_write', actions: null },
+  });
+  expect(puts[1]?.body).toEqual({
+    mode: 'read_write',
+    actions: ['view', 'create', 'edit', 'transition', 'set_baseline', 'close_version'],
+  });
+});
+
+test('Modus read sendet actions null', async () => {
+  const { calls } = api({ limit: { mode: 'off', actions: null } });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  await user.selectOptions(await screen.findByLabelText('Modus der Agentengrenze'), 'read');
+  await user.click(screen.getByRole('button', { name: 'Agentengrenze speichern' }));
+  expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ mode: 'read', actions: null });
+});
+
+test('Mitglied hinzufügen schickt POST …/members', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  expect(await screen.findByText('Qualität – Entwickler')).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Gruppe'), 'g1');
+  await user.selectOptions(screen.getByLabelText('Rolle'), 'r1');
+  await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+  expect(calls.find((c) => c.method === 'POST')).toMatchObject({
+    path: '/api/v1/projects/PT/members',
+    body: { roleId: 'r1', groupId: 'g1' },
+  });
+});
+
+test('Mitglied entfernen schickt DELETE mit roleId und groupId', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Entfernen: Qualität – Entwickler' }));
+  expect(calls.find((c) => c.method === 'DELETE')?.path).toBe(
+    '/api/v1/projects/PT/members?roleId=r2&groupId=g2',
+  );
+});
+
+test('Vorgabestufe wählbar aus den Stufen des Schemas', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  const select = await screen.findByLabelText('Vorgabestufe');
+  expect(select).toHaveValue('l0');
+  expect(
+    within(select)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['Offen', 'Geheim']);
+  await user.selectOptions(select, 'l1');
+  await user.click(screen.getByRole('button', { name: 'Vorgabestufe speichern' }));
+  expect(calls.find((c) => c.method === 'PUT')).toMatchObject({
+    path: '/api/v1/projects/PT/default-level',
+    body: { levelId: 'l1' },
+  });
+});
+
+test('Serverfehler der Agentengrenze erscheint als Katalogtext', async () => {
+  api({}, (call) => (call.method === 'PUT' ? problem(400, 'agentLimit.actionsEmpty') : undefined));
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  await screen.findByRole('group', { name: 'Erlaubte Aktionen' });
+  for (const label of SELECTABLE) await user.click(screen.getByRole('checkbox', { name: label }));
+  await user.click(screen.getByRole('button', { name: 'Agentengrenze speichern' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Die Aktionsliste der Agentengrenze darf nicht leer sein.',
+  );
+});
+
+test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {
+  const { calls } = api({ project: { ...PROJECT, canAdminister: false } });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByText('Dafür fehlt die Berechtigung.')).toBeInTheDocument();
+  expect(screen.queryByLabelText('Vorgabestufe')).toBeNull();
+  expect(calls.some((c) => c.path.endsWith('/groups'))).toBe(false);
+});
+
+test('unbekanntes Projekt zeigt project.notFound', async () => {
+  mockFetch((call) =>
+    call.path === '/api/v1/session' ? { json: ADA } : problem(404, 'project.notFound'),
+  );
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt wurde nicht gefunden.');
+});

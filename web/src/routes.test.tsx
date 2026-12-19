@@ -118,3 +118,23 @@ test('Fehler beim Prüfen der Sitzung (500) zeigt einen Fehler statt der Anmeldu
   expect(await screen.findByRole('alert')).toHaveTextContent('unerwarteter Fehler');
   expect(screen.getByTestId('location').textContent).toBe('/konto');
 });
+
+test('Projektliste ist für jeden Angemeldeten erreichbar', async () => {
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ADA : [] }));
+  await renderAt('/projekte');
+  expect(await screen.findByRole('heading', { name: 'Projekte' })).toBeInTheDocument();
+});
+
+test('Projektverwaltung ohne Admin zeigt Kein Zugriff', async () => {
+  mockFetch(() => ({ json: ADA }));
+  await renderAt('/verwaltung/projekte');
+  expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});
+
+test('Projekteinstellungen sind für Angemeldete erreichbar', async () => {
+  mockFetch((call) =>
+    call.path === '/api/v1/session' ? { json: ADA } : problem(404, 'project.notFound'),
+  );
+  await renderAt('/projekte/PT/einstellungen');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt wurde nicht gefunden.');
+});
