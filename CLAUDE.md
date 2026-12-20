@@ -12,6 +12,15 @@
 ## Prüfen
 - Doku-Änderungen: `./gradlew :app:test --tests "*RepositoryLayoutTest*" :perf:test --tests "*DecisionRecordTest*"` über `tb-run` auf testbox (~40 s).
 - rsync nach testbox zusätzlich `--exclude .superpowers` (Plan-Arbeitsordner).
+- Gesamtlauf: `./ci.sh` (`./ci.sh fast` = nur Unit-Tests und Lint); Web einzeln: `pnpm --dir web run ci`.
+- Gradle: `--rerun` hinter jede einzelne Aufgabe schreiben (`:app:test --rerun :app:integrationTest --rerun`), nicht einmal am Ende.
+- `PostgresTestBase.cleanDatabase()` leert alle Tabellen samt Startdaten aus Migrationen; Startdaten nur auf einer eigens migrierten Datenbank prüfen.
+
+## Code
+- Fremdschlüssel über Modulgrenzen nur `ON DELETE RESTRICT` (`OwnershipScanner`); Aufräumen per synchronem Ereignis wie `identity.GroupDeleting`.
+- Views `v_*_v1` sind Verträge (`view-contracts/*.txt`); `ViewContractTest` verbietet `CREATE OR REPLACE`, Ausnahmen nur eng benannt.
+- Neuer Fehlerschlüssel: zugleich in `web/src/api/errorKeys.ts`, `web/src/locales/de/errors.json` und `errorKeys.test.ts` eintragen.
+- Nach Commits von Subagenten den Trailer prüfen: `git log --format='%h %(trailers:key=Co-Authored-By,valueonly)' main..HEAD`.
 
 ## Performance
 - G3/Performance-Gates zurückgestellt (E-G3-16); Messrechner ist manuelcachyPC (E-G3-17), nicht testbox. Skripte: `perf/diagnose/2026-12-15-kontrolllauf-manuelcachypc/skripte/`.
