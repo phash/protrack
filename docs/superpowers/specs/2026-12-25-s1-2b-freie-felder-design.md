@@ -190,7 +190,10 @@ Name mit einer archivierten Auswahl überein, gilt diese.
   - Wer „Migration starten“ hat, aber nicht „verwalten“, erreicht den Wechsel nur über die REST-Schnittstelle.
   - Fehler an Feldwerten nennen das Feld nicht.
   - Ist ein globales Feld nur an einen Projekttyp gebunden, zeigt die globale Verwaltung „verwendet“, aber nicht wo.
-  - Ob Bindungen eine Revision bekommen, ist dann neu zu entscheiden.
+  - Ob Bindungen eine Revision bekommen, ist dann neu zu entscheiden. Bricht die Verbindung ab, bevor der Server einen
+    Datentypwechsel begonnen hat, gibt die Oberfläche die Zuordnungen zu früh frei; ganz schließt das nur eine Revision.
+  - Hinweise aus dem Rauchtest: Ein archivierter Auswahlwert als Standardwert eines Pflichtfelds füllt nicht, und die Dialoge
+    warnen nicht davor. „Endgültig löschen“ ist zu stark, denn die Historie behält die Werte. Dialoge öffnen unter der Tabelle.
   - Wird eine Auswahl zu Text, zeigt die ältere Historie nur noch die IDs der Auswahlwerte.
 - **Offen, älter als S1-2b:** Das Einlösen eines Passwortlinks sperrt erst den Link, dann das Konto; Sperren, Passwortwechsel und
   Ausstellen eines Links sperren umgekehrt. Treffen beide zusammen, bricht PostgreSQL eine Anfrage ab (durch Lesen gefunden,

@@ -47,8 +47,8 @@
 - `activity`: `cause_kind` erlaubt zusätzlich `field_migration`; dieser Auslöser hat wie `direct` keine `cause_work_item_id`.
 - `TestData.field(key, dataType, projectId = null, validation = "{}")`, `TestData.option(fieldId, name, position)`, `TestData.binding(typeId, fieldId, projectId = null, required = false, defaultValue = null, position = 0)`.
 
-- [ ] **Step 1: Failing tests** in `FieldSchemaIT`: gleicher Schlüssel in zwei Projekten erlaubt, zweimal global oder im selben Projekt nicht; unbekannter Datentyp abgewiesen; Tausch zweier Positionen in einer Transaktion möglich; Löschen eines gebundenen Felds und eines gebundenen Typs abgewiesen; `field_migration` ohne `cause_work_item_id` angenommen, mit abgewiesen; die Migration läuft auf einer Datenbank mit vorhandenen Tickets und Historie durch.
-- [ ] **Step 2:** FAIL bestätigen, umsetzen, `ktlintCheck`, `FieldSchemaIT`, `ActivitySchemaIT` und Perf-Suite grün. Commit `feat(workitem): Schema für freie Felder`.
+- [x] **Step 1: Failing tests** in `FieldSchemaIT`: gleicher Schlüssel in zwei Projekten erlaubt, zweimal global oder im selben Projekt nicht; unbekannter Datentyp abgewiesen; Tausch zweier Positionen in einer Transaktion möglich; Löschen eines gebundenen Felds und eines gebundenen Typs abgewiesen; `field_migration` ohne `cause_work_item_id` angenommen, mit abgewiesen; die Migration läuft auf einer Datenbank mit vorhandenen Tickets und Historie durch.
+- [x] **Step 2:** FAIL bestätigen, umsetzen, `ktlintCheck`, `FieldSchemaIT`, `ActivitySchemaIT` und Perf-Suite grün. Commit `feat(workitem): Schema für freie Felder`.
 
 ### Task 2: Werte prüfen und umwandeln
 
@@ -61,8 +61,8 @@
 - `data class OptionRef(val id: UUID, val name: String, val position: Int, val archived: Boolean)`
 - `FieldConversion.convert(from, to, value: JsonNode, options: List<OptionRef>, userNames: Map<UUID, String>): Converted` mit `Converted.Value(JsonNode)`, `Converted.MissingOption(name: String)`, `Converted.Impossible`; `FieldConversion.allowed(from, to): Boolean` genau nach der Tabelle in Spec 7.4. Text über 2 000 Zeichen ist `Impossible`.
 
-- [ ] **Step 1: Failing tests:** je Datentyp gültige, ungültige und Randwerte (Text mit 2 000 und 2 001 Zeichen, auch mit Emoji, NUL; Zahl mit 15 und 16 Stellen, 6 und 7 Nachkommastellen, `1e2` wird `100`, `1e999999999` wird schnell abgewiesen; Datum `2028-02-29`, `2027-02-29`, `2026-1-1`; Mehrfachauswahl mit Dopplung abgewiesen, Reihenfolge nach Position). Jede erlaubte Umwandlung mit Treffer und Fehlschlag; jede nicht genannte Kombination ist nicht erlaubt.
-- [ ] **Step 2:** FAIL bestätigen, umsetzen, grün. Commit `feat(workitem): Werte freier Felder prüfen und umwandeln`.
+- [x] **Step 1: Failing tests:** je Datentyp gültige, ungültige und Randwerte (Text mit 2 000 und 2 001 Zeichen, auch mit Emoji, NUL; Zahl mit 15 und 16 Stellen, 6 und 7 Nachkommastellen, `1e2` wird `100`, `1e999999999` wird schnell abgewiesen; Datum `2028-02-29`, `2027-02-29`, `2026-1-1`; Mehrfachauswahl mit Dopplung abgewiesen, Reihenfolge nach Position). Jede erlaubte Umwandlung mit Treffer und Fehlschlag; jede nicht genannte Kombination ist nicht erlaubt.
+- [x] **Step 2:** FAIL bestätigen, umsetzen, grün. Commit `feat(workitem): Werte freier Felder prüfen und umwandeln`.
 
 ### Task 3: Felder, Auswahl, Bindungen und Werte am Ticket
 
@@ -76,9 +76,9 @@
 - Historie: Feld `custom:<Feld-ID>` mit altem und neuem Wert.
 - Ein gebundenes Feld verhindert das Löschen des Typs nicht: Löschen des Typs löst seine Bindungen.
 
-- [ ] **Step 1: Failing tests:** Regeln aus Spec 6.1 und 6.2 einzeln; Review Focus 2, 3 und 4; Standardwert füllt nur beim Anlegen; gleicher Wert ergibt weder Historie noch Revision; Lösen und erneutes Binden zeigt den alten Wert; Benutzerfeld lehnt ein Konto ohne Sicht wie ein unbekanntes Konto ab; ein Fehler am Feld verrät kein unsichtbares Elternteil.
-- [ ] **Step 2: Failing tests, gleichzeitig (deterministisch):** Wert schreiben gegen Archivieren der Auswahl, gegen Lösen der Bindung, gegen engere Prüfung; Anlegen gegen neue Bindung mit Pflicht. Kein Ergebnis verletzt die Regel, die beim Commit galt.
-- [ ] **Step 3:** FAIL bestätigen, umsetzen, App-Suite grün. Commit `feat(workitem): freie Felder, Bindungen und Werte am Ticket`.
+- [x] **Step 1: Failing tests:** Regeln aus Spec 6.1 und 6.2 einzeln; Review Focus 2, 3 und 4; Standardwert füllt nur beim Anlegen; gleicher Wert ergibt weder Historie noch Revision; Lösen und erneutes Binden zeigt den alten Wert; Benutzerfeld lehnt ein Konto ohne Sicht wie ein unbekanntes Konto ab; ein Fehler am Feld verrät kein unsichtbares Elternteil.
+- [x] **Step 2: Failing tests, gleichzeitig (deterministisch):** Wert schreiben gegen Archivieren der Auswahl, gegen Lösen der Bindung, gegen engere Prüfung; Anlegen gegen neue Bindung mit Pflicht. Kein Ergebnis verletzt die Regel, die beim Commit galt.
+- [x] **Step 3:** FAIL bestätigen, umsetzen, App-Suite grün. Commit `feat(workitem): freie Felder, Bindungen und Werte am Ticket`.
 
 ### Task 4: HTTP für Felder und Werte
 
@@ -86,8 +86,8 @@
 
 **Interfaces – Produces:** Pfade aus Spec 7.2 ohne die Migration. `ETag` und `If-Match` für Felder und Auswahl wie bei Tickets. Auswahl als `PUT …/fields/{id}/options` mit vollständiger Liste. `inUse` am Feld und an der Auswahl nur für Verwaltende im eigenen Geltungsbereich, sonst `null`. Ein Ticket nennt `fields` als Abbildung Feld-ID auf Wert.
 
-- [ ] **Step 1: Failing tests:** Durchlauf Feld → Auswahl → Bindung → Ticket mit Wert → Änderung → Historie; Rechte je Pfad als Tabelle; Review Focus 2 und 5 (Antwort vor und nach einem unsichtbaren Ticket bytegleich); `fields` fehlend, `null`, falscher JSON-Typ, unbekannte ID.
-- [ ] **Step 2:** FAIL bestätigen, umsetzen, App-Suite grün. Commit `feat(workitem): REST-Schnittstelle für freie Felder`.
+- [x] **Step 1: Failing tests:** Durchlauf Feld → Auswahl → Bindung → Ticket mit Wert → Änderung → Historie; Rechte je Pfad als Tabelle; Review Focus 2 und 5 (Antwort vor und nach einem unsichtbaren Ticket bytegleich); `fields` fehlend, `null`, falscher JSON-Typ, unbekannte ID.
+- [x] **Step 2:** FAIL bestätigen, umsetzen, App-Suite grün. Commit `feat(workitem): REST-Schnittstelle für freie Felder`.
 
 ### Task 5: Migration des Datentyps
 
@@ -99,9 +99,9 @@
 - Fehler: `fieldMigration.notAllowed` 400, `fieldMigration.tooLarge` 409, `fieldMigration.impossibleValues` 409 (ABORT), `fieldMigration.reportOutdated` 409, `fieldMigration.tooManyOptions` 409.
 - Fehlende Auswahlnamen im Bericht stammen aus Werten, können also aus unsichtbaren Tickets kommen: Der Bericht nennt nur Namen aus sichtbaren Tickets und zählt die übrigen.
 
-- [ ] **Step 1: Failing tests:** jede Umwandlung über den Dienst; Probelauf ändert nichts und liefert dieselben Zahlen wie der Lauf; ABORT und jeder Fehler lassen alles unverändert; CLEAR leert und schreibt Historie; Beispiele und Namen aus unsichtbaren Tickets fehlen; Revision je geändertem Ticket plus 1; 2 500 Tickets über mehrere Blöcke.
-- [ ] **Step 2: Failing tests, gleichzeitig (deterministisch):** Migration gegen Wert schreiben, Anlegen, Umhängen, Stufe setzen, Bindung lösen; keine Verklemmung, kein Wert in alter Form.
-- [ ] **Step 3:** FAIL bestätigen, umsetzen, App- und Perf-Suite grün. Dauer für 100 000 Tickets einmal auf testbox messen und im Bericht nennen. Commit `feat(workitem): Datentyp eines Felds wechseln`.
+- [x] **Step 1: Failing tests:** jede Umwandlung über den Dienst; Probelauf ändert nichts und liefert dieselben Zahlen wie der Lauf; ABORT und jeder Fehler lassen alles unverändert; CLEAR leert und schreibt Historie; Beispiele und Namen aus unsichtbaren Tickets fehlen; Revision je geändertem Ticket plus 1; 2 500 Tickets über mehrere Blöcke.
+- [x] **Step 2: Failing tests, gleichzeitig (deterministisch):** Migration gegen Wert schreiben, Anlegen, Umhängen, Stufe setzen, Bindung lösen; keine Verklemmung, kein Wert in alter Form.
+- [x] **Step 3:** FAIL bestätigen, umsetzen, App- und Perf-Suite grün. Dauer für 100 000 Tickets einmal auf testbox messen und im Bericht nennen. Commit `feat(workitem): Datentyp eines Felds wechseln`.
 
 ### Task 6: Oberfläche
 
@@ -109,13 +109,13 @@
 
 **Interfaces:** Consumes API aus Task 4 und 5. Route `/verwaltung/felder`, Abschnitt „Felder“ in den Projekteinstellungen, `scope` wie bei `TypeManager`.
 
-- [ ] **Step 1: Failing tests:** Prüfungsfelder je Datentyp; Auswahl ordnen per Tastatur; benutzte Auswahl nur archivierbar; Bindung mit Pflicht, Standardwert und Position; Datentyp ändern zeigt zuerst den Probelauf und verlangt bei nicht umwandelbaren Werten die Wahl; veralteter Bericht führt zu neuem Probelauf. Fokus und Fehler je Dialog wie in `TypeManager`. Playwright: Auswahlfeld anlegen, binden, Datentyp mit Probelauf wechseln.
-- [ ] **Step 2: Reste aus S1-2a:** sichtbarer Zustand für `[aria-disabled="true"]`; im Playwright-Fall der Typen vor der Antwort prüfen, dass „Speichern“ den Fokus hält; `busy` bleibt gesetzt, bis alle laufenden Aktionen beendet sind.
-- [ ] **Step 3:** FAIL bestätigen, umsetzen, `pnpm --dir web run ci` grün. Commit `feat(web): Verwaltung freier Felder`.
+- [x] **Step 1: Failing tests:** Prüfungsfelder je Datentyp; Auswahl ordnen per Tastatur; benutzte Auswahl nur archivierbar; Bindung mit Pflicht, Standardwert und Position; Datentyp ändern zeigt zuerst den Probelauf und verlangt bei nicht umwandelbaren Werten die Wahl; veralteter Bericht führt zu neuem Probelauf. Fokus und Fehler je Dialog wie in `TypeManager`. Playwright: Auswahlfeld anlegen, binden, Datentyp mit Probelauf wechseln.
+- [x] **Step 2: Reste aus S1-2a:** sichtbarer Zustand für `[aria-disabled="true"]`; im Playwright-Fall der Typen vor der Antwort prüfen, dass „Speichern“ den Fokus hält; `busy` bleibt gesetzt, bis alle laufenden Aktionen beendet sind.
+- [x] **Step 3:** FAIL bestätigen, umsetzen, `pnpm --dir web run ci` grün. Commit `feat(web): Verwaltung freier Felder`.
 
 ### Task 7: Gesamtlauf, Rauchtest, Nachweise, Merge
 
-- [ ] **Step 1:** Backend- und Web-Prüfungen von `./ci.sh` parallel über tb-run, Exit 0.
-- [ ] **Step 2:** Rauchtest gegen laufenden Server: Feld anlegen, binden, Werte schreiben, Datentyp mit Probelauf wechseln, Betrachter mit eingeschränkter Sicht, Verwaltung im Browser.
-- [ ] **Step 3:** Ist-Aufwand, `sicherheitspruefungen.md`, Roadmap-Stand, `README.md`, arc42.
-- [ ] **Step 4:** Prüfung des ganzen Zweigs durch einen Claude-Agenten, Befunde beheben, Pull Request, `tb-ci` grün, Merge.
+- [x] **Step 1:** Backend- und Web-Prüfungen von `./ci.sh` parallel über tb-run, Exit 0.
+- [x] **Step 2:** Rauchtest gegen laufenden Server: Feld anlegen, binden, Werte schreiben, Datentyp mit Probelauf wechseln, Betrachter mit eingeschränkter Sicht, Verwaltung im Browser.
+- [x] **Step 3:** Ist-Aufwand, `sicherheitspruefungen.md`, Roadmap-Stand, `README.md`, arc42.
+- [x] **Step 4:** Prüfung des ganzen Zweigs durch einen Claude-Agenten, Befunde beheben, Pull Request, `tb-ci` grün, Merge.
