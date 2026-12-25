@@ -61,6 +61,17 @@ class JdbcFields(
         return usable.map { own[it.id] ?: it }
     }
 
+    @Transactional(readOnly = true)
+    override fun find(
+        projectId: UUID?,
+        id: UUID,
+        withUsage: Boolean,
+    ): Field {
+        val field = load("f.id = :id", "id" to id).singleOrNull()?.takeIf { it.projectId == null || it.projectId == projectId }
+        if (field == null) throw fieldNotFound()
+        return if (withUsage && field.projectId == projectId) field.withUsage() else field
+    }
+
     override fun create(
         projectId: UUID?,
         draft: FieldDraft,

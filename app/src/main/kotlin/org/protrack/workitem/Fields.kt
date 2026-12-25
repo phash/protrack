@@ -80,6 +80,13 @@ interface Fields {
         withUsage: Boolean = true,
     ): List<Field>
 
+    /** Ein Feld aus [global], im Projekt aus [usableIn], mit der Nutzung wie dort. */
+    fun find(
+        projectId: UUID?,
+        id: UUID,
+        withUsage: Boolean = true,
+    ): Field
+
     /**
      * `field.keyInvalid` 400, `field.validationInvalid` 400; `field.keyTaken` 409 bei gleichem Schlüssel im selben Bereich, eines
      * Projektfelds mit einem globalen Feld und eines globalen Felds mit irgendeinem Projektfeld.

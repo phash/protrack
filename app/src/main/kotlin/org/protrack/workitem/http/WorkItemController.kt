@@ -29,7 +29,8 @@ internal const val DEFAULT_LIMIT = "50"
 /**
  * Ticket in der API. [levelId] ist die Stufe des Sichtbarkeitsschemas, also dieselbe ID wie in `GET …/security-levels` und wie
  * sie `PUT …/security-level` erwartet; die interne Projektstufe kommt nicht vor. Null nur, wenn die Stufe zwischen dem Lesen
- * des Tickets und ihrem Nachschlagen gelöscht wurde.
+ * des Tickets und ihrem Nachschlagen gelöscht wurde. [fields] bildet die ID eines freien Felds auf seinen Wert ab; leere Felder
+ * fehlen (Spec S1-2b 5).
  */
 data class WorkItemResponse(
     val id: UUID,
@@ -46,6 +47,7 @@ data class WorkItemResponse(
     val priority: Int?,
     val levelId: UUID?,
     val revision: Long,
+    val fields: Map<UUID, JsonNode>,
 ) {
     companion object {
         fun of(
@@ -66,6 +68,7 @@ data class WorkItemResponse(
             w.priority,
             schemeLevelIds[w.securityLevelId],
             w.revision,
+            w.fields,
         )
     }
 }
@@ -137,7 +140,7 @@ class WorkItemController(
         @RequestBody node: JsonNode,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
-            val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority"))
+            val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority", "fields"))
             val new =
                 NewWorkItem(
                     typeId = body.uuid("typeId"),
@@ -146,6 +149,7 @@ class WorkItemController(
                     parentNumber = body.optionalLong("parentNumber"),
                     ownerId = body.optionalUuid("ownerId"),
                     priority = body.optionalInt("priority"),
+                    fields = body.values("fields"),
                 )
             answer(items.create(actor, projectId, new), HttpStatus.CREATED)
         }
@@ -156,7 +160,10 @@ class WorkItemController(
         @PathVariable number: PlainNumber,
     ): ResponseEntity<WorkItemResponse> = scope.tickets(key) { actor, projectId -> answer(items.find(actor, projectId, number.value)) }
 
-    /** Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. */
+    /**
+     * Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. Für jedes freie Feld in `fields` gilt
+     * dasselbe, `fields` selbst darf fehlen, aber nicht `null` sein.
+     */
     @PatchMapping("/{number}")
     fun update(
         @PathVariable key: String,
@@ -166,13 +173,14 @@ class WorkItemController(
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
-            val body = JsonBody(node, setOf("title", "description", "ownerId", "priority"))
+            val body = JsonBody(node, setOf("title", "description", "ownerId", "priority", "fields"))
             val change =
                 WorkItemChange(
                     title = body.change("title", body::text),
                     description = body.change("description", body::optionalText),
                     ownerId = body.change("ownerId", body::optionalUuid),
                     priority = body.change("priority", body::optionalInt),
+                    fields = body.values("fields"),
                 )
             answer(items.update(actor, projectId, number.value, revision, change))
         }

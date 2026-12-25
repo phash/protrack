@@ -2,12 +2,21 @@ package org.protrack.workitem.http
 
 import org.protrack.workitem.Capability
 import org.protrack.workitem.Change
+import org.protrack.workitem.Field
+import org.protrack.workitem.FieldBinding
+import org.protrack.workitem.FieldChange
+import org.protrack.workitem.FieldDraft
+import org.protrack.workitem.FieldType
+import org.protrack.workitem.OptionDraft
 import org.protrack.workitem.TypeChange
 import org.protrack.workitem.TypeDraft
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.WorkItemType
+import org.protrack.workitem.internal.FieldValues
 import org.protrack.workitem.internal.idOf
 import org.protrack.workitem.internal.isStorable
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
@@ -91,6 +100,27 @@ internal class JsonBody(
     fun texts(name: String): List<String> = elements(name).map(::textOf)
 
     fun uuids(name: String): List<UUID> = elements(name).map(::uuidOf)
+
+    /** Beliebiges JSON, das der Dienst prüft; null, wenn das Feld fehlt oder `null` ist. */
+    fun json(name: String): JsonNode? = value(name)
+
+    /** Liste von Objekten, die nur die Felder [fields] kennen. */
+    fun objects(
+        name: String,
+        fields: Set<String>,
+    ): List<JsonBody> = elements(name).map { JsonBody(it, fields) }
+
+    /**
+     * Abbildung von ID auf Wert, leer, wenn das Feld fehlt. Ein `null` als Wert bleibt als JSON-`null` stehen; `null` statt der
+     * Abbildung und zwei Schreibweisen derselben ID sind ungültig.
+     */
+    fun values(name: String): Map<UUID, JsonNode> {
+        val values = node.get(name) ?: return emptyMap()
+        if (!values.isObject) throw invalidRequest()
+        val byId = values.properties().associate { (id, value) -> (idOf(id) ?: throw invalidRequest()) to value }
+        if (byId.size != values.size()) throw invalidRequest()
+        return byId
+    }
 
     /** Das Feld muss dastehen, darf aber `null` sein. */
     fun <T> present(
@@ -209,4 +239,94 @@ private fun parentTypeIds(body: JsonBody): Set<UUID> {
     val ids = body.uuids("parentTypeIds")
     if (ids.size > MAX_PARENT_TYPES) throw invalidRequest()
     return ids.toSet()
+}
+
+/**
+ * Freies Feld in der API: Datentyp als [FieldType.key], Prüfung mit den gesetzten Grenzen, Auswahlwerte nach Position. `inUse` null
+ * heißt unbekannt wie bei [WorkItemTypeResponse]; wer die Nutzung erfahren darf, entscheidet der Aufruf von `Fields`.
+ */
+data class FieldResponse(
+    val id: UUID,
+    val key: String,
+    val name: String,
+    val dataType: String,
+    val projectId: UUID?,
+    val validation: JsonNode,
+    val options: List<Option>,
+    val inUse: Boolean?,
+    val revision: Long,
+) {
+    data class Option(
+        val id: UUID,
+        val name: String,
+        val position: Int,
+        val archived: Boolean,
+        val inUse: Boolean?,
+    )
+
+    companion object {
+        fun of(f: Field) =
+            FieldResponse(
+                f.id,
+                f.key,
+                f.name,
+                f.dataType.key,
+                f.projectId,
+                FieldValues.writeValidation(f.validation),
+                f.options.map { Option(it.id, it.name, it.position, it.archived, it.inUse) },
+                f.inUse,
+                f.revision,
+            )
+    }
+}
+
+/** Bindung in der API; [projectId] null = gilt in allen Projekten. */
+data class FieldBindingResponse(
+    val typeId: UUID,
+    val fieldId: UUID,
+    val projectId: UUID?,
+    val required: Boolean,
+    val defaultValue: JsonNode?,
+    val position: Int,
+) {
+    companion object {
+        fun of(b: FieldBinding) = FieldBindingResponse(b.typeId, b.fieldId, b.projectId, b.required, b.defaultValue, b.position)
+    }
+}
+
+internal fun fieldAnswer(
+    field: Field,
+    status: HttpStatus = HttpStatus.OK,
+): ResponseEntity<FieldResponse> = ResponseEntity.status(status).eTag(etag(field.revision)).body(FieldResponse.of(field))
+
+internal fun fieldDraft(node: JsonNode): FieldDraft {
+    val body = JsonBody(node, setOf("key", "name", "dataType", "validation"))
+    return FieldDraft(
+        key = body.text("key"),
+        name = body.text("name"),
+        dataType = FieldType.fromKey(body.text("dataType")) ?: throw invalidRequest(),
+        validation = body.json("validation"),
+    )
+}
+
+/** Die Prüfung muss dastehen, sonst fiele sie weg, wenn ein Aufrufer nur den Namen schickt. */
+internal fun fieldChange(node: JsonNode): FieldChange {
+    val body = JsonBody(node, setOf("name", "validation"))
+    return FieldChange(body.text("name"), body.present("validation", body::json))
+}
+
+/** `archived` ist Pflicht, sonst höbe ein Aufrufer, der es weglässt, die Archivierung auf. */
+internal fun optionDrafts(node: JsonNode): List<OptionDraft> =
+    JsonBody(node, setOf("options")).objects("options", setOf("id", "name", "archived")).map {
+        OptionDraft(it.optionalUuid("id"), it.text("name"), it.boolean("archived"))
+    }
+
+/** Pflichtangabe, Standardwert und Position einer Bindung. */
+internal fun bindingBody(node: JsonNode): Triple<Boolean, JsonNode?, Int> {
+    val body = JsonBody(node, setOf("required", "defaultValue", "position"))
+    return Triple(
+        body.boolean("required"),
+        body.present("defaultValue", body::json),
+        body.optionalInt("position") ?: throw invalidRequest(),
+    )
 }
