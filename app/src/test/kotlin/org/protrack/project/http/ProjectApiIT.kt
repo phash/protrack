@@ -1,5 +1,9 @@
 package org.protrack.project.http
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.protrack.project.AgentLimit
@@ -7,14 +11,17 @@ import org.protrack.project.AgentLimitMode
 import org.protrack.project.Membership
 import org.protrack.project.NewProject
 import org.protrack.project.PermissionAction.ADMINISTER
+import org.protrack.project.PermissionAction.DEPLOY_WORKFLOW
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
 import org.protrack.project.Projects
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
+import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 
 class ProjectApiIT : ApiTestBase() {
@@ -173,6 +180,53 @@ class ProjectApiIT : ApiTestBase() {
         val body = """{"levelId":"${s.security.levelIds[1]}"}"""
         assertThat(call(PUT, "/api/v1/projects/PT/default-level", loggedIn("bob"), body).json).contains("\"canDeployWorkflows\":true")
         assertThat(call(PUT, "/api/v1/projects/PT/default-level", loggedIn("mia"), body).json).contains("\"canDeployWorkflows\":false")
+    }
+
+    /** SQL-Anweisungen, die [action] in diesem Thread über `JdbcTemplate` ausführt. */
+    private fun statements(action: () -> Unit): Int {
+        val logger = LoggerFactory.getLogger(JdbcTemplate::class.java) as Logger
+        val level = logger.level
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.level = Level.DEBUG
+        logger.isAdditive = false
+        logger.addAppender(appender)
+        try {
+            action()
+        } finally {
+            logger.detachAppender(appender)
+            logger.isAdditive = true
+            logger.level = level
+        }
+        val thread = Thread.currentThread().name
+        return appender.list.count { it.threadName == thread && it.formattedMessage.startsWith("Executing prepared SQL statement") }
+    }
+
+    @Test
+    fun `each further project in the list costs one query per right`() {
+        val s = Setup()
+        val all = data.role("all")
+        val scheme = data.permissionScheme("all", mapOf(all to setOf(VIEW, ADMINISTER, DEPLOY_WORKFLOW)))
+        val group = data.group("all-g")
+        for ((login, isAdmin) in listOf("dora" to false, "bob" to true)) data.groupMember(group, active(login, isAdmin).id)
+
+        fun add(key: String) {
+            val project = projects.create(NewProject(key, key, "Europe/Berlin", scheme, s.security.id, null))
+            data.member(project.id, all, group)
+        }
+        val cookies = listOf("dora", "bob").map(::loggedIn)
+
+        fun counts() =
+            cookies.map { cookie ->
+                statements { assertThat(call(GET, "/api/v1/projects", cookie).json).contains("\"canDeployWorkflows\":true") }
+            }
+        add("AA")
+        val one = counts()
+        listOf("BB", "CC", "DD").forEach(::add)
+        val four = counts()
+
+        assertThat(one).allMatch { it > 0 }
+        // „Verwalten“ und „deployen“; für Administratoren steht „verwalten“ schon fest.
+        assertThat(four.zip(one) { a, b -> a - b }).containsExactly(3 * 2, 3 * 1)
     }
 
     @Test

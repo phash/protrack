@@ -92,8 +92,13 @@ class ProjectController(
     @GetMapping
     fun list(): List<ProjectResponse> {
         val account = currentAccount.require()
+        // „Ansehen“ steht für jedes Projekt der Liste schon fest.
         return access.visibleProjects(account.id).map {
-            answer(it, account.isAdmin || access.can(account.id, it.id, PermissionAction.ADMINISTER))
+            ProjectResponse.of(
+                it,
+                canAdminister = account.isAdmin || access.can(account.id, it.id, PermissionAction.ADMINISTER),
+                canDeployWorkflows = access.can(account.id, it.id, PermissionAction.DEPLOY_WORKFLOW),
+            )
         }
     }
 
@@ -179,12 +184,12 @@ class ProjectController(
         return groups.list().map { GroupResponse(it.id, it.key, it.name) }.sortedBy { it.key }
     }
 
+    /** Für ein einzelnes Projekt, das ein Administrator auch ohne „ansehen“ erreicht; die Workflow-Pfade antworten ihm dann mit 404. */
     private fun answer(
         project: Project,
         canAdminister: Boolean,
     ): ProjectResponse {
         val userId = currentAccount.require().id
-        // „Ansehen“ gehört dazu: Einem Administrator ohne dieses Recht antworten die Workflow-Pfade mit 404.
         val canDeployWorkflows =
             listOf(PermissionAction.DEPLOY_WORKFLOW, PermissionAction.VIEW).all { access.can(userId, project.id, it) }
         return ProjectResponse.of(project, canAdminister, canDeployWorkflows)

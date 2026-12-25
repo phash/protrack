@@ -454,7 +454,7 @@ class WorkflowsIT : WorkflowsTestBase() {
     @Test
     fun `a version without readable BPMN stays in the lists without a model`() {
         val own = create()
-        data.workflowStatus("perf_simple", "open")
+        listOf("open", "zeta", "alpha").forEach { data.workflowStatus("perf_simple", it) }
         val (_, broken) = data.workflowStatus("perf_mig_01", "done", "done", true)
         jdbc.sql("UPDATE workflow_definition_version SET bpmn_xml = '<x/>' WHERE id = :id").param("id", broken).update()
 
@@ -464,8 +464,9 @@ class WorkflowsIT : WorkflowsTestBase() {
         assertThat(listed.filterValues { it.model == null }.keys).containsExactly("perf_mig_01", "perf_simple")
         assertThat(listed.getValue("own")).isEqualTo(own)
         assertThat(workflows.global().map { it.key }).containsExactly("perf_mig_01", "perf_simple", "simple")
-        assertThat(workflows.statuses(lead, project.id).filter { it.definitionId == listed.getValue("perf_simple").id }.map { it.current })
-            .containsExactly(true)
+        // Ohne Modell gibt es keine Reihenfolge der Version: Alle gelten als aktuell und stehen nach Schlüssel.
+        val unordered = workflows.statuses(lead, project.id).filter { it.definitionId == listed.getValue("perf_simple").id }
+        assertThat(unordered.map { it.key.value to it.current }).containsExactly("alpha" to true, "open" to true, "zeta" to true)
         // Speichern macht sie wieder lesbar.
         val repaired = workflows.save(admin, null, listed.getValue("perf_simple").id, 1, draft(null))
         assertThat(repaired.version to repaired.model?.statuses?.size).isEqualTo(2 to 3)
