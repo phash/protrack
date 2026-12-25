@@ -46,6 +46,18 @@ class FieldApiIT : WorkItemApiTestBase() {
             Probe(DELETE, "/work-item-types/{typeId}/fields/{fieldId}", success = 204),
         )
 
+    /** Eigene Rechte („Migration starten“, Spec 6.3); was sie tun, prüft [FieldMigrationApiIT]. */
+    private val migrationPaths =
+        listOf(
+            Probe(POST, "/fields/{fieldId}/migration/dry-run", """{"target":"number","createMissingOptions":false}"""),
+            Probe(
+                POST,
+                "/fields/{fieldId}/migration",
+                """{"target":"number","createMissingOptions":false,"onImpossible":"abort","expectedImpossible":0,"expectedClearedDefaults":0}""",
+                REV1,
+            ),
+        )
+
     private fun send(
         base: String,
         probe: Probe,
@@ -153,8 +165,13 @@ class FieldApiIT : WorkItemApiTestBase() {
     fun `rights per path and role`() {
         val s = Setup()
         val base = "/api/v1/projects/{key}"
-        assertThat(fieldPaths.map { it.method to it.pattern }.toSet())
-            .isEqualTo((mappedPaths("$base/fields").map { (m, p) -> m to "/fields$p" } + typePaths(base)).toSet())
+        assertThat(
+            (fieldPaths + migrationPaths)
+                .map {
+                    it.method to
+                        it.pattern.replace("/fields/{fieldId}/migration", "/fields/{id}/migration")
+                }.toSet(),
+        ).isEqualTo((mappedPaths("$base/fields").map { (m, p) -> m to "/fields$p" } + typePaths(base)).toSet())
             .isEqualTo((mappedPaths("$ADMIN/fields").map { (m, p) -> m to "/fields$p" } + typePaths(ADMIN)).toSet())
         val cookies = mapOf("lea" to s.lea, "mia" to s.mia) + listOf("vic", "otto", "root").associateWith(::loggedIn)
         var count = 0
@@ -177,6 +194,19 @@ class FieldApiIT : WorkItemApiTestBase() {
             val reader = if (probe.method == GET) done else FORBIDDEN
             val inProject = mapOf("lea" to done, "mia" to reader, "vic" to reader, "otto" to missing, "root" to done)
             val global = cookies.keys.associateWith { if (it == "root") done else FORBIDDEN }
+            assertThat(cookies.keys.associateWith { answer(PROJECT, probe, it) }).`as`("Projekt $probe").isEqualTo(inProject)
+            assertThat(cookies.keys.associateWith { answer(ADMIN, probe, it) }).`as`("global $probe").isEqualTo(global)
+        }
+        // `mia` darf Migrationen starten, aber nicht verwalten; `lea` und `root` umgekehrt.
+        jdbc
+            .sql(
+                "INSERT INTO permission_scheme_grant (scheme_id, role_id, action) " +
+                    "SELECT s.id, r.id, 'start_migration' FROM permission_scheme s, role r WHERE s.key = 'std' AND r.key = 'member'",
+            ).update()
+        for (probe in migrationPaths) {
+            val missing = 404 to "project.notFound"
+            val inProject = mapOf("lea" to FORBIDDEN, "mia" to (200 to null), "vic" to FORBIDDEN, "otto" to missing, "root" to FORBIDDEN)
+            val global = cookies.keys.associateWith { if (it == "root") 200 to null else FORBIDDEN }
             assertThat(cookies.keys.associateWith { answer(PROJECT, probe, it) }).`as`("Projekt $probe").isEqualTo(inProject)
             assertThat(cookies.keys.associateWith { answer(ADMIN, probe, it) }).`as`("global $probe").isEqualTo(global)
         }
@@ -270,7 +300,7 @@ class FieldApiIT : WorkItemApiTestBase() {
         val otto = loggedIn("otto")
         val unknown = "/api/v1/projects/XX"
 
-        for (probe in fieldPaths) {
+        for (probe in fieldPaths + migrationPaths) {
             for (variant in listOf(probe, probe.copy(ifMatch = null), probe.copy(ifMatch = "x"), probe.copy(body = "{}")).distinct()) {
                 val invisible = send(PROJECT, variant, otto, field, s.epic, field)
                 val missing = send(unknown, variant, otto, field, s.epic, field)

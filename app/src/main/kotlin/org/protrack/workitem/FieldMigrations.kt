@@ -4,7 +4,11 @@ import org.protrack.common.Actor
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
-/** [createMissingOptions] zählt nur beim Wechsel von Text zu Auswahl: Namen ohne Auswahlwert werden dann angelegt. */
+/**
+ * [createMissingOptions] zählt nur beim Wechsel von Text zu Auswahl: Namen ohne Auswahlwert werden dann angelegt, aber nur, wenn
+ * ein Ticket, das der Handelnde sieht, oder ein Standardwert sie nennt. Alle anderen gelten als nicht umwandelbar, denn die
+ * Auswahl sieht jeder, der das Feld sieht.
+ */
 data class MigrationRequest(
     val target: FieldType,
     val createMissingOptions: Boolean = false,
@@ -21,8 +25,9 @@ enum class OnImpossible {
  * auch in unsichtbaren und in solchen, an denen das Feld nicht mehr gebunden ist.
  *
  * [examples] nennt höchstens 20 nicht umwandelbare Werte, nur aus Tickets, die der Handelnde sieht. [missingOptions] nennt
- * Namen ohne Auswahlwert, nur aus solchen Tickets und aus Standardwerten, sortiert und höchstens 200; [otherMissingOptions]
- * zählt alle übrigen. [clearedDefaults] ist die Zahl der Standardwerte, die sich nicht umwandeln lassen und geleert werden.
+ * Namen ohne Auswahlwert, nur aus solchen Tickets und aus Standardwerten, sortiert und höchstens die ersten 200;
+ * [otherMissingOptions] zählt die Namen, die nur in unsichtbaren Tickets stehen. [clearedDefaults] ist die Zahl der
+ * Standardwerte, die sich nicht umwandeln lassen und geleert werden.
  */
 data class MigrationReport(
     val total: Long,
@@ -46,11 +51,11 @@ data class MigrationReport(
  * Projekts; ein Feld außerhalb des genannten Bereichs ist `field.notFound` 404.
  *
  * Rechte: für ein globales Feld das Admin-Kennzeichen, für ein Projektfeld „Migration starten“ im Projekt (das Kennzeichen
- * genügt dort nicht), sonst `auth.forbidden` 403. Wer das Projekt nicht sieht, erhält `project.notFound` 404.
+ * genügt dort nicht), sonst `auth.forbidden` 403; ein Agent darf es nie. Wer das Projekt nicht sieht, erhält `project.notFound` 404.
  *
  * `fieldMigration.notAllowed` 400 bei einem Wechsel, den die Tabelle in 7.4 nicht nennt, `fieldMigration.tooLarge` 409 bei mehr
- * als 100 000 Tickets mit Wert, `fieldMigration.tooManyOptions` 409, wenn das Feld mit den fehlenden mehr als 200 Auswahlwerte
- * hätte.
+ * als 100 000 Tickets mit Wert, `fieldMigration.tooManyOptions` 409, wenn das Feld mit den anzulegenden mehr als 200
+ * Auswahlwerte hätte.
  */
 interface FieldMigrations {
     /** Ändert und sperrt nichts. */
@@ -63,8 +68,9 @@ interface FieldMigrations {
 
     /**
      * Wechselt den Datentyp ganz oder gar nicht. `field.revisionConflict` 412; `fieldMigration.reportOutdated` 409, wenn jetzt
-     * nicht genau [expectedImpossible] Werte unwandelbar sind; `fieldMigration.impossibleValues` 409, wenn es solche Werte gibt
-     * und [onImpossible] sie nicht leert.
+     * nicht genau [expectedImpossible] Werte unwandelbar und [expectedClearedDefaults] Standardwerte zu leeren sind;
+     * `fieldMigration.impossibleValues` 409, wenn es unwandelbare Werte gibt und [onImpossible] sie nicht leert. Standardwerte leert
+     * auch [OnImpossible.ABORT].
      *
      * Jedes Ticket, dessen Wert sich ändert, bekommt einen Eintrag der Historie und eine um 1 höhere Revision; ein Wert, der in
      * beiden Datentypen gleich aussieht (Text und Datum), ändert sein Ticket nicht. Die Prüfung des Felds entfällt, seine
@@ -80,5 +86,6 @@ interface FieldMigrations {
         request: MigrationRequest,
         onImpossible: OnImpossible,
         expectedImpossible: Long,
+        expectedClearedDefaults: Int,
     ): MigrationReport
 }

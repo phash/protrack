@@ -1,6 +1,7 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
 import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
@@ -30,8 +31,11 @@ import java.util.UUID
  *    Binden hält den Typ und wartet auf das Feld.
  * 2. die Zeilen in `work_item_number_seq` aller Projekte mit Werten, nach Projekt-ID. Welche das sind, steht erst nach 1 fest.
  *    Umhängen und Stufe setzen halten sie, bevor sie mehrere Tickets sperren, in anderer Reihenfolge als hier.
- * 3. die Tickets, durch das `UPDATE` selbst, je Ticket genau eines ([JdbcWorkItems.write] nennt den Grund). Sichtbarkeitsschema und
- *    Projekt braucht er nicht: Weder Stufe noch Elternteil ändern sich.
+ * 3. alle Tickets mit Wert, nach Projekt und Nummer, bevor der erste Eintrag der Historie entsteht. Geschrieben wird jedes mit
+ *    genau einem `UPDATE` ([JdbcWorkItems.write] nennt den Grund). Sichtbarkeitsschema und Projekt braucht er nicht: Weder Stufe
+ *    noch Elternteil ändern sich.
+ * 4. zuletzt das Konto des Handelnden, durch den Fremdschlüssel der Historie. Hielte der Lauf es schon, während er auf ein Ticket
+ *    wartet, verklemmte er sich mit dessen Schreiber und einer Änderung der Administratoren (`identity`).
  *
  * Alles nach einer Sperre lesen eigene Anweisungen, denn nur sie sehen, was während des Wartens festgeschrieben wurde. Der
  * Probelauf sperrt nichts und liest alles in einem Stand (`REPEATABLE READ`).
@@ -94,6 +98,7 @@ class JdbcFieldMigrations(
         request: MigrationRequest,
         onImpossible: OnImpossible,
         expectedImpossible: Long,
+        expectedClearedDefaults: Int,
     ): MigrationReport {
         checkRights(actor, projectId)
         val source = source(projectId, fieldId, "FOR UPDATE")
@@ -102,13 +107,16 @@ class JdbcFieldMigrations(
         checkAllowed(source, request)
         val values = valuesOf(fieldId)
         lockTrees(values.projectIds)
+        lockTickets(fieldId)
 
         val conversion = Conversion(source.type, request.target, options(fieldId))
         val count = count(actor, fieldId, values, conversion, request)
-        if (count.impossible != expectedImpossible) throw WorkItemException("fieldMigration.reportOutdated", 409)
+        if (count.impossible != expectedImpossible || count.clearedDefaults != expectedClearedDefaults) {
+            throw WorkItemException("fieldMigration.reportOutdated", 409)
+        }
         if (count.impossible > 0 && onImpossible == OnImpossible.ABORT) throw WorkItemException("fieldMigration.impossibleValues", 409)
 
-        if (request.createMissingOptions) conversion.options += createOptions(fieldId, conversion.options, count.missingNames)
+        conversion.options += createOptions(fieldId, conversion.options, count.newOptions)
         values.ticketIds.chunked(BLOCK).forEach { ids ->
             val changes =
                 tickets(fieldId, ids)
@@ -147,7 +155,17 @@ class JdbcFieldMigrations(
         fun valueOf(value: JsonNode): JsonNode? = (convert(value) as? Converted.Value)?.value
     }
 
-    /** Zählt und sammelt, was der Bericht nennt; dieselbe Klasse für Probelauf und Lauf. */
+    /** Fehlender Auswahlname: Zahl der Tickets, und ob ihn ein sichtbares Ticket oder ein Standardwert nennt. */
+    private class MissingName(
+        var tickets: Long = 0,
+        var isNamed: Boolean = false,
+    )
+
+    /**
+     * Zählt und sammelt, was der Bericht nennt; dieselbe Klasse für Probelauf und Lauf. Ob ein fehlender Name angelegt werden darf,
+     * steht erst fest, wenn alle Tickets und Standardwerte gelesen sind ([finish]): Ein sichtbares Ticket kann ihn nach einem
+     * unsichtbaren nennen. Der Lauf legt genau [newOptions] an, also die Namen, mit denen gezählt wurde.
+     */
     private inner class Count(
         private val actor: Actor,
         private val conversion: Conversion,
@@ -156,46 +174,63 @@ class JdbcFieldMigrations(
     ) {
         private val visibleLevels = mutableMapOf<UUID, Set<UUID>>()
         private val examples = mutableListOf<Ticket>()
+        private val missing = mutableMapOf<String, MissingName>()
 
-        /** Fehlender Name -> ob ihn ein sichtbares Ticket oder ein Standardwert nennt. */
-        private val missing = mutableMapOf<String, Boolean>()
-        private var clearedDefaults = 0
+        /** Anzulegende Namen, sortiert; ein Name nur aus unsichtbaren Tickets gehört nie dazu (Spec 7.5). */
+        var newOptions = emptyList<String>()
+            private set
         var impossible = 0L
             private set
-
-        val missingNames: Set<String> get() = missing.keys
+        var clearedDefaults = 0
+            private set
 
         fun add(ticket: Ticket) {
-            if (isConvertible(ticket.value) { isVisible(ticket) }) return
-            impossible++
-            if (examples.size < MAX_EXAMPLES && isVisible(ticket)) examples += ticket
-        }
-
-        fun addDefault(value: JsonNode) {
-            if (!isConvertible(value) { true }) clearedDefaults++
-        }
-
-        private fun isConvertible(
-            value: JsonNode,
-            mayName: () -> Boolean,
-        ): Boolean =
-            when (val converted = conversion.convert(value)) {
-                is Converted.Value -> {
-                    true
-                }
+            when (val converted = conversion.convert(ticket.value)) {
+                is Converted.Value -> {}
 
                 is Converted.MissingOption -> {
-                    missing[converted.name] = missing[converted.name] == true || mayName()
-                    if (createMissing && conversion.options.size + missing.size > MAX_OPTIONS) {
-                        throw WorkItemException("fieldMigration.tooManyOptions", 409)
-                    }
-                    createMissing
+                    val name = missing.getOrPut(converted.name, ::MissingName)
+                    name.tickets++
+                    name.isNamed = name.isNamed || isVisible(ticket)
+                    if (!createMissing) addExample(ticket)
                 }
 
                 Converted.Impossible -> {
-                    false
+                    impossible++
+                    addExample(ticket)
                 }
             }
+        }
+
+        fun addDefault(value: JsonNode) {
+            when (val converted = conversion.convert(value)) {
+                is Converted.Value -> {}
+
+                is Converted.MissingOption -> {
+                    missing.getOrPut(converted.name, ::MissingName).isNamed = true
+                    if (!createMissing) clearedDefaults++
+                }
+
+                Converted.Impossible -> {
+                    clearedDefaults++
+                }
+            }
+        }
+
+        /** Nach dem letzten Wert. Die Grenze zählt nur anzulegende Namen, sonst verriete der Fehler verborgene. */
+        fun finish() {
+            if (createMissing) newOptions = namedMissing()
+            if (newOptions.isNotEmpty() && conversion.options.size + newOptions.size > MAX_OPTIONS) {
+                throw WorkItemException("fieldMigration.tooManyOptions", 409)
+            }
+            impossible += missing.values.filter { !(createMissing && it.isNamed) }.sumOf { it.tickets }
+        }
+
+        private fun namedMissing() = missing.filterValues { it.isNamed }.keys.sorted()
+
+        private fun addExample(ticket: Ticket) {
+            if (examples.size < MAX_EXAMPLES && isVisible(ticket)) examples += ticket
+        }
 
         private fun isVisible(ticket: Ticket): Boolean =
             ticket.levelId in
@@ -205,19 +240,13 @@ class JdbcFieldMigrations(
 
         fun report(): MigrationReport {
             val keys = if (examples.isEmpty()) emptyMap() else projects.list().associate { it.id to it.key }
-            val names =
-                missing
-                    .filterValues { it }
-                    .keys
-                    .sorted()
-                    .take(MAX_OPTIONS)
             return MigrationReport(
                 total = total.toLong(),
                 convertible = total - impossible,
                 impossible = impossible,
                 examples = examples.map { MigrationReport.Example(keys.getValue(it.projectId), it.number, it.value) },
-                missingOptions = names,
-                otherMissingOptions = missing.size - names.size,
+                missingOptions = namedMissing().take(MAX_OPTIONS),
+                otherMissingOptions = missing.values.count { !it.isNamed },
                 clearedDefaults = clearedDefaults,
             )
         }
@@ -233,6 +262,7 @@ class JdbcFieldMigrations(
         val count = Count(actor, conversion, request.createMissingOptions, values.ticketIds.size)
         values.ticketIds.chunked(BLOCK).forEach { ids -> tickets(fieldId, ids).forEach(count::add) }
         defaults(fieldId).forEach { count.addDefault(it.value) }
+        count.finish()
         return count
     }
 
@@ -242,14 +272,15 @@ class JdbcFieldMigrations(
     ) {
         val principalId = actor.principalId
         val isAdmin = principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
+        val isBlockedAgent = actor.kind == ActorKind.AGENT && PermissionAction.START_MIGRATION.agentBlocked
         if (projectId == null) {
-            if (!isAdmin) throw forbidden()
+            if (!isAdmin || isBlockedAgent) throw forbidden()
             return
         }
 
         fun can(action: PermissionAction) = principalId != null && access.can(principalId, projectId, action)
         if (!isAdmin && !can(PermissionAction.VIEW)) throw WorkItemException("project.notFound", 404)
-        if (!can(PermissionAction.START_MIGRATION)) throw forbidden()
+        if (isBlockedAgent || !can(PermissionAction.START_MIGRATION)) throw forbidden()
     }
 
     private fun checkAllowed(
@@ -305,6 +336,19 @@ class JdbcFieldMigrations(
             .list()
     }
 
+    /** Welche Tickets einen Wert tragen, steht seit der Sperre des Felds fest. */
+    private fun lockTickets(fieldId: UUID) {
+        jdbc
+            .sql(
+                """
+                SELECT count(*) FROM (SELECT id FROM work_item WHERE custom ?? CAST(:fieldId AS text)
+                                       ORDER BY project_id, number FOR NO KEY UPDATE) AS locked
+                """.trimIndent(),
+            ).param("fieldId", "$fieldId")
+            .query(Long::class.java)
+            .single()
+    }
+
     private fun tickets(
         fieldId: UUID,
         ids: List<UUID>,
@@ -352,14 +396,14 @@ class JdbcFieldMigrations(
         check(written == changes.size) { "$written of ${changes.size} tickets written" }
     }
 
-    /** Neue Auswahlwerte nach Namen geordnet hinter den vorhandenen. */
+    /** Neue Auswahlwerte in dieser Reihenfolge hinter den vorhandenen. */
     private fun createOptions(
         fieldId: UUID,
         existing: List<OptionRef>,
-        names: Set<String>,
+        names: List<String>,
     ): List<OptionRef> {
         val first = (existing.maxOfOrNull { it.position } ?: -1) + 1
-        val created = names.sorted().mapIndexed { index, name -> OptionRef(UuidV7.generate(), name, first + index, false) }
+        val created = names.mapIndexed { index, name -> OptionRef(UuidV7.generate(), name, first + index, false) }
         created.forEach {
             jdbc
                 .sql("INSERT INTO field_option (id, field_id, name, position) VALUES (:id, :fieldId, :name, :position)")

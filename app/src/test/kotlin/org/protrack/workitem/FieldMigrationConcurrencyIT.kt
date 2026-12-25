@@ -3,14 +3,18 @@ package org.protrack.workitem
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.identity.Accounts
 import org.protrack.testsupport.whileOpen
 import org.protrack.workitem.FieldType.MULTI_SELECT
 import org.protrack.workitem.FieldType.NUMBER
 import org.protrack.workitem.FieldType.SELECT
 import org.protrack.workitem.FieldType.TEXT
+import org.protrack.workitem.internal.ActivityField
+import org.protrack.workitem.internal.ActivityLog
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -24,6 +28,10 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
     @Autowired lateinit var types: WorkItemTypes
 
     @Autowired lateinit var transactions: PlatformTransactionManager
+
+    @Autowired lateinit var accounts: Accounts
+
+    @Autowired lateinit var activity: ActivityLog
 
     private lateinit var field: Field
 
@@ -67,11 +75,11 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
         assertThat(whileOpen({ migrate() }) { failure { set(empty, "\"6\"") } }).isEqualTo("field.valueInvalid" to 400)
         assertThat(stored(empty.id, field)).isNull()
 
-        assertThat(whileOpen({ run(field, TEXT) }) { failure { set(reload(filled), "7") } }).isIn(
-            "field.valueInvalid" to 400,
-            "workItem.revisionConflict" to 412,
-        )
-        assertThat(stored(filled.id, field)).isEqualTo(json("\"5\""))
+        assertThat(whileOpen({ run(field, TEXT) }) { failure { set(reload(filled), "7") } }).isEqualTo("workItem.revisionConflict" to 412)
+        // Mit der Revision, die das Ticket erst durch die Migration bekommt, entscheidet der neue Datentyp.
+        val next = reload(filled).let { it.copy(revision = it.revision + 1) }
+        assertThat(whileOpen({ migrate() }) { failure { set(next, "\"7\"") } }).isEqualTo("field.valueInvalid" to 400)
+        assertThat(stored(filled.id, field)).isEqualTo(json("5"))
     }
 
     /** Die Zahl aus dem Probelauf gilt nur, wenn sie unter der Sperre noch stimmt. */
@@ -99,6 +107,110 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
     fun `a new ticket waits for the migration and then follows the new type`() {
         assertThat(whileOpen({ migrate() }) { failure { create("\"5\"") } }).isEqualTo("field.valueInvalid" to 400)
         assertThat(whileOpen({ run(field, TEXT) }) { create("\"5\"") }.fields).isEqualTo(mapOf(field.id to json("\"5\"")))
+    }
+
+    @Test
+    fun `a migration waits for the first value of another project`() {
+        val far = secondProject()
+        itemWith(field, "\"5\"")
+        val new = NewWorkItem(epic, "T", fields = mapOf(field.id to json("\"6\"")))
+        var created: WorkItem? = null
+
+        val report = whileOpen({ created = items.create(lead, far.id, new) }) { migrate() }
+
+        assertThat(report.total).isEqualTo(2)
+        assertThat(stored(created!!.id, field)).isEqualTo(json("6"))
+    }
+
+    @Test
+    fun `migrations of two fields in the same two projects follow each other`() {
+        val far = secondProject()
+        val other = fields.create(null, FieldDraft("other", "Anderes", TEXT))
+        for (id in listOf(project, far).map { data.workItem(it.id, epic, it.securityLevelIds[0]) }) {
+            jdbc
+                .sql("UPDATE work_item SET custom = jsonb_build_object(:a, '1', :b, '2') WHERE id = :id")
+                .param("a", "${field.id}")
+                .param("b", "${other.id}")
+                .param("id", id)
+                .update()
+        }
+
+        assertThat(whileOpen({ migrate() }) { run(other, NUMBER) }.convertible).isEqualTo(2)
+
+        assertThat(jdbc.sql("SELECT DISTINCT revision FROM work_item").query(Long::class.java).list()).containsExactly(3)
+    }
+
+    /** Wer auf den ersten Zähler wartet, hält den zweiten noch nicht; so entsteht zwischen zwei Migrationen kein Kreis. */
+    @Test
+    fun `the trees of several projects are locked in the order of their id`() {
+        val far = secondProject()
+        listOf(far, project).forEach { put(data.workItem(it.id, epic, it.securityLevelIds[0]), field, "\"1\"") }
+        val (first, second) = listOf(project.id, far.id).sortedBy { "$it" }
+
+        fun lock(projectId: UUID) =
+            jdbc
+                .sql("SELECT next_number FROM work_item_number_seq WHERE project_id = :id FOR UPDATE NOWAIT")
+                .param("id", projectId)
+                .query(Long::class.java)
+                .single()
+        val report =
+            Executors.newSingleThreadExecutor().use { pool ->
+                val future =
+                    TransactionTemplate(transactions).execute {
+                        lock(first)
+                        pool.submit(Callable { migrate() }).also {
+                            awaitWaiting(1)
+                            lock(second)
+                        }
+                    }!!
+                future.get(30, TimeUnit.SECONDS)
+            }
+
+        assertThat(report.convertible).isEqualTo(2)
+    }
+
+    @Test
+    fun `new options and a migration, in both orders`() {
+        val color = fields.create(null, FieldDraft("color", "Farbe", SELECT))
+
+        fun add(name: String) = fields.setOptions(null, color.id, 1, listOf(OptionDraft(null, name)))
+
+        val late = whileOpen({ run(color, MULTI_SELECT) }) { failure { add("Rot") } }
+        assertThat(late).isEqualTo("field.revisionConflict" to 412)
+        val two = { fields.setOptions(null, color.id, 2, listOf(OptionDraft(null, "Blau"))) }
+        assertThat(whileOpen({ two() }) { failure { run(color, TEXT) } }).isEqualTo("field.revisionConflict" to 412)
+
+        assertThat(current(color).options.map { it.name }).containsExactly("Blau")
+    }
+
+    /**
+     * Die Historie sperrt das Konto des Handelnden. Hielte die Migration es schon, während sie auf ein Ticket des zweiten Blocks
+     * wartet, wäre mit dem Schreiber dieses Tickets und einer Kontoänderung (sperrt alle Administratoren nach ID) der Kreis
+     * geschlossen.
+     */
+    @Test
+    fun `a migration of several blocks, a ticket and an account do not deadlock`() {
+        jdbc.sql("UPDATE app_user SET is_admin = true, status = 'active', password_hash = 'x' WHERE id = :id").param("id", lead.id).update()
+        assertThat("${lead.id}").isLessThan("${admin.id}")
+        bulk(1_500, "n::text", field)
+        val last = items.find(lead, project.id, 1_500)
+
+        Executors.newFixedThreadPool(2).use { pool ->
+            val futures =
+                TransactionTemplate(transactions).execute {
+                    jdbc.sql("UPDATE work_item SET title = 'Neu', revision = 2 WHERE id = :id").param("id", last.id).update()
+                    val migration = pool.submit(Callable { migrate() })
+                    awaitWaiting(1)
+                    val account = pool.submit(Callable { accounts.update(guest.id, "Neu", null, null) })
+                    awaitWaiting(2) { account.isDone }
+                    activity.record(lead, last.id, ActivityField.TITLE, "T", "Neu")
+                    listOf(migration, account)
+                }!!
+            futures.forEach { it.get(30, TimeUnit.SECONDS) }
+        }
+
+        assertThat(reload(last).let { Triple(it.title, it.revision, it.fields[field.id]) }).isEqualTo(Triple("Neu", 3L, json("1500")))
+        assertThat(accounts.find(guest.id)!!.displayName).isEqualTo("Neu")
     }
 
     @Test
@@ -215,8 +327,11 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
         assertTreeValid()
     }
 
-    /** Wartet, bis [backends] andere Transaktionen unmittelbar oder über eine andere auf diese hier warten. */
-    private fun awaitWaiting(backends: Int) {
+    /** Wartet, bis [backends] andere Transaktionen unmittelbar oder über eine andere auf diese hier warten oder [orElse] gilt. */
+    private fun awaitWaiting(
+        backends: Int,
+        orElse: () -> Boolean = { false },
+    ) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         val waiting =
             """
@@ -227,7 +342,7 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
             )
             SELECT count(*) - 1 FROM chain
             """.trimIndent()
-        while (jdbc.sql(waiting).query(Int::class.java).single() < backends) {
+        while (jdbc.sql(waiting).query(Int::class.java).single() < backends && !orElse()) {
             assertThat(System.nanoTime()).`as`("$backends Transaktionen warten auf eine Sperre").isLessThan(deadline)
             Thread.sleep(20)
         }

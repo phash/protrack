@@ -1,6 +1,7 @@
 package org.protrack.workitem
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.workitem.FieldType.BOOLEAN
@@ -153,21 +154,104 @@ class FieldMigrationIT : FieldMigrationTestBase() {
         assertThat(items.map { stored(it.id, field) }).containsExactly(ids["Rot"], json("\"$old\""), ids["Blau"], ids["Rot"])
     }
 
+    /** Ein Name nur aus unsichtbaren Tickets zählt nicht zur Grenze: Sonst verriete ihn der Fehler. */
     @Test
-    fun `at most 200 options`() {
-        val field = boundField(TEXT)
-        repeat(200) { itemWith(field, "\"Name $it\"") }
-        assertThat(dryRun(field, SELECT, create = true).otherMissingOptions).isEqualTo(200)
-        itemWith(field, "\"Name 200\"")
+    fun `at most 200 options, counting only those to be created`() {
+        val field = boundField(TEXT, scope = project.id)
+        data.option(field.id, "Name 0", 0)
+        bulk(200, "'Name ' || n", field)
+        itemWith(field, "\"geheim\"", rank = 2)
         val before = state()
 
-        assertThat(failure { dryRun(field, SELECT, create = true) }).isEqualTo("fieldMigration.tooManyOptions" to 409)
-        assertThat(failure { run(field, SELECT, create = true) }).isEqualTo("fieldMigration.tooManyOptions" to 409)
-
-        val report = dryRun(field, SELECT)
-        // `admin` sieht kein Ticket: kein Name, aber die Zahl.
-        assertThat(report.missingOptions to report.otherMissingOptions).isEqualTo(emptyList<String>() to 201)
+        for (call in listOf({ dryRun(field, SELECT, create = true) }, { run(field, SELECT, create = true, impossible = 1) })) {
+            assertThat(failure { call() }).isEqualTo("fieldMigration.tooManyOptions" to 409)
+        }
         assertThat(state()).isEqualTo(before)
+        val without = dryRun(field, SELECT)
+        assertThat(without.missingOptions.size to without.otherMissingOptions).isEqualTo(200 to 0)
+        assertThat(dryRun(field, SELECT, actor = deputy).otherMissingOptions).isEqualTo(1)
+
+        jdbc.sql("UPDATE work_item SET custom = '{}' WHERE number = 200").update()
+        val done = run(field, SELECT, create = true, onImpossible = OnImpossible.CLEAR, impossible = 1, actor = deputy)
+        assertThat(done.missingOptions.size to done.otherMissingOptions).isEqualTo(199 to 1)
+        assertThat(current(field).options).hasSize(200)
+    }
+
+    @Test
+    fun `an option is created only from a visible ticket or a default`() {
+        val field = boundField(TEXT, scope = project.id, default = "\"Vorgabe\"")
+        val open = itemWith(field, "\"offen\"", rank = 1)
+        val secret = itemWith(field, "\"geheim\"", rank = 2)
+        // Zuerst in einem unsichtbaren, dann in einem sichtbaren Ticket.
+        val both = listOf(2, 0).map { itemWith(field, "\"beides\"", rank = it) }
+
+        val planned = dryRun(field, SELECT, create = true, actor = deputy)
+
+        assertThat(listOf(planned.total, planned.convertible, planned.impossible)).containsExactly(4, 3, 1)
+        assertThat(planned.missingOptions to planned.otherMissingOptions).isEqualTo(listOf("Vorgabe", "beides", "offen") to 1)
+        assertThat(planned.examples).isEmpty()
+        assertThat(failure { run(field, SELECT, create = true, impossible = 1, actor = deputy) })
+            .isEqualTo("fieldMigration.impossibleValues" to 409)
+        val done = run(field, SELECT, create = true, onImpossible = OnImpossible.CLEAR, impossible = 1, actor = deputy)
+
+        assertThat(done).isEqualTo(planned)
+        val options = current(field).options.associate { it.name to json("\"${it.id}\"") }
+        assertThat(options.keys).containsExactly("Vorgabe", "beides", "offen")
+        assertThat((both + open + secret).map { stored(it.id, field) })
+            .containsExactly(options["beides"], options["beides"], options["offen"], null)
+    }
+
+    @Test
+    fun `an administrator without a role creates no option from tickets`() {
+        val field = boundField(TEXT)
+        itemWith(field, "\"Rot\"")
+
+        val done = run(field, SELECT, create = true, onImpossible = OnImpossible.CLEAR, impossible = 1)
+
+        assertThat(done.missingOptions to done.otherMissingOptions).isEqualTo(emptyList<String>() to 1)
+        assertThat(current(field).options).isEmpty()
+    }
+
+    /** `bind` ändert die Revision des Felds nicht, und Standardwerte haben keine Historie. */
+    @Test
+    fun `a default set after the dry run is not lost without confirmation`() {
+        val field = boundField(TEXT)
+        val planned = dryRun(field, NUMBER)
+        fields.bind(null, story, field.id, false, json("\"x\""), 0)
+        val before = state()
+
+        for (onImpossible in OnImpossible.entries) {
+            assertThat(failure { run(field, NUMBER, onImpossible = onImpossible, clearedDefaults = planned.clearedDefaults) })
+                .isEqualTo("fieldMigration.reportOutdated" to 409)
+        }
+
+        assertThat(state()).isEqualTo(before)
+        assertThat(run(field, NUMBER, clearedDefaults = 1).clearedDefaults).isEqualTo(1)
+    }
+
+    @Test
+    fun `an error after the first block leaves everything unchanged`() {
+        val field = boundField(TEXT, default = "\"7\"")
+        bulk(2_500, "n::text", field)
+        val before = state()
+        jdbc
+            .sql(
+                "CREATE FUNCTION test_fail() RETURNS trigger LANGUAGE plpgsql " +
+                    "AS ${'$'}${'$'} BEGIN RAISE EXCEPTION 'test_fail'; END ${'$'}${'$'}",
+            ).update()
+        try {
+            jdbc
+                .sql(
+                    "CREATE TRIGGER test_fail BEFORE UPDATE ON work_item FOR EACH ROW WHEN (NEW.number = 1500) " +
+                        "EXECUTE FUNCTION test_fail()",
+                ).update()
+            assertThatThrownBy { run(field, NUMBER) }.hasStackTraceContaining("test_fail")
+        } finally {
+            jdbc.sql("DROP FUNCTION test_fail CASCADE").update()
+        }
+
+        assertThat(state()).isEqualTo(before)
+        assertThat(run(field, NUMBER).total).isEqualTo(2_500)
     }
 
     @Test
@@ -188,10 +272,12 @@ class FieldMigrationIT : FieldMigrationTestBase() {
         val before = state()
 
         assertThat(dryRun(field, NUMBER).let { listOf(it.total, it.convertible, it.impossible) }).containsExactly(2, 1, 1)
-        assertThat(failure { run(field, NUMBER, impossible = 1) }).isEqualTo("fieldMigration.impossibleValues" to 409)
+        assertThat(failure { run(field, NUMBER, impossible = 1, clearedDefaults = 1) }).isEqualTo("fieldMigration.impossibleValues" to 409)
         for (wrong in listOf(0L, 2L)) {
-            assertThat(failure { run(field, NUMBER, impossible = wrong) }).isEqualTo("fieldMigration.reportOutdated" to 409)
-            assertThat(failure { run(field, NUMBER, onImpossible = OnImpossible.CLEAR, impossible = wrong) })
+            assertThat(
+                failure { run(field, NUMBER, impossible = wrong, clearedDefaults = 1) },
+            ).isEqualTo("fieldMigration.reportOutdated" to 409)
+            assertThat(failure { run(field, NUMBER, onImpossible = OnImpossible.CLEAR, impossible = wrong, clearedDefaults = 1) })
                 .isEqualTo("fieldMigration.reportOutdated" to 409)
         }
         assertThat(failure { run(field, NUMBER, impossible = 1, revision = 7) }).isEqualTo("field.revisionConflict" to 412)
@@ -253,7 +339,7 @@ class FieldMigrationIT : FieldMigrationTestBase() {
         fields.bind(null, story, field.id, true, json("\"x\""), 0)
 
         assertThat(dryRun(field, NUMBER).clearedDefaults).isEqualTo(1)
-        assertThat(run(field, NUMBER).clearedDefaults).isEqualTo(1)
+        assertThat(run(field, NUMBER, clearedDefaults = 1).clearedDefaults).isEqualTo(1)
 
         assertThat(fields.bindings(null, epic).single().defaultValue).isEqualTo(json("7"))
         assertThat(fields.bindings(null, story).single().let { it.defaultValue to it.required }).isEqualTo(null to true)
@@ -317,7 +403,7 @@ class FieldMigrationIT : FieldMigrationTestBase() {
             scope: UUID? = field.projectId,
         ) = listOf(
             failure { migrations.dryRun(actor, scope, field.id, MigrationRequest(NUMBER)) },
-            failure { migrations.run(actor, scope, field.id, 7, MigrationRequest(NUMBER), OnImpossible.ABORT, 0) },
+            failure { migrations.run(actor, scope, field.id, 7, MigrationRequest(NUMBER), OnImpossible.ABORT, 0, 0) },
         ).distinct().single()
 
         listOf(editor, guest, admin).forEach { assertThat(both(own, it)).isEqualTo("auth.forbidden" to 403) }
@@ -325,6 +411,9 @@ class FieldMigrationIT : FieldMigrationTestBase() {
         listOf(lead, stranger, Actor.SYSTEM).forEach { assertThat(both(global, it)).isEqualTo("auth.forbidden" to 403) }
         assertThat(both(global, lead, project.id)).isEqualTo("field.notFound" to 404)
         assertThat(both(own, admin, null)).isEqualTo("field.notFound" to 404)
+        // Die harte Sperre der Agentengrenze gilt auch im Auftrag eines Berechtigten.
+        assertThat(both(own, Actor.agent(lead.id, UUID(7, 7)))).isEqualTo("auth.forbidden" to 403)
+        assertThat(both(global, Actor.agent(admin.id, UUID(7, 7)))).isEqualTo("auth.forbidden" to 403)
         assertThat(failure { dryRun(own, NUMBER, actor = deputy) }).isNull()
         assertThat(failure { dryRun(global, NUMBER) }).isNull()
     }
@@ -351,12 +440,15 @@ class FieldMigrationIT : FieldMigrationTestBase() {
     }
 
     @Test
-    fun `more than 100000 tickets are refused`() {
+    fun `100000 tickets are accepted, one more is refused`() {
         val field = boundField(TEXT)
         bulk(100_001, "'1'", field)
 
         assertThat(failure { dryRun(field, NUMBER) }).isEqualTo("fieldMigration.tooLarge" to 409)
         assertThat(failure { run(field, NUMBER) }).isEqualTo("fieldMigration.tooLarge" to 409)
+
+        jdbc.sql("DELETE FROM work_item WHERE number = 1").update()
+        assertThat(dryRun(field, NUMBER).total).isEqualTo(100_000)
     }
 
     @Test
@@ -374,32 +466,5 @@ class FieldMigrationIT : FieldMigrationTestBase() {
                 .list()
 
         assertThat(plan.joinToString("\n")).contains("work_item_custom_gin")
-    }
-
-    /** Legt Tickets 1 bis [count] mit dem Wert [value] (SQL über die Nummer `n`) an. */
-    private fun bulk(
-        count: Int,
-        value: String,
-        field: Field,
-    ) {
-        jdbc
-            .sql(
-                """
-                INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id, custom)
-                SELECT gen_random_uuid(), :project, n, :type, 'T', CAST(n::text AS ltree), :level,
-                       jsonb_build_object(CAST(:field AS text), $value)
-                  FROM generate_series(1, :count) AS n
-                """.trimIndent(),
-            ).param("project", project.id)
-            .param("type", epic)
-            .param("level", level(0))
-            .param("field", "${field.id}")
-            .param("count", count)
-            .update()
-        jdbc
-            .sql("INSERT INTO work_item_number_seq (project_id, next_number) VALUES (:project, :next)")
-            .param("project", project.id)
-            .param("next", count + 1)
-            .update()
     }
 }

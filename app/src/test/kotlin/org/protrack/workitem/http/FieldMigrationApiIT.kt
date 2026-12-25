@@ -47,7 +47,9 @@ class FieldMigrationApiIT : WorkItemApiTestBase() {
     private fun run(
         onImpossible: String = "\"clear\"",
         impossible: String = "1",
-    ) = """{"target":"number","createMissingOptions":false,"onImpossible":$onImpossible,"expectedImpossible":$impossible}"""
+        clearedDefaults: String = "0",
+    ) = """{"target":"number","createMissingOptions":false,"onImpossible":$onImpossible,"expectedImpossible":$impossible,""" +
+        """"expectedClearedDefaults":$clearedDefaults}"""
 
     @Test
     fun `dry run and run of a project field`() {
@@ -70,10 +72,15 @@ class FieldMigrationApiIT : WorkItemApiTestBase() {
         val outdated = call(POST, path, s.lea, run(impossible = "0"), ifMatch = "\"1\"")
         assertThat(outdated.status to outdated.key).isEqualTo(409 to "fieldMigration.reportOutdated")
 
+        val defaults = call(POST, path, s.lea, run(clearedDefaults = "1"), ifMatch = "\"1\"")
+        assertThat(defaults.status to defaults.key).isEqualTo(409 to "fieldMigration.reportOutdated")
+
         val done = call(POST, path, s.lea, run(), ifMatch = "\"1\"")
         assertThat(done.status to done.json).isEqualTo(200 to report)
         assertThat(done.etag).isEqualTo("\"2\"")
-        assertThat(fields.usableIn(s.project.id).single().let { it.dataType to it.revision }).isEqualTo(FieldType.NUMBER to 2L)
+        assertThat(
+            fields.usableIn(s.project.id, withUsage = false).single().let { it.dataType to it.revision },
+        ).isEqualTo(FieldType.NUMBER to 2L)
 
         val stale = call(POST, path, s.lea, run(), ifMatch = "\"1\"")
         assertThat(stale.status to stale.key).isEqualTo(412 to "field.revisionConflict")
@@ -142,6 +149,9 @@ class FieldMigrationApiIT : WorkItemApiTestBase() {
             DRY,
             run(onImpossible = "\"CLEAR\""),
             run(onImpossible = "null"),
+            run(clearedDefaults = "null"),
+            run(clearedDefaults = "-1"),
+            run().replace(""","expectedClearedDefaults":0""", ""),
             run(impossible = "null"),
             run(impossible = "-1"),
             run(impossible = "1.0"),

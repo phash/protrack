@@ -71,10 +71,11 @@ class FieldMigrationController(
         node: JsonNode,
     ): ResponseEntity<MigrationReport> {
         val revision = expectedRevision(ifMatch)
-        val body = JsonBody(node, REQUEST_FIELDS + setOf("onImpossible", "expectedImpossible"))
+        val body = JsonBody(node, REQUEST_FIELDS + setOf("onImpossible", "expectedImpossible", "expectedClearedDefaults"))
         val onImpossible = OnImpossible.entries.find { it.name.lowercase() == body.text("onImpossible") } ?: throw invalidRequest()
         val expected = body.optionalLong("expectedImpossible")?.takeIf { it >= 0 } ?: throw invalidRequest()
-        val report = migrations.run(actor(), projectId, id.value, revision, request(body), onImpossible, expected)
+        val defaults = body.optionalInt("expectedClearedDefaults")?.takeIf { it >= 0 } ?: throw invalidRequest()
+        val report = migrations.run(actor(), projectId, id.value, revision, request(body), onImpossible, expected, defaults)
         // Ein Lauf, der gelingt, erhöht die Revision immer um 1.
         return ResponseEntity.ok().eTag(etag(revision + 1)).body(report)
     }
