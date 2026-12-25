@@ -26,22 +26,27 @@ ALTER TABLE work_item_type
 CREATE UNIQUE INDEX work_item_type_global_key_uq ON work_item_type (key) WHERE project_id IS NULL;
 CREATE UNIQUE INDEX work_item_type_project_key_uq ON work_item_type (project_id, key) WHERE project_id IS NOT NULL;
 
--- Erlaubte Eltern-Typen. Ein Typ, der noch als Eltern-Typ genannt ist, lässt sich nicht löschen.
+-- Erlaubte Eltern-Typen. Ein Typ, der noch als Eltern-Typ genannt ist, lässt sich nicht löschen. Dass ein globaler Typ nur
+-- globale Typen und ein Projekttyp nur globale oder solche seines Projekts nennt, prüft der Dienst.
 CREATE TABLE work_item_type_parent (
     type_id        uuid NOT NULL REFERENCES work_item_type (id) ON DELETE CASCADE,
     parent_type_id uuid NOT NULL REFERENCES work_item_type (id) ON DELETE RESTRICT,
     PRIMARY KEY (type_id, parent_type_id)
 );
 
+-- title enthält mindestens ein Zeichen, das kein Leerraum ist (auch Tabulator und Zeilenumbruch zählen als Leerraum).
 -- description bleibt der Markdown-Quelltext; description_html ist das bereinigte HTML, render_version die Version der Umwandlung.
 ALTER TABLE work_item
     ADD COLUMN description_html text,
     ADD COLUMN render_version   smallint NOT NULL DEFAULT 1,
-    ADD CONSTRAINT work_item_title_check CHECK (btrim(title) <> '' AND char_length(title) <= 255),
+    ADD CONSTRAINT work_item_title_check CHECK (title ~ '\S' AND char_length(title) <= 255),
     ADD CONSTRAINT work_item_description_check CHECK (char_length(description) <= 100000),
     ADD CONSTRAINT work_item_priority_check CHECK (priority BETWEEN 1 AND 5);
 
-CREATE INDEX work_item_parent_idx ON work_item (project_id, parent_id);
+-- parent_id allein: Der Trigger work_item_security_inheritance (V0006) sucht direkte Kinder nur danach.
+CREATE INDEX work_item_parent_idx ON work_item (parent_id);
+-- Ob ein Typ genutzt ist, und der Fremdschlüssel beim Löschen eines Typs.
+CREATE INDEX work_item_type_idx ON work_item (type_id);
 
 -- Handelnder in Kommentar und Historie: human = Auftraggeber selbst, agent = Token im Auftrag von principal_id, system = ohne
 -- beide. token_id bleibt bis S1-7 leer; der Fremdschlüssel kommt mit der Tabelle der Tokens.
@@ -60,6 +65,8 @@ CREATE TABLE work_item_comment (
     deleted_at              timestamptz NULL,
     deleted_by_principal_id uuid NULL REFERENCES app_user (id) ON DELETE RESTRICT,
     revision                bigint NOT NULL DEFAULT 1,
+    -- Ziel des Fremdschlüssels aus activity: Ein Eintrag nennt nur Kommentare seines Arbeitspakets.
+    CONSTRAINT work_item_comment_item_id_uq UNIQUE (work_item_id, id),
     CONSTRAINT work_item_comment_actor_check CHECK (
         CASE actor_kind
             WHEN 'human' THEN principal_id IS NOT NULL AND token_id IS NULL
@@ -93,7 +100,8 @@ CREATE TABLE activity (
     cause_kind         text NOT NULL
         CONSTRAINT activity_cause_kind_check CHECK (cause_kind IN ('direct', 'container_level', 'move')),
     cause_work_item_id uuid NULL REFERENCES work_item (id),
-    comment_id         uuid NULL REFERENCES work_item_comment (id),
+    comment_id         uuid NULL,
+    CONSTRAINT activity_comment_fk FOREIGN KEY (work_item_id, comment_id) REFERENCES work_item_comment (work_item_id, id),
     CONSTRAINT activity_actor_check CHECK (
         CASE actor_kind
             WHEN 'human' THEN principal_id IS NOT NULL AND token_id IS NULL

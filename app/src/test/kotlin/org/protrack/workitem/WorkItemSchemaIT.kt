@@ -96,8 +96,9 @@ class WorkItemSchemaIT : PostgresTestBase() {
     @Test
     fun `title holds 1 to 255 characters and is not blank`() {
         data.workItem(p, t, s, title = "x")
+        data.workItem(p, t, s, title = "a\tb")
         data.workItem(p, t, s, title = "x".repeat(255))
-        for (title in listOf("", "   ", "x".repeat(256))) {
+        for (title in listOf("", "   ", "\t", "\n", " \t\r\n ", "x".repeat(256))) {
             assertSqlState("23514") { data.workItem(p, t, s, title = title) }
         }
     }

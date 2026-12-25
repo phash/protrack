@@ -12,6 +12,7 @@ import java.util.UUID
 
 class WorkItemTypeSchemaIT : PostgresTestBase() {
     private data class Seeded(
+        val id: String,
         val name: String,
         val capabilities: Set<String>,
         val parents: Set<String>,
@@ -20,17 +21,18 @@ class WorkItemTypeSchemaIT : PostgresTestBase() {
 
     @Test
     fun `eight fixed types are seeded with capabilities, parents and root rule`() {
+        fun id(number: Int) = "00000000-0000-7000-8000-000000000$number"
         val expected =
             mapOf(
-                "epic" to Seeded("Epic", setOf("container", "estimable"), setOf("phase"), true),
-                "story" to Seeded("Story", setOf("estimable", "sprintable"), setOf("epic", "phase", "work_package"), true),
-                "task" to Seeded("Task", setOf("estimable", "sprintable"), setOf("epic", "story", "phase", "work_package"), true),
-                "bug" to Seeded("Bug", setOf("estimable", "sprintable"), setOf("epic", "story", "phase", "work_package"), true),
-                "subtask" to Seeded("Subtask", setOf("subitem", "estimable", "sprintable"), setOf("story", "task", "bug"), false),
-                "phase" to Seeded("Phase", setOf("container", "schedulable"), setOf("phase"), true),
+                "epic" to Seeded(id(301), "Epic", setOf("container", "estimable"), setOf("phase"), true),
+                "story" to Seeded(id(302), "Story", setOf("estimable", "sprintable"), setOf("epic", "phase", "work_package"), true),
+                "task" to Seeded(id(303), "Task", setOf("estimable", "sprintable"), setOf("epic", "story", "phase", "work_package"), true),
+                "bug" to Seeded(id(304), "Bug", setOf("estimable", "sprintable"), setOf("epic", "story", "phase", "work_package"), true),
+                "subtask" to Seeded(id(305), "Subtask", setOf("subitem", "estimable", "sprintable"), setOf("story", "task", "bug"), false),
+                "phase" to Seeded(id(306), "Phase", setOf("container", "schedulable"), setOf("phase"), true),
                 "work_package" to
-                    Seeded("Arbeitspaket", setOf("container", "schedulable", "estimable"), setOf("phase", "work_package"), true),
-                "milestone" to Seeded("Meilenstein", setOf("milestone", "schedulable"), setOf("phase", "work_package"), true),
+                    Seeded(id(307), "Arbeitspaket", setOf("container", "schedulable", "estimable"), setOf("phase", "work_package"), true),
+                "milestone" to Seeded(id(308), "Meilenstein", setOf("milestone", "schedulable"), setOf("phase", "work_package"), true),
             )
         FreshDatabase.use(jdbc, postgres) { db ->
             db.migrate()
@@ -38,14 +40,15 @@ class WorkItemTypeSchemaIT : PostgresTestBase() {
                 db.jdbc
                     .sql(
                         """
-                        SELECT t.key, t.name, t.may_be_root, array_to_string(t.capabilities, ',') AS capabilities,
+                        SELECT t.id, t.key, t.name, t.may_be_root, array_to_string(t.capabilities, ',') AS capabilities,
                                (SELECT string_agg(p.key, ',') FROM work_item_type_parent tp
                                   JOIN work_item_type p ON p.id = tp.parent_type_id WHERE tp.type_id = t.id) AS parents
-                          FROM work_item_type t WHERE t.is_fixed AND t.project_id IS NULL AND t.icon <> ''
+                          FROM work_item_type t WHERE t.is_fixed AND t.project_id IS NULL
                         """.trimIndent(),
                     ).query { rs, _ ->
                         rs.getString("key") to
                             Seeded(
+                                rs.getString("id"),
                                 rs.getString("name"),
                                 rs.getString("capabilities").split(',').toSet(),
                                 rs.getString("parents").split(',').toSet(),
@@ -56,10 +59,10 @@ class WorkItemTypeSchemaIT : PostgresTestBase() {
             assertThat(seeded).containsExactlyInAnyOrderEntriesOf(expected)
             assertThat(
                 db.jdbc
-                    .sql("SELECT count(*) FROM work_item_type")
-                    .query(Long::class.java)
-                    .single(),
-            ).isEqualTo(8)
+                    .sql("SELECT icon FROM work_item_type ORDER BY key")
+                    .query(String::class.java)
+                    .list(),
+            ).containsExactlyElementsOf(expected.keys.sorted())
         }
     }
 

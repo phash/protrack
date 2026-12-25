@@ -74,6 +74,16 @@ class ActivitySchemaIT : PostgresTestBase() {
     }
 
     @Test
+    fun `an entry names only a comment of its own work item`() {
+        val own = comment("human", user, null)
+        val p = data.projectWithLevels("QQ")
+        val foreign = comment("human", user, null, workItem = data.workItem(p.id, data.type("bug"), p.securityLevelIds[0]))
+
+        activity("human", user, null, commentId = own)
+        assertSqlState("23503") { activity("human", user, null, commentId = foreign) }
+    }
+
+    @Test
     fun `comment body holds at most 50000 characters`() {
         comment("human", user, null, "x".repeat(50_000))
         assertSqlState("23514") { comment("human", user, null, "x".repeat(50_001)) }
@@ -101,14 +111,15 @@ class ActivitySchemaIT : PostgresTestBase() {
         tokenId: UUID?,
         cause: String = "direct",
         causeItem: UUID? = null,
+        commentId: UUID? = null,
     ) {
         jdbc
             .sql(
                 """
                 INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, new_value, cause_kind,
-                                      cause_work_item_id)
+                                      cause_work_item_id, comment_id)
                 VALUES (:id, :item, :kind, CAST(:principal AS uuid), CAST(:token AS uuid), 'title', '"x"', :cause,
-                        CAST(:causeItem AS uuid))
+                        CAST(:causeItem AS uuid), CAST(:comment AS uuid))
                 """.trimIndent(),
             ).param("id", UuidV7.generate())
             .param("item", item)
@@ -117,6 +128,7 @@ class ActivitySchemaIT : PostgresTestBase() {
             .param("token", tokenId)
             .param("cause", cause)
             .param("causeItem", causeItem)
+            .param("comment", commentId)
             .update()
     }
 
@@ -125,19 +137,22 @@ class ActivitySchemaIT : PostgresTestBase() {
         principalId: UUID?,
         tokenId: UUID?,
         body: String = "x",
-    ) {
+        workItem: UUID = item,
+    ): UUID {
+        val id = UuidV7.generate()
         jdbc
             .sql(
                 """
                 INSERT INTO work_item_comment (id, work_item_id, body, body_html, actor_kind, principal_id, token_id)
                 VALUES (:id, :item, :body, '<p>x</p>', :kind, CAST(:principal AS uuid), CAST(:token AS uuid))
                 """.trimIndent(),
-            ).param("id", UuidV7.generate())
-            .param("item", item)
+            ).param("id", id)
+            .param("item", workItem)
             .param("body", body)
             .param("kind", kind)
             .param("principal", principalId)
             .param("token", tokenId)
             .update()
+        return id
     }
 }
