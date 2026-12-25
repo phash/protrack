@@ -22,7 +22,8 @@ class FieldUsagePlanShapeIT : PostgresTestBase() {
         val type = data.type("task")
         val (used, unused) = listOf("used", "unused").map { data.field(it, "select") }
         val multi = data.field("multi", "multi_select")
-        val options = listOf(used, unused, multi).map { field -> List(2) { data.option(field, "Wert $it", it) } }
+        val fields = listOf(used, unused, multi)
+        val options = fields.map { field -> List(2) { data.option(field, "Wert $it", it) } }
         val custom = """{"$used":"${options[0][0]}","$multi":["${options[2][1]}"]}"""
         jdbc
             .sql(
@@ -39,12 +40,12 @@ class FieldUsagePlanShapeIT : PostgresTestBase() {
         // VACUUM leert auch die Warteliste des GIN-Index, die ihn sonst teurer erscheinen lässt als im Betrieb.
         jdbc.sql("VACUUM (ANALYZE) work_item, field_definition, field_option, field_binding").update()
 
-        for ((sql, ids) in listOf(USED_FIELDS_SQL to listOf(used, unused, multi), USED_OPTIONS_SQL to options.flatten())) {
-            val plan = plan(sql, ids)
+        for (sql in listOf(USED_FIELDS_SQL, USED_OPTIONS_SQL)) {
+            val plan = plan(sql, fields)
             assertThat(plan).contains("Bitmap Index Scan on work_item_custom_gin").doesNotContain("Seq Scan on work_item ")
         }
-        assertThat(usage.usedFields(listOf(used, unused, multi))).containsExactlyInAnyOrder(used, multi)
-        assertThat(usage.usedOptions(options.flatten())).containsExactlyInAnyOrder(options[0][0], options[2][1])
+        assertThat(usage.usedFields(fields)).containsExactlyInAnyOrder(used, multi)
+        assertThat(usage.usedOptions(fields)).containsExactlyInAnyOrder(options[0][0], options[2][1])
     }
 
     private fun plan(
@@ -53,7 +54,7 @@ class FieldUsagePlanShapeIT : PostgresTestBase() {
     ): String =
         jdbc
             .sql("EXPLAIN $sql")
-            .param("ids", ids)
+            .param("ids", ids.joinToString(","))
             .query(String::class.java)
             .list()
             .joinToString("\n")

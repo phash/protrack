@@ -326,6 +326,68 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
         }
     }
 
+    /** Hielte es den Zähler schon, während es auf Typ oder Feld wartet, entstünde der Kreis aus Spec 7.1. */
+    @Test
+    fun `a new ticket locks type and fields before the counter`() {
+        item(epic)
+
+        fun free(
+            table: String,
+            id: UUID,
+        ) = jdbc
+            .sql("SELECT id FROM $table WHERE id = :id FOR UPDATE SKIP LOCKED")
+            .param("id", id)
+            .query(UUID::class.java)
+            .list()
+
+        Executors.newSingleThreadExecutor().use { pool ->
+            val created =
+                TransactionTemplate(transactions).execute {
+                    jdbc
+                        .sql("SELECT next_number FROM work_item_number_seq WHERE project_id = :id FOR UPDATE")
+                        .param("id", project.id)
+                        .query()
+                        .singleRow()
+                    val creating = pool.submit(Callable { create() })
+                    awaitWaiting(1)
+                    assertThat(free("work_item_type", epic)).isEmpty()
+                    listOf(note, color).forEach { assertThat(free("field_definition", it.id)).`as`(it.key).isEmpty() }
+                    assertThat(free("work_item_type", story)).containsExactly(story)
+                    creating
+                }
+            assertThat(created.get(30, TimeUnit.SECONDS).number).isEqualTo(2)
+        }
+    }
+
+    /** Die Nutzung für die Antwort liest alle Tickets; so lange soll kein Schreiber auf das Feld warten. */
+    @Test
+    fun `a change of a field is committed before its usage is determined`() {
+        val changes =
+            listOf(
+                { fields.update(null, color.id, 2, FieldChange("Farbton", null)) },
+                { fields.setOptions(null, color.id, 3, color.options.reversed().map { OptionDraft(it.id, it.name) }) },
+            )
+        Executors.newSingleThreadExecutor().use { pool ->
+            changes.forEachIndexed { index, change ->
+                val changed =
+                    TransactionTemplate(transactions).execute {
+                        jdbc.sql("LOCK TABLE work_item IN ACCESS EXCLUSIVE MODE").update()
+                        val changing = pool.submit(Callable { change() })
+                        awaitWaiting(1)
+                        val revision =
+                            jdbc
+                                .sql("SELECT revision FROM field_definition WHERE id = :id FOR UPDATE NOWAIT")
+                                .param("id", color.id)
+                                .query(Long::class.java)
+                                .single()
+                        assertThat(revision).isEqualTo(3L + index)
+                        changing
+                    }
+                assertThat(changed.get(30, TimeUnit.SECONDS).let { it.revision to it.inUse }).isEqualTo(3L + index to true)
+            }
+        }
+    }
+
     /** Alle Schreiber zugleich, je Runde ein Thread je Aufruf; erlaubt sind Erfolg und [WorkItemException]. */
     @Test
     fun `random values against every other writer`() {

@@ -14,7 +14,10 @@ import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.sql.ResultSet
@@ -37,8 +40,9 @@ private const val USABLE = "(project_id IS NULL OR project_id = CAST(:projectId 
  * - Binden und Lösen sperren zuerst den Typ, dann das Feld. Die Sperre des Typs hält Tickets auf, die von der Bindung noch
  *   nichts wissen können, und sichert die Höchstzahl.
  *
- * Die Nutzung ([FieldUsage]) wird nur für Antworten an Verwaltende und für die Regeln beim Löschen ermittelt, nie unter der
- * Sperre eines Typs: Dort hielte sie jedes Anlegen dieses Typs auf.
+ * Die Nutzung ([FieldUsage]) wird nur für Antworten an Verwaltende und für die Regeln beim Löschen ermittelt. Für Antworten
+ * geschieht das erst nach dem Festschreiben ([change]): Sonst wartete jedes Ticket mit einem Wert zu diesem Feld darauf, und mit
+ * ihm der Typ. Zwischen beidem kann sich die Nutzung ändern; sie ist ohnehin nur ein Stand des Augenblicks.
  */
 @Repository
 @Transactional
@@ -46,7 +50,10 @@ class JdbcFields(
     private val jdbc: JdbcClient,
     private val json: JsonMapper,
     private val usage: FieldUsage,
+    transactions: PlatformTransactionManager,
 ) : Fields {
+    private val transaction = TransactionTemplate(transactions)
+
     @Transactional(readOnly = true)
     override fun global(): List<Field> = load("f.project_id IS NULL").withUsage()
 
@@ -98,6 +105,7 @@ class JdbcFields(
         return find(id).copy(inUse = false)
     }
 
+    @Transactional(propagation = Propagation.SUPPORTS)
     override fun update(
         projectId: UUID?,
         id: UUID,
@@ -105,19 +113,24 @@ class JdbcFields(
         change: FieldChange,
     ): Field {
         val name = fieldName(change.name)
-        lockField(projectId, id)
-        val current = find(id)
-        checkRevision(current, expectedRevision)
-        val validation = FieldValues.readValidation(current.dataType, change.validation)
-        if (name == current.name && validation == current.validation) return current.withUsage()
+        return change(projectId, id, expectedRevision) { current -> updated(current, name, change.validation) }
+    }
+
+    private fun updated(
+        current: Field,
+        name: String,
+        newValidation: JsonNode?,
+    ): Field {
+        val validation = FieldValues.readValidation(current.dataType, newValidation)
+        if (name == current.name && validation == current.validation) return current
         jdbc
             .sql(
                 "UPDATE field_definition SET name = :name, validation = CAST(:validation AS jsonb), revision = revision + 1 WHERE id = :id",
             ).param("name", name)
             .param("validation", validationJson(validation))
-            .param("id", id)
+            .param("id", current.id)
             .update()
-        return find(id).withUsage()
+        return find(current.id)
     }
 
     override fun delete(
@@ -129,6 +142,7 @@ class JdbcFields(
         jdbc.sql("DELETE FROM field_definition WHERE id = :id").param("id", id).update()
     }
 
+    @Transactional(propagation = Propagation.SUPPORTS)
     override fun setOptions(
         projectId: UUID?,
         id: UUID,
@@ -136,18 +150,43 @@ class JdbcFields(
         options: List<OptionDraft>,
     ): Field {
         val drafts = options.map { it.copy(name = optionName(it.name)) }
-        lockField(projectId, id)
-        val current = find(id)
-        checkRevision(current, expectedRevision)
+        return change(projectId, id, expectedRevision) { current -> withOptions(current, drafts) }
+    }
+
+    private fun withOptions(
+        current: Field,
+        drafts: List<OptionDraft>,
+    ): Field {
         checkOptions(current, drafts)
         val removed = current.options.map { it.id } - drafts.mapNotNull { it.id }.toSet()
-        if (usage.usedOptions(removed).isNotEmpty()) throw WorkItemException("field.optionInUse", 409)
+        val used = if (removed.isEmpty()) emptySet() else usage.usedOptions(listOf(current.id))
+        if (removed.any { it in used }) throw WorkItemException("field.optionInUse", 409)
 
         val target = drafts.mapIndexed { index, it -> OptionRef(it.id ?: UuidV7.generate(), it.name, index, it.archived) }
-        if (target == current.options.map { it.ref() }) return current.withUsage()
-        writeOptions(id, removed, target)
-        jdbc.sql("UPDATE field_definition SET revision = revision + 1 WHERE id = :id").param("id", id).update()
-        return find(id).withUsage()
+        if (target == current.options.map { it.ref() }) return current
+        writeOptions(current.id, removed, target)
+        jdbc.sql("UPDATE field_definition SET revision = revision + 1 WHERE id = :id").param("id", current.id).update()
+        return find(current.id)
+    }
+
+    /**
+     * Ändert das gesperrte Feld mit [write] in einer Transaktion und ermittelt danach die Nutzung für die Antwort. In einer
+     * Transaktion des Aufrufers läuft beides dort.
+     */
+    private fun change(
+        projectId: UUID?,
+        id: UUID,
+        expectedRevision: Long,
+        write: (Field) -> Field,
+    ): Field {
+        val changed =
+            transaction.execute {
+                lockField(projectId, id)
+                val current = find(id)
+                checkRevision(current, expectedRevision)
+                write(current)
+            }
+        return changed.withUsage()
     }
 
     @Transactional(readOnly = true)
@@ -411,7 +450,7 @@ class JdbcFields(
     /** Dieselben Felder mit ihrer Nutzung, je eine Abfrage für alle Felder und alle Auswahlwerte. */
     private fun List<Field>.withUsage(): List<Field> {
         val usedFields = usage.usedFields(map { it.id })
-        val usedOptions = usage.usedOptions(flatMap { it.options }.map { it.id })
+        val usedOptions = usage.usedOptions(filter { it.options.isNotEmpty() }.map { it.id })
         return map { field ->
             field.copy(
                 inUse = field.id in usedFields,

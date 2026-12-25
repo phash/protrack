@@ -119,6 +119,8 @@ class FieldApiIT : WorkItemApiTestBase() {
         )
         val single = get("$ADMIN/fields/$color", root).ok()
         assertThat(single.json to single.etag).isEqualTo(changed.json to "\"3\"")
+        // `inUse` ändert sich ohne neue Revision: Kein Zwischenspeicher darf mit dem `ETag` nachfragen.
+        assertThat(single.response.getHeader("Cache-Control")).contains("no-store")
 
         val renamed = call(PATCH, "$ADMIN/fields/$amount", root, """{"name":"Summe","validation":null}""", ifMatch = REV1).ok()
         assertThat(renamed.etag).isEqualTo("\"2\"")

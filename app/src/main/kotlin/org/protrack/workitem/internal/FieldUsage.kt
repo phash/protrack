@@ -4,62 +4,62 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.util.UUID
 
-/** Bindung an einen Typ oder ein Wert in irgendeinem Ticket. */
+/** Liste von IDs als ein Parameter; je ID einer wäre bei 65 535 zu Ende. */
+private const val IDS = "CAST(string_to_array(:ids, ',') AS uuid[])"
+
+/**
+ * Bindung an einen Typ oder ein Wert in irgendeinem Ticket. Als `MATERIALIZED` plant PostgreSQL die innere Abfrage für alle
+ * Treffer und nutzt `work_item_custom_gin`, liest aber nur den ersten. Ein einfaches `EXISTS` erwartet schnell einen Treffer und
+ * liefe bei einem unbenutzten Feld über alle Tickets. `FieldUsagePlanShapeIT` sichert die Form beider Abfragen.
+ */
 internal val USED_FIELDS_SQL =
     """
     SELECT f.id
       FROM field_definition f
-     WHERE f.id IN (:ids)
-       AND (EXISTS (SELECT 1 FROM field_binding b WHERE b.field_id = f.id) OR ${ticketsWith("w.custom ?? f.id::text")})
+     WHERE f.id = ANY ($IDS)
+       AND (EXISTS (SELECT 1 FROM field_binding b WHERE b.field_id = f.id)
+            OR (WITH hits AS MATERIALIZED (SELECT 1 FROM work_item w WHERE w.custom ?? f.id::text)
+                SELECT EXISTS (SELECT 1 FROM hits)))
     """.trimIndent()
 
-/** Ein Standardwert oder irgendein Ticket nennt die Auswahl. */
+/** Auswahlwerte der Felder, die ein Standardwert oder irgendein Ticket nennt: alle vorkommenden Werte je Feld. */
 internal val USED_OPTIONS_SQL =
     """
-    SELECT o.id
-      FROM field_option o
-      JOIN field_definition f ON f.id = o.field_id
-     WHERE o.id IN (:ids)
-       AND (EXISTS (SELECT 1 FROM field_binding b WHERE b.field_id = f.id AND b.default_value @> to_jsonb(o.id::text))
-            OR ${ticketsWith(
-        "w.custom @> jsonb_build_object(f.id::text, " +
-            "CASE f.data_type WHEN 'multi_select' THEN jsonb_build_array(o.id::text) ELSE to_jsonb(o.id::text) END)",
-    )})
+    SELECT DISTINCT CAST(o.id AS uuid) AS id
+      FROM field_definition f
+     CROSS JOIN LATERAL (SELECT w.custom -> f.id::text AS value FROM work_item w WHERE w.custom ?? f.id::text
+                         UNION
+                         SELECT b.default_value FROM field_binding b WHERE b.field_id = f.id AND b.default_value IS NOT NULL) v
+     CROSS JOIN LATERAL jsonb_array_elements_text(
+           CASE jsonb_typeof(v.value) WHEN 'array' THEN v.value ELSE jsonb_build_array(v.value) END) AS o (id)
+     WHERE f.id = ANY ($IDS) AND f.data_type IN ('select', 'multi_select')
     """.trimIndent()
 
 /**
- * SQL-Bedingung: Es gibt ein Ticket mit [condition]. Als `MATERIALIZED` plant PostgreSQL die innere Abfrage für alle Treffer
- * und nutzt `work_item_custom_gin`, liest aber nur den ersten. Ein einfaches `EXISTS` erwartet schnell einen Treffer und
- * liefe bei einem unbenutzten Feld über alle Tickets. `FieldUsagePlanShapeIT` sichert die Form.
- */
-private fun ticketsWith(condition: String) =
-    "(WITH hits AS MATERIALIZED (SELECT 1 FROM work_item w WHERE $condition) SELECT EXISTS (SELECT 1 FROM hits))"
-
-/**
- * Ob Felder und Auswahlwerte benutzt sind, auch von unsichtbaren Tickets (`Field.inUse`). Das kostet je Feld oder Auswahl
- * eine Suche im Index über alle Tickets, bei 100 000 Tickets mit Wert rund 1 ms; deshalb nur fragen, wenn jemand die Antwort
- * bekommt oder eine Regel sie braucht.
+ * Ob Felder und Auswahlwerte benutzt sind, auch von unsichtbaren Tickets (`Field.inUse`). Die Auswahl liest je Feld alle Tickets
+ * mit einem Wert dazu, bei 100 000 rund 0,1 s, gleich wie viele Auswahlwerte es hat; deshalb nur fragen, wenn jemand die
+ * Antwort bekommt oder eine Regel sie braucht.
  */
 @Repository
 class FieldUsage(
     private val jdbc: JdbcClient,
 ) {
-    /** Die benutzten unter den Feldern [ids]. */
-    fun usedFields(ids: Collection<UUID>): Set<UUID> = used(USED_FIELDS_SQL, ids)
+    /** Die benutzten unter den Feldern [fieldIds]. */
+    fun usedFields(fieldIds: Collection<UUID>): Set<UUID> = used(USED_FIELDS_SQL, fieldIds)
 
-    /** Die benutzten unter den Auswahlwerten [ids]. */
-    fun usedOptions(ids: Collection<UUID>): Set<UUID> = used(USED_OPTIONS_SQL, ids)
+    /** Die benutzten Auswahlwerte der Felder [fieldIds]. */
+    fun usedOptions(fieldIds: Collection<UUID>): Set<UUID> = used(USED_OPTIONS_SQL, fieldIds)
 
     private fun used(
         sql: String,
-        ids: Collection<UUID>,
+        fieldIds: Collection<UUID>,
     ): Set<UUID> =
-        if (ids.isEmpty()) {
+        if (fieldIds.isEmpty()) {
             emptySet()
         } else {
             jdbc
                 .sql(sql)
-                .param("ids", ids)
+                .param("ids", fieldIds.joinToString(","))
                 .query { rs, _ -> rs.getObject("id", UUID::class.java) }
                 .set()
         }

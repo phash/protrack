@@ -77,14 +77,14 @@ interface Fields {
      */
     fun usableIn(
         projectId: UUID,
-        withUsage: Boolean = true,
+        withUsage: Boolean,
     ): List<Field>
 
     /** Ein Feld aus [global], im Projekt aus [usableIn], mit der Nutzung wie dort. */
     fun find(
         projectId: UUID?,
         id: UUID,
-        withUsage: Boolean = true,
+        withUsage: Boolean,
     ): Field
 
     /**

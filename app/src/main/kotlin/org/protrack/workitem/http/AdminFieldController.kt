@@ -37,7 +37,7 @@ class AdminFieldController(
     @GetMapping("/fields/{id}")
     fun get(
         @PathVariable id: PlainId,
-    ): ResponseEntity<FieldResponse> = fieldAnswer(fields.find(null, id.value))
+    ): ResponseEntity<FieldResponse> = fieldAnswer(fields.find(null, id.value, withUsage = true))
 
     @PatchMapping("/fields/{id}")
     fun update(
