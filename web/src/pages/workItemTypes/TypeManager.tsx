@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type JSX } from 'react';
+import { useId, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../api/client';
-import { useErrorText } from '../../api/errorText';
-import { ConfirmDialog, useAdminAction } from '../admin/adminShared';
+import { ConfirmDialog } from '../admin/adminShared';
+import { useManagedList, useRescuedFocus } from '../admin/useManagedList';
 import { TypeIcon } from './icons';
 import { TypeFormDialog, type TypeValues, type WorkItemType } from './TypeForm';
 
@@ -93,77 +93,34 @@ function TypeTable(props: {
 }
 
 /** Verwaltung der Ticket-Typen, global (Administrator) oder eines Projekts (Projektverwalter). */
-export function TypeManager(props: { scope: TypeScope }): JSX.Element {
+export function TypeManager(props: {
+  scope: TypeScope;
+  /** Meldet jede gespeicherte Änderung, damit andere Bereiche der Seite ihre Typen neu laden. */
+  onChanged?: () => void;
+}): JSX.Element {
   const { t } = useTranslation(['workitem', 'project']);
-  const errorText = useErrorText();
   const { scope } = props;
   const base =
     scope === 'global'
       ? '/api/v1/admin/work-item-types'
       : `/api/v1/projects/${encodeURIComponent(scope.projectKey)}/work-item-types`;
-  const [types, setTypes] = useState<WorkItemType[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  /** Dialog, dessen Speichern zuletzt lief; nur in ihm darf der Fehler stehen, sonst auf der Seite. */
-  const [savedFrom, setSavedFrom] = useState<OpenDialog | null>(null);
-  const { error, busy, run, clear } = useAdminAction();
-  const createButton = useRef<HTMLButtonElement>(null);
-  const changed = useRef(false);
-  const [version, setVersion] = useState(0);
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
-
-  useEffect(() => {
-    let active = true;
-    apiFetch<WorkItemType[]>('GET', base)
-      .then((loaded) => {
-        if (!active) return;
-        setTypes(loaded);
-        setLoadError(null);
-      })
-      .catch((e: unknown) => active && setLoadError(errorText(e)));
-    return () => {
-      active = false;
-    };
-  }, [base, version, errorText]);
-
-  function open(next: OpenDialog | null): void {
-    clear();
-    setDialog(next);
-  }
-
-  async function change(action: () => Promise<void>): Promise<boolean> {
-    const ok = await run(action);
-    changed.current = true;
-    reload();
-    return ok;
-  }
-
-  /** Bei einem Fehler bleibt der Dialog mit den Eingaben offen. */
-  async function save(id: string | null, key: string, values: TypeValues): Promise<void> {
-    const saved = dialog;
-    setSavedFrom(saved);
-    const ok = await change(async () => {
-      if (id === null) await apiFetch('POST', base, { key, ...values });
-      else await apiFetch('PATCH', `${base}/${id}`, values);
-    });
-    if (ok) setDialog((current) => (current === saved ? null : current));
-  }
+  const list = useManagedList<WorkItemType, OpenDialog>(base);
+  const { items: types, loadError, dialog, open, busy } = list;
 
   const all = types ?? [];
   const editing = dialog?.kind === 'edit' ? all.find((type) => type.id === dialog.id) : undefined;
   const formOpen = dialog?.kind === 'create' || editing !== undefined;
-  const formError = formOpen && savedFrom === dialog ? error : null;
-  const pageError = (formError === null ? error : null) ?? loadError;
-  // Verschwindet nach einer Änderung die Zeile mit dem Fokus, geht er auf „Typ anlegen“ statt verloren.
-  // Bei offenem Formular bleibt er dort; der Knopf liegt dann hinter dem Dialog.
-  const rescueFocus = useEffectEvent(() => {
-    if (!formOpen && document.activeElement === document.body) createButton.current?.focus();
-  });
-  useEffect(() => {
-    if (!changed.current) return;
-    changed.current = false;
-    rescueFocus();
-  }, [types]);
+  const formError = formOpen && list.savedFrom === dialog ? list.error : null;
+  const pageError = (formError === null ? list.error : null) ?? loadError;
+  const createButton = useRescuedFocus(list.reloads, formOpen);
+
+  async function save(id: string | null, key: string, values: TypeValues): Promise<void> {
+    await list.save(async () => {
+      if (id === null) await apiFetch('POST', base, { key, ...values });
+      else await apiFetch('PATCH', `${base}/${id}`, values);
+      props.onChanged?.();
+    });
+  }
 
   const actions = {
     onEdit: (type: WorkItemType) => open({ kind: 'edit', id: type.id }),
@@ -236,9 +193,10 @@ export function TypeManager(props: { scope: TypeScope }): JSX.Element {
           onClose={() => open(null)}
           onConfirm={() => {
             const target = dialog.type;
-            setDialog(null);
-            void change(async () => {
+            open(null);
+            void list.change(async () => {
               await apiFetch('DELETE', `${base}/${target.id}`);
+              props.onChanged?.();
             });
           }}
         />

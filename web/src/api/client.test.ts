@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError, apiFetch, onSessionRequired } from './client';
+import { Decimal } from './decimal';
 import { mockFetch, problem } from '../test/mockFetch';
 
 function clearCookies(): void {
@@ -119,4 +120,14 @@ test('onSessionRequired meldet 401 auth.required, nicht andere Fehler, und läss
   unsubscribe();
   await expect(apiFetch('GET', '/required')).rejects.toMatchObject({ status: 401 });
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test('If-Match und Dezimalzahlen gehen unverändert hinaus', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const { fetch } = mockFetch(() => ({ json: {} }));
+  const body = { min: new Decimal('0.30000000000000001'), list: [new Decimal('-7')], x: undefined };
+  await apiFetch('PATCH', '/api/v1/x', body, '"3"');
+  const init = fetch.mock.calls[0]?.[1] as RequestInit;
+  expect(init.headers).toMatchObject({ 'If-Match': '"3"' });
+  expect(init.body).toBe('{"min":0.30000000000000001,"list":[-7]}');
 });

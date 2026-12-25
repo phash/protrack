@@ -1,33 +1,43 @@
 import { useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
 import { Dialog } from '../../components/Dialog';
 
 /** Fehleranzeige und Sperre gegen Doppelklick für Aktionen der Verwaltungsseiten (Muster der Gruppenseite). */
 export function useAdminAction(): {
   error: string | null;
+  /** Schlüssel des Fehlers, wenn er vom Server kommt; für Dialoge, die auf einen bestimmten Fehler reagieren. */
+  errorKey: string | null;
+  /** Gesetzt, bis alle laufenden Aktionen beendet sind. */
   busy: boolean;
   run(action: () => Promise<void>): Promise<boolean>;
   /** Verwirft die Fehleranzeige, zum Beispiel beim Öffnen eines Dialogs. */
   clear(): void;
 } {
   const errorText = useErrorText();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ text: string; key: string | null } | null>(null);
+  const [running, setRunning] = useState(0);
   async function run(action: () => Promise<void>): Promise<boolean> {
     setError(null);
-    setBusy(true);
+    setRunning((n) => n + 1);
     try {
       await action();
       return true;
     } catch (e) {
-      setError(errorText(e));
+      setError({ text: errorText(e), key: e instanceof ApiError ? e.key : null });
       return false;
     } finally {
-      setBusy(false);
+      setRunning((n) => n - 1);
     }
   }
-  return { error, busy, run, clear: () => setError(null) };
+  return {
+    error: error?.text ?? null,
+    errorKey: error?.key ?? null,
+    busy: running > 0,
+    run,
+    clear: () => setError(null),
+  };
 }
 
 export function NameDialog(props: {
@@ -64,6 +74,8 @@ export function NameDialog(props: {
 export function ConfirmDialog(props: {
   title: string;
   text: string;
+  /** Beschriftung des Knopfs, sonst „Endgültig löschen“. */
+  confirm?: string;
   onConfirm(): void;
   onClose(): void;
 }): JSX.Element {
@@ -75,7 +87,7 @@ export function ConfirmDialog(props: {
         {t('project:common.cancel')}
       </button>{' '}
       <button type="button" onClick={props.onConfirm}>
-        {t('project:common.deleteConfirm')}
+        {props.confirm ?? t('project:common.deleteConfirm')}
       </button>
     </Dialog>
   );

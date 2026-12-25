@@ -1,0 +1,6 @@
+/* Gesperrt, aber fokussierbar: `disabled` nähme dem Knopf in Chromium den Fokus. Der Rahmen zeigt es auch ohne Farbe. */
+[aria-disabled='true'] {
+  border-style: dashed;
+  color: GrayText;
+  cursor: not-allowed;
+}

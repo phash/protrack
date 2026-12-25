@@ -1,3 +1,4 @@
+import { toJson } from './decimal';
 import { UNKNOWN_ERROR_KEY } from './errorKeys';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -41,16 +42,18 @@ async function send(
   path: string,
   body: unknown,
   token?: string,
+  ifMatch?: string,
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token !== undefined) headers['X-XSRF-TOKEN'] = token;
+  if (ifMatch !== undefined) headers['If-Match'] = ifMatch;
   try {
     return await fetch(path, {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : toJson(body),
     });
   } catch {
     throw new ApiError(0, UNKNOWN_ERROR_KEY);
@@ -79,19 +82,25 @@ async function toError(response: Response): Promise<ApiError> {
  * Ruft die API auf. Bei nicht-GET geht das CSRF-Token aus dem Cookie `XSRF-TOKEN` in `X-XSRF-TOKEN`;
  * fehlt das Cookie (nach Anmeldung und Abmeldung löscht der Server es), wird es zuerst per `GET /api/v1/session`
  * geholt. Lehnt der Server mit 403 `auth.forbidden` ab, wird einmal mit frischem Token wiederholt, aber nur, wenn sich das Token nach erneutem Holen geändert hat.
+ * `ifMatch` ist das `ETag` des Stands, auf dem die Änderung beruht.
  */
-export async function apiFetch<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+export async function apiFetch<T>(
+  method: HttpMethod,
+  path: string,
+  body?: unknown,
+  ifMatch?: string,
+): Promise<T> {
   let response: Response;
   if (method === 'GET') {
     response = await send(method, path, body);
   } else {
     const sent = readCookie('XSRF-TOKEN') ?? (await fetchToken());
-    response = await send(method, path, body, sent);
+    response = await send(method, path, body, sent, ifMatch);
     if (response.status === 403 && (await toError(response.clone())).key === 'auth.forbidden') {
       // Nur wiederholen, wenn das Token veraltet war; ein echtes 403 wird nie noch einmal gesendet.
       const fresh = await fetchToken();
       if (fresh !== undefined && fresh !== sent) {
-        response = await send(method, path, body, fresh);
+        response = await send(method, path, body, fresh, ifMatch);
       }
     }
   }

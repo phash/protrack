@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { BrowserRouter } from 'react-router';
 import { initI18n } from './i18n';
 import { AppRoutes } from './routes';
+import './index.css';
 
 const i18n = await initI18n('de');
 document.title = i18n.t('common:app.title');
