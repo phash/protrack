@@ -107,6 +107,9 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 | Ja/Nein | `==`, `!=` | `true`, `false`, `null` |
 | Datum | alle | `today()`; `null` nur mit `==`, `!=`; oder `daysBetween(…)` gegen Ganzzahl |
 
+- Eine ID gilt nur, solange sie etwas bezeichnet: Bei Auswahl muss die Option zum Feld gehören (auch archiviert), bei Benutzer das Konto
+  bestehen. Ein Textfeld nimmt kein Literal in Form einer UUID an. Sonst würde `!=` nach einem Wechsel des Datentyps für jedes Ticket
+  wahr. Nicht abgedeckt: Ein gelöschtes und mit gleichem Schlüssel und Datentyp neu angelegtes Feld erfüllt alte Bedingungen wieder.
 - Vergleiche, deren Ergebnis sich nie ändert, werden abgelehnt: leere Textliterale (leerer Text ist `null`), `field.type` und
   `field.has_description` gegen `null`, `field.priority` mit `==` oder `!=` gegen eine Zahl außerhalb von 1 bis 5.
 - `hasRole` zählt die Mitgliedschaft über eine Gruppe, unabhängig von den Rechten der Rolle; beim Agenten die Rollen seines
@@ -180,7 +183,8 @@ Das Ticket-JSON nennt den Status nicht; er hat eine eigene Adresse und eine eige
 ### 7.3 Sperren
 
 Reihenfolge aus S1-2b, fortgesetzt: Typ, …, Tickets (beim Übergang `FOR SHARE`), Definition, Ablaufzeile `FOR UPDATE`, zuletzt über die
-Historie das Konto.
+Historie das Konto. Beim Anlegen eines Tickets ist das Konto schon vor der Definition gesperrt; das ist unschädlich, weil `identity`
+Konten nur `FOR NO KEY UPDATE` sperrt.
 
 - Binden und Lösen sperren zuerst den Typ `FOR UPDATE` (über `workitem`, wie beim Binden von Feldern), dann die Definition `FOR SHARE`.
 - Anlegen hält den Typ schon `FOR SHARE`; Wiedereröffnen sperrt ihn `FOR SHARE` vor dem Ticket. Die Bindung wird erst nach der
