@@ -53,9 +53,11 @@ Variante A bleibt als Messvariante im Code; angeboten wird nur B.
     erfüllbar.
   - Aus einem End-Status führt kein Übergang; dafür gibt es das Wiedereröffnen.
   - End-Status gehören zur Kategorie „erledigt“, alle anderen zu „offen“ oder „in Arbeit“.
+  - Namen enthalten keine Zeichen, die XML 1.0 nicht tragen kann.
   - Zwischen zwei Status darf es mehrere Übergänge geben. Ein Übergang auf denselben Status ist nicht erlaubt.
 - Ein Status behält ID und Schlüssel über alle Versionen, ebenso die Eigenschaft „End-Status“. Name und Kategorie gehören zum
-  Status, nicht zur Version: Sie ändern sich für alle Tickets sofort. Der Editor sagt das vor dem Speichern.
+  Status, nicht zur Version: Sie ändern sich für alle Tickets sofort. Der Editor sagt das vor dem Speichern. Auch eine reine
+  Umbenennung erzeugt eine neue Version und ändert in derselben Transaktion die Statuszeile; verglichen wird mit der neuesten Version.
 - Löschen einer Definition nur ohne Bindung und ohne Ticket. Die Vorgabe „Einfach“ ist nicht löschbar.
 
 ### 6.2 Bindung
@@ -63,8 +65,9 @@ Variante A bleibt als Messvariante im Code; angeboten wird nur B.
 - Je Projekt und Typ höchstens eine Bindung, dazu je globalem Typ eine globale. Es gilt: Projekt, sonst global, sonst die Vorgabe
   „Einfach“.
 - Ein Projekt bindet globale und eigene Definitionen, global sind nur globale erlaubt.
-- Eine geänderte Bindung gilt für neue Tickets und beim Wiedereröffnen. Der Editor nennt die Zahl der Tickets, die auf einer
-  anderen Definition oder älteren Version bleiben; sie zählt auch unsichtbare Tickets (Ausnahme wie `inUse`, S1-2a Abschnitt 10).
+- Eine geänderte Bindung gilt für neue Tickets und beim Wiedereröffnen. Der Editor nennt je Projekt und Typ die Zahl der
+  offenen Tickets, die auf einer anderen Definition oder älteren Version bleiben; sie zählt auch unsichtbare Tickets (Ausnahme wie
+  `inUse`, S1-2a Abschnitt 10). Zu globalen Definitionen nennt der Projektpfad keine Nutzung, sie verriete andere Projekte.
 - Wird ein Typ gelöscht, verschwinden seine Bindungen.
 
 ### 6.3 Übergang
@@ -74,7 +77,9 @@ Variante A bleibt als Messvariante im Code; angeboten wird nur B.
   Titel stört ihn nicht.
 - Geprüft wird unter der Sperre: Revision, Ausgangsstatus, Bedingung. Ablehnung mit Ursache:
   `workflow.transitionUnknown`, `workflow.transitionNotFromStatus`, `workflow.conditionNotMet`, je 409.
-- Je Wechsel ein Historieneintrag `status` mit alter und neuer Status-ID, in derselben Transaktion.
+- Je Wechsel ein Historieneintrag `status`, alt und neu als `{id, name}`, in derselben Transaktion. So bleibt der Eintrag lesbar,
+  wenn die Definition gelöscht ist.
+- `available` ist nur wahr, wenn Recht und Bedingung erfüllt sind; `canReopen` nur mit dem Recht. Reine Leser sehen beides falsch.
 
 ### 6.4 Bedingung
 
@@ -89,24 +94,38 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 | `field.cf_<schlüssel>` | freies Feld; `-` im Schlüssel wird `_`; Auswahl und Benutzer als ID, Mehrfachauswahl nicht verfügbar |
 | `hasRole('<schlüssel>')` | globale Rolle, die der Handelnde im Projekt hat |
 
-- Ein nicht gebundenes oder leeres Feld ist leer. Speichern lehnt unbekannte Felder, Mehrfachauswahl und unbekannte Rollen ab.
-  Wird ein Feld später gelöscht oder wechselt es den Datentyp, bleibt die Version bestehen; der Vergleich ist dann nicht erfüllt.
+- Eine globale Definition nennt nur globale Felder, eine des Projekts globale und eigene.
+- Dieselbe Prüfung läuft beim Speichern und unmittelbar vor jeder Auswertung: Jedes genannte Feld gibt es im Geltungsbereich, und
+  Vergleich und Gegenwert passen zu seinem heutigen Datentyp. Beim Speichern lehnt sie ab, ebenso unbekannte Rollen. Bei der
+  Auswertung ist die Bedingung dann nicht erfüllt, gleich mit welchem Vergleichszeichen.
+- Ein vorhandenes Feld, das am Typ nicht gebunden ist oder keinen Wert hat, ist leer; dann gelten `== null` und `!= Wert`.
+
+| Datentyp | Vergleiche | Gegenwert |
+|---|---|---|
+| Text, Auswahl, Benutzer, Typ | `==`, `!=` | Textliteral, `null` (Auswahl und Benutzer: UUID) |
+| Zahl, Priorität | alle | Ganzzahl; `null` nur mit `==`, `!=` |
+| Ja/Nein | `==`, `!=` | `true`, `false`, `null` |
+| Datum | alle | `today()`; `null` nur mit `==`, `!=`; oder `daysBetween(…)` gegen Ganzzahl |
+
+- `hasRole` zählt die Mitgliedschaft über eine Gruppe, unabhängig von den Rechten der Rolle; beim Agenten die Rollen seines
+  Auftraggebers, beim System keine. Eine gelöschte Rolle macht die Prüfung falsch.
 - Zahlen mit Nachkommastellen vergleicht der Auswerter genau (`BigDecimal`); Literale bleiben ganzzahlig.
-- `today()` rechnet in der Zeitzone `protrack.time-zone` (Vorgabe `Europe/Berlin`).
-- Der Editor setzt Ausdrücke aus Feld, Vergleich und Wert zusammen. Umlaute sind in Literalen nicht möglich; Auswahlwerte stehen
-  deshalb als ID darin.
+- `today()` rechnet in der Zeitzone des Projekts.
+- Der Editor setzt Ausdrücke aus Feld, Vergleich und Wert zusammen. Umlaute und die Zeichen `'`, `\`, `[`, `]` sind in
+  Literalen nicht möglich und werden dort abgewiesen; Auswahlwerte stehen deshalb als ID darin.
 
 ### 6.5 Wiedereröffnen
 
 - Nur aus einem End-Status, mit dem Recht „Status ändern“.
 - Das Ticket beginnt in der neuesten Version der heute gebundenen Definition, im letzten Status vor dem Abschluss. Gibt es dessen
-  Schlüssel dort nicht oder ist er ein End-Status, verlangt die Aktion einen Ziel-Status (409 `workflow.targetStatusRequired`).
+  Schlüssel dort nicht, ist er ein End-Status oder fehlt der letzte offene Status, verlangt die Aktion einen Ziel-Status (409 `workflow.targetStatusRequired`).
 - Wählt der Aufrufer selbst einen Ziel-Status, gilt dieser; End-Status sind nicht erlaubt.
 
 ### 6.6 Rechte
 
 Global: Administrator. Im Projekt: Definitionen und Bindungen mit „Workflow deployen“ (`deploy_workflow`); das Admin-Kennzeichen
-reicht dort nicht. Lesen: „ansehen“. Agenten sind durch `agentBlocked` ausgeschlossen; Übergänge dürfen sie mit „Status ändern“.
+reicht dort nicht. Lesen: „ansehen“. Agenten sind durch `agentBlocked` ausgeschlossen; das
+prüft der Dienst, deshalb nennt jede schreibende Methode den Handelnden. Übergänge dürfen sie mit „Status ändern“.
 
 ## 7. Umsetzung
 
@@ -118,21 +137,32 @@ reicht dort nicht. Lesen: „ansehen“. Agenten sind durch `agentBlocked` ausge
 | `workflow_definition_version` | neu: `created_at`, `created_by` |
 | `workflow_status` | neu: `name` |
 | `workflow_binding` | neu: `type_id`, `project_id` (leer = global), `definition_id` |
-| `work_item_workflow` | neu: `last_open_status_id` (leer, solange nie abgeschlossen); schreibt nur der `StatusProjector` |
+| `work_item_workflow` | neu: `last_open_status_id`, nur gesetzt, solange das Ticket in einem End-Status steht |
 
-- V0026 legt die Definition „Einfach“ mit festen IDs an und gibt vorhandenen Tickets ohne Ablauf deren Startstatus.
+- `last_open_status_id` schreibt nur der `StatusProjector`, in derselben Anweisung wie `status_id`: Von offen nach Ende setzt er den
+  bisherigen Status, von Ende nach Ende behält er ihn, bei jedem Wechsel in einen offenen Status leert er ihn. Fremdschlüssel mit
+  `ON DELETE RESTRICT`, Teilindex auf gesetzte Werte.
+- Bindungen sichern zwei Teilindizes (global, je Projekt) und ein Trigger wie `field_binding_scope` gegen fremde Projekte.
+- V0026 legt die Definition „Einfach“ mit festen IDs an und gibt vorhandenen Tickets ohne Ablauf deren Startstatus, gelesen über
+  `v_workitem_item_v1`. Kein solches Ticket hat eine Agile-Zeile; `StatusProjected` ist deshalb nicht nötig.
+- `name` wird für vorhandene Zeilen aus `key` gefüllt und danach Pflicht; `created_by` darf leer sein. Das Schlüsselmuster der
+  Definition prüft der Dienst, nicht die Datenbank, weil Messdaten andere Schlüssel tragen.
+- Eine Version mit leerem oder unlesbarem BPMN macht die Liste nicht unlesbar: Der Eintrag erscheint ohne Modell.
 - Die Views `v_workflow_item_v1` und `v2` bleiben unverändert.
-- **BPMN ist die einzige Quelle einer Version.** `BpmnGenerator` schreibt Name, Kategorie, Reihenfolge und Bedingung als Attribute im
+- **BPMN ist die Quelle für Aufbau, Reihenfolge, Übergänge und Bedingungen einer Version.** Für Name und Kategorie eines Status gilt
+  `workflow_status`; das BPMN hält nur den Stand beim Speichern fest. Es trägt eine Formatversion (`protrack:format="1"`). `BpmnGenerator` schreibt Name, Kategorie, Reihenfolge und Bedingung als Attribute im
   Namensraum `protrack`; `BpmnReader` liest genau diese Form zurück, ohne DTD und externe Entitäten. Bedingungen gelangen nie als
   Ausdruck in die Engine.
-- Die Registry lädt eine unbekannte Version aus der Datenbank. Nur Unveränderliches bleibt im Speicher.
+- Die Registry lädt eine unbekannte Version aus der Datenbank. Sie merkt sich den Aufbau; wer Name oder
+  Kategorie ausgibt (`Workflows`, `TicketWorkflow`), liest sie aus `workflow_status`.
 
 ### 7.2 Module
 
 `workflow` hängt von `workitem` und `project` ab, nicht umgekehrt. `workitem` bekommt dafür:
 
 - Ereignis `WorkItemCreated` (Ticket, Projekt, Typ), synchron in der Transaktion des Anlegens; `workflow` startet darin den Ablauf.
-  Scheitert das, scheitert das Anlegen.
+  Scheitert das, scheitert das Anlegen. `workflow` hört mit `@Order(1000)`: Wer Teilzeilen anlegt, die `StatusProjected` pflegt
+  (Board, S1-6b), hört mit kleinerem Wert, sonst bleibt seine Kopie leer.
 - Ereignis `WorkItemTypeDeleting`; `workflow` entfernt seine Bindungen.
 - `WorkItemGate`: Ticket mit Rechteprüfung lesen und gegen Umhängen, Stufenwechsel und Feldänderung sperren.
 - `WorkItemHistory`: Eintrag für den Statuswechsel schreiben.
@@ -141,15 +171,23 @@ Das Ticket-JSON nennt den Status nicht; er hat eine eigene Adresse und eine eige
 
 ### 7.3 Sperren
 
-Reihenfolge an die aus S1-2b angehängt: … Tickets (beim Übergang `FOR SHARE`), Ablaufzeile `FOR UPDATE`, zuletzt über die Historie das
-Konto. Speichern einer Definition sperrt die Definition `FOR UPDATE`; Binden und Löschen ebenso. Anlegen und Wiedereröffnen lesen
-Bindung und Version unter `FOR SHARE` der Definition.
+Reihenfolge aus S1-2b, fortgesetzt: Typ, …, Tickets (beim Übergang `FOR SHARE`), Definition, Ablaufzeile `FOR UPDATE`, zuletzt über die
+Historie das Konto.
+
+- Binden und Lösen sperren zuerst den Typ `FOR UPDATE` (über `workitem`, wie beim Binden von Feldern), dann die Definition `FOR SHARE`.
+- Anlegen hält den Typ schon `FOR SHARE`; Wiedereröffnen sperrt ihn `FOR SHARE` vor dem Ticket. Die Bindung wird erst nach der
+  Typsperre gelesen und gilt damit bis zum Ende der Transaktion; danach die Definition `FOR SHARE`.
+- Speichern und Löschen einer Definition sperren sie `FOR UPDATE`. Anlegen einer Definition sperrt die Tabelle gegen gleiche Schlüssel
+  global und im Projekt, wie bei Feldern.
+- Der Zuhörer von `WorkItemTypeDeleting` löscht nur Bindungen und sperrt keine Definition. Die Prüfung der Bedingungen sperrt nichts.
 
 ### 7.4 HTTP
 
 - `GET/POST /admin/workflows`, `GET/PUT/DELETE /admin/workflows/{id}`, dasselbe unter `/projects/{key}/workflows`
 - `GET …/workflow-templates`
 - `GET …/workflow-bindings`, `PUT/DELETE …/workflow-bindings/{typeId}`
+- `GET /projects/{key}/workflow-statuses`: `id`, `definitionId`, `key`, `name`, `category`, `isEnd`, `current` für alle im Projekt nutzbaren
+  Definitionen und die seiner sichtbaren Tickets; Grundlage für Filter, Board und Anzeige (S1-5, S1-6a, S1-6b)
 - `GET /projects/{key}/work-items/{number}/workflow`: Status, Revision (`ETag`), Übergänge mit `available`, `canReopen`
 - `POST …/workflow/transitions` mit `{transition}`, `POST …/workflow/reopen` mit `{targetStatus?}`, beide mit `If-Match`
 
@@ -159,7 +197,8 @@ Bindung und Version unter `FOR SHARE` der Definition.
 
 Verwaltung → Workflows und Projekteinstellungen → Workflows: Liste, Anlegen aus Vorlage oder Kopie, Editor mit einer Liste der
 Status (Name, Kategorie, Start, Ende, Reihenfolge) und einer Liste der Übergänge je Status (Name, Ziel, Bedingung). Regelverstöße
-stehen am betroffenen Eintrag. Dazu die Zuordnung je Typ. Schlüssel entstehen aus dem Namen und sind danach fest.
+stehen am betroffenen Eintrag. Dazu die Zuordnung je Typ. Wer das Projekt nicht ansehen darf
+(Administrator ohne „ansehen“), sieht den Reiter nicht. Schlüssel entstehen aus dem Namen und sind danach fest.
 
 ### 7.6 Vorlagen
 
@@ -182,3 +221,9 @@ jedem offenen Status erreichbar, bei „Freigabe“ nur aus „In Prüfung“. F
 - Rechte je Pfad als Tabelle; unsichtbares Ticket auf jedem Pfad wie ein fehlendes.
 - `PATCH` am Ticket kann keines der geschützten Felder aus Konzept 5.2 schreiben.
 - Rauchtest über REST und Editor im Browser gegen einen echten Server.
+
+## 9. Hinweise für spätere Pakete
+
+- S1-4: `WorkflowRuntime.migrate` kennt nur dieselbe Definition, schreibt keine Historie und nennt keinen Handelnden; das Umstellen sperrt
+  das Ticket vor der Ablaufzeile.
+- S1-6b: Gleiche Statusschlüssel verschiedener Definitionen fallen im Board in eine Spalte; vor dem Bau klären.

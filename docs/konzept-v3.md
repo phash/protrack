@@ -254,7 +254,7 @@ erDiagram
 **Datenbank-Invarianten:** `(project_id, number)` eindeutig mit atomarem Zähler je Projekt. Eltern und
 Sprint im selben Projekt. Ein Baum hat höchstens 50 Ebenen, das oberste Ticket zählt als erste; ohne diese
 Grenze bringt der Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz (gemessen in S1-2a).
-Genau eine globale Workflow-Bindung je Typ. Abhängigkeit je Paar eindeutig.
+Höchstens eine globale Workflow-Bindung je Typ; ohne Bindung gilt die Vorgabe „Einfach“ (S1-3). Abhängigkeit je Paar eindeutig.
 `security_level` eines Kindes ist nie restriktiver als die des Elternteils (9).
 
 ### 4.2 Ticket-Typen: fest und frei
@@ -434,7 +434,7 @@ erreichbar ist. Vorlagen: „Einfach", „Software" (mit Review), „Bug" (mit T
 
 ### 5.8 Versionierung und Migration
 
-- Jede Änderung erzeugt eine neue Definitionsversion. Speichern gilt nur für neue Tickets.
+- Jede Änderung erzeugt eine neue Definitionsversion. Speichern gilt nur für neue Tickets. Ausnahme: Name und Kategorie gehören zum Status und ändern sich für alle Tickets sofort (S1-3).
 - Der Editor bietet „auf N offene Tickets anwenden": Probelauf mit Ergebnis je Ticket, Blocker-Liste
   (Status fehlt in neuer Version, aktive Jobs), Ausführung in Stapeln, Fehler auf das einzelne Ticket begrenzt.
 - Tickets mit Blocker bleiben auf der alten Version und bleiben gelistet.
