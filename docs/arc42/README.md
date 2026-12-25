@@ -54,7 +54,7 @@ Entwicklers. Eine Anforderungsanalyse ist als Erweiterung angekündigt, aber noc
 | Organisation | Strikte Roadmap: Stufe 0 bis 4 bis 1.0, Gates G1 bis G5; Code erst in der vorgesehenen Stufe |
 | Vorgehen | Tests vor Code; sicherheitskritische Teile mit menschlicher Prüfung und Angriffstests; Entscheidungen als ADR |
 | Sprache | Kein Text fest im Code (i18next); erste Sprache Deutsch, Englisch in Stufe 4; WCAG 2.1 AA für 1.0 |
-| Offen | Lizenz von bpmn-js (Wasserzeichen-Auflage) gegen AGPL-3.0, Gate G4, vor Stufe 4 |
+| Offen | ADR zu den Bedingungen für bpmn-js (Wasserzeichen, Zusatzerlaubnis zur AGPL-3.0; G4 entschieden mit E8), vor Stufe 4 |
 
 ## 3. Kontextabgrenzung
 
@@ -348,7 +348,7 @@ Weitere Entscheidungen des Auftraggebers stehen in `docs/vorlagen/entscheidungen
 | Risiko / Schuld | Wirkung | Maßnahme |
 |---|---|---|
 | G3 nicht gemessen (zurückgestellt) | Budgets kein Freigabekriterium; Nacharbeit an Schema und Leseviews möglich | Nachholung auf manuelcachyPC; Kontrolllauf ausstehend |
-| Lizenz bpmn-js unklar (G4) | Editor auf diagram-js selbst bauen, S4-2 grob doppelt | Anfrage bei Camunda (2026-12-16), Entscheidung zu E8 offen |
+| Lizenz bpmn-js nicht juristisch geprüft (G4, E8) | bei Beanstandung Editor auf diagram-js selbst bauen, S4-2 grob doppelt | Antwort von Camunda (2026-12-23); Zusatzerlaubnis und ADR vor Stufe 4 |
 | Ausnahme vom Tabellenbesitz (ADR 0008) | Kopie von `status_key` kann abweichen | synchron in derselben Transaktion; Ablauf mit S1-6b, Abgleich |
 | Variante B mit zwei Speicherorten bei Timern | Abweichungen zwischen Tabelle und Engine | gemeinsame Bausteine, Abgleich-Job (S1-11) |
 | Rechteprüfung CPU-gebunden bei großen Projekten | lange Board- und Zähllaufzeiten | Umbau E-1a; weitere Optimierung nach G3 |

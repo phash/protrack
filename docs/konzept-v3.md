@@ -844,6 +844,10 @@ bpmn.io-Wasserzeichen sichtbar bleibt. Die Vereinbarkeit mit AGPL-3.0 braucht ei
 Der volle Editor kommt erst in Stufe 4. Die Prüfung wird in Stufe 0 beauftragt und muss vor Beginn von
 Stufe 4 abgeschlossen sein. Ausweichweg bei Konflikt: Editor auf diagram-js (MIT) selbst bauen. Flowable, Spring (Apache-2.0) und SVAR React Gantt (MIT-Kern) sind vereinbar.
 
+**Entschieden (Auftraggeber, 2026-12-25, E8):** Die juristische Prüfung entfällt. Grundlage sind die Antwort von
+Camunda und eine Zusatzerlaubnis nach Abschnitt 7 der AGPL-3.0 für die Verbindung mit bpmn-js; Bedingungen in
+`docs/auftraege/2026-12-lizenzpruefung-bpmn-js.md`.
+
 ## 14. Qualität
 
 - Testgetriebene Entwicklung. Unit, Modul-Integration mit echter PostgreSQL, Ende-zu-Ende mit Playwright.

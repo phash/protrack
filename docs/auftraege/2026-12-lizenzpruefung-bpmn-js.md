@@ -59,10 +59,25 @@ Beauftragung in Stufe 0. Das Ergebnis soll zum Ende von Stufe 3a vorliegen, dami
 
 | Feld | Wert |
 |---|---|
-| Beauftragt am | |
-| Beauftragt bei | |
-| Zugesagte Frist | |
-| Ergebnis liegt vor am | |
-| Ergebnis (Verweis) | |
+| Beauftragt am | entfällt (E8, 2026-12-25) |
+| Beauftragt bei | entfällt |
+| Zugesagte Frist | entfällt |
+| Ergebnis liegt vor am | 2026-12-25, als Entscheidung des Auftraggebers |
+| Ergebnis (Verweis) | vereinbar unter Bedingungen, ohne juristische Stellungnahme; Nachtrag 2026-12-25 unten |
 
 **Nachtrag 2026-12-16, Anfrage beim Rechteinhaber:** Der Auftraggeber hat die Fragen 1, 4 und 5 sinngemäß und dazu die Bitte um eine ausdrückliche Erlaubnis für ein AGPL-3.0-only-Projekt per E-Mail an Camunda gestellt (foss@camunda.com, auf Deutsch). Antwort ausstehend. Ob eine Antwort von Camunda die juristische Prüfung für G4 ersetzt, entscheidet der Auftraggeber (E8).
+
+**Nachtrag 2026-12-25, Antwort von Camunda und Entscheidung zu E8:** Camunda hat am 2026-12-23 per E-Mail geantwortet, sinngemäß:
+
+- Ob sich die bpmn.io-Lizenz mit AGPL-3.0 vereinbaren lässt, kann Camunda nicht verbindlich beurteilen. Das gilt auch für die Auslieferung als getrennt ladbares Modul.
+- Nutzung und Weitergabe von bpmn-js als Teil von ProTrack erlaubt die Lizenz nach Ansicht von Camunda bereits, auch in einem AGPL-Projekt. Camunda sieht keinen Grund, dagegen vorzugehen, solange die Bedingungen eingehalten sind, unabhängig von der AGPL-Frage. Für Betreiber, die ProTrack einsetzen oder verändern, gelten dieselben Bedingungen.
+- diagram-js steht unter MIT ohne den Zusatz zum Wasserzeichen; maßgeblich ist die LICENSE-Datei der verwendeten Version.
+
+Der Auftraggeber hat entschieden, dass das ohne juristische Prüfung reicht (E8). Die AGPL-Frage ist damit nicht rechtlich geklärt; das Restrisiko trägt der Auftraggeber.
+
+Bedingungen, als ADR vor Stufe 4 festzuhalten:
+
+1. Copyright- und Lizenzhinweis von bpmn-js bleibt in Quelltext und Paket erhalten.
+2. Das Wasserzeichen bleibt unverändert, vollständig sichtbar und nicht überdeckt.
+3. Der ProTrack-Kern erhält vor der Aufnahme von bpmn-js eine Zusatzerlaubnis nach Abschnitt 7 der AGPL-3.0 für die Verbindung mit bpmn-js. Sie braucht die Zustimmung aller Rechteinhaber am Kern.
+4. Betreiber werden in der Dokumentation auf die Bedingungen 1 und 2 hingewiesen.
