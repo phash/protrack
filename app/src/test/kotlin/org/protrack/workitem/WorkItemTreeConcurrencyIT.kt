@@ -262,13 +262,22 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
         }
     }
 
+    /** Wartet, bis [backends] andere Transaktionen unmittelbar oder über eine andere auf diese hier warten. */
     private fun awaitWaiting(backends: Int) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         while (true) {
             val waiting =
                 jdbc
-                    .sql("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted")
-                    .query(Int::class.java)
+                    .sql(
+                        """
+                        WITH RECURSIVE chain (pid) AS (
+                            SELECT pg_backend_pid()
+                            UNION
+                            SELECT l.pid FROM pg_locks l JOIN chain c ON c.pid = ANY (pg_blocking_pids(l.pid)) WHERE NOT l.granted
+                        )
+                        SELECT count(*) - 1 FROM chain
+                        """.trimIndent(),
+                    ).query(Int::class.java)
                     .single()
             if (waiting >= backends) return
             assertThat(System.nanoTime()).`as`("$backends Transaktionen warten auf eine Sperre").isLessThan(deadline)

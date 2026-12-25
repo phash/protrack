@@ -122,8 +122,9 @@ class ActivityLog(
 
     /**
      * Einträge des Tickets, neueste zuerst, ältere als der Eintrag [before] dieses Tickets; keine, wenn das Ticket selbst eine
-     * Stufe außerhalb von [visible] hat (dieselbe Anweisung, damit ein Stufenwechsel nicht dazwischenkommt). Texte eines gelöschten Kommentars und IDs von Tickets mit einer
-     * Stufe außerhalb von [visible] bleiben weg: Beides steht in der Zeile, darf aber niemand mehr lesen.
+     * Stufe außerhalb von [visible] hat (dieselbe Anweisung, damit ein Stufenwechsel nicht dazwischenkommt). Texte eines
+     * gelöschten Kommentars und IDs von Tickets mit einer Stufe außerhalb von [visible] bleiben weg: Beides steht in der Zeile,
+     * darf aber niemand mehr lesen.
      */
     fun entries(
         workItemId: UUID,

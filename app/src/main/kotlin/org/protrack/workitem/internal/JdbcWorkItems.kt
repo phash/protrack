@@ -24,8 +24,9 @@ import java.util.UUID
  * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq`
  *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen. Umhängen
  *   und Stufe setzen sperren danach das Projekt gegen einen Wechsel des Sichtbarkeitsschemas, die Zielstufe und erst dann
- *   die Zeilen des Teilbaums ([SubtreeWriter.lock]). `project` geht in derselben Reihenfolge vor: Wechsel des Schemas und
- *   Löschen einer Stufe sperren Projekt und Projektstufen und warten zuletzt auf Tickets.
+ *   die Zeilen des Teilbaums ([SubtreeWriter.lock]). `project` geht in derselben Reihenfolge vor: Der Wechsel des
+ *   Schemas sperrt Projekt und Projektstufen, das Löschen einer Stufe Schema und Projektstufen; beide warten zuletzt auf
+ *   Tickets.
  * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
  *
  * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein

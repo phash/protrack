@@ -169,8 +169,9 @@ interface WorkItems {
 
     /**
      * Historie des Tickets, neueste Einträge zuerst; braucht „ansehen“. [before] ist die ID des letzten Eintrags der vorigen
-     * Seite; mit einer ID, die kein Eintrag dieses Tickets ist, bleibt die Liste leer. [limit] 1 bis 100, sonst `request.invalid` 400. Einträge zu einem gelöschten Kommentar kommen ohne Texte. Eine ID
-     * eines Tickets, das der Auftraggeber nicht sieht (früheres Elternteil, Auslöser), fehlt.
+     * Seite; mit einer ID, die kein Eintrag dieses Tickets ist, bleibt die Liste leer. [limit] 1 bis 100, sonst
+     * `request.invalid` 400. Einträge zu einem gelöschten Kommentar kommen ohne Texte. Eine ID eines Tickets, das der
+     * Auftraggeber nicht sieht (früheres Elternteil, Auslöser), fehlt.
      */
     fun activity(
         actor: Actor,
