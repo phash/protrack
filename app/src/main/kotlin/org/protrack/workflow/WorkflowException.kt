@@ -17,7 +17,7 @@ enum class ConditionProblem {
     /** Der Vergleich passt nicht zum Datentyp oder nicht zu `null`. */
     OPERATOR_INVALID,
 
-    /** Der Gegenwert passt nicht zum Datentyp. */
+    /** Der Gegenwert passt nicht zum Datentyp, oder das Feld hat ihn nie und das Ergebnis wäre immer gleich. */
     VALUE_INVALID,
     ROLE_UNKNOWN,
 }

@@ -70,13 +70,24 @@ class ConditionRules(
                 val isDays = subject.args.all(::isDate) && (value as? Operand.Literal)?.value is Long
                 return if (isDays) null else ConditionProblem.VALUE_INVALID
             }
-            val kind = kindOf((subject as Operand.Field).name)!!
+            val name = (subject as Operand.Field).name
+            val kind = kindOf(name)!!
             val isNull = value is Operand.Literal && value.value == null
             return when {
                 !isNull && !fits(kind, value) -> ConditionProblem.VALUE_INVALID
                 op != Op.EQ && op != Op.NE && (isNull || kind !in ORDERED) -> ConditionProblem.OPERATOR_INVALID
+                (op == Op.EQ || op == Op.NE) && neverHas(name, value) -> ConditionProblem.VALUE_INVALID
                 else -> null
             }
+        }
+
+        /** Wahr bei einem Wert, den [name] nie hat: Der Vergleich wäre bei jedem Ticket gleich. */
+        private fun neverHas(
+            name: String,
+            value: Operand,
+        ): Boolean {
+            val literal = (value as? Operand.Literal ?: return false).value
+            return if (literal == null) name in NEVER_EMPTY else name == "priority" && literal !in PRIORITIES
         }
 
         private fun fits(
@@ -85,7 +96,7 @@ class ConditionRules(
         ): Boolean {
             val literal = (value as? Operand.Literal)?.value
             return when (kind) {
-                Kind.TEXT -> literal is String
+                Kind.TEXT -> literal is String && !isBlank(literal)
                 Kind.ID -> literal is String && isId(literal)
                 Kind.NUMBER -> literal is Long
                 Kind.BOOLEAN -> literal is Boolean
@@ -133,10 +144,15 @@ class ConditionRules(
                 "type" to Kind.TEXT,
                 "has_description" to Kind.BOOLEAN,
             )
+        val NEVER_EMPTY = setOf("type", "has_description")
+        val PRIORITIES = 1L..5L
         val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         /** Genau die Schreibweise, in der die Werte am Ticket stehen; jede andere wäre nie gleich und immer ungleich. */
         fun isId(text: String) = ID.matches(text)
+
+        /** Leerer Text steht am Ticket als null; dieselbe Regel wie dort (`isEmptyText` in workitem). */
+        fun isBlank(text: String) = text.all { it.isWhitespace() || it.isISOControl() }
 
         fun fieldNames(operand: Operand): List<String> =
             when (operand) {

@@ -191,10 +191,14 @@ class JdbcWorkflows(
     ) {
         checkRights(actor, projectId)
         types.lockForBinding(projectId, typeId)
-        val owner = lockShared(definitionId) ?: throw notFound()
+        // Vor der Sperre, damit niemand auf eine fremde Definition wartet und sie daran erkennt.
+        checkScope(projectId, ownerOf(definitionId))
+        val owner = lockShared(definitionId)
         checkRights(actor, projectId)
-        if (owner.projectId != null && owner.projectId != projectId) {
-            throw if (projectId == null) WorkflowException("workflow.scopeInvalid", 409) else notFound()
+        checkScope(projectId, owner)
+        // Sonst scheiterte jedes Anlegen eines Tickets dieses Typs.
+        if (load("d.id = :id", projectId, definitionId).singleOrNull()?.let(::modelOf) == null) {
+            throw WorkflowException("workflow.modelInvalid", 400)
         }
         // Der gesperrte Typ schließt andere Schreiber dieser Bindung aus; zwei Teilindizes brauchten sonst zwei ON CONFLICT.
         deleteBinding(projectId, typeId)
@@ -372,9 +376,23 @@ class JdbcWorkflows(
         val projectId: UUID?,
     )
 
-    private fun lockShared(id: UUID): Owner? =
+    private fun checkScope(
+        projectId: UUID?,
+        owner: Owner?,
+    ) {
+        if (owner == null) throw notFound()
+        if (owner.projectId == null || owner.projectId == projectId) return
+        throw if (projectId == null) WorkflowException("workflow.scopeInvalid", 409) else notFound()
+    }
+
+    private fun lockShared(id: UUID): Owner? = ownerOf(id, " FOR SHARE")
+
+    private fun ownerOf(
+        id: UUID,
+        lock: String = "",
+    ): Owner? =
         jdbc
-            .sql("SELECT project_id FROM workflow_definition WHERE id = :id FOR SHARE")
+            .sql("SELECT project_id FROM workflow_definition WHERE id = :id$lock")
             .param("id", id)
             .query { rs, _ -> Owner(rs.getObject("project_id", UUID::class.java)) }
             .optional()

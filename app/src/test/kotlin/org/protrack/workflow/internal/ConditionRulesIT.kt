@@ -61,10 +61,27 @@ class ConditionRulesIT : PostgresTestBase() {
     @Test
     fun `text and type`() {
         for (field in listOf("field.cf_f_text", "field.type")) {
-            assertAll(null, field, equality, "'x'", "''", "null")
+            assertAll(null, field, equality, "'x'")
             assertAll(OPERATOR_INVALID, field, order, "'x'", "null")
+            // Leerer Text steht am Ticket als null: `!= ''` wäre immer wahr, `== ''` nie.
+            assertAll(VALUE_INVALID, field, equality, "''", "' '", "'   '")
             assertAll(VALUE_INVALID, field, equality, "1", "true", "today()", "now()", "field.cf_f_text", "daysBetween(today(), today())")
         }
+        assertAll(null, "field.cf_f_text", equality, "null")
+    }
+
+    /** Typ und „hat Beschreibung“ sind nie leer, die Priorität liegt immer in 1 bis 5 oder ist leer. */
+    @Test
+    fun `a comparison whose result never changes is refused`() {
+        assertAll(VALUE_INVALID, "field.type", equality, "null")
+        assertAll(VALUE_INVALID, "field.has_description", equality, "null")
+        assertAll(VALUE_INVALID, "field.priority", equality, "0", "6", "-3")
+        assertAll(null, "field.priority", equality, "1", "5", "null")
+        assertAll(null, "field.priority", order, "0", "6")
+        assertAll(null, "field.cf_f_number", equality, "0", "6", "-3")
+        assertThat(check("null != field.type")).isEqualTo(VALUE_INVALID)
+        assertThat(check("9 != field.priority")).isEqualTo(VALUE_INVALID)
+        assertThat(check("'' != field.cf_f_text")).isEqualTo(VALUE_INVALID)
     }
 
     @Test
@@ -80,7 +97,7 @@ class ConditionRulesIT : PostgresTestBase() {
     @Test
     fun `number and priority`() {
         for (field in listOf("field.cf_f_number", "field.priority")) {
-            assertAll(null, field, all, "3", "-3")
+            assertAll(null, field, all, "3")
             assertAll(null, field, equality, "null")
             assertAll(OPERATOR_INVALID, field, order, "null")
             assertAll(VALUE_INVALID, field, all, "'3'", "true", "today()", "field.priority", "daysBetween(today(), today())")
@@ -90,10 +107,11 @@ class ConditionRulesIT : PostgresTestBase() {
     @Test
     fun `yes or no`() {
         for (field in listOf("field.cf_f_boolean", "field.has_description")) {
-            assertAll(null, field, equality, "true", "false", "null")
+            assertAll(null, field, equality, "true", "false")
             assertAll(OPERATOR_INVALID, field, order, "true", "null")
             assertAll(VALUE_INVALID, field, equality, "'true'", "1", "today()")
         }
+        assertAll(null, "field.cf_f_boolean", equality, "null")
     }
 
     @Test

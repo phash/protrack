@@ -392,6 +392,20 @@ class WorkflowsIT : WorkflowsTestBase() {
         assertThat(count("workflow_binding")).isEqualTo(1)
     }
 
+    /** Sonst scheiterte danach jedes Anlegen eines Tickets dieses Typs. */
+    @Test
+    fun `a definition without a readable model cannot be bound`() {
+        data.workflowStatus("broken")
+        val broken = workflows.global().single { it.key == "broken" }
+        assertThat(broken.model).isNull()
+
+        for (scope in listOf(null, project.id)) {
+            assertThat(problem { bind(epic, broken.id, scope) }).isEqualTo("workflow.modelInvalid" to 400)
+        }
+
+        assertThat(count("workflow_binding")).isZero()
+    }
+
     /** Gezählt werden offene Tickets dieses Typs in diesem Projekt, auch unsichtbare. */
     @Test
     fun `other tickets are the open ones on another definition or an older version`() {

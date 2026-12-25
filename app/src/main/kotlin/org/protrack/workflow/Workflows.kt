@@ -124,7 +124,8 @@ interface Workflows {
 
     /**
      * Bindet den Typ im Bereich an die Definition und ersetzt eine bestehende Bindung; gilt für neue Tickets. `type.notFound` 404
-     * (`WorkItemException`), `workflow.notFound` 404, `workflow.scopeInvalid` 409 bei einer globalen Bindung an eine Projektdefinition.
+     * (`WorkItemException`), `workflow.notFound` 404, `workflow.scopeInvalid` 409 bei einer globalen Bindung an eine Projektdefinition,
+     * `workflow.modelInvalid` 400, wenn ihre neueste Version unlesbar ist (Messdaten).
      */
     fun bind(
         actor: Actor,

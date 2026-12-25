@@ -280,9 +280,26 @@ class WorkflowsConcurrencyIT : WorkflowsTestBase() {
         grant("lead")
         assertThat(whileOpen({ bind(epic, own.id).also { revokeDeploy() } }) { problem { bind(epic, defaultId) } }).isEqualTo(forbidden)
         grant("lead")
+        val unbound = whileOpen({ bind(epic, own.id).also { revokeDeploy() } }) { problem { workflows.unbind(lead, project.id, epic) } }
+        assertThat(unbound).isEqualTo(forbidden)
+        grant("lead")
         assertThat(whileOpen({ create(draft("one")).also { revokeDeploy() } }) { problem { create(draft("two")) } }).isEqualTo(forbidden)
 
         assertThat(effective(epic).definitionId).isEqualTo(own.id)
+    }
+
+    /** Sonst verriete die Wartezeit, dass es die Definition gibt. */
+    @Test
+    fun `binding a definition of another project does not wait for it`() {
+        val foreign = create(scope = secondProject().id)
+
+        val result =
+            inTransaction {
+                lockDefinition(foreign.id)
+                elsewhere { problem { bind(epic, foreign.id) } ?: "bound" }
+            }
+
+        assertThat(result).isEqualTo(notFound)
     }
 
     @Test
