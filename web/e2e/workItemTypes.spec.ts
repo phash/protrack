@@ -128,6 +128,11 @@ test('gescheitertes Speichern per Tastatur lässt den Fokus im Dialog', async ({
   const save = dialog.getByRole('button', { name: 'Anlegen' });
   await save.press('Enter');
   await expect.poll(() => posts).toBe(1);
+  // Vor der Antwort: Der Knopf ist sichtbar gesperrt und hält den Fokus.
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toBeFocused();
+  await expect(save).toHaveCSS('cursor', 'not-allowed');
+  await expect(save).toHaveCSS('border-style', 'dashed');
   await page.keyboard.press('Enter');
   answer();
   await expect(dialog.getByRole('alert')).toHaveText('Dieser Typschlüssel ist schon vergeben.');

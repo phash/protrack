@@ -5,6 +5,7 @@ import { RequireAdmin, RequireSession } from './auth/RequireSession';
 import { SessionProvider } from './auth/SessionContext';
 import { GanttSpikePage } from './gantt/GanttSpikePage';
 import { AccountPage } from './pages/AccountPage';
+import { FieldsPage } from './pages/admin/FieldsPage';
 import { GroupsPage } from './pages/admin/GroupsPage';
 import { ProjectsAdminPage } from './pages/admin/ProjectsAdminPage';
 import { PermissionSchemesPage } from './pages/admin/PermissionSchemesPage';
@@ -53,6 +54,7 @@ export function AppRoutes(): JSX.Element {
             <Route path="/verwaltung/rechteschemata" element={<PermissionSchemesPage />} />
             <Route path="/verwaltung/sichtbarkeitsschemata" element={<SecuritySchemesPage />} />
             <Route path="/verwaltung/typen" element={<WorkItemTypesPage />} />
+            <Route path="/verwaltung/felder" element={<FieldsPage />} />
             <Route path="/verwaltung/projekte" element={<ProjectsAdminPage />} />
           </Route>
         </Route>
