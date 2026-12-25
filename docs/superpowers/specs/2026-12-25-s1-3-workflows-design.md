@@ -107,6 +107,8 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 | Ja/Nein | `==`, `!=` | `true`, `false`, `null` |
 | Datum | alle | `today()`; `null` nur mit `==`, `!=`; oder `daysBetween(…)` gegen Ganzzahl |
 
+- Vergleiche, deren Ergebnis sich nie ändert, werden abgelehnt: leere Textliterale (leerer Text ist `null`), `field.type` und
+  `field.has_description` gegen `null`, `field.priority` mit `==` oder `!=` gegen eine Zahl außerhalb von 1 bis 5.
 - `hasRole` zählt die Mitgliedschaft über eine Gruppe, unabhängig von den Rechten der Rolle; beim Agenten die Rollen seines
   Auftraggebers, beim System keine. Eine gelöschte Rolle macht die Prüfung falsch.
 - Zahlen mit Nachkommastellen vergleicht der Auswerter genau (`BigDecimal`); Literale bleiben ganzzahlig.
