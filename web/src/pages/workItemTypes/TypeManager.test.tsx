@@ -212,6 +212,18 @@ test('Fehler beim Anlegen erscheint als Katalogtext im Dialog, die Eingaben blei
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+test('Nutzung unbekannt (null): nichts gesperrt, kein Grund', async () => {
+  api([PHASE, { ...CHANGE, inUse: null }]);
+  await renderWithI18n(<TypeManager scope="global" />);
+  const remove = await screen.findByRole('button', { name: 'Löschen: Änderung' });
+  expect(remove).toBeEnabled();
+  expect(remove).not.toHaveAccessibleDescription();
+  expect(screen.queryByText('Wird von Tickets genutzt.')).toBeNull();
+  const dialog = await openEdit('Änderung');
+  expect(box(dialog, 'Terminierbar')).toBeEnabled();
+  expect(box(dialog, 'Terminierbar')).not.toHaveAccessibleDescription();
+});
+
 test('type.inUse beim Speichern: Liste neu geladen, Fähigkeiten gesperrt, erneut speicherbar', async () => {
   let used = false;
   const { calls } = mockFetch((call) => {

@@ -31,17 +31,17 @@ class ProjectScope(
         return use(Actor.human(account.id), project(key) { can(account, it, PermissionAction.VIEW) })
     }
 
-    /** Projekt, dessen Typen der angemeldete Benutzer lesen darf. */
-    fun readableTypes(key: String): UUID {
+    /** Projekt, dessen Typen der angemeldete Benutzer lesen darf, und ob er sie auch verwalten darf. */
+    fun readableTypes(key: String): Pair<UUID, Boolean> {
         val account = currentAccount.require()
-        return project(key) { account.isAdmin || can(account, it, PermissionAction.VIEW) }
+        val id = project(key) { account.isAdmin || can(account, it, PermissionAction.VIEW) }
+        return id to (account.isAdmin || can(account, id, PermissionAction.ADMINISTER))
     }
 
     /** Projekt, dessen Typen der angemeldete Benutzer verwalten darf; sonst 403 `auth.forbidden`. */
     fun manageableTypes(key: String): UUID {
-        val account = currentAccount.require()
-        val id = readableTypes(key)
-        if (!account.isAdmin && !can(account, id, PermissionAction.ADMINISTER)) throw ProjectException("auth.forbidden", 403)
+        val (id, canManage) = readableTypes(key)
+        if (!canManage) throw ProjectException("auth.forbidden", 403)
         return id
     }
 

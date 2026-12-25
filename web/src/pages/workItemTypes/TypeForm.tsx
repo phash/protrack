@@ -25,7 +25,8 @@ export interface WorkItemType {
   mayBeRoot: boolean;
   capabilities: Capability[];
   parentTypeIds: string[];
-  inUse: boolean;
+  /** null: unbekannt, der Server gibt die Nutzung nur an, wenn der Benutzer den Typ hier verwalten darf. */
+  inUse: boolean | null;
 }
 
 /** Vollständiger Stand eines Typs ohne Schlüssel: Körper von `PATCH`, mit `key` der von `POST`. */

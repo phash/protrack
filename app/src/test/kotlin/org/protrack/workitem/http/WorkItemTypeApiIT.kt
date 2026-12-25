@@ -1,5 +1,6 @@
 package org.protrack.workitem.http
 
+import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.protrack.workitem.WorkItemTypes
@@ -90,6 +91,47 @@ class WorkItemTypeApiIT : WorkItemApiTestBase() {
         assertThat(global.status to global.key).isEqualTo(404 to "type.notFound")
         assertThat(call(DELETE, "$TYPES/$id", s.lea).status).isEqualTo(204)
         assertThat(call(POST, TYPES, s.lea, body(), csrf = false).status).isEqualTo(403)
+    }
+
+    @Test
+    fun `an invisible ticket does not show in the types, only who manages them learns whether they are used`() {
+        val s = Setup()
+        val own = call(POST, TYPES, s.lea, body(key = "own"))
+        assertThat(own.tree["inUse"].booleanValue()).isFalse()
+        val id = own.field("id")
+        val vic = loggedIn("vic")
+        val root = loggedIn("root")
+
+        fun inUse(
+            path: String,
+            cookie: Cookie,
+        ) = get(path, cookie).tree.values().associate { type ->
+            type["key"].stringValue() to type["inUse"].let { if (it.isNull) null else it.booleanValue() }
+        }
+
+        /** Alles, was ein Aufrufer mit „ansehen“, aber ohne „verwalten“ über Typen erfährt. */
+        fun seen() =
+            listOf(s.mia, vic).flatMap { cookie ->
+                listOf(
+                    get(TYPES, cookie),
+                    call(PATCH, "$TYPES/$id", cookie, body(key = null)),
+                    call(DELETE, "$TYPES/$id", cookie),
+                    call(DELETE, "$TYPES/${s.epic}", cookie),
+                    call(POST, TYPES, cookie, body(key = "own")),
+                ).map { it.status to it.json }
+            }
+        val before = seen()
+        val internal = s.project.securityLevelIds[1]
+        data.workItem(s.project.id, UUID.fromString(id), internal)
+        data.workItem(s.project.id, s.epic, internal)
+
+        assertThat(seen()).isEqualTo(before)
+        val unknown = mapOf("epic" to null, "own" to null, "story" to null, "subtask" to null)
+        assertThat(inUse(TYPES, s.mia)).isEqualTo(unknown)
+        // Bei globalen Typen verriete das Feld auch einem Verwalter Tickets anderer Projekte.
+        listOf(s.lea, root).forEach { assertThat(inUse(TYPES, it)).isEqualTo(unknown + ("own" to true)) }
+        assertThat(inUse(GLOBAL, root)).isEqualTo(mapOf("epic" to true, "story" to false, "subtask" to false))
+        assertThat(call(PATCH, "$TYPES/$id", s.lea, body(key = null)).tree["inUse"].booleanValue()).isTrue()
     }
 
     @Test

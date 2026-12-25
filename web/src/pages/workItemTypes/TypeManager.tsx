@@ -68,7 +68,7 @@ function TypeTable(props: {
                     {' '}
                     <button
                       type="button"
-                      disabled={type.inUse}
+                      disabled={type.inUse === true}
                       aria-describedby={type.inUse ? `${id}-${type.id}` : undefined}
                       aria-label={forName(t('project:common.delete'), type.name)}
                       onClick={() => actions.onDelete(type)}

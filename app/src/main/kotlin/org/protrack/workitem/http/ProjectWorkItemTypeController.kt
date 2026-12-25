@@ -16,7 +16,8 @@ import tools.jackson.databind.JsonNode
 
 /**
  * Typen eines Projekts (Spec S1-2a 7.5): lesen mit „ansehen“, einschließlich der globalen Typen; ändern mit „verwalten“ und nur
- * die eigenen. Der Administrator darf beides ohne Mitgliedschaft. `PATCH` setzt den vollständigen neuen Stand.
+ * die eigenen. Der Administrator darf beides ohne Mitgliedschaft. Ob ein Typ genutzt ist, steht nur bei eigenen Typen und nur
+ * für den, der sie verwalten darf, sonst null. `PATCH` setzt den vollständigen neuen Stand.
  */
 @RestController
 @RequestMapping("/api/v1/projects/{key}/work-item-types", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -27,7 +28,10 @@ class ProjectWorkItemTypeController(
     @GetMapping
     fun list(
         @PathVariable key: String,
-    ): List<WorkItemTypeResponse> = types.usableIn(scope.readableTypes(key)).map(WorkItemTypeResponse::of)
+    ): List<WorkItemTypeResponse> {
+        val (projectId, canManage) = scope.readableTypes(key)
+        return types.usableIn(projectId).map { WorkItemTypeResponse.inProject(it, canManage) }
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

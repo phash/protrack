@@ -137,7 +137,10 @@ internal fun etag(revision: Long) = "\"$revision\""
 
 internal fun invalidRequest() = WorkItemException("request.invalid", 400)
 
-/** Typ in der API: Fähigkeiten als [Capability.key] in der Reihenfolge von [Capability], Eltern-Typen in fester Reihenfolge. */
+/**
+ * Typ in der API: Fähigkeiten als [Capability.key] in der Reihenfolge von [Capability], Eltern-Typen in fester Reihenfolge.
+ * [inUse] null heißt unbekannt: Der Aufrufer darf nicht erfahren, ob Tickets den Typ nutzen, denn er sieht sie vielleicht nicht.
+ */
 data class WorkItemTypeResponse(
     val id: UUID,
     val key: String,
@@ -148,22 +151,33 @@ data class WorkItemTypeResponse(
     val mayBeRoot: Boolean,
     val capabilities: List<String>,
     val parentTypeIds: List<UUID>,
-    val inUse: Boolean,
+    val inUse: Boolean?,
 ) {
     companion object {
-        fun of(t: WorkItemType) =
-            WorkItemTypeResponse(
-                t.id,
-                t.key,
-                t.name,
-                t.icon,
-                t.projectId,
-                t.isFixed,
-                t.mayBeRoot,
-                t.capabilities.sorted().map { it.key },
-                t.parentTypeIds.sortedBy { "$it" },
-                t.inUse,
-            )
+        /** Mit der wahren Nutzung; nur für Aufrufer, die [t] verwalten dürfen. */
+        fun of(t: WorkItemType) = of(t, t.inUse)
+
+        /** Für einen Aufrufer im Projekt; die Nutzung eines globalen Typs verriete auch Tickets anderer Projekte. */
+        fun inProject(
+            t: WorkItemType,
+            canManage: Boolean,
+        ) = of(t, t.inUse.takeIf { canManage && t.projectId != null })
+
+        private fun of(
+            t: WorkItemType,
+            inUse: Boolean?,
+        ) = WorkItemTypeResponse(
+            t.id,
+            t.key,
+            t.name,
+            t.icon,
+            t.projectId,
+            t.isFixed,
+            t.mayBeRoot,
+            t.capabilities.sorted().map { it.key },
+            t.parentTypeIds.sortedBy { "$it" },
+            inUse,
+        )
     }
 }
 

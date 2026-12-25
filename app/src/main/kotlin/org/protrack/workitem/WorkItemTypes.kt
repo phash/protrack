@@ -24,7 +24,8 @@ enum class Capability(
 
 /**
  * Typ eines Arbeitspakets (Spec S1-2a 7.1); [projectId] null = globaler Typ. [parentTypeIds] sind die erlaubten Eltern-Typen,
- * [inUse] sagt, ob ein Arbeitspaket den Typ nutzt.
+ * [inUse] sagt, ob irgendein Arbeitspaket den Typ nutzt, auch ein unsichtbares oder eines in einem anderen Projekt; wer den Typ
+ * nicht verwaltet, darf den Wert nicht erfahren.
  */
 data class WorkItemType(
     val id: UUID,
