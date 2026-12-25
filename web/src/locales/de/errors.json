@@ -66,6 +66,13 @@
     "validationInvalid": "Die Prüfung des Felds ist ungültig: Eine Grenze hat die falsche Form, oder der Bereich ist leer.",
     "valueInvalid": "Der Wert passt nicht zu diesem Feld."
   },
+  "fieldMigration": {
+    "impossibleValues": "Einige Werte lassen sich nicht umwandeln. Es wurde nichts geändert.",
+    "notAllowed": "Dieser Wechsel des Datentyps ist nicht vorgesehen.",
+    "reportOutdated": "Die Werte haben sich seit dem Probelauf geändert. Bitte starten Sie den Probelauf erneut.",
+    "tooLarge": "Zu viele Tickets tragen einen Wert zu diesem Feld (höchstens 100.000).",
+    "tooManyOptions": "Das Feld hätte mehr als 200 Auswahlwerte."
+  },
   "project": {
     "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",
     "keyInvalid": "Der Projektschlüssel ist ungültig (2 bis 10 Zeichen: Großbuchstaben und Ziffern, mit einem Buchstaben am Anfang).",
