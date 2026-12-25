@@ -91,7 +91,7 @@ class WorkItemApiIT : WorkItemApiTestBase() {
                 """
                 {"id":"${epic["id"].stringValue()}","number":1,"typeId":"${s.epic}","title":"Epic","description":"**x**",
                  "descriptionHtml":"<p><strong>x</strong></p>\n","parentId":null,"parentNumber":null,"path":"1","ownerId":"${s.vicId}",
-                 "reporterId":"${s.miaId}","priority":2,"levelId":"${s.security.levelIds[0]}","revision":1}
+                 "reporterId":"${s.miaId}","priority":2,"levelId":"${s.security.levelIds[0]}","revision":1,"fields":{}}
                 """.trimIndent(),
             ),
         )

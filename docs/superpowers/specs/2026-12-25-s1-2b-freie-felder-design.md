@@ -137,7 +137,16 @@ Name mit einer archivierten Auswahl überein, gilt diese.
 - Der Probelauf ändert nichts. Er meldet: Zahl der Tickets mit Wert, umwandelbar, nicht umwandelbar, dazu bis zu 20
   Beispiele. Beispiele nennen nur Tickets, die der Benutzer sieht; die Zahlen zählen alle.
 - Der echte Lauf verlangt die Angabe, was mit nicht umwandelbaren Werten geschieht: abbrechen oder leeren. Er nennt die
-  erwartete Zahl nicht umwandelbarer Werte aus dem Probelauf; weicht sie ab, bricht er ab.
+  erwartete Zahl nicht umwandelbarer Werte und die Zahl zu leerender Standardwerte aus dem Probelauf; weicht eine ab,
+  bricht er ab.
+- Fehlende Auswahlwerte legt er nur an, wenn ihr Name in einem Ticket steht, das der Benutzer sieht, oder in einem
+  Standardwert. Sonst würde Text aus geschützten Tickets für alle sichtbar, die das Feld sehen. Werte mit solchen Namen
+  gelten als nicht umwandelbar; der Bericht nennt nur ihre Zahl. Ein Administrator ohne Sicht auf Tickets legt also keine
+  Namen aus Tickets an.
+- Bewusst in Kauf genommen: Wer migrieren darf, kann einen vermuteten Text in ein sichtbares Ticket schreiben und an den
+  Zahlen erkennen, ob er auch in einem unsichtbaren steht.
+- Er sperrt nach den Zählerzeilen alle Tickets mit Wert, bevor er Historie schreibt. Konten sperrt der Fremdschlüssel der
+  Historie, also zuletzt; sonst verklemmt sich der Lauf mit dem Ändern eines Kontos.
 - Er läuft in einer Transaktion mit gesperrter Felddefinition, in Blöcken zu 1 000 Tickets. Er schreibt je geändertem
   Ticket Historie mit dem neuen Auslöser `field_migration` und erhöht dessen Revision.
 - Die Zahlen des Probelaufs zählen auch unsichtbare Tickets. Das ist gewollt wie `inUse` bei Typen (S1-2a Abschnitt 10):

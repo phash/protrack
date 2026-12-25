@@ -76,6 +76,10 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
 
     private fun shorten() = fields.update(null, note.id, note.revision, FieldChange("Notiz", json("""{"maxLength":3}""")))
 
+    private fun defaultOf(field: Field) = fields.bindings(null, epic).single { it.fieldId == field.id }.defaultValue
+
+    private fun current(field: Field) = fields.global().single { it.id == field.id }
+
     @Test
     fun `a value waits for the archiving of its option`() {
         val item = item(epic)
@@ -165,6 +169,50 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
         val result = whileOpen({ setLevel(item, 1) }) { failure { set(item, user, "\"${guest.id}\"", revision = 2) } }
 
         assertThat(result).isEqualTo("field.valueInvalid" to 400)
+    }
+
+    @Test
+    fun `a default waits for the removal of its option`() {
+        assertThat(whileOpen({ removeRed() }) { failure { bind(color, default = "\"$red\"") } }).isEqualTo("field.valueInvalid" to 400)
+        assertThat(defaultOf(color)).isNull()
+    }
+
+    @Test
+    fun `removing an option waits for a default that names it`() {
+        assertThat(whileOpen({ bind(color, default = "\"$red\"") }) { failure { removeRed() } }).isEqualTo("field.optionInUse" to 409)
+        assertThat(defaultOf(color)).isEqualTo(json("\"$red\""))
+    }
+
+    @Test
+    fun `a default waits for a stricter validation`() {
+        assertThat(whileOpen({ shorten() }) { failure { bind(note, default = "\"vier\"") } }).isEqualTo("field.valueInvalid" to 400)
+        assertThat(defaultOf(note)).isNull()
+    }
+
+    /** Der ältere Standardwert bleibt stehen, füllt aber nicht mehr. */
+    @Test
+    fun `a stricter validation waits for a default being bound`() {
+        whileOpen({ bind(note, default = "\"vier\"") }) { shorten() }
+
+        assertThat(defaultOf(note)).isEqualTo(json("\"vier\""))
+        assertThat(create().fields).isEmpty()
+    }
+
+    @Test
+    fun `of two changes of a field with the same revision one wins`() {
+        val renamed = { fields.update(null, color.id, color.revision, FieldChange("Farbton", null)) }
+        val conflict = "field.revisionConflict" to 412
+
+        assertThat(whileOpen({ renamed() }) { failure { archiveRed() } }).isEqualTo(conflict)
+        assertThat(current(color).options.map { it.archived }).containsOnly(false)
+        assertThat(whileOpen({ shorten() }) { failure { shorten() } }).isEqualTo(conflict)
+
+        color = current(color)
+        assertThat(whileOpen({ archiveRed() }) { failure { removeRed() } }).isEqualTo(conflict)
+        assertThat(current(color).options).hasSize(2)
+        color = current(color)
+        assertThat(whileOpen({ removeRed() }) { failure { renamed() } }).isEqualTo(conflict)
+        assertThat(current(color).let { it.name to it.revision }).isEqualTo("Farbton" to color.revision + 1)
     }
 
     @Test
@@ -275,6 +323,68 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
             if (waiting >= backends) return
             assertThat(System.nanoTime()).`as`("$backends Transaktionen warten auf eine Sperre").isLessThan(deadline)
             Thread.sleep(20)
+        }
+    }
+
+    /** Hielte es den Zähler schon, während es auf Typ oder Feld wartet, entstünde der Kreis aus Spec 7.1. */
+    @Test
+    fun `a new ticket locks type and fields before the counter`() {
+        item(epic)
+
+        fun free(
+            table: String,
+            id: UUID,
+        ) = jdbc
+            .sql("SELECT id FROM $table WHERE id = :id FOR UPDATE SKIP LOCKED")
+            .param("id", id)
+            .query(UUID::class.java)
+            .list()
+
+        Executors.newSingleThreadExecutor().use { pool ->
+            val created =
+                TransactionTemplate(transactions).execute {
+                    jdbc
+                        .sql("SELECT next_number FROM work_item_number_seq WHERE project_id = :id FOR UPDATE")
+                        .param("id", project.id)
+                        .query()
+                        .singleRow()
+                    val creating = pool.submit(Callable { create() })
+                    awaitWaiting(1)
+                    assertThat(free("work_item_type", epic)).isEmpty()
+                    listOf(note, color).forEach { assertThat(free("field_definition", it.id)).`as`(it.key).isEmpty() }
+                    assertThat(free("work_item_type", story)).containsExactly(story)
+                    creating
+                }
+            assertThat(created.get(30, TimeUnit.SECONDS).number).isEqualTo(2)
+        }
+    }
+
+    /** Die Nutzung für die Antwort liest alle Tickets; so lange soll kein Schreiber auf das Feld warten. */
+    @Test
+    fun `a change of a field is committed before its usage is determined`() {
+        val changes =
+            listOf(
+                { fields.update(null, color.id, 2, FieldChange("Farbton", null)) },
+                { fields.setOptions(null, color.id, 3, color.options.reversed().map { OptionDraft(it.id, it.name) }) },
+            )
+        Executors.newSingleThreadExecutor().use { pool ->
+            changes.forEachIndexed { index, change ->
+                val changed =
+                    TransactionTemplate(transactions).execute {
+                        jdbc.sql("LOCK TABLE work_item IN ACCESS EXCLUSIVE MODE").update()
+                        val changing = pool.submit(Callable { change() })
+                        awaitWaiting(1)
+                        val revision =
+                            jdbc
+                                .sql("SELECT revision FROM field_definition WHERE id = :id FOR UPDATE NOWAIT")
+                                .param("id", color.id)
+                                .query(Long::class.java)
+                                .single()
+                        assertThat(revision).isEqualTo(3L + index)
+                        changing
+                    }
+                assertThat(changed.get(30, TimeUnit.SECONDS).let { it.revision to it.inUse }).isEqualTo(3L + index to true)
+            }
         }
     }
 

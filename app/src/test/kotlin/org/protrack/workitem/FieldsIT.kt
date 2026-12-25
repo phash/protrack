@@ -54,7 +54,10 @@ class FieldsIT : PostgresTestBase() {
         project: UUID? = null,
     ): Field = field("select", type, project).let { fields.setOptions(project, it.id, 1, names.map { n -> OptionDraft(null, n) }) }
 
-    private fun reload(field: Field) = (field.projectId?.let(fields::usableIn) ?: fields.global()).single { it.id == field.id }
+    private fun reload(field: Field): Field {
+        val listed = field.projectId?.let { fields.usableIn(it, withUsage = true) } ?: fields.global()
+        return listed.single { it.id == field.id }
+    }
 
     private fun Field.drafts() = options.map { OptionDraft(it.id, it.name, it.archived) }
 
@@ -109,7 +112,7 @@ class FieldsIT : PostgresTestBase() {
                 revision = 1,
             ),
         )
-        assertThat(fields.usableIn(a)).containsExactly(created)
+        assertThat(fields.usableIn(a, withUsage = true)).containsExactly(created)
         val due = field("due", FieldType.DATE, validation = """{"earliest":"2026-01-01"}""")
         assertThat(due.validation).isEqualTo(FieldValidation.Date(LocalDate.of(2026, 1, 1), null))
     }
@@ -122,8 +125,8 @@ class FieldsIT : PostgresTestBase() {
         field("other", project = b)
 
         assertThat(fields.global().map { it.key }).containsExactly("alpha", "zeta")
-        assertThat(fields.usableIn(a).map { it.key }).containsExactly("alpha", "own", "zeta")
-        assertThat(fields.usableIn(b).map { it.key }).containsExactly("alpha", "other", "zeta")
+        assertThat(fields.usableIn(a, withUsage = false).map { it.key }).containsExactly("alpha", "own", "zeta")
+        assertThat(fields.usableIn(b, withUsage = false).map { it.key }).containsExactly("alpha", "other", "zeta")
     }
 
     @Test
@@ -279,6 +282,12 @@ class FieldsIT : PostgresTestBase() {
         assertThat(failure { setOptions(archived, archived.drafts() + OptionDraft(null, "Rot")) }).isEqualTo("field.optionInvalid" to 400)
         assertThat(failure { setOptions(archived, listOf(OptionDraft(red.id, "Alt", archived = true), blueDraft)) })
             .isEqualTo("field.optionInvalid" to 400)
+        // Aufheben und zugleich umbenennen, auch wenn der alte Name im selben Aufruf neu vergeben wird.
+        for (extra in listOf(emptyList(), listOf(OptionDraft(null, "Rot")))) {
+            assertThat(failure { setOptions(archived, listOf(OptionDraft(red.id, "Alt"), blueDraft) + extra) })
+                .isEqualTo("field.optionInvalid" to 400)
+        }
+        assertThat(reload(archived)).isEqualTo(archived)
         assertThat(setOptions(archived, listOf(OptionDraft(red.id, "Rot"), blueDraft)).options.map { it.archived }).containsOnly(false)
     }
 
@@ -313,6 +322,50 @@ class FieldsIT : PostgresTestBase() {
             val archived = setOptions(used, listOf(OptionDraft(red.id, "Rot", true), OptionDraft(blue.id, "Blau", true)))
             assertThat(archived.options.map { it.id }).doesNotContain(gray.id)
         }
+    }
+
+    @Test
+    fun `in a project only the usage of its own fields is told, and only on demand`() {
+        val type = data.type("task")
+        val global = select("Rot")
+        val own = field("own", FieldType.SELECT, a).let { setOptions(it, listOf("Rot", "Blau").map { n -> OptionDraft(null, n) }) }
+        val red = own.options[0].id
+        ticket(type, """{"${own.id}":"$red","${global.id}":"${global.options[0].id}"}""")
+
+        fun usage(fields: List<Field>) = fields.associate { it.key to (it.inUse to it.options.map(FieldOption::inUse)) }
+
+        assertThat(usage(fields.usableIn(a, withUsage = true)))
+            .isEqualTo(mapOf("own" to (true to listOf(true, false)), "select" to (null to listOf(null))))
+        assertThat(usage(fields.usableIn(a, withUsage = false)))
+            .isEqualTo(mapOf("own" to (null to listOf(null, null)), "select" to (null to listOf(null))))
+        assertThat(usage(fields.global())).isEqualTo(mapOf("select" to (true to listOf(true))))
+    }
+
+    /** 330 volle Auswahlfelder: mehr Werte, als eine Anweisung an PostgreSQL Parameter haben darf (65 535). */
+    @Test
+    fun `the usage of more options than a statement has parameters is told`() {
+        jdbc
+            .sql(
+                """
+                WITH f AS (INSERT INTO field_definition (id, key, name, data_type, project_id)
+                           SELECT gen_random_uuid(), 'f' || g, 'F', 'select', :project FROM generate_series(1, 330) g RETURNING id)
+                INSERT INTO field_option (id, field_id, name, position)
+                SELECT gen_random_uuid(), f.id, 'Wert ' || n, n FROM f, generate_series(0, 199) n
+                """.trimIndent(),
+            ).param("project", a)
+            .update()
+        val (fieldId, optionId) =
+            jdbc
+                .sql("SELECT field_id, id FROM field_option LIMIT 1")
+                .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }
+                .single()
+        ticket(data.type("task"), """{"$fieldId":"$optionId"}""")
+
+        val listed = fields.usableIn(a, withUsage = true)
+
+        assertThat(listed.flatMap { it.options }).hasSize(66_000)
+        assertThat(listed.filter { it.inUse == true }.map { it.id }).containsExactly(fieldId)
+        assertThat(listed.flatMap { it.options }.filter { it.inUse == true }.map { it.id }).containsExactly(optionId)
     }
 
     /** Eine zweite Änderung in derselben Transaktion darf wieder Namen tauschen. */

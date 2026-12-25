@@ -10,6 +10,7 @@ import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.PATCH
 import org.springframework.http.HttpMethod.POST
+import org.springframework.http.HttpMethod.PUT
 import java.util.UUID
 
 private const val GLOBAL = "/api/v1/admin/work-item-types"
@@ -153,12 +154,20 @@ class WorkItemTypeApiIT : WorkItemApiTestBase() {
         assertThat(ticket.status to ticket.key).isEqualTo(404 to "type.notFound")
 
         val probes: Map<Pair<HttpMethod, String>, String?> =
-            mapOf((GET to "") to null, (POST to "") to body(), (PATCH to "/{id}") to body(key = null), (DELETE to "/{id}") to null)
+            mapOf(
+                (GET to "") to null,
+                (POST to "") to body(),
+                (PATCH to "/{id}") to body(key = null),
+                (DELETE to "/{id}") to null,
+                (GET to "/{typeId}/fields") to null,
+                (PUT to "/{typeId}/fields/{fieldId}") to """{"required":false,"defaultValue":null,"position":0}""",
+                (DELETE to "/{typeId}/fields/{fieldId}") to null,
+            )
         assertThat(probes.keys).isEqualTo(mappedPaths("/api/v1/projects/{key}/work-item-types"))
         val otto = loggedIn("otto")
         probes.forEach { (probe, body) ->
             listOf(body, "{}").distinct().forEach { content ->
-                val path = probe.second.replace("{id}", "${s.epic}")
+                val path = probe.second.replace(Regex("\\{\\w+}"), "${s.epic}")
                 val invisible = call(probe.first, "$TYPES$path", otto, content)
                 val missing = call(probe.first, "/api/v1/projects/XX/work-item-types$path", otto, content)
                 assertThat(invisible.status to invisible.key).`as`("$probe").isEqualTo(404 to "project.notFound")

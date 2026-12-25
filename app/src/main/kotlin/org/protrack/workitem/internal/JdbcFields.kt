@@ -14,7 +14,10 @@ import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.sql.ResultSet
@@ -36,19 +39,45 @@ private const val USABLE = "(project_id IS NULL OR project_id = CAST(:projectId 
  *   schreiben. Erst danach, in einer eigenen Anweisung, wird gelesen und geprüft, ob Feld oder Auswahl benutzt sind.
  * - Binden und Lösen sperren zuerst den Typ, dann das Feld. Die Sperre des Typs hält Tickets auf, die von der Bindung noch
  *   nichts wissen können, und sichert die Höchstzahl.
+ *
+ * Die Nutzung ([FieldUsage]) wird nur für Antworten an Verwaltende und für die Regeln beim Löschen ermittelt. Für Antworten
+ * geschieht das erst nach dem Festschreiben ([change]): Sonst wartete jedes Ticket mit einem Wert zu diesem Feld darauf, und mit
+ * ihm der Typ. Zwischen beidem kann sich die Nutzung ändern; sie ist ohnehin nur ein Stand des Augenblicks.
  */
 @Repository
 @Transactional
 class JdbcFields(
     private val jdbc: JdbcClient,
     private val json: JsonMapper,
+    private val usage: FieldUsage,
+    transactions: PlatformTransactionManager,
 ) : Fields {
-    @Transactional(readOnly = true)
-    override fun global(): List<Field> = load("f.project_id IS NULL")
+    private val transaction = TransactionTemplate(transactions)
 
     @Transactional(readOnly = true)
-    override fun usableIn(projectId: UUID): List<Field> =
-        load("f.project_id IS NULL OR f.project_id = :projectId", "projectId" to projectId)
+    override fun global(): List<Field> = load("f.project_id IS NULL").withUsage()
+
+    @Transactional(readOnly = true)
+    override fun usableIn(
+        projectId: UUID,
+        withUsage: Boolean,
+    ): List<Field> {
+        val usable = load("f.project_id IS NULL OR f.project_id = :projectId", "projectId" to projectId)
+        if (!withUsage) return usable
+        val own = usable.filter { it.projectId != null }.withUsage().associateBy { it.id }
+        return usable.map { own[it.id] ?: it }
+    }
+
+    @Transactional(readOnly = true)
+    override fun find(
+        projectId: UUID?,
+        id: UUID,
+        withUsage: Boolean,
+    ): Field {
+        val field = load("f.id = :id", "id" to id).singleOrNull()?.takeIf { it.projectId == null || it.projectId == projectId }
+        if (field == null) throw fieldNotFound()
+        return if (withUsage && field.projectId == projectId) field.withUsage() else field
+    }
 
     override fun create(
         projectId: UUID?,
@@ -73,9 +102,10 @@ class JdbcFields(
             .param("projectId", projectId)
             .param("validation", validationJson(validation))
             .update()
-        return find(id)
+        return find(id).copy(inUse = false)
     }
 
+    @Transactional(propagation = Propagation.SUPPORTS)
     override fun update(
         projectId: UUID?,
         id: UUID,
@@ -83,19 +113,24 @@ class JdbcFields(
         change: FieldChange,
     ): Field {
         val name = fieldName(change.name)
-        lockField(projectId, id)
-        val current = find(id)
-        checkRevision(current, expectedRevision)
-        val validation = FieldValues.readValidation(current.dataType, change.validation)
+        return change(projectId, id, expectedRevision) { current -> updated(current, name, change.validation) }
+    }
+
+    private fun updated(
+        current: Field,
+        name: String,
+        newValidation: JsonNode?,
+    ): Field {
+        val validation = FieldValues.readValidation(current.dataType, newValidation)
         if (name == current.name && validation == current.validation) return current
         jdbc
             .sql(
                 "UPDATE field_definition SET name = :name, validation = CAST(:validation AS jsonb), revision = revision + 1 WHERE id = :id",
             ).param("name", name)
             .param("validation", validationJson(validation))
-            .param("id", id)
+            .param("id", current.id)
             .update()
-        return find(id)
+        return find(current.id)
     }
 
     override fun delete(
@@ -103,10 +138,11 @@ class JdbcFields(
         id: UUID,
     ) {
         lockField(projectId, id)
-        if (find(id).inUse) throw WorkItemException("field.inUse", 409)
+        if (usage.usedFields(listOf(id)).isNotEmpty()) throw WorkItemException("field.inUse", 409)
         jdbc.sql("DELETE FROM field_definition WHERE id = :id").param("id", id).update()
     }
 
+    @Transactional(propagation = Propagation.SUPPORTS)
     override fun setOptions(
         projectId: UUID?,
         id: UUID,
@@ -114,18 +150,43 @@ class JdbcFields(
         options: List<OptionDraft>,
     ): Field {
         val drafts = options.map { it.copy(name = optionName(it.name)) }
-        lockField(projectId, id)
-        val current = find(id)
-        checkRevision(current, expectedRevision)
+        return change(projectId, id, expectedRevision) { current -> withOptions(current, drafts) }
+    }
+
+    private fun withOptions(
+        current: Field,
+        drafts: List<OptionDraft>,
+    ): Field {
         checkOptions(current, drafts)
-        val removed = current.options.filter { old -> drafts.none { it.id == old.id } }
-        if (removed.any { it.inUse }) throw WorkItemException("field.optionInUse", 409)
+        val removed = current.options.map { it.id } - drafts.mapNotNull { it.id }.toSet()
+        val used = if (removed.isEmpty()) emptySet() else usage.usedOptions(listOf(current.id))
+        if (removed.any { it in used }) throw WorkItemException("field.optionInUse", 409)
 
         val target = drafts.mapIndexed { index, it -> OptionRef(it.id ?: UuidV7.generate(), it.name, index, it.archived) }
         if (target == current.options.map { it.ref() }) return current
-        writeOptions(id, removed.map { it.id }, target)
-        jdbc.sql("UPDATE field_definition SET revision = revision + 1 WHERE id = :id").param("id", id).update()
-        return find(id)
+        writeOptions(current.id, removed, target)
+        jdbc.sql("UPDATE field_definition SET revision = revision + 1 WHERE id = :id").param("id", current.id).update()
+        return find(current.id)
+    }
+
+    /**
+     * Ändert das gesperrte Feld mit [write] in einer Transaktion und ermittelt danach die Nutzung für die Antwort. In einer
+     * Transaktion des Aufrufers läuft beides dort.
+     */
+    private fun change(
+        projectId: UUID?,
+        id: UUID,
+        expectedRevision: Long,
+        write: (Field) -> Field,
+    ): Field {
+        val changed =
+            transaction.execute {
+                lockField(projectId, id)
+                val current = find(id)
+                checkRevision(current, expectedRevision)
+                write(current)
+            }
+        return changed.withUsage()
     }
 
     @Transactional(readOnly = true)
@@ -307,7 +368,12 @@ class JdbcFields(
         val known = field.options.associateBy { it.id }
         if (ids.distinct().size != ids.size || !known.keys.containsAll(ids)) throw optionInvalid()
         if (drafts.distinctBy { it.name }.size != drafts.size) throw optionInvalid()
-        if (drafts.any { it.archived && it.id != null && known.getValue(it.id).name != it.name }) throw optionInvalid()
+        val archivedRenamed =
+            drafts.any { draft ->
+                val old = draft.id?.let(known::getValue)
+                old != null && old.name != draft.name && (old.archived || draft.archived)
+            }
+        if (archivedRenamed) throw optionInvalid()
     }
 
     private fun writeOptions(
@@ -346,7 +412,10 @@ class JdbcFields(
 
     private fun find(id: UUID): Field = load("f.id = :id", "id" to id).single()
 
-    /** Zuerst die Felder, dann die Auswahl: Ändert sich die Auswahl dazwischen, ist die Revision zu alt und nie zu neu. */
+    /**
+     * Felder ohne ihre Nutzung. Zuerst die Felder, dann die Auswahl: Ändert sich die Auswahl dazwischen, ist die Revision zu
+     * alt und nie zu neu.
+     */
     private fun load(
         condition: String,
         vararg params: Pair<String, Any>,
@@ -355,9 +424,7 @@ class JdbcFields(
             jdbc
                 .sql(
                     """
-                    SELECT f.id, f.key, f.name, f.data_type, f.project_id, f.validation::text AS validation, f.revision,
-                           EXISTS (SELECT 1 FROM field_binding b WHERE b.field_id = f.id)
-                           OR ${ticketsWith("w.custom ?? f.id::text")} AS in_use
+                    SELECT f.id, f.key, f.name, f.data_type, f.project_id, f.validation::text AS validation, f.revision
                       FROM field_definition f WHERE $condition ORDER BY f.key
                     """.trimIndent(),
                 ).params(params.toMap())
@@ -369,31 +436,28 @@ class JdbcFields(
 
     private fun options(fieldIds: List<UUID>): Map<UUID, List<FieldOption>> {
         if (fieldIds.isEmpty()) return emptyMap()
-        val value = "CASE f.data_type WHEN 'multi_select' THEN jsonb_build_array(o.id::text) ELSE to_jsonb(o.id::text) END"
         return jdbc
             .sql(
-                """
-                SELECT o.id, o.field_id, o.name, o.position, o.archived,
-                       EXISTS (SELECT 1 FROM field_binding b WHERE b.field_id = f.id AND b.default_value @> to_jsonb(o.id::text))
-                       OR ${ticketsWith("w.custom @> jsonb_build_object(f.id::text, $value)")} AS in_use
-                  FROM field_option o
-                  JOIN field_definition f ON f.id = o.field_id
-                 WHERE f.id IN (:fieldIds)
-                 ORDER BY o.position
-                """.trimIndent(),
+                "SELECT id, field_id, name, position, archived FROM field_option WHERE field_id IN (:fieldIds) ORDER BY position",
             ).param("fieldIds", fieldIds)
             .query { rs, _ -> rs.getObject("field_id", UUID::class.java) to option(rs) }
             .list()
             .groupBy({ it.first }, { it.second })
     }
 
-    /**
-     * SQL-Bedingung: Es gibt ein Ticket mit [condition]. Als `MATERIALIZED` plant PostgreSQL die innere Abfrage für alle Treffer
-     * und nutzt `work_item_custom_gin`, liest aber nur den ersten. Ein einfaches `EXISTS` erwartet schnell einen Treffer und
-     * liefe bei einem unbenutzten Feld über alle Tickets.
-     */
-    private fun ticketsWith(condition: String) =
-        "(WITH hits AS MATERIALIZED (SELECT 1 FROM work_item w WHERE $condition) SELECT EXISTS (SELECT 1 FROM hits))"
+    private fun Field.withUsage() = listOf(this).withUsage().single()
+
+    /** Dieselben Felder mit ihrer Nutzung, je eine Abfrage für alle Felder und alle Auswahlwerte. */
+    private fun List<Field>.withUsage(): List<Field> {
+        val usedFields = usage.usedFields(map { it.id })
+        val usedOptions = usage.usedOptions(filter { it.options.isNotEmpty() }.map { it.id })
+        return map { field ->
+            field.copy(
+                inUse = field.id in usedFields,
+                options = field.options.map { it.copy(inUse = it.id in usedOptions) },
+            )
+        }
+    }
 
     private fun field(rs: ResultSet): Field {
         val type = fieldType(rs)
@@ -405,7 +469,7 @@ class JdbcFields(
             projectId = rs.getObject("project_id", UUID::class.java),
             validation = FieldValues.readValidation(type, json.readTree(rs.getString("validation"))),
             options = emptyList(),
-            inUse = rs.getBoolean("in_use"),
+            inUse = null,
             revision = rs.getLong("revision"),
         )
     }
@@ -416,7 +480,7 @@ class JdbcFields(
             name = rs.getString("name"),
             position = rs.getInt("position"),
             archived = rs.getBoolean("archived"),
-            inUse = rs.getBoolean("in_use"),
+            inUse = null,
         )
 
     private fun binding(rs: ResultSet) =
