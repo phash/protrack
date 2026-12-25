@@ -1,0 +1,141 @@
+# S1-2b: Freie Felder – Entwurf
+
+Stand: 2026-12-25. Paket S1-2b der Roadmap (Stufe 1, Größe M, Modul `workitem` und Oberfläche, Konzept v3 §4.3).
+Festlegungen stammen von Claude im Auftrag „Pakete durchziehen“ (MR, Auftraggeber, 2026-12-25) und stehen dem
+Auftraggeber zur Nachprüfung offen (E-S1-1).
+
+## 1. Zweck
+
+Teams halten eigene Angaben am Ticket fest (Kunde, Schweregrad, Abnahmedatum), ohne dass Code entsteht. S1-2b
+liefert Felddefinitionen, ihre Bindung an Typen, geprüfte Werte in `work_item.custom` und den Wechsel eines
+Feldtyps mit Probelauf. Filtern auf freien Feldern folgt mit S1-5, die Eingabe am Ticket mit S1-6a.
+
+## 2. Ziele
+
+1. Felder global (Administrator) oder je Projekt (Projektverwalter) anlegen, umbenennen, löschen.
+2. Datentypen: Text, Zahl, Datum, Ja/Nein, Auswahl, Mehrfachauswahl, Benutzer.
+3. Bindung an Typen mit Pflichtangabe, Standardwert und Position.
+4. Werte beim Anlegen und Ändern eines Tickets prüfen, mit Historie je Feld.
+5. Feldtyp wechseln als Migration mit Probelauf.
+6. Verwaltung in der Oberfläche, global und je Projekt.
+
+## 3. Nicht-Ziele
+
+- Filtern, Sortieren, Suchtabellen: S1-5 und nach 1.0.
+- Eingabe und Anzeige am Ticket: S1-6a.
+- Berechnete Felder, Formeln, Felder mit eigener Sichtbarkeit, abhängige Auswahllisten: nach 1.0.
+- Migration als Hintergrundauftrag: Sie läuft in S1-2b in einer Transaktion (7.5). Einen Worker gibt es erst mit S1-7.
+- Vorlagen je Projektprofil: S2-9.
+
+## 4. Anti-Ziele
+
+- Ein Wert liegt in `custom`, der nicht zu Typ, Bindung oder Auswahl passt.
+- Ein Feld eines Projekts erscheint in einem anderen Projekt.
+- Ein Probelauf oder eine Fehlermeldung nennt Tickets, die der Benutzer nicht sehen darf.
+- Eine Migration verliert Werte, ohne dass der Benutzer das vorher bestätigt hat.
+
+## 5. Datenmodell (Modul `workitem`)
+
+| Tabelle | Spalten |
+|---|---|
+| `field_definition` | `id`, `key`, `name`, `data_type`, `project_id` (leer = global), `validation jsonb`, `revision` |
+| `field_option` | `id`, `field_id`, `name`, `position`, `archived` |
+| `field_binding` | `type_id`, `field_id` (gemeinsamer Schlüssel), `required`, `default_value jsonb`, `position` |
+
+- Schlüssel wie bei Typen: eindeutig global und je Projekt, keine Überschneidung zwischen beiden, unveränderlich.
+- Datentyp ist nur über die Migration (7.5) änderbar.
+- `custom` bildet Feld-ID auf Wert ab. Leere Werte stehen nicht darin.
+
+| Datentyp | Form in `custom` | Prüfung (optional) |
+|---|---|---|
+| `text` | Zeichenkette, höchstens 2 000 Zeichen | Höchstlänge |
+| `number` | JSON-Zahl, höchstens 15 Stellen, davon 6 Nachkommastellen | kleinster und größter Wert |
+| `date` | `JJJJ-MM-TT` | frühestes und spätestes Datum |
+| `boolean` | `true` oder `false` | – |
+| `select` | ID der Auswahl | – |
+| `multi_select` | Liste von IDs ohne Dopplung, nach Position sortiert | – |
+| `user` | ID des Kontos | – |
+
+Reguläre Ausdrücke als Prüfung gibt es nicht: Ein Benutzer könnte damit den Server auslasten.
+
+## 6. Regeln
+
+### 6.1 Felder und Bindungen
+
+- Ein Projektfeld lässt sich an Typen des Projekts und an globale Typen binden; an globalen Typen gilt es nur in
+  seinem Projekt. Ein globales Feld lässt sich global nur vom Administrator binden, an Projekttypen auch vom
+  Projektverwalter.
+- Höchstens 50 Felder je Typ und Projekt.
+- Lösen einer Bindung lässt Werte in den Tickets stehen, aber unsichtbar; erneutes Binden zeigt sie wieder.
+- Löschen eines Felds nur, solange keine Bindung besteht und kein Ticket einen Wert dazu trägt.
+- Eine benutzte Auswahl wird archiviert statt gelöscht: Bestehende Werte bleiben, neu wählen geht nicht.
+
+### 6.2 Werte
+
+- Nur Felder, die am Typ des Tickets in seinem Projekt gebunden sind, sind lesbar und schreibbar. Ein unbekanntes und
+  ein nicht gebundenes Feld antworten gleich.
+- Beim Anlegen füllt der Standardwert ein fehlendes Feld. Danach muss jedes Pflichtfeld einen Wert haben.
+- Beim Ändern gelten Pflicht und Prüfung nur für die mitgeschickten Felder. Bestehende Tickets bleiben nach einer
+  neuen Pflichtangabe oder engeren Prüfung bearbeitbar.
+- Ein Benutzerfeld nimmt nur Konten an, die das Ticket sehen dürfen. Verliert das Konto später die Sicht, bleibt der
+  Wert stehen: Er ist eine Angabe, keine Verantwortung.
+- Jedes geänderte Feld ergibt einen Historieneintrag `custom:<Feld-ID>`.
+
+### 6.3 Rechte
+
+Wie bei Typen (S1-2a 7.5): global Administrator; im Projekt „verwalten“ oder Administrator. Werte schreiben braucht
+„anlegen“ oder „bearbeiten“ am Ticket. Die Migration eines Projektfelds braucht „Migration starten“, die eines
+globalen Felds den Administrator.
+
+## 7. Umsetzung
+
+### 7.1 Sperren
+
+Schreiben von Werten sperrt die benutzten Felddefinitionen `FOR SHARE`, nach ID geordnet; Ändern von Prüfung,
+Auswahl, Bindung und Migration sperrt sie `FOR UPDATE`. So entsteht kein Wert nach alter Regel.
+
+### 7.2 HTTP
+
+- `GET/POST/PATCH/DELETE /admin/fields…`, `GET/POST/PATCH/DELETE /projects/{key}/fields…`, darunter `options`
+- `PUT/DELETE …/work-item-types/{typeId}/fields/{fieldId}` (Bindung), `GET …/work-item-types/{typeId}/fields`
+- `POST …/fields/{id}/migration/dry-run`, `POST …/fields/{id}/migration`
+- Tickets: `fields` als Abbildung Feld-ID auf Wert in `POST`, `PATCH` und Antwort. In `PATCH` löscht `null` den Wert;
+  fehlende Felder bleiben.
+
+### 7.3 Oberfläche
+
+Verwaltung → Felder und Projekteinstellungen → Felder: Liste, Anlegen, Auswahlwerte ordnen und archivieren, Bindungen
+je Typ mit Pflicht, Standardwert und Position. Dialog „Datentyp ändern“ zeigt zuerst den Probelauf.
+
+### 7.4 Umwandlungen
+
+| Von | Nach | Regel |
+|---|---|---|
+| alle | `text` | Auswahl und Benutzer als Name, Mehrfachauswahl mit Komma getrennt |
+| `text` | `number`, `date`, `boolean` | nur genau lesbare Werte (`1.5`, `2026-12-25`, `true`/`false`) |
+| `text` | `select` | Name stimmt genau; fehlende Auswahlwerte legt die Migration auf Wunsch an, höchstens 200 |
+| `select` | `multi_select` | Liste mit einem Wert |
+| `multi_select` | `select` | nur bei genau einem Wert |
+
+Alles andere ist nicht vorgesehen und wird abgelehnt.
+
+### 7.5 Migration
+
+- Der Probelauf ändert nichts. Er meldet: Zahl der Tickets mit Wert, umwandelbar, nicht umwandelbar, dazu bis zu 20
+  Beispiele. Beispiele nennen nur Tickets, die der Benutzer sieht; die Zahlen zählen alle.
+- Der echte Lauf verlangt die Angabe, was mit nicht umwandelbaren Werten geschieht: abbrechen oder leeren. Er nennt die
+  erwartete Zahl nicht umwandelbarer Werte aus dem Probelauf; weicht sie ab, bricht er ab.
+- Er läuft in einer Transaktion mit gesperrter Felddefinition, in Blöcken zu 1 000 Tickets. Er schreibt je geändertem
+  Ticket Historie mit dem neuen Auslöser `field_migration` und erhöht dessen Revision.
+- Grenze: 100 000 Tickets mit Wert. Darüber lehnt der Dienst ab, bis es einen Hintergrundauftrag gibt.
+- Standardwerte werden mitgewandelt; ist einer nicht umwandelbar, wird er geleert und im Bericht genannt. Die
+  Prüfung des Felds wird beim Wechsel zurückgesetzt.
+
+## 8. Prüfung
+
+- Jede Zeile der Datentyp-Tabelle mit gültigen, ungültigen und Randwerten; Zahlen verlieren keine Stellen.
+- Projektfeld an globalem Typ in fremdem Projekt weder lesbar noch schreibbar.
+- Jede Umwandlung einzeln; Probelauf und echter Lauf liefern dieselben Zahlen; Abbruch lässt alles unverändert.
+- Gleichzeitig: Wert schreiben gegen Migration, gegen Archivieren einer Auswahl, gegen Lösen der Bindung.
+- Probelauf durch einen Benutzer mit eingeschränkter Sicht nennt keine unsichtbaren Tickets.
+- Oberfläche mit Vitest und einem Playwright-Fall; Rauchtest über REST.
