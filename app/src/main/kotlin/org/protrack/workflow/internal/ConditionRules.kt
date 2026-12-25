@@ -1,6 +1,7 @@
 package org.protrack.workflow.internal
 
 import org.protrack.common.isEmptyText
+import org.protrack.identity.Accounts
 import org.protrack.project.Role
 import org.protrack.project.Roles
 import org.protrack.workflow.ConditionProblem
@@ -15,14 +16,15 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Prüft eine Bedingung gegen die heutigen Felder und Rollen (Tabelle in Spec S1-3, 6.4). Dieselbe Prüfung läuft beim Speichern und
- * unmittelbar vor jeder Auswertung, denn für den Auswerter ist ein fehlendes Feld nur leer: `!=` und `== null` würden dann wahr.
- * Sie sperrt nichts.
+ * Prüft eine Bedingung gegen die heutigen Felder, Auswahlwerte, Konten und Rollen (Tabelle in Spec S1-3, 6.4). Dieselbe Prüfung läuft
+ * beim Speichern und unmittelbar vor jeder Auswertung, denn für den Auswerter ist ein fehlendes Feld nur leer und eine ID, die nichts
+ * mehr bezeichnet, nur ungleich: `!=` und `== null` würden dann wahr. Sie sperrt nichts.
  */
 @Component
 class ConditionRules(
     private val fields: Fields,
     private val roles: Roles,
+    private val accounts: Accounts,
 ) {
     /** [projectId] ist das Projekt der Definition, null bei einer globalen; sie nennt nur globale Felder. null = kein Problem. */
     fun check(
@@ -30,21 +32,21 @@ class ConditionRules(
         projectId: UUID?,
     ): ConditionProblem? = scope(projectId).check(expr)
 
-    /** Für viele Bedingungen einer Definition: Felder und Rollen werden höchstens einmal gelesen. */
+    /** Für viele Bedingungen einer Definition: Felder, Rollen und Konten werden höchstens einmal gelesen. */
     fun scope(projectId: UUID?): Scope {
         // Global über ein Projekt, das es nicht gibt: `Fields.global` ermittelte auch die Nutzung und läse dafür alle Tickets.
         val usable by lazy { fields.usableIn(projectId ?: NO_PROJECT, withUsage = false) }
-        return Scope({ usable }, roleKeys())
+        return Scope({ usable }, roleKeys(), accountIds())
     }
 
     /**
      * Für ein Ticket in [projectId], das Bedingungen globaler und eigener Definitionen braucht: Geltungsbereich je Projekt der
-     * Definition (null = global), alle zusammen lesen Felder und Rollen höchstens einmal.
+     * Definition (null = global), alle zusammen lesen Felder, Rollen und Konten höchstens einmal.
      */
     fun scopesIn(projectId: UUID): (UUID?) -> Scope {
         val usable by lazy { fields.usableIn(projectId, withUsage = false) }
-        val global = Scope({ usable.filter { it.projectId == null } }, roleKeys())
-        val own = Scope({ usable }, global.roleKeys)
+        val global = Scope({ usable.filter { it.projectId == null } }, roleKeys(), accountIds())
+        val own = Scope({ usable }, global.roleKeys, global.accountIds)
         return { if (it == null) global else own }
     }
 
@@ -53,11 +55,14 @@ class ConditionRules(
 
     private fun roleKeys() = lazy { usableRoles().map { it.key }.toSet() }
 
+    private fun accountIds() = lazy { accounts.list().map { it.id.toString() }.toSet() }
+
     private enum class Kind { TEXT, ID, NUMBER, BOOLEAN, DATE, NOT_USABLE }
 
     class Scope internal constructor(
         usableFields: () -> List<Field>,
         internal val roleKeys: Lazy<Set<String>>,
+        internal val accountIds: Lazy<Set<String>>,
     ) {
         private val customFields by lazy { usableFields().associateBy { it.key } }
 
@@ -98,7 +103,7 @@ class ConditionRules(
             val kind = kindOf(name)!!
             val isNull = value is Operand.Literal && value.value == null
             return when {
-                !isNull && !fits(kind, value) -> ConditionProblem.VALUE_INVALID
+                !isNull && !fits(name, kind, value) -> ConditionProblem.VALUE_INVALID
                 op != Op.EQ && op != Op.NE && (isNull || kind !in ORDERED) -> ConditionProblem.OPERATOR_INVALID
                 (op == Op.EQ || op == Op.NE) && neverHas(name, value) -> ConditionProblem.VALUE_INVALID
                 else -> null
@@ -115,19 +120,33 @@ class ConditionRules(
         }
 
         private fun fits(
+            name: String,
             kind: Kind,
             value: Operand,
         ): Boolean {
             val literal = (value as? Operand.Literal)?.value
             // Leerer Text steht am Ticket als null und wäre hier nie gleich.
             return when (kind) {
-                Kind.TEXT -> literal is String && !isEmptyText(literal)
-                Kind.ID -> literal is String && isId(literal)
+                Kind.TEXT -> literal is String && !isEmptyText(literal) && (name in BUILT_IN || !ID.matches(literal))
+                Kind.ID -> literal is String && isKnownId(name, literal)
                 Kind.NUMBER -> literal is Long
                 Kind.BOOLEAN -> literal is Boolean
                 Kind.DATE -> value is Operand.DateFunction && value.name == DateFn.TODAY
                 Kind.NOT_USABLE -> false
             }
+        }
+
+        /**
+         * Auswahlwert des Felds, auch ein archivierter, sonst ein Konto; genau in der Schreibweise, in der die Werte am Ticket stehen.
+         * Eine andere ID wäre nie gleich und immer ungleich. Aus demselben Grund nimmt ein freies Textfeld keine ID an: Sie stammt aus
+         * der Zeit, als es noch Auswahl oder Benutzer war.
+         */
+        private fun isKnownId(
+            name: String,
+            id: String,
+        ): Boolean {
+            val field = customField(name)
+            return if (field?.dataType == FieldType.SELECT) field.options.any { it.id.toString() == id } else id in accountIds.value
         }
 
         /** Was `daysBetween` als Tag lesen kann. */
@@ -166,10 +185,7 @@ class ConditionRules(
             )
         val NEVER_EMPTY = setOf("type", "has_description")
         val PRIORITIES = 1L..5L
-        val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
-
-        /** Genau die Schreibweise, in der die Werte am Ticket stehen; jede andere wäre nie gleich und immer ungleich. */
-        fun isId(text: String) = ID.matches(text)
+        val ID = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", RegexOption.IGNORE_CASE)
 
         fun fieldNames(operand: Operand): List<String> =
             when (operand) {

@@ -1,8 +1,11 @@
 package org.protrack.workflow.internal
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.identity.Accounts
+import org.protrack.project.Roles
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workflow.ConditionProblem
 import org.protrack.workflow.ConditionProblem.FIELD_NOT_USABLE
@@ -13,7 +16,9 @@ import org.protrack.workflow.ConditionProblem.ROLE_UNKNOWN
 import org.protrack.workflow.ConditionProblem.VALUE_INVALID
 import org.protrack.workflow.expression.CheckResult
 import org.protrack.workflow.expression.ExpressionChecker
+import org.protrack.workitem.Fields
 import org.springframework.beans.factory.annotation.Autowired
+import java.lang.reflect.Proxy
 import java.util.UUID
 
 /** Tabelle aus Spec S1-3, 6.4: welcher Vergleich und welcher Gegenwert zu welchem Datentyp passt. */
@@ -21,6 +26,10 @@ class ConditionRulesIT : PostgresTestBase() {
     @Autowired private lateinit var rules: ConditionRules
 
     @Autowired private lateinit var checker: ExpressionChecker
+
+    @Autowired private lateinit var fields: Fields
+
+    @Autowired private lateinit var roles: Roles
 
     private lateinit var project: UUID
     private val id = "0193a5e0-0000-7000-8000-00000000000a"
@@ -68,6 +77,9 @@ class ConditionRulesIT : PostgresTestBase() {
             assertAll(VALUE_INVALID, field, equality, "1", "true", "today()", "now()", "field.cf_f_text", "daysBetween(today(), today())")
         }
         assertAll(null, "field.cf_f_text", equality, "null")
+        // Eine ID stammt aus der Zeit, als das Feld Auswahl oder Benutzer war; `!=` wäre jetzt bei jedem Ticket wahr.
+        assertAll(VALUE_INVALID, "field.cf_f_text", equality, "'$id'", "'${id.uppercase()}'")
+        assertAll(null, "field.cf_f_text", equality, "'x $id'", "'${id.dropLast(1)}'")
     }
 
     /** Typ und „hat Beschreibung“ sind nie leer, die Priorität liegt immer in 1 bis 5 oder ist leer. */
@@ -86,12 +98,39 @@ class ConditionRulesIT : PostgresTestBase() {
 
     @Test
     fun `option and user are compared by id`() {
+        val select = jdbc.sql("SELECT id FROM field_definition WHERE key = 'f-select'").query(UUID::class.java).single()
+        val option = data.option(select, "Rot", 0)
+        val archived = data.option(select, "Blau", 1)
+        jdbc.sql("UPDATE field_option SET archived = true WHERE id = :id").param("id", archived).update()
+        val foreign = data.option(data.field("f-far", "select"), "Rot", 0)
+        val account = data.user("anna")
+        assertAll(null, "field.cf_f_select", equality, "'$archived'")
+        assertAll(VALUE_INVALID, "field.cf_f_select", equality, "'$foreign'", "'$account'")
         for (field in listOf("field.cf_f_select", "field.cf_f_user", "field.owner", "field.reporter")) {
-            assertAll(null, field, equality, "'$id'", "null")
-            assertAll(OPERATOR_INVALID, field, order, "'$id'", "null")
+            val known = if (field == "field.cf_f_select") option else account
+            assertAll(null, field, equality, "'$known'", "null")
+            // Eine ID, die nichts bezeichnet: `!=` wäre bei jedem Ticket wahr.
+            assertAll(VALUE_INVALID, field, equality, "'$id'")
+            if (known == account) assertAll(VALUE_INVALID, field, equality, "'$option'")
+            assertAll(OPERATOR_INVALID, field, order, "'$known'", "null")
             // Der Wert am Ticket hat immer Kleinbuchstaben; eine andere Schreibweise wäre nie gleich und immer ungleich.
-            assertAll(VALUE_INVALID, field, equality, "'x'", "''", "'1-1-1-1-1'", "'${id.uppercase()}'", "' $id'", "1", "true", "today()")
+            assertAll(VALUE_INVALID, field, equality, "'x'", "''", "'1-1-1-1-1'")
+            assertAll(VALUE_INVALID, field, equality, "'${known.toString().uppercase()}'", "' $known'", "1", "true", "today()")
         }
+    }
+
+    @Test
+    fun `accounts are read only when a condition names one`() {
+        val unread =
+            Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Accounts::class.java)) { _, _, _ -> error("read") } as Accounts
+        val scope = ConditionRules(fields, roles, unread).scope(null)
+        val option = data.option(data.field("f-far", "select"), "Rot", 0)
+
+        fun checked(source: String) = scope.check((checker.check(source) as CheckResult.Accepted).expr)
+        for (source in listOf("field.cf_f_far == '$option'", "field.owner == null", "field.cf_f_text != 'x'", "field.priority == 1")) {
+            assertThat(checked(source)).`as`(source).isNull()
+        }
+        assertThatThrownBy { checked("field.owner == '$id'") }.hasMessage("read")
     }
 
     @Test

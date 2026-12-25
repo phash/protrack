@@ -2,9 +2,11 @@ package org.protrack.workflow
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
+import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.common.UuidV7
+import org.protrack.identity.Accounts
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
@@ -74,6 +76,8 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
     @Autowired lateinit var types: WorkItemTypes
 
     @Autowired lateinit var roles: Roles
+
+    @Autowired lateinit var accounts: Accounts
 
     @Autowired lateinit var projects: Projects
 
@@ -415,6 +419,113 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
         all.indices.forEach { assertThat(refusal { fire(item, "t$it") }).isEqualTo("workflow.conditionNotMet" to 409) }
     }
 
+    /** Zwei Wege aus dem Startstatus, der eine mit `== [id]`, der andere mit `!= [id]` am Feld `field`; `plain` ist frei. */
+    private fun guardedById(id: UUID) =
+        WorkflowDraft(
+            "own",
+            "Nach ID",
+            StatusKey("open"),
+            listOf(status("open"), status("doing"), status("same"), status("other"), status("done", StatusCategory.DONE)),
+            listOf(
+                step("plain", "open", "doing"),
+                step("to_same", "open", "same", "field.cf_field == '$id'"),
+                step("to_other", "open", "other", "field.cf_field != '$id'"),
+            ) + listOf("doing", "same", "other").map { step("close_$it", it, "done") },
+        )
+
+    /**
+     * Je ein offenes und ein geschlossenes Ticket mit den Werten [first] und [second]; die Bedingungen nennen [first]. Nach [change]
+     * bezeichnet dessen ID nichts mehr: Kein Weg ist offen, auch nicht der mit `!=`, bis jemand die Bedingung neu setzt.
+     */
+    private fun closesBothWays(
+        field: Field,
+        first: UUID,
+        second: UUID,
+        change: () -> Unit,
+    ) {
+        val own = create(guardedById(first))
+        bind(epic, own.id)
+
+        fun ticket(value: UUID) = newTicket(new = NewWorkItem(epic, "T", fields = mapOf(field.id to json("\"$value\""))))
+        val open = listOf(first, second).map(::ticket)
+        val closed = listOf(first, second).map(::ticket).onEach { item -> listOf("plain", "close_doing").forEach { fire(item, it) } }
+        assertThat(open.map { state(it).available() }).containsExactly(listOf("plain", "to_same"), listOf("plain", "to_other"))
+        assertThat(closed.map { state(it).targets() })
+            .containsExactly(listOf("open", "doing", "same"), listOf("open", "doing", "other"))
+
+        change()
+
+        for (item in open) {
+            assertThat(state(item).available()).containsExactly("plain")
+            for (way in listOf("to_same", "to_other")) {
+                assertThat(refusal { fire(item, way) }).`as`(way).isEqualTo("workflow.conditionNotMet" to 409)
+            }
+        }
+        for (item in closed) {
+            assertThat(state(item).targets()).containsExactly("open", "doing")
+            for (way in listOf("same", "other")) assertThat(refusal { reopen(item, way) }).`as`(way).isEqualTo(targetInvalid)
+        }
+        val again = catchThrowableOfType(WorkflowException::class.java) { save(own, guardedById(first).copy(key = null)) }
+        assertThat(again.conditions.map { it.transition.value to it.problem })
+            .containsExactly("to_same" to ConditionProblem.VALUE_INVALID, "to_other" to ConditionProblem.VALUE_INVALID)
+    }
+
+    @Test
+    fun `an option opens no way once its field is text`() {
+        val field = boundField(FieldType.SELECT, "Rot", "Blau", scope = project.id)
+        closesBothWays(field, field.options[0].id, field.options[1].id) { run(field, FieldType.TEXT) }
+    }
+
+    @Test
+    fun `an option opens no way once its field was text in between`() {
+        val field = boundField(FieldType.SELECT, "Rot", "Blau", scope = project.id)
+        closesBothWays(field, field.options[0].id, field.options[1].id) {
+            run(field, FieldType.TEXT)
+            run(field, FieldType.SELECT, create = true)
+            assertThat(current(field).options.map { it.name }).containsExactlyInAnyOrder("Rot", "Blau")
+        }
+    }
+
+    @Test
+    fun `an account opens no way once its field is text`() {
+        val field = boundField(FieldType.USER, scope = project.id)
+        closesBothWays(field, member.id, lead.id) { run(field, FieldType.TEXT) }
+    }
+
+    @Test
+    fun `an archived option still counts`() {
+        val field = boundField(FieldType.SELECT, "Rot", "Blau", scope = project.id)
+        val (red, blue) = field.options
+        val own = create(guardedById(red.id))
+        bind(epic, own.id)
+        val (open, closed) = List(2) { newTicket(new = NewWorkItem(epic, "T", fields = mapOf(field.id to json("\"${red.id}\"")))) }
+        listOf("plain", "close_doing").forEach { fire(closed, it) }
+
+        fields.setOptions(project.id, field.id, 2, listOf(OptionDraft(red.id, "Rot", archived = true), OptionDraft(blue.id, "Blau")))
+
+        assertThat(state(open).available()).containsExactly("plain", "to_same")
+        assertThat(fire(open, "to_same").key).isEqualTo("same")
+        assertThat(state(closed).targets()).containsExactly("open", "doing", "same")
+        assertThat(save(own, guardedById(red.id).copy(key = null, name = "Neu")).name).isEqualTo("Neu")
+    }
+
+    @Test
+    fun `a removed option opens no way`() {
+        val field = boundField(FieldType.SELECT, "Rot", "Blau", scope = project.id)
+        val (red, blue) = field.options
+        bind(epic, create(guardedById(red.id)).id)
+        val (open, closed) = List(2) { newTicket(new = NewWorkItem(epic, "T", fields = mapOf(field.id to json("\"${blue.id}\"")))) }
+        listOf("plain", "close_doing").forEach { fire(closed, it) }
+        assertThat(state(open).available()).containsExactly("plain", "to_other")
+
+        fields.setOptions(project.id, field.id, 2, listOf(OptionDraft(blue.id, "Blau")))
+
+        assertThat(state(open).available()).containsExactly("plain")
+        assertThat(refusal { fire(open, "to_other") }).isEqualTo("workflow.conditionNotMet" to 409)
+        assertThat(state(closed).targets()).containsExactly("open", "doing")
+        assertThat(refusal { reopen(closed, "other") }).isEqualTo(targetInvalid)
+    }
+
     /** Ein globaler Workflow nennt nur globale Felder; ein später angelegtes Projektfeld mit demselben Namen zählt nicht. */
     @Test
     fun `a global definition never reads a field of the project`() {
@@ -687,10 +798,11 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
 
     /** Übergänge und Ziele werten viele Bedingungen aus, hier auch aus einer globalen und einer eigenen Definition. */
     @Test
-    fun `fields, roles, type and time zone are read once per request`() {
+    fun `fields, roles, accounts, type and time zone are read once per request`() {
         val conditions =
             arrayOf("field.type == 'epic'", "field.type != 'x'", "hasRole('lead')", "hasRole('member')", "field.cf_field == null") +
-                arrayOf("field.cf_field != today()", "field.cf_field == today()", "field.priority == null")
+                arrayOf("field.cf_field != today()", "field.cf_field == today()", "field.priority == null") +
+                arrayOf("field.owner != '${member.id}'", "field.reporter == '${lead.id}'")
         boundField(FieldType.DATE)
         val global = create(guarded(*conditions, key = "global"), scope = null)
         bind(epic, global.id, null)
@@ -710,7 +822,11 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
             )
         val counting =
             TicketConditions(
-                ConditionRules(counted(Fields::class.java, fields), counted(Roles::class.java, roles)),
+                ConditionRules(
+                    counted(Fields::class.java, fields),
+                    counted(Roles::class.java, roles),
+                    counted(Accounts::class.java, accounts),
+                ),
                 ConditionCompiler(checker),
                 evaluator,
                 counted(WorkItemTypes::class.java, types),
@@ -718,9 +834,10 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
                 counted(ProjectAccess::class.java, projectAccess),
                 clock,
             )
-        val once = listOf("Fields.usableIn", "ProjectAccess.roleKeys", "Projects.find", "Roles.list", "WorkItemTypes.usableIn")
+        val once =
+            listOf("Accounts.list", "Fields.usableIn", "ProjectAccess.roleKeys", "Projects.find", "Roles.list", "WorkItemTypes.usableIn")
 
-        assertThat(inTransaction { restarted(counting).state(lead, project.id, item.number) }.available()).hasSize(7)
+        assertThat(inTransaction { restarted(counting).state(lead, project.id, item.number) }.available()).hasSize(9)
         assertThat(reads).containsExactlyInAnyOrderElementsOf(once)
         reads.clear()
         fire(item, "plain")

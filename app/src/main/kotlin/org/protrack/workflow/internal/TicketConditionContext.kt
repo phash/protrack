@@ -65,7 +65,7 @@ internal class TicketConditionContext(
         }
 }
 
-/** Bedingungen an einem Ticket: prüft jede gegen die heutigen Felder und Rollen und wertet sie erst dann aus. */
+/** Bedingungen an einem Ticket: prüft jede gegen die heutigen Felder, Konten und Rollen und wertet sie erst dann aus. */
 @Component
 internal class TicketConditions(
     private val rules: ConditionRules,
@@ -82,7 +82,7 @@ internal class TicketConditions(
     ) = OnTicket(actor, item)
 
     /**
-     * Felder, Rollen, Typ und Zeitzone werden für alle Modelle zusammen höchstens einmal gelesen. Prüfung und Auswertung teilen
+     * Felder, Rollen, Konten, Typ und Zeitzone werden für alle Modelle zusammen höchstens einmal gelesen. Prüfung und Auswertung teilen
      * damit einen Stand der Felder, und ein Wechsel des Datentyps kommt nicht dazwischen.
      */
     inner class OnTicket(
