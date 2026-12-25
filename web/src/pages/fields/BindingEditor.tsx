@@ -451,6 +451,8 @@ export function BindingEditor(props: {
   fields: Field[];
   /** Ändert sich, wenn die Typen neu zu laden sind. */
   typesVersion: number;
+  /** Zählt beendete Wechsel eines Datentyps; mit jedem laden die Bindungen neu. */
+  finishedMigrations: number;
   /** Sperrt die Zuordnungen, solange ein Datentyp wechselt. */
   locked: boolean;
   /** Nach einer Änderung stimmt die Nutzung der Felder nicht mehr. */
@@ -518,7 +520,7 @@ export function BindingEditor(props: {
       </p>
       {type !== undefined && (
         <BindingList
-          key={`${type.id} ${dataTypes}`}
+          key={`${type.id} ${props.finishedMigrations} ${dataTypes}`}
           api={api}
           type={type}
           fields={fields}

@@ -515,3 +515,134 @@ test('die Wahl ist während des Laufs erkennbar gesperrt', async () => {
     expect(radio).toHaveAttribute('aria-disabled', 'true');
   }
 });
+
+/** „Änderung“ ist gewählt, „Farbe“ hat dort einen Standardwert; der Lauf von Auswahl zu Text beginnt. */
+async function startRunWithBinding(reply: (call: MockCall, ran: boolean) => Reply) {
+  let ran = false;
+  const { calls } = mockFetch((call) => {
+    if (call.path.endsWith('/migration')) ran = true;
+    const custom = reply(call, ran);
+    if (custom !== undefined) return custom;
+    if (call.method === 'POST') return { json: CLEAN };
+    if (call.path.endsWith('/work-item-types')) return { json: [CHANGE] };
+    if (call.path.endsWith('/t-change/fields')) {
+      return { json: [binding('t-change', 'f-color', { defaultValue: 'o-red' })] };
+    }
+    return { json: call.path.endsWith('/fields') ? [COLOR] : {} };
+  });
+  await renderWithI18n(<FieldManager scope="global" />);
+  await screen.findByRole('option', { name: 'Änderung (change)' });
+  await userEvent.selectOptions(screen.getByLabelText('Typ'), 'Änderung (change)');
+  await screen.findByRole('table', { name: 'Felder am Typ Änderung' });
+  const dialog = await openDialog('Farbe');
+  await dryRun(dialog, 'Text');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  return { calls, dialog };
+}
+
+const addButton = () => screen.getByRole('button', { name: 'Feld zuordnen' });
+const COLOR_TEXT = { ...COLOR, dataType: 'text', options: [], revision: 4 };
+
+test.each([
+  ['Verbindung bricht ab', () => Promise.reject(new TypeError('network'))],
+  ['Zeitlimit des Proxys', () => ({ status: 504 })],
+])(
+  'Antwort des Laufs verloren (%s): gesperrt, bis der Lauf sicher beendet ist',
+  async (_, lost) => {
+    let answerPatch: (reply: MockReply) => void = () => undefined;
+    let settled = false;
+    const { calls, dialog } = await startRunWithBinding((call, ran) => {
+      if (call.path.endsWith('/migration')) return lost();
+      // Der Server hält das Feld noch gesperrt: Lesen zeigt den alten Stand, Schreiben wartet.
+      if (call.method === 'PATCH')
+        return new Promise<MockReply>((resolve) => (answerPatch = resolve));
+      if (settled && call.path.endsWith('/t-change/fields')) {
+        return { json: [binding('t-change', 'f-color', { defaultValue: 'Rot' })] };
+      }
+      const now = settled ? COLOR_TEXT : COLOR;
+      if (ran && call.path.endsWith('/f-color') && call.method === 'GET') return { json: now };
+      return call.path.endsWith('/admin/fields') ? { json: [now] } : undefined;
+    });
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    // Name und Prüfung bleiben gleich: Der Aufruf ändert nichts, er wartet nur auf die Sperre des Felds.
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      body: { name: 'Farbe', validation: {} },
+      headers: { 'If-Match': '"3"' },
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    expect(addButton()).toHaveAttribute('aria-disabled', 'true');
+    settled = true;
+    answerPatch(problem(412, 'field.revisionConflict'));
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Die Antwort ging verloren, aber der Wechsel ist beendet: Das Feld „Farbe“ hat den Datentyp Text.',
+      ),
+    );
+    const table = await screen.findByRole('table', { name: 'Felder am Typ Änderung' });
+    await userEvent.click(within(table).getByRole('button', { name: 'Bearbeiten: Farbe' }));
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Standardwert')).toHaveValue(
+      'Rot',
+    );
+  },
+);
+
+test('Stand nach verlorener Antwort nicht lesbar: Sperre bleibt mit Meldung, „Erneut prüfen“ löst sie', async () => {
+  let online = false;
+  const { calls } = await startRunWithBinding((call) => {
+    if (call.path.endsWith('/migration')) return { status: 502 };
+    if (call.method === 'PATCH') return online ? { json: COLOR } : { status: 502 };
+    return undefined;
+  });
+  const message = await screen.findByRole('alert');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(message).toHaveTextContent('Der Stand des Felds „Farbe“');
+  expect(message).toHaveTextContent('Zuordnungen bleiben gesperrt');
+  expect(addButton()).toHaveAttribute('aria-disabled', 'true');
+  // Ein zweiter Wechsel hübe sonst beim Ende die Sperre des ersten auf.
+  const again = screen.getByRole('button', { name: 'Datentyp ändern: Farbe' });
+  expect(again).toHaveAttribute('aria-disabled', 'true');
+  expect(again).toHaveAccessibleDescription(/Zuordnungen bleiben gesperrt/);
+  await userEvent.click(again);
+  expect(screen.queryByRole('dialog')).toBeNull();
+
+  const retry = screen.getByRole('button', { name: 'Erneut prüfen' });
+  await userEvent.click(retry);
+  await waitFor(() => expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(2));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(retry).toHaveFocus();
+  expect(addButton()).toHaveAttribute('aria-disabled', 'true');
+
+  online = true;
+  const loads = () => calls.filter((c) => c.path.endsWith('/t-change/fields')).length;
+  const before = loads();
+  await userEvent.click(retry);
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Der Datentyp von „Farbe“ wurde nicht geändert, er ist weiterhin Auswahl.',
+    ),
+  );
+  expect(screen.queryByRole('alert')).toBeNull();
+  await waitFor(() => expect(addButton()).toHaveAttribute('aria-disabled', 'false'));
+  expect(loads()).toBe(before + 1);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Feld anlegen' })).toHaveFocus());
+});
+
+test('Lauf gelungen, Feld danach nicht lesbar: Sperre bleibt, das Ergebnis geht nicht verloren', async () => {
+  let online = false;
+  await startRunWithBinding((call, ran) => {
+    if (call.method === 'PATCH') {
+      return online ? problem(412, 'field.revisionConflict') : { status: 502 };
+    }
+    if (!ran || call.method !== 'GET') return undefined;
+    if (call.path.endsWith('/f-color')) return online ? { json: COLOR_TEXT } : { status: 502 };
+    return undefined;
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent('Zuordnungen bleiben gesperrt');
+  expect(addButton()).toHaveAttribute('aria-disabled', 'true');
+  online = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Erneut prüfen' }));
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent('Umgewandelt: 4, gelöscht: 0'),
+  );
+  await waitFor(() => expect(addButton()).toHaveAttribute('aria-disabled', 'false'));
+});
