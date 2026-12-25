@@ -38,7 +38,12 @@ class WorkItemWriteSiteTest {
     fun `only workitem internal writes tickets, comments and history`() {
         val sites = WorkItemWriteSites.find(Path.of(System.getProperty("protrack.rootDir"), "app/src/main/kotlin"))
 
-        assertThat(sites).contains("$INTERNAL/JdbcWorkItems.kt", "$INTERNAL/ActivityLog.kt")
+        assertThat(sites).contains(
+            "$INTERNAL/JdbcWorkItems.kt",
+            "$INTERNAL/SubtreeWriter.kt",
+            "$INTERNAL/JdbcComments.kt",
+            "$INTERNAL/ActivityLog.kt",
+        )
         assertThat(sites).allMatch { it.startsWith("$INTERNAL/") }
     }
 }

@@ -1,12 +1,17 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
+import org.protrack.workitem.ActivityEntry
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.json.JsonMapper
+import java.sql.ResultSet
+import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 
 /** Geändertes Feld eines Eintrags; [key] ist der Wert in `activity.field`. */
@@ -23,6 +28,9 @@ enum class ActivityField(
 
     /** Lage eines Tickets, dessen Vorfahr umgehängt wurde; ohne Werte, den Ort nennt der Eintrag `parent` des Auslösers. */
     PATH("path"),
+    COMMENT_ADDED("comment_added"),
+    COMMENT_EDITED("comment_edited"),
+    COMMENT_DELETED("comment_deleted"),
 }
 
 /** Auslöser einer Folgeänderung im Teilbaum; [key] ist der Wert in `activity.cause_kind`. */
@@ -50,13 +58,15 @@ class ActivityLog(
         field: ActivityField,
         old: Any? = null,
         new: Any? = null,
+        commentId: UUID? = null,
     ) {
         jdbc
             .sql(
                 """
-                INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, old_value, new_value, cause_kind)
+                INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, old_value, new_value, cause_kind,
+                                      comment_id)
                 VALUES (:id, :workItemId, :actorKind, CAST(:principalId AS uuid), CAST(:tokenId AS uuid), :field,
-                        CAST(:old AS jsonb), CAST(:new AS jsonb), 'direct')
+                        CAST(:old AS jsonb), CAST(:new AS jsonb), 'direct', CAST(:commentId AS uuid))
                 """.trimIndent(),
             ).param("id", UuidV7.generate())
             .param("workItemId", workItemId)
@@ -66,6 +76,7 @@ class ActivityLog(
             .param("field", field.key)
             .param("old", old?.let(json::writeValueAsString))
             .param("new", new?.let(json::writeValueAsString))
+            .param("commentId", commentId)
             .update()
     }
 
@@ -108,4 +119,61 @@ class ActivityLog(
             .param("new", new?.let(json::writeValueAsString))
             .update()
     }
+
+    /**
+     * Einträge des Tickets, neueste zuerst, ältere als [before]. Texte eines gelöschten Kommentars und IDs von Tickets mit einer
+     * Stufe außerhalb von [visible] bleiben weg: Beides steht in der Zeile, darf aber niemand mehr lesen.
+     */
+    fun entries(
+        workItemId: UUID,
+        visible: Set<UUID>,
+        before: UUID?,
+        limit: Int,
+    ): List<ActivityEntry> =
+        jdbc
+            .sql(
+                """
+                SELECT a.id, a.created_at, a.actor_kind, a.principal_id, a.token_id, a.field, a.cause_kind, a.comment_id,
+                       CASE WHEN ${readable("old_value")} THEN a.old_value END::text AS old_value,
+                       CASE WHEN ${readable("new_value")} THEN a.new_value END::text AS new_value,
+                       (SELECT w.id FROM work_item w WHERE w.id = a.cause_work_item_id AND w.security_level_id IN (:visible))
+                           AS cause_work_item_id
+                  FROM activity a
+                  LEFT JOIN work_item_comment c ON c.id = a.comment_id
+                 WHERE a.work_item_id = :workItemId AND (CAST(:before AS uuid) IS NULL OR a.id < CAST(:before AS uuid))
+                 ORDER BY a.id DESC
+                 LIMIT :limit
+                """.trimIndent(),
+            ).param("visible", visible)
+            .param("workItemId", workItemId)
+            .param("before", before)
+            .param("limit", limit)
+            .query { rs, _ ->
+                ActivityEntry(
+                    id = rs.getObject("id", UUID::class.java),
+                    createdAt = rs.instant("created_at")!!,
+                    actorKind = actorKind(rs),
+                    principalId = rs.getObject("principal_id", UUID::class.java),
+                    tokenId = rs.getObject("token_id", UUID::class.java),
+                    field = rs.getString("field"),
+                    oldValue = rs.getString("old_value")?.let { json.readValue(it, Any::class.java) },
+                    newValue = rs.getString("new_value")?.let { json.readValue(it, Any::class.java) },
+                    causeKind = rs.getString("cause_kind"),
+                    causeWorkItemId = rs.getObject("cause_work_item_id", UUID::class.java),
+                    commentId = rs.getObject("comment_id", UUID::class.java),
+                )
+            }.list()
+
+    /** SQL-Bedingung: Der Wert in [column] darf ausgeliefert werden. */
+    private fun readable(column: String) =
+        """
+        CASE WHEN a.field = '${ActivityField.PARENT.key}'
+             THEN EXISTS (SELECT 1 FROM work_item w
+                           WHERE w.id = CAST(a.$column #>> '{}' AS uuid) AND w.security_level_id IN (:visible))
+             ELSE c.deleted_at IS NULL END
+        """.trimIndent()
 }
+
+internal fun actorKind(rs: ResultSet): ActorKind = rs.getString("actor_kind").let { key -> ActorKind.entries.single { it.key == key } }
+
+internal fun ResultSet.instant(column: String): Instant? = getObject(column, OffsetDateTime::class.java)?.toInstant()

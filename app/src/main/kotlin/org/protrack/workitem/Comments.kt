@@ -1,0 +1,69 @@
+package org.protrack.workitem
+
+import org.protrack.common.Actor
+import org.protrack.common.ActorKind
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Kommentar an einem Ticket (Spec S1-2a 7.1). [body] ist der Markdown-Quelltext, [bodyHtml] das daraus bereinigte HTML; bei
+ * einem gelöschten Kommentar ([deletedAt] gesetzt) sind beide null. [actorKind], [principalId] und [tokenId] nennen, wer ihn
+ * geschrieben hat; spätere Bearbeiter stehen in der Historie.
+ */
+data class Comment(
+    val id: UUID,
+    val workItemId: UUID,
+    val body: String?,
+    val bodyHtml: String?,
+    val actorKind: ActorKind,
+    val principalId: UUID?,
+    val tokenId: UUID?,
+    val createdAt: Instant,
+    val editedAt: Instant?,
+    val deletedAt: Instant?,
+    val revision: Long,
+)
+
+/**
+ * Kommentare (Spec S1-2a 7.5). Projekt und Ticket antworten wie in [WorkItems]: `project.notFound` und `workItem.notFound`
+ * 404, `auth.forbidden` 403. Autor ist, wer denselben Auftraggeber hat; ein Agent im Auftrag und sein Auftraggeber gelten also
+ * als derselbe Autor.
+ *
+ * Texte: `comment.empty` 400 (nur Leerraum), `comment.tooLong` 400 (über 50 000 Zeichen), `request.invalid` 400 (Zeichen
+ * U+0000). `comment.notFound` 404: kein Kommentar dieses Tickets oder schon gelöscht. `comment.revisionConflict` 412.
+ */
+interface Comments {
+    /** Alle Kommentare, auch gelöschte (ohne Text), die ältesten zuerst; braucht „ansehen“ am Ticket. */
+    fun list(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): List<Comment>
+
+    /** Braucht „bearbeiten“ am Ticket. Die Revision des Tickets bleibt. */
+    fun add(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        body: String,
+    ): Comment
+
+    /** Nur der Autor, mit „bearbeiten“ am Ticket. Derselbe Text ändert nichts. */
+    fun edit(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        id: UUID,
+        expectedRevision: Long,
+        body: String,
+    ): Comment
+
+    /** Der Autor mit „bearbeiten“ am Ticket oder wer das Projekt verwaltet. Die Zeile bleibt ohne Text. */
+    fun delete(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        id: UUID,
+        expectedRevision: Long,
+    )
+}

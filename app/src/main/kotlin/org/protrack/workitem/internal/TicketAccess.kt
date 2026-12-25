@@ -1,0 +1,115 @@
+package org.protrack.workitem.internal
+
+import org.protrack.common.Actor
+import org.protrack.project.PermissionAction
+import org.protrack.project.ProjectAccess
+import org.protrack.workitem.WorkItem
+import org.protrack.workitem.WorkItemException
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import java.sql.ResultSet
+import java.util.UUID
+
+/**
+ * Tickets lesen mit den Rechten eines Handelnden (Spec S1-2a 7.5), gemeinsam für Tickets und Kommentare. Läuft in der
+ * Transaktion des Aufrufers.
+ */
+@Repository
+@Transactional(propagation = Propagation.MANDATORY)
+class TicketAccess(
+    private val jdbc: JdbcClient,
+    private val access: ProjectAccess,
+) {
+    /** Stufen, die der Auftraggeber sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
+    fun visibleLevels(
+        actor: Actor,
+        projectId: UUID,
+    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty { throw WorkItemException("project.notFound", 404) }
+
+    fun clearedLevels(
+        actor: Actor,
+        projectId: UUID,
+        action: PermissionAction,
+    ): Set<UUID> = actor.principalId?.let { access.clearedLevels(it, projectId, action) }.orEmpty()
+
+    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und bearbeiten darf (sonst 403). */
+    fun editableItem(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): WorkItem {
+        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
+        if (item.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
+        return item
+    }
+
+    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
+    fun administeredItem(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): WorkItem {
+        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
+        requireAdminister(actor, projectId)
+        return item
+    }
+
+    fun requireAdminister(
+        actor: Actor,
+        projectId: UUID,
+    ) {
+        if (!administers(actor, projectId)) throw forbidden()
+    }
+
+    fun administers(
+        actor: Actor,
+        projectId: UUID,
+    ): Boolean = actor.principalId?.let { access.can(it, projectId, PermissionAction.ADMINISTER) } == true
+
+    /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
+    fun visibleItem(
+        projectId: UUID,
+        number: Long,
+        visible: Set<UUID>,
+    ): WorkItem =
+        jdbc
+            .sql("$SELECT WHERE w.project_id = :projectId AND w.number = :number AND w.security_level_id IN (:visible)")
+            .param("projectId", projectId)
+            .param("number", number)
+            .param("visible", visible)
+            .query { rs, _ -> workItem(rs) }
+            .optional()
+            .orElseThrow { WorkItemException("workItem.notFound", 404) }
+
+    companion object {
+        const val SELECT =
+            """
+            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
+                   p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
+                   w.security_level_id, w.revision
+              FROM work_item w
+              LEFT JOIN work_item p ON p.id = w.parent_id
+            """
+
+        fun workItem(rs: ResultSet) =
+            WorkItem(
+                id = rs.getObject("id", UUID::class.java),
+                projectId = rs.getObject("project_id", UUID::class.java),
+                number = rs.getLong("number"),
+                typeId = rs.getObject("type_id", UUID::class.java),
+                title = rs.getString("title"),
+                description = rs.getString("description"),
+                descriptionHtml = rs.getString("description_html"),
+                parentId = rs.getObject("parent_id", UUID::class.java),
+                parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
+                path = rs.getString("path"),
+                ownerId = rs.getObject("owner_id", UUID::class.java),
+                reporterId = rs.getObject("reporter_id", UUID::class.java),
+                priority = rs.getObject("priority", Int::class.javaObjectType),
+                securityLevelId = rs.getObject("security_level_id", UUID::class.java),
+                revision = rs.getLong("revision"),
+            )
+    }
+}

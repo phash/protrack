@@ -5,6 +5,7 @@ import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
+import org.protrack.workitem.ActivityEntry
 import org.protrack.workitem.Change
 import org.protrack.workitem.NewWorkItem
 import org.protrack.workitem.WorkItem
@@ -15,7 +16,6 @@ import org.protrack.workitem.WorkItems
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
-import java.sql.ResultSet
 import java.util.UUID
 
 /**
@@ -41,6 +41,7 @@ class JdbcWorkItems(
     private val richText: RichText,
     private val activity: ActivityLog,
     private val subtrees: SubtreeWriter,
+    private val tickets: TicketAccess,
 ) : WorkItems {
     override fun create(
         actor: Actor,
@@ -50,15 +51,15 @@ class JdbcWorkItems(
         val title = checkedTitle(new.title)
         checkDescription(new.description)
         checkPriority(new.priority)
-        visibleLevels(actor, projectId)
+        tickets.visibleLevels(actor, projectId)
         creatableLevels(actor, projectId)
         val html = new.description?.let(richText::render)
 
         lockTree(projectId)
         val defaultLevelId = if (new.parentNumber == null) projects.defaultProjectLevel(projectId) else null
-        val visible = visibleLevels(actor, projectId)
+        val visible = tickets.visibleLevels(actor, projectId)
         val creatable = creatableLevels(actor, projectId)
-        val parent = new.parentNumber?.let { visibleItem(projectId, it, visible) }
+        val parent = new.parentNumber?.let { tickets.visibleItem(projectId, it, visible) }
         checkPlacement(projectId, new.typeId, parent)
         val levelId = parent?.securityLevelId ?: checkNotNull(defaultLevelId)
         if (levelId !in visible) throw WorkItemException("workItem.levelNotVisible", 409)
@@ -92,7 +93,7 @@ class JdbcWorkItems(
             .param("levelId", levelId)
             .update()
         activity.record(actor, id, ActivityField.CREATED)
-        return visibleItem(projectId, number, visible)
+        return tickets.visibleItem(projectId, number, visible)
     }
 
     @Transactional(readOnly = true)
@@ -100,7 +101,7 @@ class JdbcWorkItems(
         actor: Actor,
         projectId: UUID,
         number: Long,
-    ): WorkItem = visibleItem(projectId, number, visibleLevels(actor, projectId))
+    ): WorkItem = tickets.visibleItem(projectId, number, tickets.visibleLevels(actor, projectId))
 
     @Transactional(readOnly = true)
     override fun roots(
@@ -110,11 +111,11 @@ class JdbcWorkItems(
         limit: Int,
     ): List<WorkItem> {
         if (limit !in 1..MAX_PAGE) throw requestInvalid()
-        val visible = visibleLevels(actor, projectId)
+        val visible = tickets.visibleLevels(actor, projectId)
         return jdbc
             .sql(
                 """
-                $SELECT
+                ${TicketAccess.SELECT}
                  WHERE w.project_id = :projectId AND w.parent_id IS NULL AND w.number > :afterNumber
                    AND w.security_level_id IN (:visible)
                  ORDER BY w.number
@@ -124,7 +125,7 @@ class JdbcWorkItems(
             .param("afterNumber", afterNumber ?: 0)
             .param("visible", visible)
             .param("limit", limit)
-            .query { rs, _ -> workItem(rs) }
+            .query { rs, _ -> TicketAccess.workItem(rs) }
             .list()
     }
 
@@ -134,13 +135,13 @@ class JdbcWorkItems(
         projectId: UUID,
         number: Long,
     ): List<WorkItem> {
-        val visible = visibleLevels(actor, projectId)
-        val parent = visibleItem(projectId, number, visible)
+        val visible = tickets.visibleLevels(actor, projectId)
+        val parent = tickets.visibleItem(projectId, number, visible)
         return jdbc
-            .sql("$SELECT WHERE w.parent_id = :parentId AND w.security_level_id IN (:visible) ORDER BY w.number")
+            .sql("${TicketAccess.SELECT} WHERE w.parent_id = :parentId AND w.security_level_id IN (:visible) ORDER BY w.number")
             .param("parentId", parent.id)
             .param("visible", visible)
-            .query { rs, _ -> workItem(rs) }
+            .query { rs, _ -> TicketAccess.workItem(rs) }
             .list()
     }
 
@@ -154,7 +155,7 @@ class JdbcWorkItems(
         val newTitle = (change.title as? Change.Set)?.let { checkedTitle(it.value) }
         checkDescription(change.description.or(null))
         checkPriority(change.priority.or(null))
-        val id = editableItem(actor, projectId, number).id
+        val id = tickets.editableItem(actor, projectId, number).id
         val newHtml = change.description.or(null)?.let(richText::render)
 
         jdbc
@@ -162,7 +163,7 @@ class JdbcWorkItems(
             .param("id", id)
             .query(UUID::class.java)
             .single()
-        val current = editableItem(actor, projectId, number)
+        val current = tickets.editableItem(actor, projectId, number)
         checkRevision(current, expectedRevision)
 
         val title = newTitle ?: current.title
@@ -204,21 +205,21 @@ class JdbcWorkItems(
         expectedRevision: Long,
         newParentNumber: Long?,
     ): WorkItem {
-        editableItem(actor, projectId, number)
-        newParentNumber?.let { editableItem(actor, projectId, it) }
+        tickets.editableItem(actor, projectId, number)
+        newParentNumber?.let { tickets.editableItem(actor, projectId, it) }
 
         lockTree(projectId)
         // Erst hier gelesen, steht der Pfad fest, der den Teilbaum bestimmt.
-        subtrees.lock(editableItem(actor, projectId, number))
-        val current = editableItem(actor, projectId, number)
-        val parent = newParentNumber?.let { editableItem(actor, projectId, it) }
+        subtrees.lock(tickets.editableItem(actor, projectId, number))
+        val current = tickets.editableItem(actor, projectId, number)
+        val parent = newParentNumber?.let { tickets.editableItem(actor, projectId, it) }
         checkRevision(current, expectedRevision)
         if (parent?.id == current.parentId) return current
         if (parent != null && "${parent.path}.".startsWith("${current.path}.")) throw WorkItemException("workItem.moveIntoSubtree", 409)
         checkPlacement(projectId, current.typeId, parent)
         val levelId = parent?.securityLevelId ?: current.securityLevelId
         // Sonst wäre Umhängen ein Umweg um das Setzen der Stufe (Spec 7.5).
-        if (levelId != current.securityLevelId) requireAdminister(actor, projectId)
+        if (levelId != current.securityLevelId) tickets.requireAdminister(actor, projectId)
 
         subtrees.move(actor, current, parent, levelId)
         return find(actor, projectId, number)
@@ -231,19 +232,32 @@ class JdbcWorkItems(
         expectedRevision: Long,
         schemeLevelId: UUID,
     ): WorkItem {
-        administeredItem(actor, projectId, number)
+        tickets.administeredItem(actor, projectId, number)
 
         lockTree(projectId)
-        subtrees.lock(administeredItem(actor, projectId, number))
-        val current = administeredItem(actor, projectId, number)
+        subtrees.lock(tickets.administeredItem(actor, projectId, number))
+        val current = tickets.administeredItem(actor, projectId, number)
         checkRevision(current, expectedRevision)
         if (current.parentId != null || !isContainer(current.typeId)) throw WorkItemException("workItem.levelNotRootContainer", 409)
         val levelId = projects.projectLevel(projectId, schemeLevelId) ?: throw WorkItemException("workItem.levelUnknown", 400)
-        if (levelId !in visibleLevels(actor, projectId)) throw WorkItemException("workItem.levelNotVisible", 409)
+        if (levelId !in tickets.visibleLevels(actor, projectId)) throw WorkItemException("workItem.levelNotVisible", 409)
         if (levelId == current.securityLevelId) return current
 
         subtrees.setLevel(actor, current, levelId)
         return find(actor, projectId, number)
+    }
+
+    @Transactional(readOnly = true)
+    override fun activity(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        before: UUID?,
+        limit: Int,
+    ): List<ActivityEntry> {
+        if (limit !in 1..MAX_PAGE) throw requestInvalid()
+        val visible = tickets.visibleLevels(actor, projectId)
+        return activity.entries(tickets.visibleItem(projectId, number, visible).id, visible, before, limit)
     }
 
     private fun checkRevision(
@@ -334,67 +348,11 @@ class JdbcWorkItems(
         }
     }
 
-    /** Stufen, die der Auftraggeber sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
-    private fun visibleLevels(
-        actor: Actor,
-        projectId: UUID,
-    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty { throw WorkItemException("project.notFound", 404) }
-
-    private fun clearedLevels(
-        actor: Actor,
-        projectId: UUID,
-        action: PermissionAction,
-    ): Set<UUID> = actor.principalId?.let { access.clearedLevels(it, projectId, action) }.orEmpty()
-
     /** Stufen, bis zu denen der Auftraggeber anlegen darf, nie leer. */
     private fun creatableLevels(
         actor: Actor,
         projectId: UUID,
-    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.CREATE).ifEmpty { throw forbidden() }
-
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und bearbeiten darf (sonst 403). */
-    private fun editableItem(
-        actor: Actor,
-        projectId: UUID,
-        number: Long,
-    ): WorkItem {
-        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
-        if (item.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
-        return item
-    }
-
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
-    private fun administeredItem(
-        actor: Actor,
-        projectId: UUID,
-        number: Long,
-    ): WorkItem {
-        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
-        requireAdminister(actor, projectId)
-        return item
-    }
-
-    private fun requireAdminister(
-        actor: Actor,
-        projectId: UUID,
-    ) {
-        if (actor.principalId?.let { access.can(it, projectId, PermissionAction.ADMINISTER) } != true) throw forbidden()
-    }
-
-    /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
-    private fun visibleItem(
-        projectId: UUID,
-        number: Long,
-        visible: Set<UUID>,
-    ): WorkItem =
-        jdbc
-            .sql("$SELECT WHERE w.project_id = :projectId AND w.number = :number AND w.security_level_id IN (:visible)")
-            .param("projectId", projectId)
-            .param("number", number)
-            .param("visible", visible)
-            .query { rs, _ -> workItem(rs) }
-            .optional()
-            .orElseThrow { WorkItemException("workItem.notFound", 404) }
+    ): Set<UUID> = tickets.clearedLevels(actor, projectId, PermissionAction.CREATE).ifEmpty { throw forbidden() }
 
     /**
      * Titel ohne Leerraum am Rand. Ein Titel nur aus Leerraum und Steuerzeichen ist leer; was davon als Leerraum gilt, sehen
@@ -403,7 +361,7 @@ class JdbcWorkItems(
     private fun checkedTitle(raw: String): String {
         checkStorable(raw)
         val title = raw.trim()
-        if (title.all { it.isWhitespace() || it.isISOControl() } || length(title) > MAX_TITLE) {
+        if (isEmptyText(title) || codePoints(title) > MAX_TITLE) {
             throw WorkItemException("workItem.titleInvalid", 400)
         }
         return title
@@ -412,20 +370,12 @@ class JdbcWorkItems(
     private fun checkDescription(description: String?) {
         if (description == null) return
         checkStorable(description)
-        if (length(description) > MAX_DESCRIPTION) throw WorkItemException("workItem.descriptionTooLong", 400)
+        if (codePoints(description) > MAX_DESCRIPTION) throw WorkItemException("workItem.descriptionTooLong", 400)
     }
 
     private fun checkPriority(priority: Int?) {
         if (priority != null && priority !in 1..LOWEST_PRIORITY) throw WorkItemException("workItem.priorityInvalid", 400)
     }
-
-    /** PostgreSQL speichert U+0000 nicht. */
-    private fun checkStorable(text: String) {
-        if ('\u0000' in text) throw requestInvalid()
-    }
-
-    /** Zeichen wie `char_length` in PostgreSQL, nicht UTF-16-Einheiten. */
-    private fun length(text: String) = text.codePointCount(0, text.length)
 
     private fun <T> Change<T>.or(current: T): T =
         when (this) {
@@ -433,42 +383,10 @@ class JdbcWorkItems(
             is Change.Set -> value
         }
 
-    private fun forbidden() = WorkItemException("auth.forbidden", 403)
-
-    private fun requestInvalid() = WorkItemException("request.invalid", 400)
-
     private companion object {
         const val MAX_TITLE = 255
         const val MAX_DESCRIPTION = 100_000
         const val LOWEST_PRIORITY = 5
         const val MAX_PAGE = 100
-
-        const val SELECT =
-            """
-            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
-                   p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
-                   w.security_level_id, w.revision
-              FROM work_item w
-              LEFT JOIN work_item p ON p.id = w.parent_id
-            """
-
-        fun workItem(rs: ResultSet) =
-            WorkItem(
-                id = rs.getObject("id", UUID::class.java),
-                projectId = rs.getObject("project_id", UUID::class.java),
-                number = rs.getLong("number"),
-                typeId = rs.getObject("type_id", UUID::class.java),
-                title = rs.getString("title"),
-                description = rs.getString("description"),
-                descriptionHtml = rs.getString("description_html"),
-                parentId = rs.getObject("parent_id", UUID::class.java),
-                parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
-                path = rs.getString("path"),
-                ownerId = rs.getObject("owner_id", UUID::class.java),
-                reporterId = rs.getObject("reporter_id", UUID::class.java),
-                priority = rs.getObject("priority", Int::class.javaObjectType),
-                securityLevelId = rs.getObject("security_level_id", UUID::class.java),
-                revision = rs.getLong("revision"),
-            )
     }
 }

@@ -1,6 +1,8 @@
 package org.protrack.workitem
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -48,6 +50,25 @@ data class WorkItemChange(
     val description: Change<String?> = Change.Keep,
     val ownerId: Change<UUID?> = Change.Keep,
     val priority: Change<Int?> = Change.Keep,
+)
+
+/**
+ * Eintrag der Historie (Spec S1-2a 7.7): ein geändertes Feld oder eine Änderung an einem Kommentar. [oldValue] und [newValue]
+ * sind Text, Zahl oder eine ID als Text. [causeKind] ist `direct`, `container_level` oder `move`; bei den letzten beiden nennt
+ * [causeWorkItemId] das Ticket, an dem die Änderung ansetzte.
+ */
+data class ActivityEntry(
+    val id: UUID,
+    val createdAt: Instant,
+    val actorKind: ActorKind,
+    val principalId: UUID?,
+    val tokenId: UUID?,
+    val field: String,
+    val oldValue: Any?,
+    val newValue: Any?,
+    val causeKind: String,
+    val causeWorkItemId: UUID?,
+    val commentId: UUID?,
 )
 
 /**
@@ -139,4 +160,17 @@ interface WorkItems {
         expectedRevision: Long,
         schemeLevelId: UUID,
     ): WorkItem
+
+    /**
+     * Historie des Tickets, neueste Einträge zuerst; braucht „ansehen“. [before] ist die ID des letzten Eintrags der vorigen
+     * Seite, [limit] 1 bis 100, sonst `request.invalid` 400. Einträge zu einem gelöschten Kommentar kommen ohne Texte. Eine ID
+     * eines Tickets, das der Auftraggeber nicht sieht (früheres Elternteil, Auslöser), fehlt.
+     */
+    fun activity(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        before: UUID?,
+        limit: Int,
+    ): List<ActivityEntry>
 }

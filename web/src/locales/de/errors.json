@@ -44,6 +44,12 @@
   "member": {
     "roleNotInScheme": "Die Rolle hat im Rechteschema des Projekts keine Rechte."
   },
+  "comment": {
+    "empty": "Der Kommentar ist leer.",
+    "notFound": "Der Kommentar wurde nicht gefunden.",
+    "revisionConflict": "Der Kommentar wurde inzwischen geändert. Bitte laden Sie ihn neu.",
+    "tooLong": "Der Kommentar ist zu lang (höchstens 50.000 Zeichen)."
+  },
   "project": {
     "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",
     "keyInvalid": "Der Projektschlüssel ist ungültig (2 bis 10 Zeichen: Großbuchstaben und Ziffern, mit einem Buchstaben am Anfang).",
