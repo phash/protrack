@@ -76,6 +76,10 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
 
     private fun shorten() = fields.update(null, note.id, note.revision, FieldChange("Notiz", json("""{"maxLength":3}""")))
 
+    private fun defaultOf(field: Field) = fields.bindings(null, epic).single { it.fieldId == field.id }.defaultValue
+
+    private fun current(field: Field) = fields.global().single { it.id == field.id }
+
     @Test
     fun `a value waits for the archiving of its option`() {
         val item = item(epic)
@@ -165,6 +169,50 @@ class CustomValuesConcurrencyIT : WorkItemTreeTestBase() {
         val result = whileOpen({ setLevel(item, 1) }) { failure { set(item, user, "\"${guest.id}\"", revision = 2) } }
 
         assertThat(result).isEqualTo("field.valueInvalid" to 400)
+    }
+
+    @Test
+    fun `a default waits for the removal of its option`() {
+        assertThat(whileOpen({ removeRed() }) { failure { bind(color, default = "\"$red\"") } }).isEqualTo("field.valueInvalid" to 400)
+        assertThat(defaultOf(color)).isNull()
+    }
+
+    @Test
+    fun `removing an option waits for a default that names it`() {
+        assertThat(whileOpen({ bind(color, default = "\"$red\"") }) { failure { removeRed() } }).isEqualTo("field.optionInUse" to 409)
+        assertThat(defaultOf(color)).isEqualTo(json("\"$red\""))
+    }
+
+    @Test
+    fun `a default waits for a stricter validation`() {
+        assertThat(whileOpen({ shorten() }) { failure { bind(note, default = "\"vier\"") } }).isEqualTo("field.valueInvalid" to 400)
+        assertThat(defaultOf(note)).isNull()
+    }
+
+    /** Der ältere Standardwert bleibt stehen, füllt aber nicht mehr. */
+    @Test
+    fun `a stricter validation waits for a default being bound`() {
+        whileOpen({ bind(note, default = "\"vier\"") }) { shorten() }
+
+        assertThat(defaultOf(note)).isEqualTo(json("\"vier\""))
+        assertThat(create().fields).isEmpty()
+    }
+
+    @Test
+    fun `of two changes of a field with the same revision one wins`() {
+        val renamed = { fields.update(null, color.id, color.revision, FieldChange("Farbton", null)) }
+        val conflict = "field.revisionConflict" to 412
+
+        assertThat(whileOpen({ renamed() }) { failure { archiveRed() } }).isEqualTo(conflict)
+        assertThat(current(color).options.map { it.archived }).containsOnly(false)
+        assertThat(whileOpen({ shorten() }) { failure { shorten() } }).isEqualTo(conflict)
+
+        color = current(color)
+        assertThat(whileOpen({ archiveRed() }) { failure { removeRed() } }).isEqualTo(conflict)
+        assertThat(current(color).options).hasSize(2)
+        color = current(color)
+        assertThat(whileOpen({ removeRed() }) { failure { renamed() } }).isEqualTo(conflict)
+        assertThat(current(color).let { it.name to it.revision }).isEqualTo("Farbton" to color.revision + 1)
     }
 
     @Test

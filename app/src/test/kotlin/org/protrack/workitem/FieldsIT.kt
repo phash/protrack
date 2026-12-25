@@ -279,6 +279,12 @@ class FieldsIT : PostgresTestBase() {
         assertThat(failure { setOptions(archived, archived.drafts() + OptionDraft(null, "Rot")) }).isEqualTo("field.optionInvalid" to 400)
         assertThat(failure { setOptions(archived, listOf(OptionDraft(red.id, "Alt", archived = true), blueDraft)) })
             .isEqualTo("field.optionInvalid" to 400)
+        // Aufheben und zugleich umbenennen, auch wenn der alte Name im selben Aufruf neu vergeben wird.
+        for (extra in listOf(emptyList(), listOf(OptionDraft(null, "Rot")))) {
+            assertThat(failure { setOptions(archived, listOf(OptionDraft(red.id, "Alt"), blueDraft) + extra) })
+                .isEqualTo("field.optionInvalid" to 400)
+        }
+        assertThat(reload(archived)).isEqualTo(archived)
         assertThat(setOptions(archived, listOf(OptionDraft(red.id, "Rot"), blueDraft)).options.map { it.archived }).containsOnly(false)
     }
 
@@ -313,6 +319,22 @@ class FieldsIT : PostgresTestBase() {
             val archived = setOptions(used, listOf(OptionDraft(red.id, "Rot", true), OptionDraft(blue.id, "Blau", true)))
             assertThat(archived.options.map { it.id }).doesNotContain(gray.id)
         }
+    }
+
+    @Test
+    fun `in a project only the usage of its own fields is told, and only on demand`() {
+        val type = data.type("task")
+        val global = select("Rot")
+        val own = field("own", FieldType.SELECT, a).let { setOptions(it, listOf("Rot", "Blau").map { n -> OptionDraft(null, n) }) }
+        val red = own.options[0].id
+        ticket(type, """{"${own.id}":"$red","${global.id}":"${global.options[0].id}"}""")
+
+        fun usage(fields: List<Field>) = fields.associate { it.key to (it.inUse to it.options.map(FieldOption::inUse)) }
+
+        assertThat(usage(fields.usableIn(a))).isEqualTo(mapOf("own" to (true to listOf(true, false)), "select" to (null to listOf(null))))
+        assertThat(usage(fields.usableIn(a, withUsage = false)))
+            .isEqualTo(mapOf("own" to (null to listOf(null, null)), "select" to (null to listOf(null))))
+        assertThat(usage(fields.global())).isEqualTo(mapOf("select" to (true to listOf(true))))
     }
 
     /** Eine zweite Änderung in derselben Transaktion darf wieder Namen tauschen. */

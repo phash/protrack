@@ -3,19 +3,19 @@ package org.protrack.workitem
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
-/** Auswahlwert eines Felds. [inUse]: Ein Ticket oder ein Standardwert nennt ihn; für den Wert gilt dasselbe wie bei [Field.inUse]. */
+/** Auswahlwert eines Felds. [inUse]: Ein Ticket oder ein Standardwert nennt ihn; null wie bei [Field.inUse]. */
 data class FieldOption(
     val id: UUID,
     val name: String,
     val position: Int,
     val archived: Boolean,
-    val inUse: Boolean,
+    val inUse: Boolean?,
 )
 
 /**
  * Freies Feld (Spec S1-2b 5); [projectId] null = globales Feld. [options] stehen nach Position, archivierte eingeschlossen. [inUse]
  * sagt, ob das Feld an einen Typ gebunden ist oder irgendein Ticket einen Wert dazu trägt, auch ein unsichtbares oder eines, an
- * dem das Feld nicht mehr gebunden ist; wer das Feld nicht verwaltet, darf den Wert nicht erfahren.
+ * dem das Feld nicht mehr gebunden ist. null = nicht ermittelt: Wer das Feld nicht verwaltet, darf den Wert nicht erfahren.
  */
 data class Field(
     val id: UUID,
@@ -25,7 +25,7 @@ data class Field(
     val projectId: UUID?,
     val validation: FieldValidation,
     val options: List<FieldOption>,
-    val inUse: Boolean,
+    val inUse: Boolean?,
     val revision: Long,
 )
 
@@ -71,8 +71,14 @@ interface Fields {
     /** Alle globalen Felder, sortiert nach Schlüssel. */
     fun global(): List<Field>
 
-    /** Alle globalen Felder und die Felder des Projekts, sortiert nach Schlüssel. */
-    fun usableIn(projectId: UUID): List<Field>
+    /**
+     * Alle globalen Felder und die Felder des Projekts, sortiert nach Schlüssel. Die Nutzung steht nur mit [withUsage] und nur an
+     * den Feldern des Projekts: Bei globalen verriete sie Tickets anderer Projekte.
+     */
+    fun usableIn(
+        projectId: UUID,
+        withUsage: Boolean = true,
+    ): List<Field>
 
     /**
      * `field.keyInvalid` 400, `field.validationInvalid` 400; `field.keyTaken` 409 bei gleichem Schlüssel im selben Bereich, eines
@@ -105,7 +111,7 @@ interface Fields {
      * `field.optionInUse` 409, wenn ein Ticket oder ein Standardwert eine fehlende Auswahl nennt (stattdessen archivieren);
      * `field.limitReached` 409 über 200 Werten. `field.optionInvalid` 400: kein Auswahlfeld, unbekannte oder doppelte ID,
      * doppelter Name (Groß- und Kleinschreibung zählt, archivierte Werte zählen mit) oder ein neuer Name für einen bestehenden
-     * Wert, der archiviert ist oder wird.
+     * Wert, der archiviert ist oder wird; auch Aufheben und Umbenennen gehen nur nacheinander.
      */
     fun setOptions(
         projectId: UUID?,
