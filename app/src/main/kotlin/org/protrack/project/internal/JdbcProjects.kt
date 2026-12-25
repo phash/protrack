@@ -26,7 +26,8 @@ import java.util.UUID
  * Sperren: Wer die Stufen eines Sichtbarkeitsschemas liest, um Projektstufen anzulegen oder eine Vorgabestufe zu wählen,
  * sperrt zuerst die Schemazeile `FOR SHARE`. `SecuritySchemes.addLevel` und `deleteLevel` sperren sie `FOR UPDATE`; so legt
  * keine gleichzeitige Stufenänderung ein Projekt ohne Projektstufe an oder scheitert am Fremdschlüssel. Projektzeilen
- * sperren erst danach, damit die Reihenfolge Schema vor Projekt überall gleich ist.
+ * sperren erst danach, damit die Reihenfolge Schema vor Projekt gleich ist. Einzige Ausnahme beim Lesen ist
+ * [lockSecurityScheme], wenn ein Schemawechsel dazwischenkam; die Begründung steht dort.
  */
 @Repository
 @Transactional

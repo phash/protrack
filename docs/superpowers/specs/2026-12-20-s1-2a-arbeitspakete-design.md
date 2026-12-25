@@ -352,6 +352,11 @@ jetzt als Parameter entgegen.
 - **HTTP:** Fehlt `If-Match`, ist die Antwort 428 `request.ifMatchMissing`.
 - **Offen: Verantwortliche ohne Sicht.** Geleert wird nur beim Umhängen und beim Ändern der Stufe (7.4). Verliert jemand
   die Sicht durch geänderte Gruppen, Rollen, Freigaben oder Mitgliedschaften, bleibt der Eintrag stehen.
+- **Offen: Verklemmung zweier Schemawechsel.** Wechseln zwei Administratoren gleichzeitig das Sichtbarkeitsschema
+  desselben Projekts, während ein dritter Vorgang dessen Stufen ändert, kann der zweite Wechsel beim Wiederholen
+  verklemmen (`JdbcProjects.assignSecurityScheme`, älter als S1-2a, durch Lesen gefunden, nicht nachgestellt).
+- **Für die Messung (E-G3-16):** Jedes Anlegen, Umhängen und Setzen der Stufe sperrt die Schemazeile `FOR SHARE`, die sich
+  viele Projekte teilen können.
 - **Offen bis S1-7:**
   - Die Listen der Kindtickets und der Kommentare haben keine Seiten und liefern Beschreibung und Text mit. Eine Seite der
     Historie kann alte und neue Beschreibungen in voller Länge enthalten. Vor der OpenAPI-Beschreibung ist zu entscheiden,

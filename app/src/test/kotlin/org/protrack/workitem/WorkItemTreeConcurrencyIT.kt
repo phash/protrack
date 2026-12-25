@@ -306,8 +306,8 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
 
     /**
      * Hält die Zeile von [child], bis erst [tree] und dann auch [admin] auf eine Sperre warten: [tree] hat dann alle Sperren,
-     * die es vor dieser Zeile nimmt, und [admin] trifft auf sie. Danach läuft beides zu Ende. Mit [adminMayFinish] darf [admin] auch schon fertig sein, statt zu
-     * warten; ob das schadet, zeigt dann das Ergebnis von [tree].
+     * die es vor dieser Zeile nimmt, und [admin] trifft auf sie. Danach läuft beides zu Ende. Mit [adminMayFinish] darf
+     * [admin] auch schon fertig sein, statt zu warten; ob das schadet, zeigt dann das Ergebnis von [tree].
      */
     private fun <A, B> bothWaiting(
         child: WorkItem,
