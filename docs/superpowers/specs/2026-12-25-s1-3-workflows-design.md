@@ -241,4 +241,12 @@ jedem offenen Status erreichbar, bei „Freigabe“ nur aus „In Prüfung“. F
 
 - S1-4: `WorkflowRuntime.migrate` kennt nur dieselbe Definition, schreibt keine Historie und nennt keinen Handelnden; das Umstellen sperrt
   das Ticket vor der Ablaufzeile.
+- S1-4 außerdem: Tickets müssen auf Definitionen bleiben, die in ihrem Projekt nutzbar sind, sonst fehlen Status in `workflow-statuses`.
+  Wer Tickets bewegt, geht über `TicketWorkflow`; `WorkflowRuntime.fire` und `availableTransitions` prüfen Bedingungen nicht gegen
+  heutige Felder.
+- S1-6a: In Projekten fehlt eine Liste der Konten; Bedingungen zu Benutzerfeldern kennen dort nur „ist leer“ und „ist nicht leer“.
+  Browser-Zurück und Neuladen verwerfen einen offenen Workflow ohne Rückfrage.
+- S1-7: `canDeployWorkflows` muss die Sperre für Agenten beachten; die Größe eines Anfragekörpers ist nicht begrenzt.
+- Vor der ersten Auslieferung: Ein alter Server, der während V0026 weiterläuft, legt Tickets ohne Ablauf an, die danach nicht lesbar
+  sind. Vor dem Aktualisieren ist er zu stoppen.
 - S1-6b: Gleiche Statusschlüssel verschiedener Definitionen fallen im Board in eine Spalte; vor dem Bau klären.

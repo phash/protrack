@@ -312,8 +312,8 @@ Stufe des Containers, Umhängen, seit S1-2b auch Wechsel des Feldtyps). Der Dien
 
 ### 5.1 Grundprinzip
 
-Jedes Paar aus Projekt und Ticket-Typ ist an eine Workflow-Definition gebunden. Das Artefakt ist immer
-BPMN-2.0-XML.
+Jedes Paar aus Projekt und Ticket-Typ ist an eine Workflow-Definition gebunden; ohne eigene Bindung gilt
+die Vorgabe „Einfach“ (S1-3). Das Artefakt ist immer BPMN-2.0-XML.
 
 - Ein **Status** ist ein User Task mit Attribut `protrack:status`. Seine Activity-ID lautet
   `status_{schlüssel}` und bleibt über alle Versionen gleich.
@@ -410,7 +410,8 @@ Der Code verbirgt die Wahl hinter einer Schnittstelle `WorkflowRuntime`. Für be
 - Fristen und SLA einfacher Workflows prüft ein Scanner über die Tabelle, kein Timer je Ticket.
 - Beendete Jobs werden gelöscht, ungenutzte Deployments nach einer Frist entfernt.
 - **Wiedereröffnen** startet immer in der aktuell gebundenen Definitionsversion. Fehlt der frühere
-  Status dort, verlangt die Aktion einen Ziel-Status.
+  Status dort, verlangt die Aktion einen Ziel-Status. Ein selbst gewählter Ziel-Status muss vom
+  Startstatus aus über erfüllte Bedingungen erreichbar sein (S1-3).
 
 ### 5.6 Bedienung in zwei Stufen
 
