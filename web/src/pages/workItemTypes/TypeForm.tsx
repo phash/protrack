@@ -89,13 +89,17 @@ export function TypeFormDialog(props: {
     return other !== undefined && capabilities.includes(other);
   });
 
+  // Ein inzwischen gelöschter Typ steht nicht mehr zur Wahl und wird nicht mitgesendet.
+  const parentTypeIds = candidates.map((c) => c.id).filter((c) => parents.includes(c));
+  // Erlaubt, aber folgenlos: Der Hinweis sperrt das Speichern nicht.
+  const unusableId = !mayBeRoot && parentTypeIds.length === 0 ? `${id}-unusable` : undefined;
+
   function save(): void {
     props.onSave(key, {
       name,
       icon,
       capabilities: CAPABILITIES.filter((capability) => capabilities.includes(capability)),
-      // Ein inzwischen gelöschter Typ steht nicht mehr zur Wahl und wird nicht mitgesendet.
-      parentTypeIds: candidates.map((c) => c.id).filter((c) => parents.includes(c)),
+      parentTypeIds,
       mayBeRoot,
     });
   }
@@ -181,7 +185,7 @@ export function TypeFormDialog(props: {
             );
           })}
         </fieldset>
-        <fieldset>
+        <fieldset aria-describedby={unusableId}>
           <legend>{t('workitem:types.parents')}</legend>
           {fixedReason !== null && <p id={`${id}-parents`}>{fixedReason}</p>}
           {candidates.length === 0 && <p>{t('workitem:form.noCandidates')}</p>}
@@ -205,7 +209,7 @@ export function TypeFormDialog(props: {
             <input
               type="checkbox"
               disabled={rootReason !== null}
-              aria-describedby={rootReason === null ? undefined : `${id}-root`}
+              aria-describedby={rootReason === null ? unusableId : `${id}-root`}
               checked={mayBeRoot}
               onChange={() => setRoot(!root)}
             />
@@ -213,6 +217,7 @@ export function TypeFormDialog(props: {
           </label>{' '}
           {rootReason !== null && <small id={`${id}-root`}>{rootReason}</small>}
         </p>
+        {unusableId !== undefined && <p id={unusableId}>{t('workitem:form.unusableHint')}</p>}
         {props.error !== null && <p role="alert">{props.error}</p>}
         <button type="submit" disabled={props.busy}>
           {type === null ? t('project:common.create') : t('project:common.save')}

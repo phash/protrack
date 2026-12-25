@@ -82,8 +82,12 @@ test('legt einen freien Typ an und lädt die Liste neu', async () => {
   expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2);
 });
 
-test('fester Typ: nur Name und Icon änderbar, Rest gesperrt mit Grund, nicht löschbar', async () => {
-  const { calls } = api([PHASE]);
+// Beide Fälle: Die Sperre folgt aus „fest“, nicht erst aus der Nutzung durch Tickets.
+test.each([
+  { inUse: false, state: 'ungenutzt' },
+  { inUse: true, state: 'genutzt' },
+])('fester Typ ($state): nur Name und Icon änderbar, Rest gesperrt mit Grund', async ({ inUse }) => {
+  const { calls } = api([{ ...PHASE, inUse }]);
   await renderWithI18n(<TypeManager scope="global" />);
   const user = userEvent.setup();
   const dialog = await openEdit('Phase');
@@ -249,4 +253,117 @@ test('Ladefehler erscheint als Katalogtext', async () => {
   await renderWithI18n(<TypeManager scope="global" />);
   expect(await screen.findByRole('alert')).toHaveTextContent('Dafür fehlt die Berechtigung.');
   expect(screen.queryByRole('status')).toBeNull();
+});
+
+const NOTE = { ...CHANGE, id: 't-note', key: 'note', name: 'Notiz' };
+
+/** Liste mit zwei freien Typen; die Antwort auf `PATCH` gibt erst der Test frei. */
+function apiWithLateSave() {
+  let answer: (reply: MockReply) => void = () => undefined;
+  const { calls } = mockFetch((call) =>
+    call.method === 'PATCH'
+      ? new Promise<MockReply>((resolve) => {
+          answer = resolve;
+        })
+      : { json: [CHANGE, NOTE] },
+  );
+  return { calls, answer: (reply: MockReply) => answer(reply) };
+}
+
+/** Speichert „Änderung“, bricht vor der Antwort ab und öffnet „Notiz“. */
+async function cancelWhileSaving(): Promise<HTMLElement> {
+  const user = userEvent.setup();
+  const first = await openEdit('Änderung');
+  await user.click(within(first).getByRole('button', { name: 'Speichern' }));
+  await user.click(within(first).getByRole('button', { name: 'Abbrechen' }));
+  const second = await openEdit('Notiz');
+  expect(within(second).getByLabelText('Name')).toHaveValue('Notiz');
+  return second;
+}
+
+test('später Fehler eines abgebrochenen Dialogs erscheint auf der Seite, nicht im neuen Dialog', async () => {
+  const { answer } = apiWithLateSave();
+  await renderWithI18n(<TypeManager scope="global" />);
+  const second = await cancelWhileSaving();
+  answer(problem(400, 'type.nameInvalid'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Der Name des Typs ist ungültig');
+  expect(second).toBeInTheDocument();
+  expect(within(second).queryByRole('alert')).toBeNull();
+});
+
+test('späte Antwort eines abgebrochenen Dialogs schließt den neuen Dialog nicht', async () => {
+  const { calls, answer } = apiWithLateSave();
+  await renderWithI18n(<TypeManager scope="global" />);
+  const second = await cancelWhileSaving();
+  const save = within(second).getByRole('button', { name: 'Speichern' });
+  expect(save).toBeDisabled();
+  answer({ json: CHANGE });
+  await waitFor(() => expect(save).toBeEnabled());
+  await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
+  expect(second).toBeInTheDocument();
+  expect(within(second).getByLabelText('Name')).toHaveValue('Notiz');
+});
+
+test('Typ verschwindet beim Bearbeiten: Fehler auf der Seite, Fokus auf „Typ anlegen“', async () => {
+  let gone = false;
+  mockFetch((call) => {
+    if (call.method === 'GET') return { json: gone ? [PHASE] : [CHANGE, PHASE] };
+    gone = true;
+    return problem(404, 'type.notFound');
+  });
+  await renderWithI18n(<TypeManager scope="global" />);
+  const dialog = await openEdit('Änderung');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getByRole('alert')).toHaveTextContent('Der Typ wurde nicht gefunden.');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Typ anlegen' })).toHaveFocus());
+});
+
+test('nach dem Löschen geht der Fokus auf „Typ anlegen“, beim ersten Laden nicht', async () => {
+  let gone = false;
+  mockFetch((call) => {
+    if (call.method === 'GET') return { json: gone ? [PHASE] : [CHANGE, PHASE] };
+    gone = true;
+    return { status: 204 };
+  });
+  await renderWithI18n(<TypeManager scope="global" />);
+  const remove = await screen.findByRole('button', { name: 'Löschen: Änderung' });
+  const create = screen.getByRole('button', { name: 'Typ anlegen' });
+  expect(create).not.toHaveFocus();
+  await userEvent.click(remove);
+  await userEvent.click(await screen.findByRole('button', { name: 'Endgültig löschen' }));
+  await waitFor(() => expect(remove).not.toBeInTheDocument());
+  await waitFor(() => expect(create).toHaveFocus());
+});
+
+test('ohne Eltern und ohne „darf oben stehen“ ein Hinweis, der das Speichern nicht sperrt', async () => {
+  const hint =
+    'Ohne erlaubte Eltern und ohne „Darf oben stehen“ lässt sich dieser Typ nirgends verwenden.';
+  const { calls } = api([PHASE]);
+  await renderWithI18n(<TypeManager scope="global" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Typ anlegen' }));
+  const dialog = await screen.findByRole('dialog');
+  const root = box(dialog, 'Darf oben stehen (ohne Elternteil)');
+  const parents = within(dialog).getByRole('group', { name: 'Erlaubte Eltern' });
+  expect(within(dialog).getByText(hint)).toBeInTheDocument();
+  expect(root).toHaveAccessibleDescription(hint);
+  expect(parents).toHaveAccessibleDescription(hint);
+
+  await user.click(root);
+  expect(within(dialog).queryByText(hint)).toBeNull();
+  // Ein Unterpunkt steht nie oben: Der Hinweis kommt zurück, bis ein Elternteil gewählt ist.
+  await user.click(box(dialog, 'Unterpunkt'));
+  expect(parents).toHaveAccessibleDescription(hint);
+  await user.click(box(dialog, 'Phase (phase)'));
+  expect(within(dialog).queryByText(hint)).toBeNull();
+  await user.click(box(dialog, 'Phase (phase)'));
+
+  await user.type(within(dialog).getByLabelText('Schlüssel'), 'note');
+  await user.type(within(dialog).getByLabelText('Name'), 'Notiz');
+  await user.click(within(dialog).getByRole('button', { name: 'Anlegen' }));
+  expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({
+    parentTypeIds: [],
+    mayBeRoot: false,
+  });
 });

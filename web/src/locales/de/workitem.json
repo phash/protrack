@@ -30,7 +30,8 @@
     "fixedReason": "Fester Typ: Nur Name und Icon lassen sich ändern.",
     "inUseReason": "Tickets nutzen diesen Typ, deshalb lassen sich die Fähigkeiten nicht ändern.",
     "subitemReason": "Ein Unterpunkt braucht ein Elternteil und darf nicht oben stehen.",
-    "excludedReason": "Meilenstein und Container schließen sich aus."
+    "excludedReason": "Meilenstein und Container schließen sich aus.",
+    "unusableHint": "Ohne erlaubte Eltern und ohne „Darf oben stehen“ lässt sich dieser Typ nirgends verwenden."
   },
   "capabilities": {
     "schedulable": "Terminierbar",
