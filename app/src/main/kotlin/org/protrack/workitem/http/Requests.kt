@@ -6,17 +6,16 @@ import org.protrack.workitem.TypeChange
 import org.protrack.workitem.TypeDraft
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.WorkItemType
+import org.protrack.workitem.internal.idOf
+import org.protrack.workitem.internal.isStorable
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 private const val MAX_PARENT_TYPES = 100
 private val TYPE_FIELDS = setOf("name", "icon", "capabilities", "parentTypeIds", "mayBeRoot")
 private val NUMBER = Regex("0|[1-9]\\d*")
-private val ID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 private fun numberOf(raw: String): Long? = raw.takeIf(NUMBER::matches)?.toLongOrNull()
-
-private fun idOf(raw: String): UUID? = raw.takeIf(ID::matches)?.let(UUID::fromString)
 
 /**
  * Zahl aus Pfad oder Abfrage, nur Ziffern ohne führende Null. Spring läse als `Long` auch `0x1`, `+1` und `01`; dasselbe Ticket
@@ -115,11 +114,10 @@ internal class JsonBody(
 
     private fun <T : Any> required(value: T?): T = value ?: throw invalidRequest()
 
-    /** U+0000 und halbe Ersatzpaare speichert PostgreSQL nicht. */
     private fun textOf(value: JsonNode): String {
         if (!value.isString) throw invalidRequest()
         val text = value.stringValue()
-        if (text.codePoints().anyMatch { it == 0 || it in Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code }) throw invalidRequest()
+        if (!isStorable(text)) throw invalidRequest()
         return text
     }
 

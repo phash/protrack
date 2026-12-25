@@ -51,6 +51,10 @@
     "revisionConflict": "Der Kommentar wurde inzwischen geändert. Bitte laden Sie ihn neu.",
     "tooLong": "Der Kommentar ist zu lang (höchstens 50.000 Zeichen)."
   },
+  "field": {
+    "validationInvalid": "Die Prüfung des Felds ist ungültig: Eine Grenze hat die falsche Form, oder der Bereich ist leer.",
+    "valueInvalid": "Der Wert passt nicht zu diesem Feld."
+  },
   "project": {
     "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",
     "keyInvalid": "Der Projektschlüssel ist ungültig (2 bis 10 Zeichen: Großbuchstaben und Ziffern, mit einem Buchstaben am Anfang).",
