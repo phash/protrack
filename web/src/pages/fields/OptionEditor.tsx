@@ -40,7 +40,8 @@ export function OptionEditor(props: {
   const [added, setAdded] = useState(0);
   const [announcement, setAnnouncement] = useState('');
 
-  // Verschieben hängt die Zeile im DOM um, dabei verlöre der Knopf den Fokus.
+  // Neue und entfernte Zeilen brauchen ein Ziel für den Fokus. Beim Verschieben setzt ihn React nur zurück, wenn der Knopf ihn
+  // hatte; Safari gibt ihn einem Knopf beim Klicken nicht.
   const focusTarget = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (focusTarget.current === null) return;
