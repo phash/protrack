@@ -11,6 +11,12 @@ spring:
     deserialization:
       # Gilt nur für Körper, die als JsonNode gelesen werden (workitem.http): Ein doppeltes Feld ist ungültig.
       fail-on-reading-dup-tree-key: true
+      # Zahlen freier Felder dürfen keine Stelle verlieren (S1-2b): hier für Werte, die als Any gelesen werden (Historie),
+      # unten für JsonNode (Anfragen und work_item.custom).
+      use-big-decimal-for-floats: true
+    datatype:
+      json-node:
+        use-big-decimal-for-floats: true
   session:
     timeout: 8h
     jdbc:

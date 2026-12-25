@@ -44,7 +44,8 @@ object FieldConversion {
      * Wandelt den gespeicherten Wert [value] um. [options] sind alle Auswahlwerte des Felds samt archivierten, [userNames] die
      * Namen der Konten. Archivierte Auswahlwerte bleiben erhalten, denn der Wert besteht schon. Eine nicht erlaubte
      * Umwandlung und ein Wert, der nicht zu [from] passt, sind [Converted.Impossible]. Für Zahlen gilt die Voraussetzung aus
-     * [FieldValues].
+     * [FieldValues]; ein `double` ist hier ein Programmierfehler ([IllegalStateException]) und nicht „nicht umwandelbar“, denn
+     * sonst leerte die Migration gültige Werte.
      */
     fun convert(
         from: FieldType,
@@ -53,6 +54,7 @@ object FieldConversion {
         options: List<OptionRef>,
         userNames: Map<UUID, String>,
     ): Converted {
+        check(!value.isDouble && !value.isFloat) { "number was read as double, its digits may be lost" }
         if (!allowed(from, to)) return Converted.Impossible
         val converted =
             when (to) {

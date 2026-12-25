@@ -231,6 +231,21 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         assertThat(rows()).isEqualTo(before)
     }
 
+    /** Jackson wirft bei diesen Exponenten eine rohe `NumberFormatException`, wenn es Kommazahlen als `BigDecimal` liest. */
+    @Test
+    fun `a number with an exponent out of range is an invalid request`() {
+        val s = Setup()
+        val number = s.ticket()
+
+        for (value in listOf("1e99999999999", "1e2147483648", "1e-2147483648")) {
+            val created = call(POST, ITEMS, s.lea, """{"typeId":"${s.epic}","title":"x","priority":$value}""")
+            assertThat(created.status to created.key).`as`(value).isEqualTo(400 to "request.invalid")
+            val changed = call(PATCH, "$ITEMS/$number", s.lea, """{"priority":$value}""", ifMatch = REV1)
+            assertThat(changed.status to changed.key).`as`(value).isEqualTo(400 to "request.invalid")
+        }
+        assertThat(get("$ITEMS/$number", s.lea).etag).isEqualTo(REV1)
+    }
+
     @Test
     fun `patch keeps missing fields and empties fields set to null`() {
         val s = Setup()

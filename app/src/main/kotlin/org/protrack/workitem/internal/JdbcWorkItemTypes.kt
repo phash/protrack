@@ -22,7 +22,7 @@ private val KEY = Regex("^[a-z][a-z0-9-]{1,31}$")
  *   Projektschlüssel nicht gleichzeitig, genannte Eltern-Typen verschwinden nicht, und zwei Typen, die einander als Eltern
  *   nennen, sperren sich nicht gegenseitig aus. Lesen und das Anlegen von Arbeitspaketen (`FOR SHARE`) laufen weiter.
  * - Ändern und Löschen sperren dann die Typzeile (`FOR UPDATE`) und warten damit auf Arbeitspakete, die gerade mit diesem
- *   Typ entstehen; erst danach wird geprüft, ob der Typ genutzt ist.
+ *   Typ entstehen; erst danach wird geprüft, ob der Typ genutzt ist. Dieselbe Zeile sperrt [JdbcFields] beim Binden.
  */
 @Repository
 @Transactional
@@ -116,6 +116,9 @@ class JdbcWorkItemTypes(
         if (usedAsParent) throw WorkItemException("type.usedAsParent", 409)
         // Nennt der Typ sich selbst als Eltern-Typ, hielte ihn sonst sein eigener Verweis (ON DELETE RESTRICT) fest.
         deleteParents(id)
+        // Bindungen halten den Typ nicht (Spec S1-2b 6.1). Die Felder brauchen keine Sperre: Ohne Ticket dieses Typs schreibt
+        // niemand einen Wert nach diesen Bindungen, und Binden und Lösen warten auf die Typzeile.
+        jdbc.sql("DELETE FROM field_binding WHERE type_id = :id").param("id", id).update()
         jdbc.sql("DELETE FROM work_item_type WHERE id = :id").param("id", id).update()
     }
 

@@ -52,6 +52,17 @@
     "tooLong": "Der Kommentar ist zu lang (höchstens 50.000 Zeichen)."
   },
   "field": {
+    "inUse": "Das Feld wird noch verwendet: Es ist an einen Typ gebunden, oder Tickets tragen einen Wert dazu.",
+    "keyInvalid": "Der Feldschlüssel ist ungültig (2 bis 32 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche, mit einem Buchstaben am Anfang).",
+    "keyTaken": "Dieser Feldschlüssel ist schon vergeben.",
+    "limitReached": "Die Höchstzahl ist erreicht (50 Felder je Typ und Projekt, 200 Auswahlwerte je Feld).",
+    "nameInvalid": "Der Name des Felds ist ungültig (1 bis 100 Zeichen).",
+    "notFound": "Das Feld wurde nicht gefunden.",
+    "optionInUse": "Ein Auswahlwert wird noch verwendet. Archivieren Sie ihn, statt ihn zu löschen.",
+    "optionInvalid": "Die Auswahlwerte sind ungültig: Jeder Name braucht 1 bis 100 Zeichen und darf nur einmal vorkommen; ein archivierter Wert behält seinen Namen.",
+    "required": "Ein Pflichtfeld hat keinen Wert.",
+    "revisionConflict": "Das Feld wurde inzwischen geändert. Bitte laden Sie es neu.",
+    "unknown": "Dieses Feld gibt es an diesem Ticket nicht.",
     "validationInvalid": "Die Prüfung des Felds ist ungültig: Eine Grenze hat die falsche Form, oder der Bereich ist leer.",
     "valueInvalid": "Der Wert passt nicht zu diesem Feld."
   },

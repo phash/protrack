@@ -195,6 +195,15 @@ class FieldValuesTest {
     }
 
     @Test
+    fun `options at the same position are ordered by id`() {
+        val (first, second) = listOf(1, 2).map { OptionRef(UUID.fromString("00000000-0000-4000-8000-00000000000$it"), "O$it", 0, false) }
+        for (options in listOf(listOf(first, second), listOf(second, first))) {
+            val parsed = FieldValues.parse(FieldType.MULTI_SELECT, FieldValidation.None, options, ids(second, first), null)
+            assertThat(parsed).isEqualTo(ids(first, second))
+        }
+    }
+
+    @Test
     fun `user takes an id and leaves the account to the caller`() {
         val user = UUID.fromString("abcdef00-0000-4000-8000-000000000001")
         assertThat(parse(FieldType.USER, text("$user".uppercase()))).isEqualTo(text("$user"))

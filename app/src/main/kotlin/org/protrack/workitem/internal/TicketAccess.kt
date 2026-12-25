@@ -9,6 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
 import java.sql.ResultSet
 import java.util.UUID
 
@@ -21,6 +23,7 @@ import java.util.UUID
 class TicketAccess(
     private val jdbc: JdbcClient,
     private val access: ProjectAccess,
+    private val json: JsonMapper,
 ) {
     /** Stufen, die der Auftraggeber sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
     fun visibleLevels(
@@ -83,33 +86,43 @@ class TicketAccess(
             .optional()
             .orElseThrow { WorkItemException("workItem.notFound", 404) }
 
+    /** Ticket aus einer Zeile von [SELECT]. */
+    fun workItem(rs: ResultSet) =
+        WorkItem(
+            id = rs.getObject("id", UUID::class.java),
+            projectId = rs.getObject("project_id", UUID::class.java),
+            number = rs.getLong("number"),
+            typeId = rs.getObject("type_id", UUID::class.java),
+            title = rs.getString("title"),
+            description = rs.getString("description"),
+            descriptionHtml = rs.getString("description_html"),
+            parentId = rs.getObject("parent_id", UUID::class.java),
+            parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
+            path = rs.getString("path"),
+            ownerId = rs.getObject("owner_id", UUID::class.java),
+            reporterId = rs.getObject("reporter_id", UUID::class.java),
+            priority = rs.getObject("priority", Int::class.javaObjectType),
+            securityLevelId = rs.getObject("security_level_id", UUID::class.java),
+            revision = rs.getLong("revision"),
+            fields = rs.getString("fields")?.let(::fields).orEmpty(),
+        )
+
+    private fun fields(raw: String): Map<UUID, JsonNode> =
+        json.readTree(raw).properties().associate { (id, value) -> UUID.fromString(id) to value }
+
     companion object {
+        /** `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
         const val SELECT =
             """
             SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
                    p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
-                   w.security_level_id, w.revision
+                   w.security_level_id, w.revision,
+                   (SELECT jsonb_object_agg(v.key, v.value)
+                      FROM jsonb_each(w.custom) v
+                      JOIN field_binding b ON b.type_id = w.type_id AND b.field_id::text = v.key
+                     WHERE b.project_id IS NULL OR b.project_id = w.project_id)::text AS fields
               FROM work_item w
               LEFT JOIN work_item p ON p.id = w.parent_id
             """
-
-        fun workItem(rs: ResultSet) =
-            WorkItem(
-                id = rs.getObject("id", UUID::class.java),
-                projectId = rs.getObject("project_id", UUID::class.java),
-                number = rs.getLong("number"),
-                typeId = rs.getObject("type_id", UUID::class.java),
-                title = rs.getString("title"),
-                description = rs.getString("description"),
-                descriptionHtml = rs.getString("description_html"),
-                parentId = rs.getObject("parent_id", UUID::class.java),
-                parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
-                path = rs.getString("path"),
-                ownerId = rs.getObject("owner_id", UUID::class.java),
-                reporterId = rs.getObject("reporter_id", UUID::class.java),
-                priority = rs.getObject("priority", Int::class.javaObjectType),
-                securityLevelId = rs.getObject("security_level_id", UUID::class.java),
-                revision = rs.getLong("revision"),
-            )
     }
 }

@@ -320,6 +320,8 @@ class WorkItemsIT : PostgresTestBase() {
                 Triple("x".repeat(256), null, null) to "workItem.titleInvalid",
                 Triple("a\u0000b", null, null) to "request.invalid",
                 Triple("x", "a\u0000b", null) to "request.invalid",
+                Triple("a\uD83D", null, null) to "request.invalid",
+                Triple("x", "\uDE00b", null) to "request.invalid",
                 Triple("x", "x".repeat(100_001), null) to "workItem.descriptionTooLong",
                 Triple("x", null, 0) to "workItem.priorityInvalid",
                 Triple("x", null, 6) to "workItem.priorityInvalid",

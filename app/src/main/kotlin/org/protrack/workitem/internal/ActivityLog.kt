@@ -59,6 +59,22 @@ class ActivityLog(
         old: Any? = null,
         new: Any? = null,
         commentId: UUID? = null,
+    ) = insert(actor, workItemId, field.key, old, new, commentId)
+
+    /** Eintrag für den geänderten Wert eines freien Felds (Spec S1-2b 6.2). */
+    fun recordCustom(
+        actor: Actor,
+        workItemId: UUID,
+        change: ValueChange,
+    ) = insert(actor, workItemId, "$CUSTOM_PREFIX${change.fieldId}", change.old, change.new, null)
+
+    private fun insert(
+        actor: Actor,
+        workItemId: UUID,
+        field: String,
+        old: Any?,
+        new: Any?,
+        commentId: UUID?,
     ) {
         jdbc
             .sql(
@@ -73,7 +89,7 @@ class ActivityLog(
             .param("actorKind", actor.kind.key)
             .param("principalId", actor.principalId)
             .param("tokenId", actor.tokenId)
-            .param("field", field.key)
+            .param("field", field)
             .param("old", old?.let(json::writeValueAsString))
             .param("new", new?.let(json::writeValueAsString))
             .param("commentId", commentId)
@@ -177,6 +193,11 @@ class ActivityLog(
                            WHERE w.id = CAST(a.$column #>> '{}' AS uuid) AND w.security_level_id IN (:visible))
              ELSE c.deleted_at IS NULL END
         """.trimIndent()
+
+    private companion object {
+        /** Vor der ID eines freien Felds in `activity.field`. */
+        const val CUSTOM_PREFIX = "custom:"
+    }
 }
 
 internal fun actorKind(rs: ResultSet): ActorKind = rs.getString("actor_kind").let { key -> ActorKind.entries.single { it.key == key } }

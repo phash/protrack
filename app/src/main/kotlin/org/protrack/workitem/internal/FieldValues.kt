@@ -30,8 +30,10 @@ internal val OPTION_ORDER = compareBy<OptionRef>({ it.position }, { "${it.id}" }
  * geschriebener und gelesener Wert auch als [JsonNode] gleich sind.
  *
  * Der Aufrufer muss Kommazahlen als `BigDecimal` lesen (`JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS`), aus der Anfrage wie
- * aus der Datenbank. Jackson liest sie sonst als `double`; solche Knoten gelten hier als ungültig, denn ihre Stellen sind
- * womöglich schon verändert.
+ * aus der Datenbank; `application.yaml` stellt das für den gemeinsamen `JsonMapper` ein. Jackson liest sie sonst als `double`;
+ * solche Knoten gelten hier als ungültig, denn ihre Stellen sind womöglich schon verändert. Bei einem Exponenten, den
+ * `BigDecimal` nicht fasst (`1e2147483648`), wirft Jackson mit dieser Einstellung eine rohe `NumberFormatException`; für
+ * Anfragen macht `web.JsonBodyConverter` daraus 400 `request.invalid`.
  */
 object FieldValues {
     /**
@@ -78,7 +80,7 @@ object FieldValues {
                     uuidOf(input)?.let { NODES.stringNode("$it") }
                 }
             }
-        return value ?: throw WorkItemException("field.valueInvalid", 400)
+        return value ?: throw valueInvalid()
     }
 
     /**

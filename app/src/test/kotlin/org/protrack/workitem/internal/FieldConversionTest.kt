@@ -1,6 +1,7 @@
 package org.protrack.workitem.internal
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -80,6 +81,14 @@ class FieldConversionTest {
         impossible(MULTI_SELECT, TEXT, nodes.arrayNode().add("${red.id}").add("${UUID.randomUUID()}"))
         impossible(USER, TEXT, text("${UUID.randomUUID()}"))
         impossible(USER, TEXT, nodes.nullNode())
+    }
+
+    /** „Nicht umwandelbar“ hieße hier, dass die Migration einen gültigen Wert leert. */
+    @Test
+    fun `a number read as double is a programming error`() {
+        listOf(nodes.numberNode(0.1), nodes.numberNode(0.1f)).forEach { node ->
+            assertThatIllegalStateException().isThrownBy { convert(NUMBER, TEXT, node) }
+        }
     }
 
     @Test

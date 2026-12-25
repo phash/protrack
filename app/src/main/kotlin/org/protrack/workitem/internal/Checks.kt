@@ -11,9 +11,9 @@ internal fun idOf(raw: String): UUID? = raw.takeIf(ID::matches)?.let(UUID::fromS
 /** U+0000 und halbe Ersatzpaare speichert PostgreSQL nicht. */
 internal fun isStorable(text: String) = text.codePoints().noneMatch { it == 0 || it in Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code }
 
-/** PostgreSQL speichert U+0000 nicht. */
+/** 400 `request.invalid`, wenn der Text nicht [isStorable] ist. */
 internal fun checkStorable(text: String) {
-    if ('\u0000' in text) throw requestInvalid()
+    if (!isStorable(text)) throw requestInvalid()
 }
 
 /** Zeichen wie `char_length` in PostgreSQL, nicht UTF-16-Einheiten. */
@@ -25,3 +25,5 @@ internal fun isEmptyText(text: String) = text.all { it.isWhitespace() || it.isIS
 internal fun forbidden() = WorkItemException("auth.forbidden", 403)
 
 internal fun requestInvalid() = WorkItemException("request.invalid", 400)
+
+internal fun valueInvalid() = WorkItemException("field.valueInvalid", 400)
