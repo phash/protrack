@@ -124,6 +124,9 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 - Wählt der Aufrufer selbst einen Ziel-Status, muss es der letzte offene Status sein oder einer, der vom Startstatus aus über
   Übergänge erreichbar ist, deren Bedingungen für ihn und dieses Ticket gerade erfüllt sind. Sonst ließe sich eine Bedingung durch
   Schließen und Wiedereröffnen umgehen. Der Startstatus ist immer erlaubt, ein End-Status nie (409 `workflow.targetStatusInvalid`).
+- Der letzte offene Status gilt ohne Prüfung seiner Bedingungen, auch wenn inzwischen eine neue Version oder Definition gilt (Konzept
+  5.5). Verschärft jemand den Workflow, kann ein vorher begonnenes Ticket so in einem nun geschützten Status weiterlaufen, wie ein
+  offenes Ticket auf der alten Version auch.
 - Die Antwort nennt die erlaubten Ziele (`reopenTargets`), leer ohne das Recht oder bei einem offenen Ticket.
 
 ### 6.6 Rechte
