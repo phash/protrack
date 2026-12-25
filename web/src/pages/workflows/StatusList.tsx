@@ -45,6 +45,8 @@ export function StatusList(
   props: ListProps & {
     /** Texte der Verstöße einer Zeile. */
     issuesOf(id: string): { texts: string[]; isNameInvalid: boolean };
+    /** Nimmt das Entfernen zurück. */
+    onRestore(id: string): void;
   },
 ): JSX.Element {
   const { t } = useTranslation(['workflow', 'project']);
@@ -62,7 +64,7 @@ export function StatusList(
             id={`${idPrefix}-${row.id}-restore`}
             type="button"
             aria-label={forName(t('workflow:editor.restore'))}
-            onClick={() => props.onChange(changeStatus(draft, row.id, { removed: false }))}
+            onClick={() => props.onRestore(row.id)}
           >
             {t('workflow:editor.restore')}
           </button>

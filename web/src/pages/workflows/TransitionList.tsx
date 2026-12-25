@@ -24,6 +24,8 @@ export function TransitionList(
       isTargetInvalid: boolean;
     };
     onAdd(from: string): void;
+    /** Name samt Ausgangsstatus: „Ablehnen“ gibt es oft mehrfach. */
+    fullNameOf(row: TransitionRow): string;
   },
 ): JSX.Element {
   const { t } = useTranslation(['workflow', 'project']);
@@ -32,7 +34,7 @@ export function TransitionList(
   const transitions = keptTransitions(draft);
 
   function item(row: TransitionRow, from: StatusRow, siblings: TransitionRow[]): JSX.Element {
-    const name = nameOf(row);
+    const name = props.fullNameOf(row);
     const position = siblings.indexOf(row);
     const inputId = `${idPrefix}-${row.id}`;
     const { texts, conditionTexts, isNameInvalid, isTargetInvalid } = props.issuesOf(row.id);
@@ -74,6 +76,7 @@ export function TransitionList(
         </label>{' '}
         {texts.length > 0 && <small id={`${inputId}-issues`}>{texts.join(' ')}</small>}{' '}
         <ConditionEditor
+          inputId={`${inputId}-condition`}
           name={name}
           condition={row.condition}
           stored={row.storedCondition}

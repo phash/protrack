@@ -24,6 +24,7 @@ interface Project {
   name: string;
   defaultLevelId: string;
   canAdminister: boolean;
+  canDeployWorkflows: boolean;
 }
 
 interface Membership {
@@ -248,7 +249,7 @@ function AgentLimitSection(props: {
   );
 }
 
-/** Einstellungen eines Projekts für Projektverwalter; nutzt nur `/api/v1/projects/{key}/…`, nie Admin-Pfade. */
+/** Einstellungen eines Projekts für Projektverwalter; wer nur Workflows ausrollen darf, sieht nur diese. Nutzt nur `/api/v1/projects/{key}/…`, nie Admin-Pfade. */
 export function ProjectSettingsPage(): JSX.Element {
   const { key = '' } = useParams();
   // `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück.
@@ -308,7 +309,11 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
       {project === null ? (
         loadError === null && <p role="status">{t('project:common.loading')}</p>
       ) : !project.canAdminister ? (
-        <p>{t('errors:auth.forbidden')}</p>
+        project.canDeployWorkflows ? (
+          <WorkflowManager scope={{ projectKey: key }} mayChange />
+        ) : (
+          <p>{t('errors:auth.forbidden')}</p>
+        )
       ) : settings === null ? (
         loadError === null && <p role="status">{t('project:common.loading')}</p>
       ) : (
@@ -363,7 +368,11 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
             <h3>{t('workitem:fields.title')}</h3>
             <FieldManager scope={{ projectKey: key }} typesVersion={typesVersion} />
           </section>
-          <WorkflowManager scope={{ projectKey: key }} typesVersion={typesVersion} />
+          <WorkflowManager
+            scope={{ projectKey: key }}
+            mayChange={project.canDeployWorkflows}
+            typesVersion={typesVersion}
+          />
         </>
       )}
     </section>

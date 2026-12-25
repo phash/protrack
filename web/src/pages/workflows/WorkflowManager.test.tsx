@@ -18,6 +18,7 @@ import { WorkflowManager } from './WorkflowManager';
 
 const GLOBAL = '/api/v1/admin';
 const PROJECT = '/api/v1/projects/PT';
+const LEAD = { key: 'lead', name: 'Leitung' };
 const DUE = { ...NOTE, id: 'f-due', key: 'due-date', name: 'Fällig', dataType: 'date' };
 
 beforeEach(() => {
@@ -48,13 +49,22 @@ function api(
       case '/workflow-templates':
         return { json: [SIMPLE_TEMPLATE] };
       case '/workflow-statuses':
-        return { json: [{ definitionId: 'w-own', key: 'pruefung' }] };
+        return {
+          json: [
+            { definitionId: 'w-own', key: 'pruefung' },
+            { definitionId: 'w-delivery', key: 'alt' },
+            { definitionId: 'w-default', key: 'weg' },
+          ],
+        };
       case '/work-item-types':
         return { json: [CHANGE, RISK] };
       case '/fields':
         return { json: [NOTE, COLOR, DUE] };
       case '/roles':
-        return { json: [{ id: 'r1', key: 'lead', name: 'Leitung' }] };
+        // Im Projekt nur die Rollen mit Rechten im Schema, deshalb dort nicht die richtige Quelle.
+        return { json: call.path.startsWith(GLOBAL) ? [LEAD] : [] };
+      case '/workflow-roles':
+        return { json: [{ key: 'approver', name: 'Freigeber' }, LEAD] };
       case '/users':
         return {
           json: [
@@ -94,7 +104,7 @@ const conditionOf = (calls: MockCall[]) =>
 
 test('Liste nennt Status und Verwendung; die Vorgabe ist nicht löschbar', async () => {
   api({ workflows: [DEFAULT, { ...DELIVERY, inUse: true }, { ...OWN, inUse: false }] });
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const row = await screen.findByRole('row', { name: /Lieferung/ });
   expect(row).toHaveTextContent('Offen, In Arbeit, Erledigt');
   expect(within(row).getByRole('button', { name: 'Löschen: Lieferung' })).toBeDisabled();
@@ -107,7 +117,7 @@ test('Liste nennt Status und Verwendung; die Vorgabe ist nicht löschbar', async
 
 test('legt aus einer Vorlage an; der Schlüssel entsteht aus dem Namen und ist eindeutig', async () => {
   const { calls } = api({ workflows: [DEFAULT, { ...DELIVERY, key: 'pruefung' }] });
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   await userEvent.click(await screen.findByRole('button', { name: 'Workflow anlegen' }));
   const choose = await screen.findByRole('dialog', { name: 'Workflow anlegen' });
   await userEvent.type(within(choose).getByLabelText('Name'), 'Prüfung');
@@ -130,7 +140,7 @@ test('ein vergebener Workflow-Schlüssel, den die Liste nicht zeigt, wird umgang
       ? problem(409, 'workflow.keyTaken')
       : undefined,
   );
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   await userEvent.click(await screen.findByRole('button', { name: 'Kopieren: Lieferung' }));
   const choose = await screen.findByRole('dialog', { name: 'Workflow anlegen' });
   await userEvent.type(within(choose).getByLabelText('Name'), 'Neu');
@@ -142,7 +152,7 @@ test('ein vergebener Workflow-Schlüssel, den die Liste nicht zeigt, wird umgang
 
 test('Status und Übergänge lassen sich mit der Tastatur ordnen, der Fokus bleibt', async () => {
   const { calls } = api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   const user = userEvent.setup();
   const up = within(dialog).getByRole('button', { name: 'Nach oben: Erledigt' });
@@ -150,9 +160,11 @@ test('Status und Übergänge lassen sich mit der Tastatur ordnen, der Fokus blei
   await user.keyboard('{Enter}');
   expect(within(dialog).getByRole('button', { name: 'Nach oben: Erledigt' })).toHaveFocus();
   expect(within(dialog).getByText('Erledigt steht jetzt an Position 2 von 3.')).toBeVisible();
-  within(dialog).getByRole('button', { name: 'Nach unten: Erledigen' }).focus();
+  within(dialog).getByRole('button', { name: 'Nach unten: Erledigen aus „In Arbeit“' }).focus();
   await user.keyboard('{Enter}');
-  expect(within(dialog).getByText('Erledigen steht jetzt an Position 2 von 2.')).toBeVisible();
+  expect(
+    within(dialog).getByText('Erledigen aus „In Arbeit“ steht jetzt an Position 2 von 2.'),
+  ).toBeVisible();
   await save(dialog);
   await waitFor(() => expect(writes(calls)).toHaveLength(1));
   expect(sent(calls).model.statuses.map((s) => s.key)).toEqual(['open', 'done', 'in_progress']);
@@ -166,7 +178,7 @@ test('Status und Übergänge lassen sich mit der Tastatur ordnen, der Fokus blei
 
 test('Verstöße stehen vor dem Speichern am Eintrag, die übrigen in der Übersicht mit Fokus', async () => {
   const { calls } = api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   await press(dialog, 'Status hinzufügen');
   const name = within(dialog).getByLabelText('Status 4');
@@ -187,7 +199,7 @@ test('Verstöße stehen vor dem Speichern am Eintrag, die übrigen in der Übers
 
 test('ein leerer Name wird erst beim Speichern gemeldet', async () => {
   api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   const name = within(dialog).getByLabelText('Status 1');
   await userEvent.clear(name);
@@ -214,7 +226,7 @@ test('Verstöße des Servers stehen am Eintrag und verschwinden mit dessen Ände
         }
       : undefined,
   );
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   await save(dialog);
   const summary = await within(dialog).findByRole('region', {
@@ -226,7 +238,9 @@ test('Verstöße des Servers stehen am Eintrag und verschwinden mit dessen Ände
   expect(within(dialog).getByLabelText('Status 3')).toHaveAccessibleDescription(
     /vom Startstatus aus nicht erreichbar/,
   );
-  const condition = within(dialog).getByRole('combobox', { name: 'Bedingung: Erledigen' });
+  const condition = within(dialog).getByRole('combobox', {
+    name: 'Bedingung: Erledigen aus „In Arbeit“',
+  });
   expect(condition).toHaveAccessibleDescription('Die Rolle der Bedingung gibt es nicht.');
   // Eine Änderung an anderer Stelle lässt den Verstoß der Bedingung stehen, eine eigene nicht.
   await userEvent.type(within(dialog).getByLabelText('Status 1'), 'x');
@@ -239,7 +253,7 @@ test('Verstöße des Servers stehen am Eintrag und verschwinden mit dessen Ände
 
 test('End-Eigenschaft: bei gespeicherten Status fest, bei neuen wählbar', async () => {
   const { calls } = api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   const stored = within(dialog).getByRole('checkbox', { name: 'Ende: Erledigt' });
   expect(stored).toBeDisabled();
@@ -252,7 +266,7 @@ test('End-Eigenschaft: bei gespeicherten Status fest, bei neuen wählbar', async
   await press(dialog, 'Übergang hinzufügen: Offen');
   await userEvent.type(within(dialog).getByLabelText('Übergang 2 aus „Offen“'), 'Verwerfen');
   await userEvent.selectOptions(
-    within(dialog).getByRole('combobox', { name: 'Ziel: Verwerfen' }),
+    within(dialog).getByRole('combobox', { name: 'Ziel: Verwerfen aus „Offen“' }),
     'Übrig',
   );
   await save(dialog);
@@ -272,31 +286,68 @@ test('End-Eigenschaft: bei gespeicherten Status fest, bei neuen wählbar', async
   });
 });
 
-test('ein früherer Schlüssel mit anderer End-Eigenschaft wird umgangen', async () => {
+test('ein seit dem Öffnen früherer Schlüssel mit anderer End-Eigenschaft wird umgangen', async () => {
   const { calls } = api({}, (call) => {
     if (call.method !== 'PUT') return undefined;
     const { model } = call.body as WorkflowInput;
-    return model.statuses.some((s) => s.key === 'alt')
+    return model.statuses.some((s) => s.key === 'frisch')
       ? problem(409, 'workflow.endStatusChanged')
       : undefined;
   });
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   await press(dialog, 'Status hinzufügen');
-  await userEvent.type(within(dialog).getByLabelText('Status 4'), 'Alt');
-  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Ende: Alt' }));
+  await userEvent.type(within(dialog).getByLabelText('Status 4'), 'Frisch');
+  await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Ende: Frisch' }));
   await press(dialog, 'Übergang hinzufügen: Offen');
   await userEvent.type(within(dialog).getByLabelText('Übergang 2 aus „Offen“'), 'Weg');
-  await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Ziel: Weg' }), 'Alt');
+  await userEvent.selectOptions(
+    within(dialog).getByRole('combobox', { name: 'Ziel: Weg aus „Offen“' }),
+    'Frisch',
+  );
   await save(dialog);
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(sent(calls).model.statuses.at(-1)?.key).toBe('alt_2');
-  expect(sent(calls).model.transitions.at(-1)?.to).toBe('alt_2');
+  expect(writes(calls)).toHaveLength(2);
+  expect(sent(calls).model.statuses.at(-1)?.key).toBe('frisch_2');
+  expect(sent(calls).model.transitions.at(-1)?.to).toBe('frisch_2');
+});
+
+test('global meidet ein neuer Status die Schlüssel früherer Status dieses Workflows', async () => {
+  const { calls } = api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  for (const [position, name] of [
+    [4, 'Alt'],
+    [5, 'Weg'],
+  ] as const) {
+    await press(dialog, 'Status hinzufügen');
+    await userEvent.type(within(dialog).getByLabelText(`Status ${position}`), name);
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: `Ende: ${name}` }));
+    await press(dialog, 'Übergang hinzufügen: Offen');
+    await userEvent.type(
+      within(dialog).getByLabelText(`Übergang ${position - 2} aus „Offen“`),
+      `Zu ${name}`,
+    );
+    await userEvent.selectOptions(
+      within(dialog).getByRole('combobox', { name: `Ziel: Zu ${name} aus „Offen“` }),
+      name,
+    );
+  }
+  await save(dialog);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes(calls)).toHaveLength(1);
+  // „weg“ gehört einem anderen Workflow und ist hier frei.
+  expect(
+    sent(calls)
+      .model.statuses.map((x) => x.key)
+      .slice(3),
+  ).toEqual(['alt_2', 'weg']);
+  expect(sent(calls).model.transitions.at(-2)?.to).toBe('alt_2');
 });
 
 test('Hinweis: Name und Kategorie gelten sofort, ein anderer Aufbau nur für neue Tickets', async () => {
   api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   await userEvent.type(within(dialog).getByLabelText('Status 1'), 'er');
   expect(
@@ -320,7 +371,7 @@ test('nach geändertem Aufbau nennt die Meldung die Zahl der Tickets auf altem S
       ],
     };
   });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
   const dialog = await openEditor('Eigener');
   await press(dialog, 'Nach oben: Erledigt');
   await save(dialog);
@@ -334,7 +385,7 @@ test('im Projekt meidet ein neuer Status die Schlüssel früherer Status', async
     workflows: [DEFAULT, OWN],
     bindings: [workflowBinding('t-change', { otherTickets: 0 })],
   });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
   const dialog = await openEditor('Eigener');
   await press(dialog, 'Status hinzufügen');
   await userEvent.type(within(dialog).getByLabelText('Status 4'), 'Prüfung');
@@ -342,7 +393,7 @@ test('im Projekt meidet ein neuer Status die Schlüssel früherer Status', async
   await press(dialog, 'Übergang hinzufügen: Offen');
   await userEvent.type(within(dialog).getByLabelText('Übergang 2 aus „Offen“'), 'Weg');
   await userEvent.selectOptions(
-    within(dialog).getByRole('combobox', { name: 'Ziel: Weg' }),
+    within(dialog).getByRole('combobox', { name: 'Ziel: Weg aus „Offen“' }),
     'Prüfung',
   );
   await save(dialog);
@@ -353,7 +404,11 @@ test('im Projekt meidet ein neuer Status die Schlüssel früherer Status', async
 
 test('erst Verstöße, dann 412: die Eingabe bleibt beide Male; Neu laden holt den fremden Stand', async () => {
   let puts = 0;
-  api({}, (call) => {
+  const foreign = { ...DELIVERY, name: 'Fremd', revision: 6 };
+  const { calls } = api({}, (call) => {
+    if (puts > 0 && call.method === 'GET' && call.path.endsWith('/workflows')) {
+      return { json: [DEFAULT, foreign] };
+    }
     if (call.method === 'PUT') {
       puts += 1;
       return puts === 1
@@ -367,11 +422,9 @@ test('erst Verstöße, dann 412: die Eingabe bleibt beide Male; Neu laden holt d
           }
         : problem(412, 'workflow.revisionConflict');
     }
-    return puts > 0 && call.path.endsWith('/workflows/w-delivery')
-      ? { json: { ...DELIVERY, name: 'Fremd', revision: 6 } }
-      : undefined;
+    return puts > 0 && call.path.endsWith('/workflows/w-delivery') ? { json: foreign } : undefined;
   });
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   await userEvent.type(within(dialog).getByLabelText('Status 1'), 'er');
   await save(dialog);
@@ -381,6 +434,14 @@ test('erst Verstöße, dann 412: die Eingabe bleibt beide Male; Neu laden holt d
   await save(dialog);
   expect(await within(dialog).findByRole('alert')).toHaveTextContent(/inzwischen geändert/);
   expect(within(dialog).getByLabelText('Status 1')).toHaveValue('Offener');
+  // Die Liste kennt die neue Revision schon; übernommen wird sie erst mit „Neu laden“.
+  expect(await screen.findByRole('rowheader', { name: /Fremd/ })).toBeInTheDocument();
+  await save(dialog);
+  await waitFor(() => expect(writes(calls)).toHaveLength(3));
+  expect(writes(calls).map((c) => c.headers['If-Match'])).toEqual(['"5"', '"5"', '"5"']);
+  await waitFor(() =>
+    expect(within(dialog).getByRole('button', { name: 'Neu laden' })).toBeVisible(),
+  );
   await press(dialog, 'Neu laden');
   const fresh = await screen.findByRole('dialog', { name: 'Workflow bearbeiten: Fremd' });
   expect(within(fresh).getByLabelText('Status 1')).toHaveValue('Offen');
@@ -413,15 +474,15 @@ test.each([
       }
       return call.path.endsWith('/workflows/w-delivery') ? { json: stored } : undefined;
     });
-    await renderWithI18n(<WorkflowManager scope="global" />);
+    await renderWithI18n(<WorkflowManager scope="global" mayChange />);
     const dialog = await openEditor();
     const user = userEvent.setup();
     const box = (scope: HTMLElement, name: string) =>
-      within(scope).getByRole('combobox', { name: `${name}: Erledigen` });
+      within(scope).getByRole('combobox', { name: `${name}: Erledigen aus „In Arbeit“` });
     await user.selectOptions(box(dialog, 'Bedingung'), field);
     if (op !== null) await user.selectOptions(box(dialog, 'Vergleich'), op);
     if (value !== null) {
-      const input = within(dialog).getByLabelText('Wert: Erledigen');
+      const input = within(dialog).getByLabelText('Wert: Erledigen aus „In Arbeit“');
       if (input.tagName === 'SELECT') await user.selectOptions(input, value);
       else await user.type(input, value);
     }
@@ -433,7 +494,9 @@ test.each([
     expect(box(again, 'Bedingung')).toHaveDisplayValue(field);
     if (op !== null) expect(box(again, 'Vergleich')).toHaveDisplayValue(op);
     if (value !== null) {
-      expect(within(again).getByLabelText('Wert: Erledigen')).toHaveDisplayValue(value);
+      expect(within(again).getByLabelText('Wert: Erledigen aus „In Arbeit“')).toHaveDisplayValue(
+        value,
+      );
     }
   },
 );
@@ -441,10 +504,12 @@ test.each([
 test('eine nicht darstellbare Bedingung steht als Text da und bleibt unverändert', async () => {
   const text = "field.cf_gone == 'x'";
   const { calls } = api({ workflows: [DEFAULT, withCondition(text)] });
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   expect(within(dialog).getByText(text)).toBeInTheDocument();
-  const condition = within(dialog).getByRole('combobox', { name: 'Bedingung: Erledigen' });
+  const condition = within(dialog).getByRole('combobox', {
+    name: 'Bedingung: Erledigen aus „In Arbeit“',
+  });
   expect(condition).toHaveDisplayValue('hier nicht bearbeitbar');
   await userEvent.selectOptions(condition, 'Priorität');
   await userEvent.selectOptions(condition, 'hier nicht bearbeitbar');
@@ -455,14 +520,14 @@ test('eine nicht darstellbare Bedingung steht als Text da und bleibt unveränder
 
 test('verbotene Zeichen und fehlende Werte werden an der Eingabe abgewiesen', async () => {
   const { calls } = api();
-  await renderWithI18n(<WorkflowManager scope="global" />);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
   const dialog = await openEditor();
   const user = userEvent.setup();
   await user.selectOptions(
-    within(dialog).getByRole('combobox', { name: 'Bedingung: Erledigen' }),
+    within(dialog).getByRole('combobox', { name: 'Bedingung: Erledigen aus „In Arbeit“' }),
     'Notiz',
   );
-  const value = within(dialog).getByLabelText('Wert: Erledigen');
+  const value = within(dialog).getByLabelText('Wert: Erledigen aus „In Arbeit“');
   expect(value).not.toBeInvalid();
   await save(dialog);
   expect(value).toBeInvalid();
@@ -480,9 +545,9 @@ test('im Projekt ist ein bestimmtes Konto nicht wählbar, ein gespeichertes blei
     workflows: [DEFAULT, { ...OWN, model: guarded.model }],
     bindings: [workflowBinding('t-change', { otherTickets: 0 })],
   });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
   const dialog = await openEditor('Eigener');
-  const value = within(dialog).getByLabelText('Wert: Erledigen');
+  const value = within(dialog).getByLabelText('Wert: Erledigen aus „In Arbeit“');
   expect(value).toHaveDisplayValue('ausgewähltes Konto');
   expect(value).toHaveAccessibleDescription(/wählt ein Administrator/);
   await save(dialog);
@@ -498,7 +563,7 @@ test('Zuordnung je Typ nennt die geltende Vorgabe und lässt sich setzen und lö
       workflowBinding('t-risk', { definitionId: 'w-own', source: 'project', otherTickets: 0 }),
     ],
   });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
   const table = await screen.findByRole('table', { name: 'Workflow je Typ' });
   const change = within(table).getByRole('row', { name: /Änderung/ });
   expect(change).toHaveTextContent('Einfach');
@@ -527,11 +592,21 @@ test('Zuordnung je Typ nennt die geltende Vorgabe und lässt sich setzen und lö
 });
 
 test('ohne „Workflow ausrollen“ ist im Projekt alles nur lesbar', async () => {
-  api({ workflows: [DEFAULT, { ...OWN, inUse: null }] });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  api({
+    workflows: [DEFAULT, { ...OWN, inUse: null }],
+    bindings: [workflowBinding('t-change', { otherTickets: 0 })],
+  });
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange={false} />);
   expect(await screen.findByText(/„Workflow ausrollen“/)).toBeInTheDocument();
   expect(await screen.findByRole('table', { name: 'Workflow je Typ' })).toBeInTheDocument();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('das Recht hängt nicht an der Zahl der Tickets', async () => {
+  api({ workflows: [DEFAULT, OWN], bindings: [] });
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Eigener' })).toBeInTheDocument();
+  expect(screen.queryByText(/„Workflow ausrollen“/)).toBeNull();
 });
 
 test('globale Workflows sind im Projekt nur kopierbar', async () => {
@@ -539,14 +614,341 @@ test('globale Workflows sind im Projekt nur kopierbar', async () => {
     workflows: [DEFAULT, OWN],
     bindings: [workflowBinding('t-change', { otherTickets: 0 })],
   });
-  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
   expect(await screen.findByRole('button', { name: 'Kopieren: Einfach' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Bearbeiten: Einfach' })).toBeNull();
 });
 
 test('wer das Projekt nicht ansehen darf, sieht nichts davon', async () => {
   const { calls } = mockFetch(() => problem(404, 'project.notFound'));
-  const { container } = await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} />);
+  const { container } = await renderWithI18n(
+    <WorkflowManager scope={{ projectKey: 'PT' }} mayChange />,
+  );
   await waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(2));
   await waitFor(() => expect(container).toBeEmptyDOMElement());
+});
+
+test('„Doch behalten“ per Tastatur: Fokus im Namensfeld, angesagt, Escape wirkt weiter', async () => {
+  api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  const user = userEvent.setup();
+  within(dialog).getByRole('button', { name: 'Entfernen: In Arbeit' }).focus();
+  await user.keyboard('{Enter}');
+  expect(within(dialog).getByRole('button', { name: 'Doch behalten: In Arbeit' })).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(within(dialog).getByLabelText('Status 2')).toHaveFocus();
+  expect(within(dialog).getByText('Status „In Arbeit“ bleibt erhalten.')).toBeInTheDocument();
+  // Wieder der alte Stand: Escape schließt ohne Rückfrage.
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('im Projekt sind alle Rollen wählbar, eine gelöschte steht als solche da', async () => {
+  const { calls } = api({
+    workflows: [DEFAULT, { ...OWN, model: withCondition("hasRole('gone')").model }],
+  });
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
+  const dialog = await openEditor('Eigener');
+  const value = within(dialog).getByLabelText('Wert: Erledigen aus „In Arbeit“');
+  expect(value).toHaveDisplayValue('gone (diese Rolle gibt es nicht mehr)');
+  await userEvent.selectOptions(value, 'Freigeber');
+  await save(dialog);
+  await waitFor(() => expect(writes(calls)).toHaveLength(1));
+  expect(conditionOf(calls)).toBe("hasRole('approver')");
+});
+
+test('ein vergebener Workflow-Schlüssel ändert die Schlüssel neuer Status nicht', async () => {
+  const { calls } = api({}, (call) =>
+    call.method === 'POST' && (call.body as { key: string }).key === 'neu'
+      ? problem(409, 'workflow.keyTaken')
+      : undefined,
+  );
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const editor = await openNew('Neu');
+  await press(editor, 'Status hinzufügen');
+  await userEvent.type(within(editor).getByLabelText('Status 4'), 'Weg');
+  await userEvent.click(within(editor).getByRole('checkbox', { name: 'Ende: Weg' }));
+  await press(editor, 'Übergang hinzufügen: Offen');
+  await userEvent.type(within(editor).getByLabelText('Übergang 2 aus „Offen“'), 'Hin');
+  await userEvent.selectOptions(
+    within(editor).getByRole('combobox', { name: 'Ziel: Hin aus „Offen“' }),
+    'Weg',
+  );
+  await press(editor, 'Anlegen');
+  await waitFor(() => expect(writes(calls)).toHaveLength(2));
+  expect(sent(calls).key).toBe('neu-2');
+  expect(sent(calls).model.statuses.at(-1)?.key).toBe('weg');
+});
+
+async function openNew(name: string): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Workflow anlegen' }));
+  const choose = await screen.findByRole('dialog', { name: 'Workflow anlegen' });
+  await userEvent.type(within(choose).getByLabelText('Name'), name);
+  await press(choose, 'Weiter');
+  return screen.findByRole('dialog', { name: 'Neuer Workflow' });
+}
+
+/** Der Server legt an, die Antwort geht verloren; die Liste scheitert, solange `offline` gilt. */
+function lostAnswer(created: boolean) {
+  const state = { offline: true, lost: false };
+  const result = api({}, (call) => {
+    if (call.method === 'POST' && !state.lost) {
+      state.lost = true;
+      return { status: 502 };
+    }
+    if (call.method !== 'GET' || !call.path.endsWith('/workflows') || !state.lost) return undefined;
+    if (state.offline) return { status: 502 };
+    const extra = { ...DELIVERY, id: 'w-new', key: 'neu', name: 'Neu' };
+    return { json: created ? [DEFAULT, DELIVERY, extra] : [DEFAULT, DELIVERY] };
+  });
+  return { ...result, state };
+}
+
+test('verlorene Antwort beim Anlegen: kein zweiter Workflow, sondern ein Hinweis', async () => {
+  const { calls, state } = lostAnswer(true);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const editor = await openNew('Neu');
+  await press(editor, 'Anlegen');
+  expect(await within(editor).findByText(/unerwarteter Fehler/)).toBeInTheDocument();
+  expect(within(editor).getByLabelText('Name')).toHaveValue('Neu');
+  state.offline = false;
+  await press(editor, 'Anlegen');
+  expect(await within(editor).findByText(/„Neu“ gibt es inzwischen/)).toHaveAttribute(
+    'role',
+    'alert',
+  );
+  await press(editor, 'Anlegen');
+  expect(writes(calls)).toHaveLength(1);
+  // Unter anderem Namen geht es weiter.
+  await userEvent.type(within(editor).getByLabelText('Name'), ' 2');
+  await press(editor, 'Anlegen');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(sent(calls)).toMatchObject({ key: 'neu-2', name: 'Neu 2' });
+});
+
+test('Anlegen gescheitert und nichts entstanden: der zweite Versuch legt an', async () => {
+  const { calls, state } = lostAnswer(false);
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const editor = await openNew('Neu');
+  await press(editor, 'Anlegen');
+  expect(await within(editor).findByText(/unerwarteter Fehler/)).toBeInTheDocument();
+  // Solange die Liste nicht lesbar ist, bleibt offen, ob es den Workflow schon gibt.
+  await press(editor, 'Anlegen');
+  expect(writes(calls)).toHaveLength(1);
+  state.offline = false;
+  await waitFor(() =>
+    expect(within(editor).getByRole('button', { name: 'Anlegen' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    ),
+  );
+  await press(editor, 'Anlegen');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes(calls).map((c) => (c.body as { key: string }).key)).toEqual(['neu', 'neu']);
+});
+
+test('zweimal Speichern sendet einmal', async () => {
+  let answer = (): void => undefined;
+  const { calls } = mockSlowPut((resolve) => (answer = resolve));
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  await save(dialog);
+  await save(dialog);
+  within(dialog).getByLabelText('Name').focus();
+  await userEvent.keyboard('{Enter}');
+  answer();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(writes(calls)).toHaveLength(1);
+});
+
+function mockSlowPut(onPut: (resolve: () => void) => void) {
+  return mockFetch((call) => {
+    const path = call.path.replace(GLOBAL, '');
+    if (call.method === 'PUT') {
+      return new Promise<MockReply>((resolve) => onPut(() => resolve({ json: DELIVERY })));
+    }
+    if (path === '/workflows') return { json: [DELIVERY] };
+    return { json: path === '/workflows/w-delivery' ? DELIVERY : [] };
+  });
+}
+
+test('auch „Tage bis … ist nicht“ sagt, dass ein leeres Feld zutrifft', async () => {
+  api({
+    workflows: [
+      DEFAULT,
+      withCondition('daysBetween(today(), field.cf_due_date) != 3'),
+      { ...withCondition("field.type != 'change'"), id: 'w-typ', name: 'Mit Typ' },
+    ],
+  });
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const operator = (dialog: HTMLElement) =>
+    within(dialog).getByRole('combobox', { name: 'Vergleich: Erledigen aus „In Arbeit“' });
+  const dialog = await openEditor();
+  expect(operator(dialog)).toHaveAccessibleDescription(/wenn das Feld leer ist/);
+  await press(dialog, 'Abbrechen');
+  // Ein Ticket hat immer einen Typ.
+  expect(operator(await openEditor('Mit Typ'))).not.toHaveAccessibleDescription();
+});
+
+test('nach dem Lösen geht der Fokus auf „Zuordnen“ derselben Zeile', async () => {
+  let bound = true;
+  api({}, (call) => {
+    if (call.method === 'DELETE') bound = false;
+    return call.method === 'GET' && call.path.endsWith('/workflow-bindings')
+      ? {
+          json: [
+            workflowBinding('t-change'),
+            workflowBinding('t-risk', { source: bound ? 'global' : 'default' }),
+          ],
+        }
+      : undefined;
+  });
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Lösen: Risiko' }));
+  await press(screen.getByRole('dialog', { name: 'Zuordnung lösen?' }), 'Lösen');
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Lösen: Risiko' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'Zuordnen: Risiko' })).toHaveFocus();
+});
+
+test('die Übersicht springt bei einer Bedingung zur Bedingung', async () => {
+  api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  const condition = within(dialog).getByRole('combobox', {
+    name: 'Bedingung: Erledigen aus „In Arbeit“',
+  });
+  await userEvent.selectOptions(condition, 'Notiz');
+  await userEvent.clear(within(dialog).getByLabelText('Übergang 1 aus „In Arbeit“'));
+  await save(dialog);
+  const summary = within(dialog).getByRole('region', { name: 'Das verhindert das Speichern' });
+  await press(summary, 'Zur Bedingung des Übergangs „ohne Namen“ aus „In Arbeit“');
+  expect(within(dialog).getByRole('combobox', { name: /^Bedingung: ohne Namen/ })).toHaveFocus();
+  await press(summary, 'Zum Übergang „ohne Namen“ aus „In Arbeit“');
+  expect(within(dialog).getByLabelText('Übergang 1 aus „In Arbeit“')).toHaveFocus();
+});
+
+test('gleichnamige Übergänge aus verschiedenen Status sind unterscheidbar', async () => {
+  const model = {
+    ...SIMPLE_MODEL,
+    transitions: [
+      ...SIMPLE_MODEL.transitions,
+      { key: 'a', name: 'Ablehnen', from: 'open', to: 'done', condition: null },
+      { key: 'b', name: 'Ablehnen', from: 'in_progress', to: 'done', condition: null },
+    ],
+  };
+  api({ workflows: [DEFAULT, { ...DELIVERY, model }] });
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  for (const status of ['Offen', 'In Arbeit']) {
+    const name = (action: string) => `${action}: Ablehnen aus „${status}“`;
+    expect(within(dialog).getByRole('button', { name: name('Entfernen') })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: name('Nach oben') })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: name('Ziel') })).toBeInTheDocument();
+  }
+  await press(dialog, 'Entfernen: Ablehnen aus „Offen“');
+  expect(within(dialog).getByText('Übergang Ablehnen aus „Offen“ entfernt.')).toBeInTheDocument();
+});
+
+test('reine Umbenennung: neue Version, Tickets zählen als auf einer älteren', async () => {
+  let saved = false;
+  api({ workflows: [DEFAULT, OWN] }, (call) => {
+    if (call.method === 'PUT') saved = true;
+    return call.method === 'GET' && call.path.endsWith('/workflow-bindings')
+      ? {
+          json: [
+            workflowBinding('t-change', {
+              definitionId: 'w-own',
+              source: 'project',
+              otherTickets: saved ? 5 : 0,
+            }),
+          ],
+        }
+      : undefined;
+  });
+  await renderWithI18n(<WorkflowManager scope={{ projectKey: 'PT' }} mayChange />);
+  const dialog = await openEditor('Eigener');
+  await userEvent.type(within(dialog).getByLabelText('Status 1'), 'er');
+  expect(within(dialog).getByText(/entsteht eine neue Version/)).toBeInTheDocument();
+  await save(dialog);
+  const notice = await screen.findByText(/ist eine neue Version entstanden/);
+  expect(notice).toHaveTextContent(/älteren Version oder einem anderen Workflow: 5\./);
+  expect(notice).not.toHaveTextContent(/neuen Aufbau/);
+});
+
+test('nur der Name des Workflows geändert: keine Rede von einer Version', async () => {
+  api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  await userEvent.type(within(dialog).getByLabelText('Name'), ' 2');
+  await save(dialog);
+  expect(await screen.findByText('Der Workflow „Lieferung 2“ ist gespeichert.')).toBeVisible();
+});
+
+const question = () => screen.queryByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+
+test('Escape und Abbrechen fragen bei Änderungen nach, der Fokus kehrt zurück', async () => {
+  const { calls } = api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  const user = userEvent.setup();
+  const name = within(dialog).getByLabelText('Status 1');
+  await user.type(name, 'er');
+  await user.keyboard('{Escape}');
+  expect(dialog).toContainElement(question());
+  const stay = within(question()!).getByRole('button', { name: 'Weiter bearbeiten' });
+  const discard = within(question()!).getByRole('button', { name: 'Verwerfen' });
+  expect(stay).toHaveFocus();
+  await user.tab();
+  expect(discard).toHaveFocus();
+  await user.tab();
+  expect(stay).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(discard).toHaveFocus();
+  // Escape beantwortet nur die Frage.
+  await user.keyboard('{Escape}');
+  expect(question()).toBeNull();
+  expect(name).toHaveFocus();
+  expect(name).toHaveValue('Offener');
+
+  await press(dialog, 'Abbrechen');
+  await user.keyboard('{Enter}');
+  expect(question()).toBeNull();
+  expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+  await press(dialog, 'Abbrechen');
+  await press(question()!, 'Verwerfen');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Bearbeiten: Lieferung' })).toHaveFocus();
+  expect(writes(calls)).toEqual([]);
+});
+
+test('ein Klick außerhalb verwirft Änderungen nicht, sondern fragt', async () => {
+  const { calls } = api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  const other = screen.getByRole('button', { name: 'Kopieren: Einfach' });
+  const name = within(dialog).getByLabelText('Status 1');
+  await userEvent.type(name, 'er');
+  const before = calls.length;
+  await userEvent.click(other);
+  expect(question()).toBeInTheDocument();
+  expect(calls).toHaveLength(before);
+  await userEvent.click(document.body);
+  await userEvent.keyboard('{Escape}');
+  expect(question()).toBeNull();
+  expect(name).toHaveFocus();
+  expect(name).toHaveValue('Offener');
+});
+
+test('ohne Änderung keine Frage, auch wenn eine Änderung zurückgenommen ist', async () => {
+  api();
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  await userEvent.type(within(dialog).getByLabelText('Status 1'), 'x{Backspace}');
+  await press(dialog, 'Status hinzufügen');
+  await press(dialog, 'Entfernen: ohne Namen');
+  await userEvent.click(document.body);
+  expect(question()).toBeNull();
+  await press(dialog, 'Abbrechen');
+  expect(screen.queryByRole('dialog')).toBeNull();
 });

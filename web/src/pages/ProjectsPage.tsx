@@ -9,9 +9,10 @@ interface VisibleProject {
   key: string;
   name: string;
   canAdminister: boolean;
+  canDeployWorkflows: boolean;
 }
 
-/** Die Projekte, die der Benutzer sehen darf; „Einstellungen“ nur, wenn er sie verwalten darf. */
+/** Die Projekte, die der Benutzer sehen darf; „Einstellungen“ nur, wenn er dort etwas ändern darf. */
 export function ProjectsPage(): JSX.Element {
   const { t } = useTranslation(['project']);
   const errorText = useErrorText();
@@ -44,7 +45,7 @@ export function ProjectsPage(): JSX.Element {
           {projects.map((project) => (
             <li key={project.id}>
               {project.name} <small>({project.key})</small>
-              {project.canAdminister && (
+              {(project.canAdminister || project.canDeployWorkflows) && (
                 <>
                   {' '}
                   <Link

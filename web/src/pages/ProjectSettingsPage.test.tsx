@@ -20,6 +20,7 @@ const PROJECT = {
   securitySchemeId: 'ss',
   defaultLevelId: 'l0',
   canAdminister: true,
+  canDeployWorkflows: true,
 };
 const LEVELS = [
   { id: 'l0', key: 'open', name: 'Offen', rank: 0 },
@@ -250,7 +251,9 @@ test('Wechsel des Projektschlüssels verwirft den alten Stand', async () => {
 });
 
 test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {
-  const { calls } = api({ project: { ...PROJECT, canAdminister: false } });
+  const { calls } = api({
+    project: { ...PROJECT, canAdminister: false, canDeployWorkflows: false },
+  });
   await renderApp(page(), '/projekte/PT/einstellungen');
   expect(await screen.findByText('Dafür fehlt die Berechtigung.')).toBeInTheDocument();
   expect(screen.queryByLabelText('Vorgabestufe')).toBeNull();
@@ -340,4 +343,25 @@ test('Administrator ohne „Ansehen“ sieht den Abschnitt „Workflows“ nicht
   await waitFor(() => expect(calls.some((c) => c.path.includes('/workflow'))).toBe(true));
   expect(screen.queryByRole('heading', { name: /Workflow/ })).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('nur „Workflow ausrollen“: allein der Abschnitt „Workflows“, ohne Pfade der Verwaltung', async () => {
+  const { calls } = api({
+    project: { ...PROJECT, canAdminister: false, canDeployWorkflows: true },
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Eigener' })).toBeInTheDocument();
+  expect(screen.queryByText('Dafür fehlt die Berechtigung.')).toBeNull();
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Workflows',
+  ]);
+  expect(calls.some((c) => /members|groups|agent-limit/.test(c.path))).toBe(false);
+});
+
+test('„Verwalten“ ohne „Workflow ausrollen“ zeigt Workflows nur lesend', async () => {
+  api({ project: { ...PROJECT, canDeployWorkflows: false } });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByText(/fehlt Ihnen .*„Workflow ausrollen“/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /: Eigener$/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Bearbeiten: Kunde' })).toBeInTheDocument();
 });

@@ -87,7 +87,8 @@ async function mockApi(page: Page): Promise<{ saved: Workflow[] }> {
       });
     }
     if (path === '/work-item-types') return route.fulfill({ json: [TYPE] });
-    if (path === '/fields' || path === '/users') return route.fulfill({ json: [] });
+    if (['/fields', '/users', '/workflow-statuses'].includes(path))
+      return route.fulfill({ json: [] });
     if (path === '/roles') {
       return route.fulfill({ json: [{ id: 'r1', key: 'lead', name: 'Leitung' }] });
     }
@@ -186,16 +187,20 @@ test('Vorlage kopieren, Status ergänzen, speichern und einem Typ zuordnen', asy
 
   await editor.getByRole('button', { name: 'Übergang hinzufügen: In Arbeit' }).press('Enter');
   await page.keyboard.type('Prüfen');
-  await editor.getByRole('combobox', { name: 'Ziel: Prüfen' }).selectOption({ label: 'Prüfung' });
+  await editor
+    .getByRole('combobox', { name: 'Ziel: Prüfen aus „In Arbeit“' })
+    .selectOption({ label: 'Prüfung' });
   await editor.getByRole('button', { name: 'Übergang hinzufügen: Prüfung' }).press('Enter');
   await page.keyboard.type('Abnehmen');
   await editor
-    .getByRole('combobox', { name: 'Ziel: Abnehmen' })
+    .getByRole('combobox', { name: 'Ziel: Abnehmen aus „Prüfung“' })
     .selectOption({ label: 'Erledigt' });
   await editor
-    .getByRole('combobox', { name: 'Bedingung: Abnehmen' })
+    .getByRole('combobox', { name: 'Bedingung: Abnehmen aus „Prüfung“' })
     .selectOption({ label: 'Rolle des Handelnden' });
-  await editor.getByRole('combobox', { name: 'Wert: Abnehmen' }).selectOption({ label: 'Leitung' });
+  await editor
+    .getByRole('combobox', { name: 'Wert: Abnehmen aus „Prüfung“' })
+    .selectOption({ label: 'Leitung' });
   await expect(issues).toBeHidden();
   await editor.getByRole('button', { name: 'Speichern' }).press('Enter');
   await expect(editor).toBeHidden();
@@ -229,4 +234,43 @@ test('Vorlage kopieren, Status ergänzen, speichern und einem Typ zuordnen', asy
   await expect(row).toContainText('Prüfablauf');
   await expect(row).toContainText('globale Zuordnung');
   await expect(page.getByRole('button', { name: 'Löschen: Prüfablauf' })).toBeDisabled();
+});
+
+test('ungespeicherte Änderungen: Rückfrage bei Escape und Klick außerhalb', async ({ page }) => {
+  const { saved } = await mockApi(page);
+  await page.goto('/verwaltung/workflows');
+  const edit = page.getByRole('button', { name: 'Bearbeiten: Einfach' });
+  await edit.press('Enter');
+  const editor = page.getByRole('dialog', { name: 'Workflow bearbeiten: Einfach' });
+  await expect(editor.getByLabel('Name', { exact: true })).toBeFocused();
+
+  // „Doch behalten“ lässt den Fokus im Dialog.
+  await editor.getByRole('button', { name: 'Entfernen: In Arbeit' }).press('Enter');
+  await page.keyboard.press('Enter');
+  const status = editor.getByLabel('Status 2');
+  await expect(status).toBeFocused();
+  await status.press('End');
+  await page.keyboard.type('!');
+
+  const question = editor.getByRole('alertdialog', { name: 'Änderungen verwerfen?' });
+  await page.keyboard.press('Escape');
+  await expect(question.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(question).toBeHidden();
+  await expect(status).toBeFocused();
+
+  // Der Link darunter führt erst weg, wenn die Änderungen verworfen sind.
+  await page.getByRole('link', { name: 'Zurück zum Konto' }).click();
+  await expect(question).toBeVisible();
+  await expect(page).toHaveURL(/verwaltung\/workflows$/);
+  await page.keyboard.press('Escape');
+  await expect(status).toBeFocused();
+  await expect(status).toHaveValue('In Arbeit!');
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(editor).toBeHidden();
+  await expect(edit).toBeFocused();
+  expect(saved).toEqual([]);
 });

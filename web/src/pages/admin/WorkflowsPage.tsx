@@ -11,7 +11,7 @@ export function WorkflowsPage(): JSX.Element {
       <p>
         <Link to="/konto">{t('project:common.back')}</Link>
       </p>
-      <WorkflowManager scope="global" />
+      <WorkflowManager scope="global" mayChange />
     </section>
   );
 }

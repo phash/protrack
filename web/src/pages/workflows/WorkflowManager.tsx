@@ -1,16 +1,19 @@
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/client';
+import { UNKNOWN_ERROR_KEY } from '../../api/errorKeys';
 import { FormDialog } from '../../components/FormDialog';
 import { ConfirmDialog } from '../admin/adminShared';
 import { useManagedList, useRescuedFocus } from '../admin/useManagedList';
 import type { Scope } from '../scope';
 import { BindingTable, type BindingDialog } from './BindingTable';
-import { WorkflowEditor } from './WorkflowEditor';
+import { WorkflowEditor, type Change } from './WorkflowEditor';
 import {
   workflowApi,
   type EditorContext,
   type Workflow,
   type WorkflowBinding,
+  type WorkflowInput,
   type WorkflowModel,
   type WorkflowTemplate,
 } from './workflowApi';
@@ -24,6 +27,18 @@ type OpenDialog =
   | { kind: 'new'; name: string; model: WorkflowModel; context: EditorContext }
   | { kind: 'edit'; workflow: Workflow; model: WorkflowModel; context: EditorContext }
   | { kind: 'delete'; workflow: Workflow };
+
+/** Anlegen ohne Antwort: Ob der Workflow entstanden ist, zeigt erst die Liste. */
+interface LostCreate {
+  /** Workflows, die es davor schon gab. */
+  known: Set<string>;
+  names: Set<string>;
+  /** Workflows, auf die der Benutzer schon hingewiesen ist. */
+  told: Set<string>;
+}
+
+const isAnswered = (error: unknown): boolean =>
+  error instanceof ApiError && error.status > 0 && error.status < 500;
 
 type Action = 'edit' | 'copy' | 'delete';
 
@@ -188,11 +203,13 @@ function SourceDialog(props: {
  */
 export function WorkflowManager(props: {
   scope: Scope;
+  /** Im Projekt nur mit „Workflow ausrollen“ (`canDeployWorkflows`); das Admin-Kennzeichen zählt dort nicht. */
+  mayChange: boolean;
   /** Ändert sich, wenn die Typen der Seite neu zu laden sind. */
   typesVersion?: number;
 }): JSX.Element | null {
   const { t } = useTranslation(['workflow', 'project']);
-  const { scope } = props;
+  const { scope, mayChange } = props;
   const isGlobal = scope === 'global';
   const api = workflowApi(scope);
   const list = useManagedList<Workflow, OpenDialog>(api.workflowsPath);
@@ -200,6 +217,9 @@ export function WorkflowManager(props: {
   const { items: workflows, loadError, dialog, busy } = list;
   const [notice, setNotice] = useState('');
   const headingId = useId();
+  const lostCreate = useRef<LostCreate | null>(null);
+  /** Name eines Workflows, den ein Versuch ohne Antwort doch angelegt hat. */
+  const [duplicate, setDuplicate] = useState<string | null>(null);
 
   // Mit einem gelöschten Typ enden seine Zuordnungen, damit ändert sich die Nutzung der Workflows.
   const { reload } = list;
@@ -223,11 +243,11 @@ export function WorkflowManager(props: {
   if (!isGlobal && workflows === null && loadError === null) return null;
 
   const all = workflows ?? [];
-  /** Die Zahlen nennt der Server im Projekt nur dem, der dort deployen darf. */
-  const mayChange = isGlobal || (bindings.items?.some((b) => b.otherTickets !== null) ?? false);
 
   function openChoice(copyOf: string | null): void {
     setNotice('');
+    setDuplicate(null);
+    lostCreate.current = null;
     void list.save(async () => ({ kind: 'choose', templates: await api.templates(), copyOf }));
   }
 
@@ -244,14 +264,49 @@ export function WorkflowManager(props: {
     else list.open({ kind: 'delete', workflow });
   }
 
+  /** Legt an; nach einem Versuch ohne Antwort erst, wenn feststeht, dass nicht schon dieser den Workflow angelegt hat. */
+  async function create(key: string, input: WorkflowInput): Promise<Workflow> {
+    setDuplicate(null);
+    const lost = lostCreate.current;
+    if (lost !== null) {
+      const created = (await api.all()).find(
+        ({ id, name }) =>
+          !lost.known.has(id) &&
+          (name === input.name || (lost.names.has(name) && !lost.told.has(id))),
+      );
+      if (created !== undefined) {
+        lost.told.add(created.id);
+        setDuplicate(created.name);
+        // Den Text liefert [duplicate].
+        throw new ApiError(0, UNKNOWN_ERROR_KEY);
+      }
+    }
+    try {
+      return await api.create(key, input);
+    } catch (e) {
+      if (!isAnswered(e)) {
+        lostCreate.current ??= {
+          known: new Set(all.map(({ id }) => id)),
+          names: new Set(),
+          told: new Set(),
+        };
+        lostCreate.current.names.add(input.name);
+      }
+      throw e;
+    }
+  }
+
   /** Meldung nach dem Speichern; die Zahl kommt aus der danach neu gelesenen Zuordnung. */
-  async function savedNotice(saved: Workflow, isRestructured: boolean): Promise<string> {
+  async function savedNotice(saved: Workflow, change: Change): Promise<string> {
     const { name } = saved;
     // Ist nur das Lesen der Zahl gescheitert, bleibt der Workflow trotzdem gespeichert.
     const fresh = await api.bindings().catch(() => null);
     if (fresh !== null) bindings.setItems(fresh);
-    if (!isRestructured) return t('workflow:workflows.saved', { name });
-    const text = t('workflow:workflows.savedStructure', { name });
+    if (change === 'none') return t('workflow:workflows.saved', { name });
+    const text =
+      change === 'structure'
+        ? t('workflow:workflows.savedStructure', { name })
+        : t('workflow:workflows.savedDisplay', { name });
     const own = fresh?.filter((b) => b.definitionId === saved.id) ?? [];
     if (own.length === 0 || own.some((b) => b.otherTickets === null)) return text;
     const number = own.reduce((sum, b) => sum + (b.otherTickets ?? 0), 0);
@@ -287,12 +342,17 @@ export function WorkflowManager(props: {
         <WorkflowEditor
           key="new"
           {...shared}
+          error={
+            formError !== null && duplicate !== null
+              ? t('workflow:workflows.createdBefore', { name: duplicate })
+              : formError
+          }
           workflow={null}
           initialName={dialog.name}
           model={model}
           context={context}
           takenKeys={takenKeys}
-          send={api.create}
+          send={create}
           onSave={(action) =>
             void list.save(async () => {
               const { name } = await action();
@@ -315,9 +375,9 @@ export function WorkflowManager(props: {
         takenKeys={takenKeys}
         onReload={isConflict ? () => void list.save(() => editing(workflow.id)) : undefined}
         send={(_key, input) => api.save(workflow, input)}
-        onSave={(action, isRestructured) =>
+        onSave={(action, change) =>
           void list.save(async () => {
-            setNotice(await savedNotice(await action(), isRestructured));
+            setNotice(await savedNotice(await action(), change));
           })
         }
       />
@@ -342,7 +402,7 @@ export function WorkflowManager(props: {
               </button>
             </p>
           )}
-          {!mayChange && bindings.items !== null && <p>{t('workflow:workflows.readOnly')}</p>}
+          {!mayChange && <p>{t('workflow:workflows.readOnly')}</p>}
           {isGlobal ? (
             <WorkflowTable
               caption={t('workflow:workflows.global')}

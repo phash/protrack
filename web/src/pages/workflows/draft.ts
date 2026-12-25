@@ -231,7 +231,10 @@ export function toModel(
   return { model: { initial, statuses, transitions }, created, statusRows, transitionRows };
 }
 
-/** Ob sich mehr ändert als Name und Kategorie von Status: Nur das hängt an der Version. */
+/**
+ * Ob sich mehr ändert als Name und Kategorie von Status. Eine neue Version entsteht in beiden Fällen, aber nur der Aufbau bleibt für
+ * laufende Tickets der alte; Name und Kategorie gelten überall sofort.
+ */
 export function hasNewStructure(before: Draft, after: Draft, subjects: Subject[]): boolean {
   const structure = (draft: Draft): string =>
     JSON.stringify([
@@ -246,6 +249,18 @@ export function hasNewStructure(before: Draft, after: Draft, subjects: Subject[]
       ]),
     ]);
   return structure(before) !== structure(after);
+}
+
+/** Ob Schließen etwas verwürfe; zurückgenommene Änderungen zählen nicht. */
+export function hasChanges(before: Draft, after: Draft, subjects: Subject[]): boolean {
+  const content = ({ name, initial, statuses, transitions }: Draft): string =>
+    JSON.stringify([
+      name,
+      initial,
+      statuses,
+      transitions.map((row) => ({ ...row, condition: conditionText(row, subjects) })),
+    ]);
+  return content(before) !== content(after);
 }
 
 /** Neue Namen der gespeicherten Status, deren Name oder Kategorie sich ändert; das gilt sofort für alle Tickets. */

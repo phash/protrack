@@ -30,6 +30,8 @@ const isUsable = (account: Account, value: string): boolean =>
 
 /** Bedingung eines Übergangs aus Feld, Vergleich und Wert. Was sich so nicht darstellen lässt, bleibt als Text stehen. */
 export function ConditionEditor(props: {
+  /** ID der Auswahl, damit die Übersicht der Verstöße sie findet. */
+  inputId: string;
   /** Name des Übergangs für die Beschriftung. */
   name: string;
   condition: TransitionRow['condition'];
@@ -56,7 +58,7 @@ export function ConditionEditor(props: {
     ? t('workflow:condition.rawHint')
     : noAccounts
       ? t('workflow:condition.accountsUnavailable')
-      : subject !== undefined && draft?.comparison === '!=' && hasEmpty(subject)
+      : subject !== undefined && draft?.comparison === '!=' && isTrueWhenEmpty(subject)
         ? t('workflow:condition.notHint')
         : null;
   const describedBy =
@@ -137,6 +139,7 @@ export function ConditionEditor(props: {
   function unknownText(kind: Subject['kind'], value: string): string {
     if (kind === 'option') return t('workitem:bindings.unknownOption');
     if (kind === 'account') return t('workitem:bindings.account');
+    if (kind === 'role') return t('workflow:condition.unknownRole', { key: value });
     return t('workflow:condition.unknown', { key: value });
   }
 
@@ -202,6 +205,7 @@ export function ConditionEditor(props: {
       <label>
         {t('workflow:condition.label')}
         <select
+          id={props.inputId}
           aria-label={forName(t('workflow:condition.label'))}
           {...shared}
           value={isRaw ? RAW : (draft?.subject ?? '')}
@@ -248,4 +252,6 @@ export function ConditionEditor(props: {
   );
 }
 
-const hasEmpty = (subject: Subject): boolean => comparisonsOf(subject.kind).includes('empty');
+/** Ob „ist nicht“ auch ohne Wert zutrifft; Typ und Beschreibung gibt es immer, Tage nur mit einem Datum. */
+const isTrueWhenEmpty = ({ kind }: Subject): boolean =>
+  kind === 'days' || comparisonsOf(kind).includes('empty');

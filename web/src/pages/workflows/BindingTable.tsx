@@ -4,7 +4,7 @@ import { apiFetch } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
 import { FormDialog } from '../../components/FormDialog';
 import { ConfirmDialog } from '../admin/adminShared';
-import type { ManagedList } from '../admin/useManagedList';
+import { useRescuedFocus, type ManagedList } from '../admin/useManagedList';
 import type { WorkItemType } from '../workItemTypes/TypeForm';
 import type { Workflow, WorkflowApi, WorkflowBinding } from './workflowApi';
 
@@ -80,6 +80,9 @@ export function BindingTable(props: {
   const { typesPath } = api;
   const { items: bindings, loadError, dialog, open } = list;
   const [types, setTypes] = useState<WorkItemType[] | null>(null);
+  /** Typ, dessen Zuordnung zuletzt gelöst wurde: Mit ihr verschwindet der Knopf, der den Fokus hatte. */
+  const [released, setReleased] = useState<string | null>(null);
+  const assignButton = useRescuedFocus(list.reloads, dialog !== null);
   const [typesError, setTypesError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -109,6 +112,7 @@ export function BindingTable(props: {
   function actionButton(kind: BindingDialog['kind'], text: string, row: (typeof rows)[number]) {
     return (
       <button
+        ref={kind === 'assign' && row.type.id === released ? assignButton : undefined}
         type="button"
         aria-label={t('project:common.forName', { action: text, name: row.type.name })}
         onClick={() => open({ kind, ...row })}
@@ -191,6 +195,7 @@ export function BindingTable(props: {
           onClose={() => open(null)}
           onConfirm={() => {
             const { type } = dialog;
+            setReleased(type.id);
             open(null);
             void list.change(async () => {
               await api.unbind(type.id);

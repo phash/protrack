@@ -77,7 +77,7 @@ export interface EditorContext {
   roles: Named[];
   /** null: Dieser Bereich darf keine Konten auflisten. */
   accounts: Account[] | null;
-  /** Schlüssel früherer Status; nur im Projekt bekannt, einen Pfad dafür gibt es global nicht. */
+  /** Schlüssel aller Status, die der Workflow hat oder je hatte. */
   formerKeys: string[];
 }
 
@@ -108,6 +108,7 @@ export interface WorkflowApi {
   workflowsPath: string;
   bindingsPath: string;
   typesPath: string;
+  all(): Promise<Workflow[]>;
   find(id: string): Promise<Workflow>;
   create(key: string, input: WorkflowInput): Promise<Workflow>;
   save(workflow: Workflow, input: WorkflowInput): Promise<Workflow>;
@@ -120,7 +121,7 @@ export interface WorkflowApi {
   context(workflowId: string | null): Promise<EditorContext>;
 }
 
-interface ProjectStatus {
+interface KnownStatus {
   definitionId: string;
   key: string;
 }
@@ -135,6 +136,7 @@ export function workflowApi(scope: Scope): WorkflowApi {
     workflowsPath,
     bindingsPath,
     typesPath,
+    all: () => apiFetch('GET', workflowsPath),
     find: (id) => apiFetch('GET', `${workflowsPath}/${id}`),
     create: (key, input) => apiFetch('POST', workflowsPath, { key, ...input }),
     save: (workflow, input) =>
@@ -149,11 +151,10 @@ export function workflowApi(scope: Scope): WorkflowApi {
       const [fields, types, roles, accounts, statuses] = await Promise.all([
         apiFetch<Field[]>('GET', `${base}/fields`),
         apiFetch<WorkItemType[]>('GET', typesPath),
-        apiFetch<Named[]>('GET', `${base}/roles`),
+        // `/projects/{key}/roles` nennt nur Rollen mit Rechten im Projekt; `hasRole` gilt für alle.
+        apiFetch<Named[]>('GET', inProject ? `${base}/workflow-roles` : `${base}/roles`),
         inProject ? null : apiFetch<Account[]>('GET', `${base}/users`),
-        inProject && workflowId !== null
-          ? apiFetch<ProjectStatus[]>('GET', `${base}/workflow-statuses`)
-          : [],
+        workflowId === null ? [] : apiFetch<KnownStatus[]>('GET', `${base}/workflow-statuses`),
       ]);
       const formerKeys = statuses.filter((s) => s.definitionId === workflowId).map((s) => s.key);
       return { fields, types, roles, accounts, formerKeys };

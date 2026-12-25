@@ -6,7 +6,9 @@ import { subjectsOf } from './conditions';
 import {
   addStatus,
   addTransition,
+  changeStatus,
   check,
+  hasChanges,
   hasNewStructure,
   keptStatuses,
   move,
@@ -18,6 +20,7 @@ import {
   toModel,
   type BuiltModel,
   type Draft,
+  type TransitionRow,
 } from './draft';
 import { isAboutCondition, isAboutName, problemCode, ruleCode, type Issue } from './issues';
 import { useIssueText } from './issueText';
@@ -32,12 +35,14 @@ import {
   type WorkflowModel,
 } from './workflowApi';
 
+/** Was sich gegenüber dem gespeicherten Stand ändert. Aufbau und Anzeige ergeben beide eine neue Version. */
+export type Change = 'structure' | 'display' | 'none';
+
 /** So oft weicht der Editor einem Schlüssel aus, den nur der Server als vergeben kennt. */
 const KEY_ATTEMPTS = 5;
 
-const isKeyConflict = (error: unknown, hasNewKeys: boolean): boolean =>
-  error instanceof ApiError &&
-  (error.key === 'workflow.keyTaken' || (error.key === 'workflow.endStatusChanged' && hasNewKeys));
+const hasKey = (error: unknown, key: string): boolean =>
+  error instanceof ApiError && error.key === key;
 
 /** Verstöße der Antwort an den Zeilen, die sie nennen; ohne passende Zeile gelten sie dem ganzen Workflow. */
 function issuesFrom(error: unknown, built: BuiltModel): Issue[] | null {
@@ -83,8 +88,8 @@ export function WorkflowEditor(props: {
   onReload?: (() => void) | undefined;
   /** Sendet den Entwurf; [key] ist nur bei einem neuen Workflow von Bedeutung. */
   send(key: string, input: WorkflowInput): Promise<Workflow>;
-  /** Führt das Speichern aus. [hasNewStructure]: Laufende Tickets bleiben auf ihrer Version. */
-  onSave(action: () => Promise<Workflow>, hasNewStructure: boolean): void;
+  /** Führt das Speichern aus. */
+  onSave(action: () => Promise<Workflow>, change: Change): void;
   onClose(): void;
 }): JSX.Element {
   const { t } = useTranslation(['workflow', 'project']);
@@ -115,6 +120,12 @@ export function WorkflowEditor(props: {
 
   const nameOf = (row: { name: string }): string => row.name.trim() || t('workflow:editor.unnamed');
 
+  const fullNameOf = (row: TransitionRow): string =>
+    t('workflow:editor.transitionName', {
+      name: nameOf(row),
+      status: nameOf(draft.statuses.find((s) => s.id === row.from) ?? { name: '' }),
+    });
+
   const local = useMemo(() => check(draft, subjects), [draft, subjects]);
   const remote = (rejected?.issues ?? []).filter((issue) => {
     if (local.some((other) => other.id === issue.id && other.code === issue.code)) return false;
@@ -130,18 +141,25 @@ export function WorkflowEditor(props: {
     list.some((issue) => codes.includes(issue.code));
 
   const general = issues.filter((issue) => issue.id === null);
-  const entries = [...new Set(issues.flatMap((issue) => (issue.id === null ? [] : [issue.id])))];
+  const linked = issues.filter((issue) => issue.id !== null);
+  const entries = [
+    ...new Set(linked.filter((issue) => !isAboutCondition(issue)).map((issue) => issue.id!)),
+  ].map((rowId) => ({ target: rowId, text: entryText(rowId) }));
+  const conditionEntries = [
+    ...new Set(linked.filter(isAboutCondition).map((issue) => issue.id!)),
+  ].map((rowId) => ({ target: `${rowId}-condition`, text: entryText(rowId, true) }));
   const isRestructured = workflow !== null && hasNewStructure(original, draft, subjects);
   const renamed = renamedStatuses(draft).map((name) => nameOf({ name }));
+  const change: Change = isRestructured ? 'structure' : renamed.length > 0 ? 'display' : 'none';
 
-  function entryText(rowId: string): string {
+  function entryText(rowId: string, isCondition = false): string {
     const transition = draft.transitions.find((x) => x.id === rowId);
     if (transition !== undefined) {
-      const status = draft.statuses.find((s) => s.id === transition.from) ?? { name: '' };
-      return t('workflow:editor.issueTransition', {
-        name: nameOf(transition),
-        status: nameOf(status),
-      });
+      const status = nameOf(draft.statuses.find((s) => s.id === transition.from) ?? { name: '' });
+      const names = { name: nameOf(transition), status };
+      return isCondition
+        ? t('workflow:editor.issueCondition', names)
+        : t('workflow:editor.issueTransition', names);
     }
     const status = draft.statuses.find((s) => s.id === rowId);
     return status === undefined
@@ -155,7 +173,8 @@ export function WorkflowEditor(props: {
     if (row === undefined || result === null) return;
     const { position, total } = result;
     setDraft(result.draft);
-    setAnnouncement(t('workflow:editor.moved', { name: nameOf(row), position, total }));
+    const name = 'from' in row ? fullNameOf(row) : nameOf(row);
+    setAnnouncement(t('workflow:editor.moved', { name, position, total }));
   }
 
   /** Verlangt der Server andere Schlüssel, entstehen sie neu; der Benutzer sieht und wählt sie nicht. */
@@ -168,10 +187,15 @@ export function WorkflowEditor(props: {
       try {
         return await props.send(key, { name: draft.name.trim(), model: built.model });
       } catch (e) {
-        if (attempt < KEY_ATTEMPTS && isKeyConflict(e, built.created.length > 0)) {
-          takenKeys.add(key);
-          built.created.forEach((created) => reserved.add(created));
-          continue;
+        if (attempt < KEY_ATTEMPTS) {
+          if (hasKey(e, 'workflow.keyTaken')) {
+            takenKeys.add(key);
+            continue;
+          }
+          if (hasKey(e, 'workflow.endStatusChanged') && built.created.length > 0) {
+            built.created.forEach((created) => reserved.add(created));
+            continue;
+          }
         }
         const found = issuesFrom(e, built);
         if (found !== null) {
@@ -190,7 +214,7 @@ export function WorkflowEditor(props: {
       return;
     }
     setRejected(null);
-    props.onSave(send, isRestructured);
+    props.onSave(send, change);
   }
 
   const titleIssues = at(NAME_ID);
@@ -207,6 +231,7 @@ export function WorkflowEditor(props: {
       busy={props.busy}
       error={props.error}
       onReload={props.onReload}
+      hasChanges={hasChanges(original, draft, subjects)}
       onSubmit={submit}
       onClose={props.onClose}
     >
@@ -241,6 +266,13 @@ export function WorkflowEditor(props: {
           setAnnouncement(t('workflow:editor.removedStatus', { name: nameOf(row) }));
           focusTarget.current = row.stored === null ? `${id}-add` : `${id}-${rowId}-restore`;
         }}
+        onRestore={(rowId) => {
+          const row = draft.statuses.find((s) => s.id === rowId);
+          if (row === undefined) return;
+          setDraft(changeStatus(draft, rowId, { removed: false }));
+          setAnnouncement(t('workflow:editor.restoredStatus', { name: nameOf(row) }));
+          focusTarget.current = `${id}-${rowId}`;
+        }}
       />
       <p>
         <button
@@ -259,6 +291,7 @@ export function WorkflowEditor(props: {
         {...shared}
         subjects={subjects}
         context={context}
+        fullNameOf={fullNameOf}
         issuesOf={(rowId) => {
           const found = at(rowId);
           const own = found.filter((issue) => !isAboutCondition(issue));
@@ -278,7 +311,7 @@ export function WorkflowEditor(props: {
           const row = draft.transitions.find((x) => x.id === rowId);
           if (row === undefined) return;
           setDraft(removeTransition(draft, rowId));
-          setAnnouncement(t('workflow:editor.removedTransition', { name: nameOf(row) }));
+          setAnnouncement(t('workflow:editor.removedTransition', { name: fullNameOf(row) }));
           const from = keptStatuses(draft).find((s) => s.id === row.from);
           focusTarget.current =
             from === undefined || from.isEnd ? `${id}-add` : `${id}-${from.id}-add`;
@@ -290,6 +323,7 @@ export function WorkflowEditor(props: {
         {renamed.length > 0 && (
           <p>{t('workflow:editor.displayNote', { names: renamed.join(', ') })}</p>
         )}
+        {change === 'display' && <p>{t('workflow:editor.versionNote')}</p>}
         {isRestructured && <p>{t('workflow:editor.structureNote')}</p>}
       </div>
       {issues.length > 0 && (
@@ -299,13 +333,13 @@ export function WorkflowEditor(props: {
             {general.map((issue) => (
               <li key={issue.code}>{issueText(issue)}</li>
             ))}
-            {entries.map((rowId) => (
-              <li key={rowId}>
+            {[...entries, ...conditionEntries].map(({ target, text }) => (
+              <li key={target}>
                 <button
                   type="button"
-                  onClick={() => document.getElementById(`${id}-${rowId}`)?.focus()}
+                  onClick={() => document.getElementById(`${id}-${target}`)?.focus()}
                 >
-                  {entryText(rowId)}
+                  {text}
                 </button>
               </li>
             ))}
