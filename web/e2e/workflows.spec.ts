@@ -259,6 +259,27 @@ test('ungespeicherte Änderungen: Rückfrage bei Escape und Klick außerhalb', a
   await expect(question).toBeHidden();
   await expect(status).toBeFocused();
 
+  // Ein Klick in den Editor hinter der Frage nimmt ihr den Fokus nicht.
+  await page.keyboard.press('Escape');
+  const box = (await editor.getByLabel('Status 1').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const stay = question.getByRole('button', { name: 'Weiter bearbeiten' });
+  await expect(stay).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(question.getByRole('button', { name: 'Verwerfen' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(stay).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(status).toBeFocused();
+  // Auch vom Dialog selbst aus beantwortet Escape die Frage.
+  await page.keyboard.press('Escape');
+  await expect(question).toBeVisible();
+  await editor.focus();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(status).toBeFocused();
+
   // Der Link darunter führt erst weg, wenn die Änderungen verworfen sind.
   await page.getByRole('link', { name: 'Zurück zum Konto' }).click();
   await expect(question).toBeVisible();

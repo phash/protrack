@@ -952,3 +952,23 @@ test('ohne Änderung keine Frage, auch wenn eine Änderung zurückgenommen ist',
   await press(dialog, 'Abbrechen');
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('während des Speicherns bleibt der Editor offen, statt Verwerfen anzubieten', async () => {
+  let answer = (): void => undefined;
+  mockSlowPut((resolve) => (answer = resolve));
+  await renderWithI18n(<WorkflowManager scope="global" mayChange />);
+  const dialog = await openEditor();
+  await userEvent.type(within(dialog).getByLabelText('Status 1'), 'er');
+  await save(dialog);
+  const cancel = within(dialog).getByRole('button', { name: 'Abbrechen' });
+  expect(cancel).toHaveAttribute('aria-disabled', 'true');
+  expect(within(dialog).getByText(/Anfrage ist schon gesendet/)).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(cancel);
+  await userEvent.click(document.body);
+  expect(question()).toBeNull();
+  expect(dialog).toBeInTheDocument();
+  answer();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(question()).toBeNull();
+});

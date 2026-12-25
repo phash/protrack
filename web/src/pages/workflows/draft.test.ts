@@ -7,6 +7,7 @@ import {
   changeStatus,
   changeTransition,
   check,
+  hasChanges,
   hasNewStructure,
   move,
   removeStatus,
@@ -130,4 +131,31 @@ test('Übergänge ordnen sich nur unter denen desselben Status', () => {
     'finish',
   ]);
   expect(move(start(), 't-start_work', 1)).toBeNull();
+});
+
+test('hin und zurück verschoben ist unverändert, auch mit Übergängen anderer Status dazwischen', () => {
+  const [first, second, third] = SIMPLE_MODEL.transitions;
+  const model = {
+    ...SIMPLE_MODEL,
+    transitions: [
+      first!,
+      second!,
+      third!,
+      { key: 'drop', name: 'Verwerfen', from: 'open', to: 'done', condition: null },
+    ],
+  };
+  const before = toDraft('Ablauf', model, true);
+  const up = move(before, 't-drop', -1)!.draft;
+  expect(hasNewStructure(before, up, subjects)).toBe(true);
+  // Die Übergänge des anderen Status behalten ihren Platz.
+  expect(toModel(up, subjects, new Set()).model.transitions.map((t) => t.key)).toEqual([
+    'drop',
+    second!.key,
+    third!.key,
+    first!.key,
+  ]);
+  const back = move(up, 't-drop', 1)!.draft;
+  expect(hasChanges(before, back, subjects)).toBe(false);
+  expect(hasNewStructure(before, back, subjects)).toBe(false);
+  expect(toModel(back, subjects, new Set()).model).toEqual(model);
 });

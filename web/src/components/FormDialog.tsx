@@ -36,12 +36,15 @@ export function FormDialog(props: {
   const [isAsking, setIsAsking] = useState(false);
   /** Wo der Fokus vor der Rückfrage stand; dorthin kehrt er zurück. */
   const askedFrom = useRef<Element | null>(null);
+  /** Gesendet lässt sich nichts mehr verwerfen; der Dialog bleibt, bis die Antwort da ist. */
+  const isSending = busy && props.hasChanges === true;
+  const stay = (): void => setIsAsking(false);
   function close(): void {
     if (props.hasChanges !== true) {
       props.onClose();
       return;
     }
-    if (isAsking) return;
+    if (isAsking || isSending) return;
     askedFrom.current = document.activeElement;
     setIsAsking(true);
   }
@@ -59,7 +62,7 @@ export function FormDialog(props: {
   return (
     <Dialog
       title={props.title}
-      onClose={close}
+      onClose={isAsking ? stay : close}
       onClickOutside={props.hasChanges === true ? close : undefined}
     >
       <div inert={isAsking}>
@@ -85,11 +88,12 @@ export function FormDialog(props: {
               </button>
             </p>
           )}
+          {isSending && <p role="status">{t('project:common.sending')}</p>}
           {/* `disabled` nähme dem Knopf in Chromium den Fokus. */}
           <button ref={submitButton} type="submit" aria-disabled={busy}>
             {props.submit}
           </button>{' '}
-          <button type="button" onClick={close}>
+          <button type="button" aria-disabled={isSending || undefined} onClick={close}>
             {t('project:common.cancel')}
           </button>
         </form>
@@ -98,9 +102,11 @@ export function FormDialog(props: {
         <Dialog
           title={t('project:common.discardTitle')}
           alert={t('project:common.discardText')}
-          onClose={() => setIsAsking(false)}
+          onClose={stay}
+          // Beantwortet die Frage nicht, hält aber den Fokus in ihr: `inert` reicht Klicks an den Dialog darunter weiter.
+          onClickOutside={() => undefined}
         >
-          <button type="button" onClick={() => setIsAsking(false)}>
+          <button type="button" onClick={stay}>
             {t('project:common.keepEditing')}
           </button>{' '}
           <button type="button" onClick={props.onClose}>

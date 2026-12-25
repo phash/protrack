@@ -267,6 +267,7 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
   const { error, busy, run } = useAdminAction();
   const [saved, setSaved] = useState(false);
   const [typesVersion, setTypesVersion] = useState(0);
+  const [membersVersion, setMembersVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -285,7 +286,12 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
     };
   }, [base, errorText]);
 
+  /** Mit den Mitgliedern ändern sich auch die eigenen Rechte, im Grenzfall bis zum Verlust von „Verwalten“. */
   const reloadMembers = useCallback(async () => {
+    const loaded = await apiFetch<Project>('GET', base);
+    setProject(loaded);
+    setMembersVersion((v) => v + 1);
+    if (!loaded.canAdminister) return;
     const members = await apiFetch<Membership[]>('GET', `${base}/members`);
     setSettings((s) => (s === null ? s : { ...s, members }));
   }, [base]);
@@ -369,6 +375,8 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
             <FieldManager scope={{ projectKey: key }} typesVersion={typesVersion} />
           </section>
           <WorkflowManager
+            // Lädt mit den neuen Rechten von vorn.
+            key={membersVersion}
             scope={{ projectKey: key }}
             mayChange={project.canDeployWorkflows}
             typesVersion={typesVersion}

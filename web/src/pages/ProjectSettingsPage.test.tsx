@@ -365,3 +365,41 @@ test('„Verwalten“ ohne „Workflow ausrollen“ zeigt Workflows nur lesend',
   expect(screen.queryByRole('button', { name: /: Eigener$/ })).toBeNull();
   expect(screen.getByRole('button', { name: 'Bearbeiten: Kunde' })).toBeInTheDocument();
 });
+
+test('nach einer Änderung der Mitglieder gilt das neue Recht an Workflows ohne Neuladen', async () => {
+  let isMember = false;
+  // Administrator ohne „ansehen“: Die Workflows des Projekts gibt es für ihn erst als Mitglied.
+  const { calls } = api({}, (call) => {
+    if (call.method === 'POST' && call.path.endsWith('/members')) isMember = true;
+    if (call.path === '/api/v1/projects/PT') {
+      return { json: { ...PROJECT, canDeployWorkflows: isMember } };
+    }
+    return !isMember && call.path.includes('/PT/workflow')
+      ? problem(404, 'project.notFound')
+      : undefined;
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  await userEvent.selectOptions(await screen.findByLabelText('Gruppe'), 'g1');
+  await userEvent.selectOptions(screen.getByLabelText('Rolle'), 'r1');
+  expect(screen.queryByRole('heading', { name: 'Workflows' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Eigener' })).toBeInTheDocument();
+  expect(calls.filter((c) => c.path === '/api/v1/projects/PT')).toHaveLength(2);
+});
+
+test('wer sich das Verwalten selbst nimmt, sieht danach die Einstellungen nicht mehr', async () => {
+  let isRemoved = false;
+  api({}, (call) => {
+    if (call.method === 'DELETE') isRemoved = true;
+    if (!isRemoved || call.method !== 'GET') return undefined;
+    if (call.path === '/api/v1/projects/PT') {
+      return { json: { ...PROJECT, canAdminister: false, canDeployWorkflows: false } };
+    }
+    return call.path.endsWith('/members') ? problem(403, 'auth.forbidden') : undefined;
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  await userEvent.click(await screen.findByRole('button', { name: /^Entfernen/ }));
+  expect(await screen.findByText('Dafür fehlt die Berechtigung.')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+});

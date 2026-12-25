@@ -148,9 +148,8 @@ export const removeTransition = (draft: Draft, id: string): Draft => ({
 function moved<T>(all: T[], siblings: T[], row: T, step: -1 | 1): T[] | null {
   const neighbour = siblings[siblings.indexOf(row) + step];
   if (neighbour === undefined) return null;
-  const others = all.filter((other) => other !== row);
-  others.splice(others.indexOf(neighbour) + (step === 1 ? 1 : 0), 0, row);
-  return others;
+  // Tauschen statt Verschieben: Was dazwischen liegt, behält seinen Platz, und der Schritt zurück stellt den alten Stand her.
+  return all.map((other) => (other === row ? neighbour : other === neighbour ? row : other));
 }
 
 export interface Move {
