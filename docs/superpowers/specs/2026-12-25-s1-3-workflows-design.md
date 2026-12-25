@@ -246,6 +246,9 @@ jedem offenen Status erreichbar, bei „Freigabe“ nur aus „In Prüfung“. F
   heutige Felder.
 - S1-6a: In Projekten fehlt eine Liste der Konten; Bedingungen zu Benutzerfeldern kennen dort nur „ist leer“ und „ist nicht leer“.
   Browser-Zurück und Neuladen verwerfen einen offenen Workflow ohne Rückfrage.
+  Kleinigkeiten in den Projekteinstellungen: Wer sich selbst „ansehen“ nimmt, behält die alte Seite mit Fehlerzeile; jede Änderung an
+  Mitgliedern lädt den Abschnitt „Workflows“ neu; der Hinweis „Anfrage ist schon gesendet“ erscheint auch beim Neuladen nach 412 und
+  wird nicht von jedem Screenreader angesagt.
 - S1-7: `canDeployWorkflows` muss die Sperre für Agenten beachten; die Größe eines Anfragekörpers ist nicht begrenzt.
 - Vor der ersten Auslieferung: Ein alter Server, der während V0026 weiterläuft, legt Tickets ohne Ablauf an, die danach nicht lesbar
   sind. Vor dem Aktualisieren ist er zu stoppen.
