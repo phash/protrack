@@ -73,14 +73,15 @@ class JdbcAccounts(
         isAdmin: Boolean?,
     ): Account {
         // Gleiche Sperrreihenfolge für alle Aufrufer: erst die aktiven Administratoren (nach id), dann das Zielkonto.
+        // FOR NO KEY UPDATE: Änderungen an Konten schließen sich aus, warten aber nicht auf Fremdschlüssel (Historie, Tickets).
         val activeAdmins =
             jdbc
-                .sql("SELECT id FROM app_user WHERE is_admin AND status = 'active' ORDER BY id FOR UPDATE")
+                .sql("SELECT id FROM app_user WHERE is_admin AND status = 'active' ORDER BY id FOR NO KEY UPDATE")
                 .query(UUID::class.java)
                 .list()
         val row =
             jdbc
-                .sql("SELECT status, is_admin, password_hash IS NOT NULL AS has_password FROM app_user WHERE id = :id FOR UPDATE")
+                .sql("SELECT status, is_admin, password_hash IS NOT NULL AS has_password FROM app_user WHERE id = :id FOR NO KEY UPDATE")
                 .param("id", id)
                 .query { rs, _ -> Triple(toStatus(rs.getString("status")), rs.getBoolean("is_admin"), rs.getBoolean("has_password")) }
                 .optional()
@@ -118,7 +119,7 @@ class JdbcAccounts(
         newPassword: String,
     ) {
         val hash =
-            hashOf("SELECT password_hash FROM app_user WHERE id = :id FOR UPDATE", id)
+            hashOf("SELECT password_hash FROM app_user WHERE id = :id FOR NO KEY UPDATE", id)
         // Über 72 Byte kann kein gespeichertes Passwort liegen; bcrypt bekommt solche Eingaben nie zu sehen.
         val tooLong = oldPassword.toByteArray(Charsets.UTF_8).size > PasswordPolicy.MAX_BYTES
         if (hash == null || tooLong || !encoder.matches(oldPassword, hash)) throw IdentityException("password.wrongOld", 400)
