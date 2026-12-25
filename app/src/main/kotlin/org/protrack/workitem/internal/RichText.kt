@@ -6,18 +6,24 @@ import org.commonmark.ext.gfm.tables.TableCell
 import org.commonmark.ext.gfm.tables.TablesExtension
 import org.commonmark.internal.InlineParserImpl
 import org.commonmark.node.AbstractVisitor
+import org.commonmark.node.Code
+import org.commonmark.node.HtmlInline
 import org.commonmark.node.Image
 import org.commonmark.node.Link
+import org.commonmark.node.LinkReferenceDefinition
 import org.commonmark.node.Node
 import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.Text
 import org.commonmark.parser.InlineParser
+import org.commonmark.parser.InlineParserContext
 import org.commonmark.parser.Parser
+import org.commonmark.parser.SourceLine
 import org.commonmark.parser.SourceLines
 import org.commonmark.renderer.html.HtmlRenderer
 import org.owasp.html.HtmlPolicyBuilder
 import org.owasp.html.PolicyFactory
 import org.springframework.stereotype.Component
+import java.util.IdentityHashMap
 
 /**
  * Wandelt Markdown (CommonMark mit Tabellen und Durchstreichen) in bereinigtes HTML um (Spec S1-2a 7.6). Zustandslos und
@@ -36,7 +42,7 @@ class RichText {
             } catch (e: TooManyTableCells) {
                 WITHOUT_TABLES.parse(markdown)
             }
-        document.accept(LinkFilter(budget = markdown.length + MAX_REPEATED_TARGET_CHARS))
+        document.accept(LinkFilter())
         return POLICY.sanitize(RENDERER.render(document))
     }
 
@@ -50,6 +56,8 @@ class RichText {
      *   Hunderte Millionen Zellen.
      * - Offene Klammern und Hervorhebungszeichen werden bei jedem Link und jedem Schlusszeichen erneut durchlaufen; die Zeit
      *   wächst quadratisch mit ihrer Zahl im selben Absatz.
+     * - Zu jeder schließenden Klammer von `![…]` stellt commonmark den eingeschlossenen Text Zeile für Zeile neu zusammen;
+     *   die Zeit wächst mit der Zahl der Bilder mal der Zahl der Zeilen im selben Absatz.
      */
     private class BoundedInlineParser(
         private val delegate: InlineParser,
@@ -61,7 +69,7 @@ class RichText {
             node: Node,
         ) {
             if (node is TableCell && ++cells > MAX_TABLE_CELLS) throw TooManyTableCells()
-            if (lines.lines.sumOf { line -> line.content.count { it in INLINE_MARKERS } } <= MAX_INLINE_MARKERS) {
+            if (isBounded(lines.lines)) {
                 delegate.parse(lines, node)
             } else {
                 lines.lines.forEachIndexed { index, line ->
@@ -70,27 +78,80 @@ class RichText {
                 }
             }
         }
+
+        private fun isBounded(lines: List<SourceLine>): Boolean {
+            val markers = lines.sumOf { line -> line.content.count { it in INLINE_MARKERS } }
+            val images = lines.sumOf { line -> line.content.indices.count { line.content.startsWith("![", it) } }
+            return markers <= MAX_INLINE_MARKERS && images.toLong() * lines.size <= MAX_IMAGES_TIMES_LINES
+        }
     }
 
     /**
-     * Entfernt Bilder und Linktitel und begrenzt die Summe der Linkziele: Ein langes, einmal definiertes Ziel ließe sich
-     * sonst mit `[a][a][a]…` tausendfach in das Ergebnis schreiben. [budget] deckt jedes ausgeschriebene Ziel; darüber
-     * bleibt vom Link der Text.
+     * Schlägt nur Verweisnamen nach, die CommonMark zulässt. commonmark prüft die Länge nur bei `[Text][Name]`; bei `[Text]`
+     * und `![Text]` gilt der ganze eingeschlossene Text als Name und wird bei jeder schließenden Klammer in Großschreibung
+     * umgesetzt, was bei Zeichen wie `ß` quadratisch mit der Länge wächst. Ein Name enthält außerdem keine offene Klammer; das spart
+     * das Nachschlagen für jede Ebene verschachtelter Bilder. Definitionen begrenzt der Blockparser selbst.
      */
-    private class LinkFilter(
-        private var budget: Int,
-    ) : AbstractVisitor() {
-        override fun visit(image: Image) = image.unlink()
+    private class BoundedLookupContext(
+        private val delegate: InlineParserContext,
+    ) : InlineParserContext by delegate {
+        override fun <D> getDefinition(
+            type: Class<D>,
+            label: String,
+        ): D? = if (label.length > MAX_REFERENCE_NAME || "![" in label) null else delegate.getDefinition(type, label)
+
+        @Deprecated("Deprecated in Java")
+        override fun getLinkReferenceDefinition(label: String): LinkReferenceDefinition? =
+            getDefinition(LinkReferenceDefinition::class.java, label)
+    }
+
+    /**
+     * Entfernt Bilder und Linktitel; in einem Link bleibt vom Bild der Alternativtext. Ein Link ohne sichtbaren Text entfällt.
+     *
+     * Begrenzt außerdem die wiederholten Linkziele: Ein langes, einmal definiertes Ziel ließe sich sonst mit `[a][a][a]…`
+     * tausendfach in das Ergebnis schreiben. Alle Verweise auf eine Definition teilen dasselbe String-Objekt; die erste
+     * Verwendung eines Objekts ist frei, denn sein Text steht im Markdown, jede weitere zählt. Über der Grenze bleibt vom
+     * Link der Text.
+     */
+    private class LinkFilter : AbstractVisitor() {
+        private val targets = IdentityHashMap<String, Unit>()
+        private var repeatedChars = 0
+        private var inLink = false
+
+        override fun visit(image: Image) {
+            if (inLink) {
+                visitChildren(image)
+                unwrap(image)
+            } else {
+                image.unlink()
+            }
+        }
 
         override fun visit(link: Link) {
+            inLink = true
             visitChildren(link)
+            inLink = false
             link.title = null
-            if (link.destination.length <= budget) {
-                budget -= link.destination.length
-                return
+            if (!hasVisibleText(link) || !fits(link.destination)) unwrap(link)
+        }
+
+        private fun fits(target: String): Boolean {
+            if (targets.put(target, Unit) == null) return true
+            if (repeatedChars + target.length > MAX_REPEATED_TARGET_CHARS) return false
+            repeatedChars += target.length
+            return true
+        }
+
+        private fun hasVisibleText(node: Node): Boolean =
+            when (node) {
+                is Text -> node.literal.any { !it.isWhitespace() && it.category != CharCategory.FORMAT }
+                is Code, is HtmlInline -> true
+                else -> generateSequence(node.firstChild) { it.next }.any(::hasVisibleText)
             }
-            while (true) link.insertBefore(link.firstChild ?: break)
-            link.unlink()
+
+        private fun unwrap(node: Node) {
+            while (true) node.insertBefore(node.firstChild ?: break)
+            node.unlink()
         }
     }
 
@@ -110,7 +171,13 @@ class RichText {
         /** Zeichen aus [INLINE_MARKERS] in einem Absatz, einer Überschrift oder Zelle; darüber bleibt dieser Block Text. */
         const val MAX_INLINE_MARKERS = 5_000
 
-        /** Zeichen, die mehrfach verwendete Linkziele über die Länge des Markdowns hinaus belegen dürfen. */
+        /** `![` mal Zeilen in einem Absatz; darüber bleibt dieser Block Text. */
+        const val MAX_IMAGES_TIMES_LINES = 2_000_000L
+
+        /** Längster Verweisname in `[Name]` und `[Text][Name]`; Grenze aus CommonMark. */
+        const val MAX_REFERENCE_NAME = 999
+
+        /** Zeichen, die Linkziele ab der zweiten Verwendung derselben Definition im ganzen Text belegen dürfen. */
         const val MAX_REPEATED_TARGET_CHARS = 100_000
 
         private const val INLINE_MARKERS = "[*_~"
@@ -154,7 +221,7 @@ class RichText {
                 .extensions(extensions.asList())
                 .maxOpenBlockParsers(MAX_BLOCK_DEPTH)
                 .maxInlineNesting(MAX_INLINE_DEPTH)
-                .inlineParserFactory { context -> BoundedInlineParser(InlineParserImpl(context)) }
+                .inlineParserFactory { context -> BoundedInlineParser(InlineParserImpl(BoundedLookupContext(context))) }
                 .build()
     }
 }

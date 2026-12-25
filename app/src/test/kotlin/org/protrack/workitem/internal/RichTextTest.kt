@@ -57,6 +57,15 @@ class RichTextTest {
     }
 
     @Test
+    fun `an image in a link leaves its alternative text, a link without visible text is dropped`() {
+        val link = "<a href=\"https://e.x\" rel=\"$REL\">"
+        assertThat(richText.render("[![Bau *ok*](https://e/i)](https://e.x)").trim()).isEqualTo("<p>${link}Bau <em>ok</em></a></p>")
+        listOf("[![](https://e/i)](https://e.x)", "[](https://e.x)", "[&nbsp;](https://e.x)", "[*![&#8203;](i)*](https://e.x)").forEach {
+            assertThat(body(richText.render("vor $it nach")).select("a")).`as`(it).isEmpty()
+        }
+    }
+
+    @Test
     fun `raw html is shown as text`() {
         val html = "<b onclick=\"x\">fett</b>"
         assertThat(body(richText.render("a $html")).text()).isEqualTo("a $html")
@@ -68,14 +77,17 @@ class RichTextTest {
     fun `attacks leave only allowed elements and attributes`(
         name: String,
         markdown: String,
+        text: String?,
     ) {
         val html = richText.render(markdown)
         assertThat(violations(html)).`as`("%s: %s", name, html).isEmpty()
+        if (text != null) assertThat(body(html).text()).isEqualTo(text)
     }
 
     @Test
     fun `attack corpus has at least 25 entries`() {
         assertThat(attacks()).hasSizeGreaterThanOrEqualTo(25)
+        assertThat(attacks().count { it.get()[2] != null }).isGreaterThanOrEqualTo(25)
     }
 
     /** Gegenprobe: Die Prüfung am Baum erkennt, was die Angriffe erreichen wollen. */
@@ -119,11 +131,19 @@ class RichTextTest {
     }
 
     @Test
-    fun `reference links beyond the limit keep their text`() {
-        val target = "https://a.example/" + "x".repeat(10_000)
-        val html = body(richText.render("[r] ".repeat(100) + "\n\n[r]: $target"))
-        assertThat(html.select("a").size).isBetween(1, 20)
-        assertThat(html.text().split(' ')).hasSize(100).containsOnly("r")
+    fun `reference links beyond the limit keep their text, written out targets stay links`() {
+        val target = "https://a.example/".padEnd(10_000, 'x')
+        val html = body(richText.render("[r] ".repeat(100) + "[i]($target)\n\n[r]: $target"))
+        assertThat(html.select("a").map { it.text() }).isEqualTo(List(1 + RichText.MAX_REPEATED_TARGET_CHARS / 10_000) { "r" } + "i")
+        assertThat(html.text()).isEqualTo("r ".repeat(100) + "i")
+    }
+
+    @Test
+    fun `reference names are found up to 999 characters`() {
+        fun links(length: Int) = "ß".repeat(length).let { body(richText.render("[$it]\n\n[$it]: https://a.example")).select("a") }
+        assertThat(links(999)).hasSize(1)
+        assertThat(links(1_000)).isEmpty()
+        assertThat(body(richText.render("[a!\\[b]\n\n[a!\\[b]: https://a.example")).select("a")).hasSize(1)
     }
 
     @Test
@@ -150,6 +170,15 @@ class RichTextTest {
         assertThat(html.select("a")).isEmpty()
         assertThat(html.select("p").first()!!.wholeText()).isEqualTo("$paragraph[")
         assertThat(html.select("em").text()).isEqualTo("b")
+    }
+
+    @Test
+    fun `a paragraph with too many images for its lines is shown as text`() {
+        val lines = (RichText.MAX_IMAGES_TIMES_LINES / 1_000).toInt()
+
+        fun paragraph(lines: Int) = "![x](i)".repeat(1_000) + "\na".repeat(lines - 1)
+        assertThat(body(richText.render(paragraph(lines))).text()).startsWith("a a")
+        assertThat(body(richText.render(paragraph(lines + 1))).text()).startsWith("![x](i)![x](i)")
     }
 
     @Test
@@ -227,8 +256,8 @@ class RichTextTest {
                 .lines()
                 .filter { it.isNotBlank() && !it.startsWith("#") }
                 .map { line ->
-                    val (name, markdown) = line.split('\t', limit = 2)
-                    arguments(name, unescape(markdown))
+                    val fields = line.split('\t')
+                    arguments(fields[0], unescape(fields[1]), fields.getOrNull(2))
                 }
 
         private fun unescape(text: String) =
@@ -254,6 +283,70 @@ class RichTextTest {
                     append(line)
                 }
             }
+
+        /** [count] öffnende Klammern, Füllung, ebenso viele schließende; zusammen [LENGTH] Zeichen. */
+        private fun nested(
+            open: String,
+            count: Int,
+            filler: String,
+        ) = open.repeat(count) + filler.repeat((LENGTH - count * (open.length + 1)) / filler.length) + "]".repeat(count)
+
+        /** Knapp unter jeder Grenze, wo sie noch nicht greift; Füllung auch mit Zeichen, deren Großschreibung länger ist (ß). */
+        private fun belowLimits(): List<Pair<String, String>> {
+            val markers = RichText.MAX_INLINE_MARKERS - 1
+            val columns = 99
+            val rows = RichText.MAX_TABLE_CELLS / columns - 1
+            val head = "|ß".repeat(columns) + "|\n" + "|-".repeat(columns) + "|\n"
+            val cell = "ß".repeat((LENGTH - head.length) / (rows * columns) - 1)
+            return listOf("![", "[").flatMap { open ->
+                listOf("a", "ß", "Ж", "ß\n", "\\", "&").map { filler ->
+                    "nested $open around ${filler.trim()}${if ('\n' in filler) " lines" else ""}" to nested(open, markers, filler)
+                }
+            } +
+                listOf("*", "_", "~~", "*_").flatMap { marker ->
+                    val count = markers / marker.length
+                    val filler = "ß".repeat((LENGTH - count * marker.length) / count)
+                    listOf(
+                        "$marker opening" to (" $marker" + filler.drop(1)).repeat(count),
+                        "$marker around ß" to
+                            marker.repeat(count / 2) + "ß".repeat(LENGTH - markers) + marker.repeat(count / 2),
+                        "$marker opening then closing" to
+                            (" $marker" + filler.drop(1)).repeat(count / 2) + (filler.drop(1) + "$marker ").repeat(count / 2),
+                    )
+                } +
+                listOf(
+                    "many images around many lines, several paragraphs" to
+                        fill("![".repeat(1_414) + "ß\n".repeat(1_413) + "]".repeat(1_414) + "\n\n"),
+                    "most images around fewer lines" to
+                        ("![".repeat(markers) + "ß\n".repeat(399) + "]".repeat(markers) + "\n\n").let {
+                            it + fill("ß").drop(it.length)
+                        },
+                    "single pair around ß" to "[" + "ß".repeat(LENGTH - 2) + "]",
+                    "open brackets before links with ß" to
+                        ("[".repeat(markers / 2) + "[ß](ß)".repeat(markers / 2)).let { it + "ß".repeat(LENGTH - it.length) },
+                    "open images before links with ß" to
+                        ("![".repeat(markers / 2) + "[ß](ß)".repeat(markers / 2)).let { it + "ß".repeat(LENGTH - it.length) },
+                    "names of up to 999 characters" to
+                        fill("![".repeat(111) + "ß".repeat(666) + "]".repeat(111) + "\n\n"),
+                    "definitions with names of 999 characters" to
+                        (100..195).joinToString("") { "[$it" + "ß".repeat(996) + "]: ß\n" } + "ß".repeat(3_000),
+                    "table cells with ß" to head + ("|$cell".repeat(columns) + "|\n").repeat(rows),
+                    "table cells with nested images" to
+                        head + ("|" + "![".repeat(40) + "ß".repeat(800) + "]".repeat(40) + "\n").repeat(rows),
+                    "deepest quotes with ß" to fill(">".repeat(RichText.MAX_BLOCK_DEPTH) + "ß\n\n"),
+                    "deepest lists with ß" to
+                        fill("- ".repeat(RichText.MAX_BLOCK_DEPTH / 2) + "ß\n\n***\n"),
+                    "deepest emphasis with ß" to
+                        fill("*ß ".repeat(RichText.MAX_INLINE_DEPTH) + " ß*".repeat(RichText.MAX_INLINE_DEPTH) + "\n\n"),
+                    "repeated target with ß" to
+                        ("[ß]: http://" + "ß".repeat(989) + "\n\n" + "[ß]".repeat(100) + "\n\n").let {
+                            it + fill("ß").drop(it.length)
+                        },
+                    "one long target used twice" to "[ß]: http://" + "ß".repeat(LENGTH - 22) + "\n\n[ß][ß]",
+                    "one long title" to "[ß](http://ß '" + "ß".repeat(LENGTH - 20) + "')",
+                    "one long code info" to "```" + "ß".repeat(LENGTH - 4),
+                )
+        }
 
         private fun wideTable(columns: Int): String {
             val head = "|a".repeat(columns) + "|\n" + "|-".repeat(columns) + "|\n"
@@ -318,7 +411,7 @@ class RichTextTest {
                 "code fences" to fill("```\n"),
                 "setext" to fill("a\n=\n"),
                 "surrogates" to fill("\uD83D"),
-            ).map { (name, markdown) -> arguments(name, markdown) }
+            ).plus(belowLimits()).map { (name, markdown) -> arguments(name, markdown) }
         }
     }
 }
