@@ -110,6 +110,8 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 - Eine ID gilt nur, solange sie etwas bezeichnet: Bei Auswahl muss die Option zum Feld gehören (auch archiviert), bei Benutzer das Konto
   bestehen. Ein Textfeld nimmt kein Literal in Form einer UUID an. Sonst würde `!=` nach einem Wechsel des Datentyps für jedes Ticket
   wahr. Nicht abgedeckt: Ein gelöschtes und mit gleichem Schlüssel und Datentyp neu angelegtes Feld erfüllt alte Bedingungen wieder.
+  Ebenso ändern zwei Wechsel nacheinander den Text selbst („1.0“ wird über Zahl zu „1“), und ein Vergleich mit dem alten Text folgt
+  dem nicht.
 - Vergleiche, deren Ergebnis sich nie ändert, werden abgelehnt: leere Textliterale (leerer Text ist `null`), `field.type` und
   `field.has_description` gegen `null`, `field.priority` mit `==` oder `!=` gegen eine Zahl außerhalb von 1 bis 5.
 - `hasRole` zählt die Mitgliedschaft über eine Gruppe, unabhängig von den Rechten der Rolle; beim Agenten die Rollen seines
@@ -249,6 +251,9 @@ jedem offenen Status erreichbar, bei „Freigabe“ nur aus „In Prüfung“. F
   Kleinigkeiten in den Projekteinstellungen: Wer sich selbst „ansehen“ nimmt, behält die alte Seite mit Fehlerzeile; jede Änderung an
   Mitgliedern lädt den Abschnitt „Workflows“ neu; der Hinweis „Anfrage ist schon gesendet“ erscheint auch beim Neuladen nach 412 und
   wird nicht von jedem Screenreader angesagt.
+- Offen ohne festes Paket: Wer einen Auswahlwert entfernt oder ein Feld umstellt, erfährt nicht, dass Bedingungen ihn nennen; die
+  Übergänge bleiben zu. Neu speichern öffnet sie für neue und wiedereröffnete Tickets, für laufende erst das Umstellen (S1-4). `field.type` nimmt über REST auch unbekannte Schlüssel an, `!=` ist dann
+  immer wahr. Die Prüfung eines Kontos liest alle Konten; bei vielen Konten durch eine gezielte Abfrage ersetzen.
 - S1-7: `canDeployWorkflows` muss die Sperre für Agenten beachten; die Größe eines Anfragekörpers ist nicht begrenzt.
 - Vor der ersten Auslieferung: Ein alter Server, der während V0026 weiterläuft, legt Tickets ohne Ablauf an, die danach nicht lesbar
   sind. Vor dem Aktualisieren ist er zu stoppen.
