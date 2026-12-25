@@ -7,11 +7,12 @@ import org.protrack.workflow.WorkflowModel
 /**
  * Generates BPMN 2.0 XML for Flowable from a [WorkflowModel] (concept 5.1, 5.4).
  *
- * The file is the only source of a version (S1-3): `extensionElements` of the process list all statuses and transitions
- * in the order of the model, with name and category as attributes in the namespace `protrack`. The engine does not
- * evaluate them. The condition is an element, because only text can do without escaped characters, and the XML parser
- * limits their number (see [XmlElement.isCdata]). [BpmnReader] reads all of it back. Stored versions never change, so a change of the output needs a
- * new [FORMAT], and the reader must keep reading the old ones.
+ * The file is the source of structure, order, transitions and conditions of a version (S1-3): `extensionElements` of the
+ * process list all statuses and transitions in the order of the model, in the namespace `protrack`. The engine does not
+ * evaluate them. Name and category of a status are only a snapshot from the time of saving; `workflow_status` holds the
+ * current values. The condition is an element, because only text can do without escaped characters, and the XML parser
+ * limits their number (see [XmlElement]). [BpmnReader] reads all of it back and compares the exact text. Stored versions
+ * never change, so a change of the output needs a new [FORMAT], and the reader must keep reading the old ones.
  *
  * Conditions of transitions never become an expression; the only expression is the selector
  * `${protrack_transition == '<key>'}` on each flow leaving a status gateway with more than one flow; the only flow
@@ -42,7 +43,7 @@ object BpmnGenerator {
         return xml
     }
 
-    internal fun document(model: WorkflowModel): XmlElement {
+    private fun document(model: WorkflowModel): XmlElement {
         val process =
             element(
                 "process",

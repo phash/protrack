@@ -9,7 +9,7 @@ import org.protrack.workflow.WorkflowModel
 import org.xml.sax.Attributes
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
-import org.xml.sax.ext.DefaultHandler2
+import org.xml.sax.helpers.DefaultHandler
 import java.io.StringReader
 import java.time.DateTimeException
 import java.time.Duration
@@ -29,9 +29,9 @@ class InvalidBpmnException(
  * Name und Kategorie im BPMN sind eine Momentaufnahme vom Speichern der Version. Die heutigen Werte stehen in
  * `workflow_status` und werden später über das Modell gelegt, nicht hier und nicht in der Registry.
  *
- * Angenommen wird nur, was der Generator schreibt: Aus den Angaben entsteht ein Modell, und dessen Datei muss Element für
- * Element der gelesenen gleichen. So kann der Ablauf, den die Engine ausführt, nie von den Angaben abweichen. Egal sind nur
- * die Reihenfolge der Attribute und Schreibweisen, die für XML dasselbe bedeuten.
+ * Angenommen wird nur, was der Generator schreibt: Aus den Angaben entsteht ein Modell, und dessen Datei muss Zeichen für
+ * Zeichen der gelesenen gleichen. So kann der Ablauf, den die Engine ausführt, nie von den Angaben abweichen. Auch
+ * Schreibweisen, die für XML dasselbe bedeuten, sind abgewiesen.
  *
  * Gespeicherte Versionen sind unveränderlich. Kommt ein neues Format dazu, muss dieser Leser Format 1 weiter lesen, also auch
  * weiter gegen die Form von Format 1 vergleichen.
@@ -59,15 +59,16 @@ object BpmnReader {
         if (!xml.startsWith(BpmnGenerator.XML_DECLARATION)) throw InvalidBpmnException("BPMN does not start with the expected declaration")
         val root = parse(xml)
         checkFormat(root)
-        val model =
+        // Auch das Schreiben kann scheitern, etwa an der Größe: Die gelesene Datei kann kürzer sein als die erzeugte.
+        val (model, generated) =
             try {
-                modelOf(root, definitionId, versionId, version, statusIds)
+                modelOf(root, definitionId, versionId, version, statusIds).let { it to BpmnGenerator.toBpmnXml(it) }
             } catch (e: IllegalArgumentException) {
                 throw InvalidBpmnException("BPMN describes no valid model", e)
             } catch (e: DateTimeException) {
                 throw InvalidBpmnException("BPMN contains an invalid duration", e)
             }
-        if (BpmnGenerator.document(model) != root) throw InvalidBpmnException("BPMN differs from the generated form of its model")
+        if (generated != xml) throw InvalidBpmnException("BPMN differs from the generated form of its model")
         return model
     }
 
@@ -137,24 +138,21 @@ object BpmnReader {
         factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
         factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
         val handler = TreeHandler()
-        val parser = factory.newSAXParser()
-        parser.setProperty("http://xml.org/sax/properties/lexical-handler", handler)
         try {
-            parser.parse(InputSource(StringReader(xml)), handler)
+            factory.newSAXParser().parse(InputSource(StringReader(xml)), handler)
         } catch (e: SAXException) {
             throw InvalidBpmnException("BPMN is not acceptable XML", e)
         }
         return handler.root ?: throw InvalidBpmnException("BPMN is empty")
     }
 
-    private class TreeHandler : DefaultHandler2() {
+    private class TreeHandler : DefaultHandler() {
         private class Open(
             val name: String,
             val attributes: Map<String, String>,
         ) {
             val children = ArrayList<XmlElement>()
             val text = StringBuilder()
-            var cdata = false
         }
 
         private val open = ArrayDeque<Open>()
@@ -178,7 +176,6 @@ object BpmnReader {
         ) {
             val done = open.removeLast()
             val element = XmlElement(done.name, done.attributes, done.children, done.text.toString())
-            if (done.cdata != XmlElement.isCdata(element.text)) throw SAXException("unexpected spelling of a text")
             val parent = open.lastOrNull()
             if (parent == null) root = element else parent.children += element
         }
@@ -191,25 +188,8 @@ object BpmnReader {
             open.last().text.append(ch, start, length)
         }
 
-        override fun comment(
-            ch: CharArray,
-            start: Int,
-            length: Int,
-        ): Unit = throw SAXException("comment")
-
-        override fun startCDATA() {
-            open.last().cdata = true
-        }
-
-        override fun processingInstruction(
-            target: String?,
-            data: String?,
-        ): Unit = throw SAXException("processing instruction")
-
         override fun resolveEntity(
-            name: String?,
             publicId: String?,
-            baseURI: String?,
             systemId: String?,
         ): InputSource = throw SAXException("external entity")
     }

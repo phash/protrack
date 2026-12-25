@@ -2,9 +2,9 @@ package org.protrack.workflow.internal
 
 /**
  * Ein Element des erzeugten BPMN; Namen stehen samt Präfix, Namensraum-Angaben sind gewöhnliche Attribute. [BpmnGenerator]
- * baut diesen Baum, [BpmnReader] liest ihn und vergleicht. Die Reihenfolge der Attribute zählt beim Vergleich nicht.
+ * baut und schreibt diesen Baum, [BpmnReader] liest daraus das Modell.
  */
-internal data class XmlElement(
+internal class XmlElement(
     val name: String,
     val attributes: Map<String, String> = emptyMap(),
     val children: List<XmlElement> = emptyList(),
@@ -68,7 +68,7 @@ internal data class XmlElement(
          * Ob [writeTo] den Text eines Elements als CDATA schreibt. Der Parser des JDK, den auch Flowable nutzt, zählt jedes
          * maskierte Zeichen und bricht ab 100 000 je Datei ab; in CDATA zählt nichts. `]]>` und Wagenrücklauf gehen dort nicht.
          */
-        fun isCdata(text: String): Boolean = ('<' in text || '&' in text) && CDATA_END !in text && '\r' !in text
+        private fun isCdata(text: String): Boolean = ('<' in text || '&' in text) && CDATA_END !in text && '\r' !in text
     }
 }
 

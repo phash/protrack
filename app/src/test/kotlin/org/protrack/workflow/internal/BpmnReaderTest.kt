@@ -195,6 +195,28 @@ class BpmnReaderTest {
         assertRefused("$xml<?x y?>")
     }
 
+    /** Für XML bedeuten sie dasselbe; gespeichert wird trotzdem nur der genaue Text des Generators. */
+    @Test fun `spellings that mean the same in XML are refused`() {
+        val key = "protrack:key=\"open\""
+        val name = "protrack:name=\"open\""
+        for (other in listOf(
+            changed("?><definitions", "?>\n<definitions"),
+            "$xml\n",
+            changed("$key $name", "$name $key"),
+            changed(name, "protrack:name='open'"),
+            changed(name, "protrack:name=\"&#x6f;pen\""),
+            changed("$key ", "$key  "),
+            changed("<startEvent id=\"start\"/>", "<startEvent id=\"start\"></startEvent>"),
+        )) {
+            assertRefused(other)
+        }
+        val m = RandomWorkflows.withTexts("x", "field.a == 1")
+        val stored = BpmnGenerator.toBpmnXml(m)
+        assertThat(read(stored, m)).isEqualTo(m)
+        val reference = changed("protrack:name=\"x\"", "protrack:name=\"&#x78;\"", stored)
+        assertThrows<InvalidBpmnException> { read(reference, m) }
+    }
+
     @Test fun `a condition escaped in another way than the generator does is refused`() {
         val m = RandomWorkflows.withTexts("n", "field.a < 1")
         val stored = BpmnGenerator.toBpmnXml(m)
@@ -222,7 +244,10 @@ class BpmnReaderTest {
                 } catch (_: InvalidBpmnException) {
                     null
                 }
-            if (result != null) assertThat(read(BpmnGenerator.toBpmnXml(result))).isEqualTo(result)
+            if (result != null) {
+                assertThat(BpmnGenerator.toBpmnXml(result)).isEqualTo(damaged)
+                assertThat(read(BpmnGenerator.toBpmnXml(result))).isEqualTo(result)
+            }
         }
     }
 
