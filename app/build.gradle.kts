@@ -25,6 +25,10 @@ dependencies {
     implementation(libs.spring.modulith.starter.core)
     implementation(platform(libs.flowable.bom))
     implementation(libs.flowable.starter.process)
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.gfm.tables)
+    implementation(libs.commonmark.gfm.strikethrough)
+    implementation(libs.owasp.html.sanitizer)
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation(libs.spring.boot.starter.test)
@@ -36,6 +40,7 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.kotest.property)
+    testImplementation(libs.jsoup)
     testImplementation(libs.kotlinx.coroutines.core)
     testImplementation(archFixture.output)
     testImplementation(platform(libs.spring.modulith.bom))
