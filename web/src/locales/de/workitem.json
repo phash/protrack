@@ -159,7 +159,7 @@
     "defaultHint": "Füllt das Feld beim Anlegen eines Tickets, wenn niemand etwas einträgt.",
     "account": "ausgewähltes Konto",
     "accountUnavailable": "Ein Konto als Standardwert wählt ein Administrator bei globalen Feldern.",
-    "locked": "Gesperrt, solange der Datentyp eines Felds wechselt.",
+    "locked": "Gesperrt, solange ein Wechsel des Datentyps nicht abgeschlossen ist.",
     "unknownOption": "unbekannter Auswahlwert"
   },
   "migration": {
@@ -201,6 +201,10 @@
     "newOptionsVisible": "Neue Auswahlwerte sehen alle, die das Feld sehen dürfen, auch ohne Zugriff auf die Tickets, aus denen die Namen stammen.",
     "lossValues": "Verlorene Werte in Tickets: {{number}} (auch aus Tickets, die Sie nicht sehen dürfen)",
     "lossDefaults": "Verlorene Standardwerte: {{number}}",
+    "unknown": "Der Stand des Felds „{{name}}“ ließ sich nach dem Wechsel des Datentyps nicht lesen. Zuordnungen bleiben gesperrt, bis das gelingt.",
+    "retry": "Erneut prüfen",
+    "lostChanged": "Die Antwort ging verloren, aber der Wechsel ist beendet: Das Feld „{{name}}“ hat den Datentyp {{type}}.",
+    "lostUnchanged": "Der Datentyp von „{{name}}“ wurde nicht geändert, er ist weiterhin {{type}}.",
     "doneDefaults": "Entfallene Standardwerte: {{number}}."
   }
 }

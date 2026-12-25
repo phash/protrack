@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Link, Route, Routes } from 'react-router';
@@ -298,4 +298,21 @@ test('unbekanntes Projekt zeigt project.notFound', async () => {
   );
   await renderApp(page(), '/projekte/PT/einstellungen');
   expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt wurde nicht gefunden.');
+});
+
+test('nach dem Löschen eines Typs ist ein nur dort zugeordnetes Feld löschbar', async () => {
+  let deleted = false;
+  api({}, (call) => {
+    if (call.method === 'DELETE') deleted = true;
+    if (call.path === '/api/v1/projects/PT/work-item-types')
+      return { json: deleted ? [CHANGE] : [CHANGE, RISK] };
+    if (call.path === '/api/v1/projects/PT/fields')
+      return { json: [{ ...CUSTOMER, inUse: !deleted }] };
+    return undefined;
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('button', { name: 'Löschen: Kunde' })).toBeDisabled();
+  await userEvent.click(await screen.findByRole('button', { name: 'Löschen: Risiko' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Endgültig löschen' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Löschen: Kunde' })).toBeEnabled());
 });

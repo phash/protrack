@@ -12,6 +12,16 @@ import {
 } from './fieldApi';
 import { useValueText } from './fieldText';
 
+/**
+ * Ausgang einer Anfrage des Dialogs: `open` lässt ihn offen, `done` heißt gewechselt, `lost`, dass die Antwort des Laufs fehlt
+ * und er am Server noch arbeiten kann.
+ */
+export type MigrationOutcome = 'open' | 'done' | 'lost';
+
+/** Nur eine Antwort der Anwendung sagt sicher, dass der Lauf beendet ist; ein Proxy antwortet mit 408 oder 5xx. */
+const isLost = (error: unknown): boolean =>
+  !(error instanceof ApiError) || error.status === 0 || error.status === 408 || error.status >= 500;
+
 /** So viele Namen nennt der Bericht höchstens. */
 const MAX_NAMES = 200;
 
@@ -127,8 +137,8 @@ export function MigrationDialog(props: {
   /** Der Server hat das Recht verweigert; die Seite kennt „Migration starten“ vorher nicht. */
   forbidden: boolean;
   onReload?: (() => void) | undefined;
-  /** Führt Anfragen mit Fehleranzeige und Sperre aus; der Dialog schließt, wenn `action` true liefert. */
-  onAction(action: () => Promise<boolean>): void;
+  /** Führt Anfragen mit Fehleranzeige und Sperre aus; der Dialog schließt, außer bei `open`. */
+  onAction(action: () => Promise<MigrationOutcome>): void;
   /** Meldet den Beginn des echten Laufs; er endet mit der Aktion von [onAction]. */
   onRun(): void;
   onDone(target: DataType, report: MigrationReport): void;
@@ -170,7 +180,7 @@ export function MigrationDialog(props: {
   async function run(
     request: MigrationRequest,
     { impossible, clearedDefaults }: MigrationReport,
-  ): Promise<boolean> {
+  ): Promise<MigrationOutcome> {
     props.onRun();
     try {
       const report = await api.runMigration(field, {
@@ -181,13 +191,14 @@ export function MigrationDialog(props: {
         expectedClearedDefaults: clearedDefaults,
       });
       props.onDone(request.target, report);
-      return true;
+      return 'done';
     } catch (e) {
+      if (isLost(e)) return 'lost';
       const outdated = e instanceof ApiError && e.key === 'fieldMigration.reportOutdated';
       if (!outdated || !mounted.current) throw e;
       await dryRun(request, true);
       if (!mounted.current) throw e;
-      return false;
+      return 'open';
     }
   }
 
@@ -204,7 +215,7 @@ export function MigrationDialog(props: {
       };
       props.onAction(async () => {
         await dryRun(request, false);
-        return false;
+        return 'open';
       });
     }
   }

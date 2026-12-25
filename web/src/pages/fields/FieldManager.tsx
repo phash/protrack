@@ -1,5 +1,6 @@
-import { useId, useState, type JSX } from 'react';
+import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../../api/client';
 import { formatDecimal } from '../../api/decimal';
 import { ConfirmDialog } from '../admin/adminShared';
 import { useManagedList, useRescuedFocus } from '../admin/useManagedList';
@@ -8,7 +9,7 @@ import { BindingEditor } from './BindingEditor';
 import { DATA_TYPES, fieldApi, type Field } from './fieldApi';
 import { FieldFormDialog } from './FieldForm';
 import { formatDate } from './fieldText';
-import { MigrationDialog } from './MigrationDialog';
+import { MigrationDialog, type MigrationOutcome } from './MigrationDialog';
 import { OptionEditor } from './OptionEditor';
 
 /**
@@ -27,6 +28,8 @@ function FieldTable(props: {
   fields: Field[];
   /** Fehlt bei Feldern, die in diesem Bereich nur lesbar sind. */
   onOpen?: (dialog: OpenDialog) => void;
+  /** ID der Meldung, warum gerade kein weiterer Datentyp wechseln darf. */
+  migrationLockedBy?: string | undefined;
 }): JSX.Element {
   const { t } = useTranslation(['workitem', 'project']);
   const id = useId();
@@ -58,13 +61,17 @@ function FieldTable(props: {
 
   function actionButton(kind: FieldAction, text: string, field: Field) {
     const locked = kind === 'delete' && field.inUse === true;
+    const waiting = kind === 'migrate' ? props.migrationLockedBy : undefined;
     return (
       <button
         type="button"
         disabled={locked}
-        aria-describedby={locked ? `${id}-${field.id}` : undefined}
+        aria-disabled={waiting === undefined ? undefined : true}
+        aria-describedby={locked ? `${id}-${field.id}` : waiting}
         aria-label={t('project:common.forName', { action: text, name: field.name })}
-        onClick={() => onOpen?.({ kind, field })}
+        onClick={() => {
+          if (waiting === undefined) onOpen?.({ kind, field });
+        }}
       >
         {text}
       </button>
@@ -132,8 +139,26 @@ export function FieldManager(props: {
   const list = useManagedList<Field, OpenDialog>(api.fieldsPath);
   const { items: fields, loadError, dialog, busy } = list;
   const [notice, setNotice] = useState<string | null>(null);
-  /** Name des Felds, dessen Datentyp gerade wechselt; der Lauf geht auch ohne den Dialog weiter. */
-  const [migrating, setMigrating] = useState<string | null>(null);
+  /**
+   * Laufender Wechsel eines Datentyps, auch ohne den Dialog, mit dem Feld, wie es vorher war. Bis das Feld neu gelesen ist, sind
+   * die Zuordnungen gesperrt. `unread` ist gesetzt, wenn das Lesen gescheitert ist, mit dem Ausgang des Laufs.
+   */
+  const [migration, setMigration] = useState<{ field: Field; unread?: 'done' | 'lost' } | null>(
+    null,
+  );
+  /** Zählt die beendeten Wechsel; danach zeigt [BindingEditor] keine alten Bindungen mehr. */
+  const [finished, setFinished] = useState(0);
+  const messageId = useId();
+
+  // Mit einem gelöschten Typ enden seine Zuordnungen, damit ändert sich die Nutzung der Felder.
+  const { reload } = list;
+  const typesVersion = props.typesVersion ?? 0;
+  const loadedVersion = useRef(typesVersion);
+  useEffect(() => {
+    if (loadedVersion.current === typesVersion) return;
+    loadedVersion.current = typesVersion;
+    reload();
+  }, [typesVersion, reload]);
 
   const all = fields ?? [];
   // Ein inzwischen gelöschtes Feld lässt sich nicht mehr bearbeiten; der Fehler steht dann auf der Seite.
@@ -155,6 +180,31 @@ export function FieldManager(props: {
   /** Die Antwort trägt die neue Revision; der nächste Dialog darf nicht auf die neu geladene Liste warten müssen. */
   function store(saved: Field): void {
     list.setItems((old) => old?.map((field) => (field.id === saved.id ? saved : field)) ?? null);
+  }
+
+  /** Liest das Feld nach einem Lauf neu und gibt erst dann die Zuordnungen frei. */
+  async function finish(field: Field, outcome: 'done' | 'lost', retry = false): Promise<void> {
+    try {
+      const fresh =
+        outcome === 'done' && !retry ? await api.find(field.id) : await api.settleMigration(field);
+      store(fresh);
+      if (outcome === 'lost') {
+        const type = t(`workitem:dataTypes.${DATA_TYPES[fresh.dataType]}`);
+        setNotice(
+          fresh.dataType === field.dataType
+            ? t('workitem:migration.lostUnchanged', { name: fresh.name, type })
+            : t('workitem:migration.lostChanged', { name: fresh.name, type }),
+        );
+      }
+    } catch (e) {
+      // Ein inzwischen gelöschtes Feld hat keine Zuordnungen mehr; alles andere lässt den Stand offen.
+      if (!(e instanceof ApiError && e.key === 'field.notFound')) {
+        setMigration({ field, unread: outcome });
+        return;
+      }
+    }
+    setFinished((n) => n + 1);
+    setMigration(null);
   }
 
   function form(): JSX.Element | null {
@@ -220,18 +270,23 @@ export function FieldManager(props: {
             forbidden={formError !== null && list.errorKey === 'auth.forbidden'}
             onAction={(action) =>
               void list.save(async () => {
+                let outcome: MigrationOutcome;
                 try {
-                  if (!(await action())) return dialog;
-                  // Der Bericht nennt die neue Revision nicht. Scheitert das Lesen, folgt sie mit der neu geladenen Liste.
-                  await api.find(field.id).then(store, () => undefined);
-                  return null;
-                } finally {
-                  // Erst mit dem neuen Datentyp verschwinden die alten Bindungen; bis dahin bleiben sie gesperrt.
-                  setMigrating(null);
+                  outcome = await action();
+                } catch (e) {
+                  // Eine Antwort der Anwendung: Der Lauf ist beendet und hat nichts geändert.
+                  setMigration(null);
+                  throw e;
                 }
+                if (outcome === 'open') {
+                  setMigration(null);
+                  return dialog;
+                }
+                await finish(field, outcome);
+                return null;
               })
             }
-            onRun={() => setMigrating(field.name)}
+            onRun={() => setMigration({ field })}
             onDone={(target, report) => {
               const done = t('workitem:migration.done', {
                 name: field.name,
@@ -252,17 +307,42 @@ export function FieldManager(props: {
   function statusText(): string | null {
     if (fields === null) return loadError === null ? t('project:common.loading') : null;
     // Im offenen Dialog steht der Hinweis dort.
-    if (migrating !== null && dialog?.kind !== 'migrate') {
-      return t('workitem:migration.running', { name: migrating });
+    if (migration !== null && migration.unread === undefined && dialog?.kind !== 'migrate') {
+      return t('workitem:migration.running', { name: migration.field.name });
     }
     return notice;
   }
 
+  const unread = migration?.unread;
+  const lockedBy = migration === null ? undefined : messageId;
   return (
     <>
       {pageError !== null && <p role="alert">{pageError}</p>}
       {/* Immer da: Manche Screenreader sagen einen Bereich nicht an, der erst mit seinem Text entsteht. */}
-      <p role="status">{statusText()}</p>
+      <p role="status" id={unread === undefined ? messageId : undefined}>
+        {statusText()}
+      </p>
+      {migration !== null && unread !== undefined && (
+        <>
+          {/* Ein neuer Versuch entfernt die Meldung kurz, damit ein erneutes Scheitern wieder angesagt wird. */}
+          {!busy && (
+            <p role="alert" id={messageId}>
+              {t('workitem:migration.unknown', { name: migration.field.name })}
+            </p>
+          )}
+          <p>
+            <button
+              type="button"
+              aria-disabled={busy}
+              onClick={() => {
+                if (!busy) void list.change(() => finish(migration.field, unread, true));
+              }}
+            >
+              {t('workitem:migration.retry')}
+            </button>
+          </p>
+        </>
+      )}
       {fields !== null && (
         <>
           <p>
@@ -276,6 +356,7 @@ export function FieldManager(props: {
               empty={t('workitem:fields.globalEmpty')}
               fields={all}
               onOpen={open}
+              migrationLockedBy={lockedBy}
             />
           ) : (
             <>
@@ -284,6 +365,7 @@ export function FieldManager(props: {
                 empty={t('workitem:fields.ownEmpty')}
                 fields={all.filter((field) => field.projectId !== null)}
                 onOpen={open}
+                migrationLockedBy={lockedBy}
               />
               <FieldTable
                 caption={t('workitem:fields.globalReadOnly')}
@@ -295,8 +377,9 @@ export function FieldManager(props: {
           <BindingEditor
             scope={scope}
             fields={all}
-            typesVersion={props.typesVersion ?? 0}
-            locked={migrating !== null}
+            typesVersion={typesVersion}
+            finishedMigrations={finished}
+            locked={migration !== null}
             onChanged={list.reload}
           />
         </>

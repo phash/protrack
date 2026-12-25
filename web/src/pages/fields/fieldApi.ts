@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api/client';
+import { ApiError, apiFetch } from '../../api/client';
 import type { Decimal } from '../../api/decimal';
 import { scopeBase, type Scope } from '../scope';
 
@@ -117,6 +117,12 @@ export interface FieldApi {
   setOptions(field: Field, options: OptionInput[]): Promise<Field>;
   remove(id: string): Promise<void>;
   dryRunMigration(id: string, request: MigrationRequest): Promise<MigrationReport>;
+  /**
+   * Stand des Felds nach einem Lauf mit unbekanntem Ausgang. Lesen allein genügt nicht: Solange der Lauf arbeitet, zeigt es den
+   * alten Stand. Deshalb zuerst ein `PATCH` mit unverändertem Inhalt: Er ändert nichts, wartet aber auf die Sperre des Laufs.
+   * [before] ist der Stand, mit dem der Lauf begann.
+   */
+  settleMigration(before: Field): Promise<Field>;
   runMigration(field: Field, run: MigrationRun): Promise<MigrationReport>;
   bind(typeId: string, fieldId: string, input: BindingInput): Promise<void>;
   unbind(typeId: string, fieldId: string): Promise<void>;
@@ -144,6 +150,16 @@ export function fieldApi(scope: Scope): FieldApi {
     remove: (id) => apiFetch('DELETE', `${fieldsPath}/${id}`),
     dryRunMigration: (id, request) =>
       apiFetch('POST', `${fieldsPath}/${id}/migration/dry-run`, request),
+    settleMigration: async (before) => {
+      const path = `${fieldsPath}/${before.id}`;
+      const { name, validation } = before;
+      try {
+        return await apiFetch<Field>('PATCH', path, { name, validation }, etag(before));
+      } catch (e) {
+        if (!(e instanceof ApiError && e.status === 412)) throw e;
+        return apiFetch<Field>('GET', path);
+      }
+    },
     runMigration: (field, run) =>
       apiFetch('POST', `${fieldsPath}/${field.id}/migration`, run, etag(field)),
     bind: (typeId, fieldId, input) => apiFetch('PUT', `${bindingsPath(typeId)}/${fieldId}`, input),
