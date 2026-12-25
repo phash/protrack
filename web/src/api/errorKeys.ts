@@ -15,6 +15,8 @@ export const API_ERROR_KEYS = [
   'comment.notFound',
   'comment.revisionConflict',
   'comment.tooLong',
+  'field.validationInvalid',
+  'field.valueInvalid',
   'group.keyInvalid',
   'group.keyTaken',
   'group.notFound',

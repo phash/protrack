@@ -23,6 +23,8 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'comment.notFound',
       'comment.revisionConflict',
       'comment.tooLong',
+      'field.validationInvalid',
+      'field.valueInvalid',
       'group.keyInvalid',
       'group.keyTaken',
       'group.notFound',
