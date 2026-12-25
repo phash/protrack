@@ -65,6 +65,32 @@ class RichTextTest {
         }
     }
 
+    /** Der Sanitizer entfernt diese Zeichen erst nach dem Umwandeln. */
+    @Test
+    fun `a link whose text the sanitizer removes is dropped`() {
+        val control = "\u0001"
+        listOf("&#1;", control, "`$control`", "*`$control`*", "&#127;", "&#xFFFE;", "&#x1FFFF;", "`\u200B`", "![&#1;](i)").forEach {
+            assertThat(body(richText.render("vor [$it](https://e.x) nach")).select("a")).`as`(it).isEmpty()
+        }
+        listOf("a&#1;", "`a$control`", "&#x1F600;", "`\uD83D\uDE00`").forEach {
+            assertThat(body(richText.render("vor [$it](https://e.x) nach")).select("a")).`as`(it).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `a link in a link becomes its text`() {
+        val link = "<a href=\"https://d.x\" rel=\"$REL\">"
+        mapOf(
+            "[<https://b.x>](https://d.x)" to "${link}https://b.x</a>",
+            "[a *<https://b.x>* c](https://d.x)" to "${link}a <em>https://b.x</em> c</a>",
+            "[a <https://b.x> ![alt](i) c](https://d.x)" to "${link}a https://b.x alt c</a>",
+            "[<https://b.x>](/x)" to "https://b.x",
+            "[<https://b.x>](https://d.x) ![alt](i)[r](https://d.x)" to "${link}https://b.x</a> ${link}r</a>",
+        ).forEach { (markdown, html) ->
+            assertThat(richText.render(markdown).trim()).`as`(markdown).isEqualTo("<p>$html</p>")
+        }
+    }
+
     @Test
     fun `raw html is shown as text`() {
         val html = "<b onclick=\"x\">fett</b>"

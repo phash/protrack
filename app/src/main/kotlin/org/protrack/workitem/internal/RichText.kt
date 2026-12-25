@@ -106,7 +106,8 @@ class RichText {
     }
 
     /**
-     * Entfernt Bilder und Linktitel; in einem Link bleibt vom Bild der Alternativtext. Ein Link ohne sichtbaren Text entfällt.
+     * Entfernt Bilder und Linktitel; in einem Link bleibt vom Bild der Alternativtext und von einem Autolink die Adresse als
+     * Text, denn HTML kennt keinen Link im Link. Ein Link ohne sichtbaren Text entfällt.
      *
      * Begrenzt außerdem die wiederholten Linkziele: Ein langes, einmal definiertes Ziel ließe sich sonst mit `[a][a][a]…`
      * tausendfach in das Ergebnis schreiben. Alle Verweise auf eine Definition teilen dasselbe String-Objekt; die erste
@@ -128,6 +129,11 @@ class RichText {
         }
 
         override fun visit(link: Link) {
+            if (inLink) {
+                visitChildren(link)
+                unwrap(link)
+                return
+            }
             inLink = true
             visitChildren(link)
             inLink = false
@@ -144,9 +150,18 @@ class RichText {
 
         private fun hasVisibleText(node: Node): Boolean =
             when (node) {
-                is Text -> node.literal.any { !it.isWhitespace() && it.category != CharCategory.FORMAT }
-                is Code, is HtmlInline -> true
+                is Text -> isVisible(node.literal)
+                is Code -> isVisible(node.literal)
+                is HtmlInline -> true
                 else -> generateSequence(node.firstChild) { it.next }.any(::hasVisibleText)
+            }
+
+        /** Steuerzeichen und Nichtzeichen (U+FFFE, U+1FFFF …) entfernt später der Sanitizer. */
+        private fun isVisible(text: String): Boolean =
+            text.codePoints().anyMatch {
+                val type = Character.getType(it)
+                !Character.isWhitespace(it) && !Character.isSpaceChar(it) && type != Character.FORMAT.toInt() &&
+                    type != Character.CONTROL.toInt() && (it and NONCHARACTER) != NONCHARACTER
             }
 
         private fun unwrap(node: Node) {
@@ -181,6 +196,9 @@ class RichText {
         const val MAX_REPEATED_TARGET_CHARS = 100_000
 
         private const val INLINE_MARKERS = "[*_~"
+
+        /** Die letzten beiden Zeichen jeder Unicode-Ebene haben diese Bits. */
+        private const val NONCHARACTER = 0xFFFE
 
         private val STRIKETHROUGH = StrikethroughExtension.create()
         private val TABLES = TablesExtension.create()
