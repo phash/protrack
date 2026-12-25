@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mockFetch, problem, type MockCall, type MockReply } from '../../test/mockFetch';
@@ -224,9 +224,11 @@ test('type.inUse beim Speichern: Liste neu geladen, Fähigkeiten gesperrt, erneu
   const user = userEvent.setup();
   const dialog = await openEdit('Änderung');
   await user.click(box(dialog, 'Schätzbar'));
-  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+  await user.keyboard('{Enter}');
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Tickets nutzen diesen Typ');
   await waitFor(() => expect(box(dialog, 'Schätzbar')).toBeDisabled());
+  // Das Feld mit dem Fokus ist jetzt gesperrt, der Fokus bleibt trotzdem im Dialog.
+  expect(within(dialog).getByRole('button', { name: 'Speichern' })).toHaveFocus();
   expect(box(dialog, 'Schätzbar')).not.toBeChecked();
   await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -285,13 +287,17 @@ async function cancelWhileSaving(): Promise<HTMLElement> {
 }
 
 test('später Fehler eines abgebrochenen Dialogs erscheint auf der Seite, nicht im neuen Dialog', async () => {
-  const { answer } = apiWithLateSave();
+  const { calls, answer } = apiWithLateSave();
   await renderWithI18n(<TypeManager scope="global" />);
   const second = await cancelWhileSaving();
+  (document.activeElement as HTMLElement).blur();
   answer(problem(400, 'type.nameInvalid'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Der Name des Typs ist ungültig');
   expect(second).toBeInTheDocument();
   expect(within(second).queryByRole('alert')).toBeNull();
+  await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  expect(screen.getByRole('button', { name: 'Typ anlegen' })).not.toHaveFocus();
 });
 
 test('späte Antwort eines abgebrochenen Dialogs schließt den neuen Dialog nicht', async () => {
@@ -299,12 +305,62 @@ test('späte Antwort eines abgebrochenen Dialogs schließt den neuen Dialog nich
   await renderWithI18n(<TypeManager scope="global" />);
   const second = await cancelWhileSaving();
   const save = within(second).getByRole('button', { name: 'Speichern' });
-  expect(save).toBeDisabled();
+  expect(save).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.click(save);
+  expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
   answer({ json: CHANGE });
-  await waitFor(() => expect(save).toBeEnabled());
+  await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'false'));
   await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
   expect(second).toBeInTheDocument();
   expect(within(second).getByLabelText('Name')).toHaveValue('Notiz');
+});
+
+test('gescheitertes Speichern: verlorener Fokus geht zurück in den Dialog, nicht auf „Typ anlegen“', async () => {
+  const { calls, answer } = apiWithLateSave();
+  await renderWithI18n(<TypeManager scope="global" />);
+  const dialog = await openEdit('Änderung');
+  const save = within(dialog).getByRole('button', { name: 'Speichern' });
+  await userEvent.click(save);
+  // Chromium nimmt einem gesperrten Knopf den Fokus, jsdom nicht.
+  save.blur();
+  expect(document.body).toHaveFocus();
+  answer(problem(400, 'type.nameInvalid'));
+  await within(dialog).findByRole('alert');
+  await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
+  await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+  expect(screen.getByRole('button', { name: 'Typ anlegen' })).not.toHaveFocus();
+});
+
+test('gescheitertes Speichern: verschwindet das Elternteil mit dem Fokus, bleibt er im Dialog', async () => {
+  let gone = false;
+  mockFetch((call) => {
+    if (call.method === 'GET') return { json: gone ? [CHANGE] : [CHANGE, NOTE] };
+    gone = true;
+    return problem(400, 'type.parentInvalid');
+  });
+  await renderWithI18n(<TypeManager scope="global" />);
+  const dialog = await openEdit('Änderung');
+  const parent = box(dialog, 'Notiz (note)');
+  await userEvent.click(parent);
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(parent).not.toBeInTheDocument());
+  expect(within(dialog).getByRole('button', { name: 'Speichern' })).toHaveFocus();
+});
+
+test('doppeltes Absenden per Knopf und Eingabetaste sendet eine Anfrage', async () => {
+  const { calls, answer } = apiWithLateSave();
+  await renderWithI18n(<TypeManager scope="global" />);
+  const dialog = await openEdit('Änderung');
+  const save = within(dialog).getByRole('button', { name: 'Speichern' });
+  await userEvent.dblClick(save);
+  expect(save).toHaveFocus();
+  expect(save).toHaveAttribute('aria-disabled', 'true');
+  await userEvent.keyboard('{Enter}');
+  await userEvent.type(within(dialog).getByLabelText('Name'), '{Enter}');
+  expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+  answer({ json: CHANGE });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
 });
 
 test('Typ verschwindet beim Bearbeiten: Fehler auf der Seite, Fokus auf „Typ anlegen“', async () => {

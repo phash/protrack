@@ -1,4 +1,4 @@
-import { useId, useState, type JSX } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '../../components/Dialog';
 import { TYPE_ICONS, TypeIcon } from './icons';
@@ -63,7 +63,7 @@ export function TypeFormDialog(props: {
   onClose(): void;
 }): JSX.Element {
   const { t } = useTranslation(['workitem', 'project']);
-  const { type, candidates } = props;
+  const { type, candidates, error } = props;
   const id = useId();
   const initial = type ?? EMPTY;
   const [key, setKey] = useState(type?.key ?? '');
@@ -94,6 +94,16 @@ export function TypeFormDialog(props: {
   // Erlaubt, aber folgenlos: Der Hinweis sperrt das Speichern nicht.
   const unusableId = !mayBeRoot && parentTypeIds.length === 0 ? `${id}-unusable` : undefined;
 
+  // Nach einem Fehler kann das Feld mit dem Fokus gesperrt oder verschwunden sein; ohne Fokus im Dialog
+  // wirken weder Escape noch Tab.
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (error !== null && (active === document.body || active?.matches(':disabled') === true)) {
+      submitButton.current?.focus();
+    }
+  }, [error, type, candidates]);
+
   function save(): void {
     props.onSave(key, {
       name,
@@ -112,7 +122,7 @@ export function TypeFormDialog(props: {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          save();
+          if (!props.busy) save();
         }}
       >
         <p>
@@ -218,8 +228,9 @@ export function TypeFormDialog(props: {
           {rootReason !== null && <small id={`${id}-root`}>{rootReason}</small>}
         </p>
         {unusableId !== undefined && <p id={unusableId}>{t('workitem:form.unusableHint')}</p>}
-        {props.error !== null && <p role="alert">{props.error}</p>}
-        <button type="submit" disabled={props.busy}>
+        {error !== null && <p role="alert">{error}</p>}
+        {/* `disabled` nähme dem Knopf in Chromium den Fokus. */}
+        <button ref={submitButton} type="submit" aria-disabled={props.busy}>
           {type === null ? t('project:common.create') : t('project:common.save')}
         </button>{' '}
         <button type="button" onClick={props.onClose}>

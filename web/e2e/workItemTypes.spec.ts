@@ -95,3 +95,47 @@ test('freien Typ anlegen, bearbeiten und löschen', async ({ page }) => {
   await expect(page.getByText('Es gibt noch keine freien Typen.')).toBeVisible();
   await expect(page.getByRole('rowheader', { name: /Phase/ })).toBeVisible();
 });
+
+test('gescheitertes Speichern per Tastatur lässt den Fokus im Dialog', async ({ page }) => {
+  await mockApi(page);
+  let answer: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let posts = 0;
+  await page.route('**/api/v1/admin/work-item-types', async (route) => {
+    if (route.request().method() !== 'POST') {
+      // Nach dem Fehler zeigt die Liste den Typ, der den Schlüssel inzwischen belegt.
+      const taken = { ...PHASE, id: 't-taken', key: 'change', name: 'Fremd', isFixed: false };
+      return posts === 0 ? route.fallback() : route.fulfill({ json: [PHASE, taken] });
+    }
+    posts += 1;
+    await released;
+    return route.fulfill({
+      status: 409,
+      contentType: 'application/problem+json',
+      json: { type: 'about:blank', title: 'x', status: 409, key: 'type.keyTaken' },
+    });
+  });
+  await page.goto('/verwaltung/typen');
+
+  const opener = page.getByRole('button', { name: 'Typ anlegen' });
+  await opener.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Typ anlegen' });
+  await page.keyboard.type('change');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Änderung');
+  const save = dialog.getByRole('button', { name: 'Anlegen' });
+  await save.press('Enter');
+  await expect.poll(() => posts).toBe(1);
+  await page.keyboard.press('Enter');
+  answer();
+  await expect(dialog.getByRole('alert')).toHaveText('Dieser Typschlüssel ist schon vergeben.');
+  await expect(page.getByRole('rowheader', { name: /Fremd/ })).toBeAttached();
+  await expect(save).toBeFocused();
+  expect(posts).toBe(1);
+  await expect(dialog.getByLabel('Name', { exact: true })).toHaveValue('Änderung');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+});

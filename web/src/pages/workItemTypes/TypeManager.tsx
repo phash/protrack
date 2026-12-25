@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
@@ -126,13 +126,6 @@ export function TypeManager(props: { scope: TypeScope }): JSX.Element {
     };
   }, [base, version, errorText]);
 
-  // Verschwindet nach einer Änderung die Zeile mit dem Fokus, geht er auf „Typ anlegen“ statt verloren.
-  useEffect(() => {
-    if (!changed.current) return;
-    changed.current = false;
-    if (document.activeElement === document.body) createButton.current?.focus();
-  }, [types]);
-
   function open(next: OpenDialog | null): void {
     clear();
     setDialog(next);
@@ -161,6 +154,17 @@ export function TypeManager(props: { scope: TypeScope }): JSX.Element {
   const formOpen = dialog?.kind === 'create' || editing !== undefined;
   const formError = formOpen && savedFrom === dialog ? error : null;
   const pageError = (formError === null ? error : null) ?? loadError;
+  // Verschwindet nach einer Änderung die Zeile mit dem Fokus, geht er auf „Typ anlegen“ statt verloren.
+  // Bei offenem Formular bleibt er dort; der Knopf liegt dann hinter dem Dialog.
+  const rescueFocus = useEffectEvent(() => {
+    if (!formOpen && document.activeElement === document.body) createButton.current?.focus();
+  });
+  useEffect(() => {
+    if (!changed.current) return;
+    changed.current = false;
+    rescueFocus();
+  }, [types]);
+
   const actions = {
     onEdit: (type: WorkItemType) => open({ kind: 'edit', id: type.id }),
     onDelete: (type: WorkItemType) => open({ kind: 'delete', type }),
