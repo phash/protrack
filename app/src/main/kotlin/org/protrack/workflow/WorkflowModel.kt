@@ -25,11 +25,16 @@ value class TransitionKey(
 
 enum class StatusCategory { OPEN, IN_PROGRESS, DONE }
 
+/**
+ * [name] und [category] sind bei einem aus dem BPMN gelesenen Modell eine Momentaufnahme vom Speichern der Version. Die heutigen
+ * Werte gehören zum Status und stehen in `workflow_status`; sie werden erst außerhalb von Leser und Registry darübergelegt.
+ */
 data class StatusDef(
     val id: UUID,
     val key: StatusKey,
     val category: StatusCategory,
     val isEnd: Boolean,
+    val name: String = key.value,
 )
 
 data class TransitionDef(
@@ -40,6 +45,7 @@ data class TransitionDef(
     val condition: String? = null,
     /** If set: interrupting timer boundary that fires without a user. */
     val timerAfter: Duration? = null,
+    val name: String = key.value,
 ) {
     init {
         if (timerAfter != null) {
