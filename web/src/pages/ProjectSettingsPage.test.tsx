@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Link, Route, Routes } from 'react-router';
 import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockFetch';
 import { renderApp } from '../test/renderApp';
+import { COLOR, CUSTOMER } from '../test/fields';
 import { CHANGE, RISK } from '../test/workItemTypes';
 import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
 import { ProjectSettingsPage } from './ProjectSettingsPage';
@@ -62,6 +63,8 @@ function api(
         return { json: options.limit ?? { mode: 'read_write', actions: null } };
       case '/api/v1/projects/PT/work-item-types':
         return { json: [CHANGE, RISK] };
+      case '/api/v1/projects/PT/fields':
+        return { json: [COLOR, CUSTOMER] };
       default:
         return { status: 404 };
     }
@@ -249,6 +252,34 @@ test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {
   expect(calls.some((c) => c.path.endsWith('/groups'))).toBe(false);
   expect(calls.some((c) => c.path.includes('/members'))).toBe(false);
   expect(calls.some((c) => c.path.includes('/work-item-types'))).toBe(false);
+  expect(calls.some((c) => c.path.includes('/fields'))).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Feld anlegen' })).toBeNull();
+});
+
+test('Abschnitt „Felder“ zeigt eigene Felder änderbar und globale nur lesend', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('heading', { name: 'Felder' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Kunde' })).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'Globale Felder (nur lesend)' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Bearbeiten: Farbe' })).toBeNull();
+  expect(calls.some((c) => c.path.startsWith('/api/v1/admin'))).toBe(false);
+});
+
+test('ein neuer Typ steht ohne Neuladen der Seite bei den Feldern zur Wahl', async () => {
+  let created = false;
+  const { calls } = api({}, (call) => {
+    if (call.path !== '/api/v1/projects/PT/work-item-types') return undefined;
+    if (call.method === 'POST') created = true;
+    return { json: created ? [CHANGE, { ...RISK, name: 'Gefahr' }] : [CHANGE] };
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Typ anlegen' }));
+  await user.type(within(screen.getByRole('dialog')).getByLabelText('Schlüssel'), 'risk');
+  await user.type(within(screen.getByRole('dialog')).getByLabelText('Name'), 'Gefahr{Enter}');
+  expect(await screen.findByRole('option', { name: 'Gefahr (risk)' })).toBeInTheDocument();
+  expect(calls.some((c) => c.method === 'POST')).toBe(true);
 });
 
 test('Abschnitt „Typen“ zeigt eigene Typen änderbar und globale nur lesend', async () => {

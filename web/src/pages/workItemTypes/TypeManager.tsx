@@ -3,10 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../api/client';
 import { ConfirmDialog } from '../admin/adminShared';
 import { useManagedList, useRescuedFocus } from '../admin/useManagedList';
+import { scopeBase, type Scope } from '../scope';
 import { TypeIcon } from './icons';
 import { TypeFormDialog, type TypeValues, type WorkItemType } from './TypeForm';
-
-export type TypeScope = 'global' | { projectKey: string };
 
 /** Offener Dialog; `edit` merkt sich nur die ID, damit er nach einem Neuladen den frischen Stand zeigt. */
 type OpenDialog =
@@ -94,16 +93,13 @@ function TypeTable(props: {
 
 /** Verwaltung der Ticket-Typen, global (Administrator) oder eines Projekts (Projektverwalter). */
 export function TypeManager(props: {
-  scope: TypeScope;
+  scope: Scope;
   /** Meldet jede gespeicherte Änderung, damit andere Bereiche der Seite ihre Typen neu laden. */
   onChanged?: () => void;
 }): JSX.Element {
   const { t } = useTranslation(['workitem', 'project']);
   const { scope } = props;
-  const base =
-    scope === 'global'
-      ? '/api/v1/admin/work-item-types'
-      : `/api/v1/projects/${encodeURIComponent(scope.projectKey)}/work-item-types`;
+  const base = `${scopeBase(scope)}/work-item-types`;
   const list = useManagedList<WorkItemType, OpenDialog>(base);
   const { items: types, loadError, dialog, open, busy } = list;
 

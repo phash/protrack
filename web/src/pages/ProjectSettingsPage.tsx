@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useAdminAction } from './admin/adminShared';
+import { FieldManager } from './fields/FieldManager';
 import { TypeManager } from './workItemTypes/TypeManager';
 import { AGENT_LIMIT_MODES, AGENT_SELECTABLE_ACTIONS, type AgentLimitMode } from './agentLimit';
 
@@ -263,6 +264,7 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
   const [loadError, setLoadError] = useState<string | null>(null);
   const { error, busy, run } = useAdminAction();
   const [saved, setSaved] = useState(false);
+  const [typesVersion, setTypesVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -351,7 +353,14 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
           />
           <section>
             <h3>{t('workitem:types.title')}</h3>
-            <TypeManager scope={{ projectKey: key }} />
+            <TypeManager
+              scope={{ projectKey: key }}
+              onChanged={() => setTypesVersion((v) => v + 1)}
+            />
+          </section>
+          <section>
+            <h3>{t('workitem:fields.title')}</h3>
+            <FieldManager scope={{ projectKey: key }} typesVersion={typesVersion} />
           </section>
         </>
       )}
