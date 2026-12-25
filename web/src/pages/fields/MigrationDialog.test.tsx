@@ -359,6 +359,81 @@ test('200 fehlende Namen: Die Liste sagt, dass sie gekürzt sein kann', async ()
   await renderWithI18n(<FieldManager scope="global" />);
   const report = await dryRun(await openDialog('Notiz'), 'Auswahl');
   expect(report).toHaveTextContent('Genannt sind höchstens 200 Namen');
+  // Mit „anlegen“ sind es nie mehr als 200, sonst lehnt der Server ab.
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Fehlende Auswahlwerte anlegen' }));
+  const second = await dryRun(screen.getByRole('dialog'));
+  expect(second).toHaveTextContent('Neue Auswahlwerte: n0');
+  expect(second).not.toHaveTextContent('Genannt sind höchstens');
+});
+
+test('Dialog während des automatischen Probelaufs geschlossen: Der Fehler steht auf der Seite', async () => {
+  let answer: (reply: MockReply) => void = () => undefined;
+  let ran = false;
+  const { calls } = api(NOTE, (call) => {
+    if (call.path === RUN) {
+      ran = true;
+      return problem(409, 'fieldMigration.reportOutdated');
+    }
+    return ran ? new Promise<MockReply>((resolve) => (answer = resolve)) : { json: CLEAN };
+  });
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  await waitFor(() => expect(posts(calls)).toHaveLength(3));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+  answer({ json: CLEAN });
+  expect(await screen.findByRole('alert')).toHaveTextContent('seit dem Probelauf geändert');
+});
+
+test('während des Laufs sind Zuordnungen gesperrt, bis das neue Feld da ist', async () => {
+  let answerRun: (reply: MockReply) => void = () => undefined;
+  let answerField: (reply: MockReply) => void = () => undefined;
+  const newer = { ...NOTE, dataType: 'number', validation: {}, revision: 2 };
+  let done = false;
+  const { calls } = mockFetch((call) => {
+    if (call.path === RUN) return new Promise<MockReply>((resolve) => (answerRun = resolve));
+    if (call.method === 'POST') return { json: CLEAN };
+    if (call.path.endsWith('/t-change/fields')) return { json: [binding('t-change', 'f-note')] };
+    if (call.path.endsWith('/work-item-types')) return { json: [CHANGE] };
+    if (call.path.endsWith('/f-note'))
+      return new Promise<MockReply>((resolve) => (answerField = resolve));
+    return { json: [done ? newer : NOTE] };
+  });
+  await renderWithI18n(<FieldManager scope="global" />);
+  await screen.findByRole('option', { name: 'Änderung (change)' });
+  await userEvent.selectOptions(screen.getByLabelText('Typ'), 'Änderung (change)');
+  await screen.findByRole('table', { name: 'Felder am Typ Änderung' });
+  const dialog = await openDialog('Notiz');
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+
+  const expectLocked = async () => {
+    const table = screen.getByRole('table', { name: 'Felder am Typ Änderung' });
+    for (const button of [
+      screen.getByRole('button', { name: 'Feld zuordnen' }),
+      ...within(table).getAllByRole('button'),
+    ]) {
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(/^Gesperrt, solange/);
+      await userEvent.click(button);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+  };
+  await expectLocked();
+  expect(screen.getByRole('status')).toHaveTextContent('Zuordnungen sind so lange gesperrt');
+  done = true;
+  answerRun({ json: CLEAN });
+  // Der Lauf ist fertig, aber die alten Bindungen stehen noch da.
+  await waitFor(() => expect(calls.some((c) => c.path.endsWith('/f-note'))).toBe(true));
+  await expectLocked();
+  answerField({ json: newer });
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Feld zuordnen' })).not.toHaveAccessibleDescription(),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Feld zuordnen' }));
+  expect(await screen.findByRole('dialog', { name: 'Feld zuordnen' })).toBeInTheDocument();
 });
 
 test('während des Laufs eine Wartemeldung, doppeltes Absenden startet einen Lauf', async () => {

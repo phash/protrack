@@ -159,6 +159,7 @@
     "defaultHint": "Füllt das Feld beim Anlegen eines Tickets, wenn niemand etwas einträgt.",
     "account": "ausgewähltes Konto",
     "accountUnavailable": "Ein Konto als Standardwert wählt ein Administrator bei globalen Feldern.",
+    "locked": "Gesperrt, solange der Datentyp eines Felds wechselt.",
     "unknownOption": "unbekannter Auswahlwert"
   },
   "migration": {
@@ -195,7 +196,7 @@
     "hiddenOptions": "Namen nur aus Tickets, die Sie nicht sehen dürfen: {{number}}. Dafür entsteht kein Auswahlwert; diese Werte zählen als nicht umwandelbar.",
     "noExamples": "Es sind Werte betroffen, obwohl hier kein Beispiel steht: Sie stehen in Tickets, die Sie nicht sehen dürfen.",
     "forbidden": "Ihnen fehlt in diesem Projekt die Berechtigung „Migration starten“. „Verwalten“ oder ein Administratorkonto ersetzen sie nicht. Es wurde nichts geändert.",
-    "running": "Der Datentyp von „{{name}}“ wird geändert … Das kann einige Sekunden dauern.",
+    "running": "Der Datentyp von „{{name}}“ wird geändert … Das kann einige Sekunden dauern. Zuordnungen sind so lange gesperrt.",
     "namesCapped": "Genannt sind höchstens 200 Namen, es können mehr fehlen.",
     "newOptionsVisible": "Neue Auswahlwerte sehen alle, die das Feld sehen dürfen, auch ohne Zugriff auf die Tickets, aus denen die Namen stammen.",
     "lossValues": "Verlorene Werte in Tickets: {{number}} (auch aus Tickets, die Sie nicht sehen dürfen)",

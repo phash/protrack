@@ -220,13 +220,18 @@ export function FieldManager(props: {
             forbidden={formError !== null && list.errorKey === 'auth.forbidden'}
             onAction={(action) =>
               void list.save(async () => {
-                if (!(await action())) return dialog;
-                // Der Bericht nennt die neue Revision nicht. Scheitert das Lesen, folgt sie mit der neu geladenen Liste.
-                await api.find(field.id).then(store, () => undefined);
-                return null;
+                try {
+                  if (!(await action())) return dialog;
+                  // Der Bericht nennt die neue Revision nicht. Scheitert das Lesen, folgt sie mit der neu geladenen Liste.
+                  await api.find(field.id).then(store, () => undefined);
+                  return null;
+                } finally {
+                  // Erst mit dem neuen Datentyp verschwinden die alten Bindungen; bis dahin bleiben sie gesperrt.
+                  setMigrating(null);
+                }
               })
             }
-            onRunning={(running) => setMigrating(running ? field.name : null)}
+            onRun={() => setMigrating(field.name)}
             onDone={(target, report) => {
               const done = t('workitem:migration.done', {
                 name: field.name,
@@ -291,6 +296,7 @@ export function FieldManager(props: {
             scope={scope}
             fields={all}
             typesVersion={props.typesVersion ?? 0}
+            locked={migrating !== null}
             onChanged={list.reload}
           />
         </>

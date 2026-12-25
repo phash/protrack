@@ -300,10 +300,13 @@ function BindingList(props: {
   /** Ob dieser Bereich das Feld am Typ zuordnen darf. */
   mayBind(field: Field): boolean;
   accounts: Account[] | null;
+  /** Ein Wechsel des Datentyps läuft; ein `PUT` schriebe danach den alten Standardwert. */
+  locked: boolean;
   onChanged(): void;
 }): JSX.Element {
   const { t } = useTranslation(['workitem', 'project']);
-  const { api, type, fields } = props;
+  const { api, type, fields, locked } = props;
+  const lockId = useId();
   const list = useManagedList<Binding, OpenDialog>(api.bindingsPath(type.id));
   const { items: bindings, loadError, dialog, open } = list;
   const valueText = useValueText(props.accounts ?? []);
@@ -318,11 +321,16 @@ function BindingList(props: {
     const field = fields.find((f) => f.id === binding.fieldId);
     return field === undefined ? [] : [{ binding, field }];
   });
+  const lock = { 'aria-disabled': locked, 'aria-describedby': locked ? lockId : undefined };
+  function openUnlocked(next: OpenDialog): void {
+    if (!locked) open(next);
+  }
   const action = (kind: 'edit' | 'remove', text: string, row: (typeof rows)[number]) => (
     <button
       type="button"
       aria-label={t('project:common.forName', { action: text, name: row.field.name })}
-      onClick={() => open({ kind, ...row })}
+      {...lock}
+      onClick={() => openUnlocked({ kind, ...row })}
     >
       {text}
     </button>
@@ -336,9 +344,15 @@ function BindingList(props: {
       ) : (
         <>
           <p>
-            <button ref={addButton} type="button" onClick={() => open({ kind: 'create' })}>
+            <button
+              ref={addButton}
+              type="button"
+              {...lock}
+              onClick={() => openUnlocked({ kind: 'create' })}
+            >
               {t('workitem:bindings.add')}
-            </button>
+            </button>{' '}
+            {locked && <small id={lockId}>{t('workitem:bindings.locked')}</small>}
           </p>
           <table>
             <caption>{t('workitem:bindings.caption', { name: type.name })}</caption>
@@ -400,7 +414,7 @@ function BindingList(props: {
           }
           nextPosition={Math.max(-1, ...all.map((b) => b.position)) + 1}
           accounts={props.accounts}
-          busy={list.busy}
+          busy={list.busy || locked}
           error={formError}
           onSave={(fieldId, input) =>
             void list.save(async () => {
@@ -437,6 +451,8 @@ export function BindingEditor(props: {
   fields: Field[];
   /** Ändert sich, wenn die Typen neu zu laden sind. */
   typesVersion: number;
+  /** Sperrt die Zuordnungen, solange ein Datentyp wechselt. */
+  locked: boolean;
   /** Nach einer Änderung stimmt die Nutzung der Felder nicht mehr. */
   onChanged(): void;
 }): JSX.Element {
@@ -511,6 +527,7 @@ export function BindingEditor(props: {
             scope === 'global' || field.projectId !== null || type.projectId !== null
           }
           accounts={scope === 'global' ? accounts : null}
+          locked={props.locked}
           onChanged={props.onChanged}
         />
       )}

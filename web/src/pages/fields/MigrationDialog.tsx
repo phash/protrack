@@ -93,7 +93,9 @@ function ReportView(props: {
           {request.createMissingOptions
             ? t('workitem:migration.newOptions', { names: namesText() })
             : t('workitem:migration.missingOptions', { names: namesText() })}{' '}
-          {report.missingOptions.length >= MAX_NAMES && t('workitem:migration.namesCapped')}
+          {!request.createMissingOptions &&
+            report.missingOptions.length >= MAX_NAMES &&
+            t('workitem:migration.namesCapped')}
         </p>
       )}
       {request.createMissingOptions && report.missingOptions.length > 0 && (
@@ -127,8 +129,8 @@ export function MigrationDialog(props: {
   onReload?: (() => void) | undefined;
   /** Führt Anfragen mit Fehleranzeige und Sperre aus; der Dialog schließt, wenn `action` true liefert. */
   onAction(action: () => Promise<boolean>): void;
-  /** Meldet Beginn und Ende des echten Laufs, auch wenn der Dialog inzwischen zu ist. */
-  onRunning(running: boolean): void;
+  /** Meldet den Beginn des echten Laufs; er endet mit der Aktion von [onAction]. */
+  onRun(): void;
   onDone(target: DataType, report: MigrationReport): void;
   onClose(): void;
 }): JSX.Element {
@@ -169,7 +171,7 @@ export function MigrationDialog(props: {
     request: MigrationRequest,
     { impossible, clearedDefaults }: MigrationReport,
   ): Promise<boolean> {
-    props.onRunning(true);
+    props.onRun();
     try {
       const report = await api.runMigration(field, {
         ...request,
@@ -186,8 +188,6 @@ export function MigrationDialog(props: {
       await dryRun(request, true);
       if (!mounted.current) throw e;
       return false;
-    } finally {
-      props.onRunning(false);
     }
   }
 
