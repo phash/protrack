@@ -165,3 +165,28 @@ Name mit einer archivierten Auswahl überein, gilt diese.
 - Gleichzeitig: Wert schreiben gegen Migration, gegen Archivieren einer Auswahl, gegen Lösen der Bindung.
 - Probelauf durch einen Benutzer mit eingeschränkter Sicht nennt keine unsichtbaren Tickets.
 - Oberfläche mit Vitest und einem Playwright-Fall; Rauchtest über REST.
+
+## 9. Nachträge aus dem Bau (2026-12-25)
+
+- **Bindungen sichert die Datenbank ab.** Ein Trigger in V0025 lehnt eine Bindung ab, deren Projekt nicht zu Feld und Typ
+  passt. Sonst könnte ein Programmfehler ein Projektfeld in allen Projekten zeigen.
+- **Ein Ticket wird je Transaktion nur einmal geschrieben.** Ein zweites `UPDATE` derselben Zeile sperrt über den
+  Fremdschlüssel das Elternteil und verklemmt sich mit Umhängen und Stufe setzen. Der Fehler bestand seit S1-2a, wenn Titel
+  und Beschreibung zugleich geändert wurden, und ist behoben. Umhängen sperrt außerdem den Typ jetzt zuerst.
+- **Zahlen** laufen in der ganzen Anwendung als `BigDecimal` durch JSON. Eine Zahl mit übergroßem Exponenten ergibt 400
+  `request.invalid`.
+- **Dauer der Migration:** 100 000 Tickets brauchten auf der testbox 10 bis 16 Sekunden, der Probelauf unter einer Sekunde. So
+  lange warten Anlegen, Umhängen und Stufe setzen in den betroffenen Projekten und jede Änderung an Tickets mit Wert.
+- **Bindungen haben keine Revision:** Ändern zwei Verwaltende dieselbe Bindung, gilt die letzte Änderung. Wechselt jemand
+  anderes gleichzeitig den Datentyp, kann das Speichern einer Bindung den Standardwert leeren.
+- **Für die Messung (E-G3-16):** Anlegen sperrt bis zu 50 Felddefinitionen `FOR SHARE`; `inUse` je Auswahl kostete bei 100 000
+  Tickets und fünf Auswahlwerten rund 95 ms.
+- **Offen bis S1-6a:**
+  - Im Projekt gibt es keine Kontenliste. Ein Konto als Standardwert lässt sich dort behalten oder leeren, nicht wählen.
+  - Wer „Migration starten“ hat, aber nicht „verwalten“, erreicht den Wechsel nur über die REST-Schnittstelle.
+  - Fehler an Feldwerten nennen das Feld nicht.
+  - Wird eine Auswahl zu Text, zeigt die ältere Historie nur noch die IDs der Auswahlwerte.
+- **Offen bis S1-7:**
+  - Der Server begrenzt die Größe eines Anfragekörpers nicht (gilt auch für Tickets und Typen).
+  - Die Migration hat kein Zeitlimit; wartende Anfragen belegen währenddessen Datenbankverbindungen. Mit dem Worker ist zu
+    entscheiden, ob sie zum Hintergrundauftrag wird.
