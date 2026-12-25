@@ -74,8 +74,60 @@ class WorkItemSchemaIT : PostgresTestBase() {
 
     @Test
     fun `capabilities accept only the six values of the concept`() {
-        data.type("all", setOf("schedulable", "milestone", "container", "estimable", "sprintable", "subitem"))
+        // Auf zwei Typen verteilt, weil milestone und container sich ausschließen (V0024).
+        data.type("with_container", setOf("schedulable", "container", "estimable", "sprintable", "subitem"))
+        data.type("with_milestone", setOf("milestone"))
         assertSqlState("23514") { data.type("bad", setOf("flying")) }
+    }
+
+    @Test
+    fun `render version starts at 1 without html`() {
+        val id = data.workItem(p, t, s)
+
+        val row =
+            jdbc
+                .sql("SELECT description_html, render_version FROM work_item WHERE id = :id")
+                .param("id", id)
+                .query()
+                .singleRow()
+        assertThat(row).containsEntry("description_html", null).containsEntry("render_version", 1)
+    }
+
+    @Test
+    fun `title holds 1 to 255 characters and is not blank`() {
+        data.workItem(p, t, s, title = "x")
+        data.workItem(p, t, s, title = "x".repeat(255))
+        for (title in listOf("", "   ", "x".repeat(256))) {
+            assertSqlState("23514") { data.workItem(p, t, s, title = title) }
+        }
+    }
+
+    @Test
+    fun `description holds at most 100000 characters`() {
+        val id = data.workItem(p, t, s)
+
+        fun describe(length: Int) =
+            jdbc
+                .sql("UPDATE work_item SET description = :d WHERE id = :id")
+                .param("d", "x".repeat(length))
+                .param("id", id)
+                .update()
+        describe(100_000)
+        assertSqlState("23514") { describe(100_001) }
+    }
+
+    @Test
+    fun `priority is empty or 1 to 5`() {
+        val id = data.workItem(p, t, s)
+
+        fun prioritize(value: Int?) =
+            jdbc
+                .sql("UPDATE work_item SET priority = CAST(:value AS smallint) WHERE id = :id")
+                .param("value", value)
+                .param("id", id)
+                .update()
+        for (value in listOf(null, 1, 5)) prioritize(value)
+        for (value in listOf(0, 6)) assertSqlState("23514") { prioritize(value) }
     }
 
     @Test

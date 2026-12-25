@@ -20,8 +20,8 @@ class CopyDataGenerator(
         dataSource: DataSource,
     ) {
         val layout = DatasetLayout(profile)
-        val master = MasterData(profile, layout)
         val network = ArrayList<Pair<UUID, Int>>(profile.hotProjectNetworkTasks)
+        lateinit var master: MasterData
         lateinit var afterItems: Pass
         dataSource.connection.use { c ->
             c.autoCommit = true
@@ -33,6 +33,7 @@ class CopyDataGenerator(
                     }
                 }
             check(!filled) { "database is not empty" }
+            master = MasterData(profile, layout, seededTypeIds(c))
             master.write(c)
             afterItems = Pass(profile, layout, master)
             PgCopy.copy(
@@ -119,6 +120,19 @@ class CopyDataGenerator(
             // VACUUM sets the visibility map, so index-only scans on the fresh tables need no heap fetches (task 56).
             c.createStatement().use { it.execute("VACUUM ANALYZE") }
         }
+    }
+
+    /** Ids of the fixed types from V0024; the load looks up the type `task` by its key, so the generator adds no types of its own. */
+    private fun seededTypeIds(c: Connection): Map<String, UUID> {
+        val ids =
+            c.createStatement().use { s ->
+                s.executeQuery("SELECT key, id FROM work_item_type WHERE is_fixed").use { rs ->
+                    buildMap { while (rs.next()) put(rs.getString(1), rs.getObject(2, UUID::class.java)) }
+                }
+            }
+        val missing = Pass.TYPE_KEYS - ids.keys
+        check(missing.isEmpty()) { "seeded work item types are missing: $missing" }
+        return ids
     }
 
     private fun openItem(
@@ -277,15 +291,18 @@ internal class Pass(
         return pairs.asSequence().map { (a, b) -> network[a].first to network[b].first }
     }
 
-    private companion object {
-        val NETWORK_START: Instant = Instant.parse("2027-01-04T07:00:00Z")
+    companion object {
+        /** Keys of the types that [items] draws. */
+        val TYPE_KEYS = setOf("epic", "story", "task", "milestone")
+        private val NETWORK_START: Instant = Instant.parse("2027-01-04T07:00:00Z")
     }
 }
 
-/** Users, projects, levels, groups, roles, types and workflow definitions; small enough to keep in memory. */
+/** Users, projects, levels, groups, roles and workflow definitions; small enough to keep in memory. [typeIds] come from the seed data. */
 internal class MasterData(
     private val profile: DatasetProfile,
     private val layout: DatasetLayout,
+    val typeIds: Map<String, UUID>,
 ) {
     private val ids = DeterministicIds(profile.seed)
 
@@ -297,7 +314,6 @@ internal class MasterData(
     val permissionSchemeId = ids.next()
     val securitySchemeId = ids.next()
     val schemeLevelIds = List(LEVELS.size) { ids.next() }
-    val typeIds = TYPES.keys.associateWith { ids.next() }
     private val definitionKeys = listOf(PerfWorkflowCatalog.SIMPLE_KEY) + (1..layout.migrationGroups).map(PerfWorkflowCatalog::migrationKey)
     private val definitionIds = definitionKeys.associateWith { ids.next() }
     val versionIds: Map<Pair<String, Int>, UUID> =
@@ -309,7 +325,7 @@ internal class MasterData(
     val idCount =
         userIds.size + projectIds.size + securityLevelIds.sumOf { it.size } +
             groupIds.sumOf { it.size } + roleIds.size + 2 + schemeLevelIds.size +
-            typeIds.size + definitionIds.size + versionIds.size + statusIds.size
+            definitionIds.size + versionIds.size + statusIds.size
 
     val membersOfProject: List<IntArray> =
         (0 until profile.projects)
@@ -436,12 +452,6 @@ internal class MasterData(
         )
         PgCopy.copy(
             c,
-            "work_item_type",
-            listOf("id", "key", "capabilities"),
-            typeIds.entries.asSequence().map { (key, id) -> listOf(id, key, TYPES.getValue(key).joinToString(",", "{", "}")) },
-        )
-        PgCopy.copy(
-            c,
             "work_item_number_seq",
             listOf("project_id", "next_number"),
             projectIds.asSequence().mapIndexed { p, id -> listOf(id, layout.openItemsOfProject(p) + layout.closedItemsOfProject(p) + 1) },
@@ -494,13 +504,6 @@ internal class MasterData(
                     org.protrack.project.PermissionAction.entries
                         .map { it.key },
                 ),
-            )
-        val TYPES =
-            linkedMapOf(
-                "epic" to listOf("container"),
-                "story" to listOf("schedulable", "estimable", "sprintable"),
-                "task" to listOf("schedulable", "estimable", "subitem"),
-                "milestone" to listOf("schedulable", "milestone"),
             )
     }
 }

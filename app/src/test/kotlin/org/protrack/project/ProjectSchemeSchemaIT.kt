@@ -1,40 +1,25 @@
 package org.protrack.project
 
 import org.assertj.core.api.Assertions.assertThat
-import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.protrack.common.UuidV7
+import org.protrack.testsupport.FreshDatabase
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.assertSqlState
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.transaction.support.TransactionOperations
 import java.util.UUID
 
 class ProjectSchemeSchemaIT : PostgresTestBase() {
     @Autowired private lateinit var tx: TransactionOperations
 
-    /**
-     * Startdaten aus V0023 auf einer frisch migrierten eigenen Datenbank im selben Container, weil `cleanDatabase()` vor jedem
-     * Test alle Tabellen leert (Entscheidung zu Task 1, S1-1b).
-     */
-    private fun <T> onFreshDatabase(block: (JdbcClient) -> T): T {
-        val name = "seed_check_" + UuidV7.generate().toString().takeLast(12)
-        jdbc.sql("CREATE DATABASE $name").update()
-        try {
-            val url = "jdbc:postgresql://${postgres.host}:${postgres.getMappedPort(5432)}/$name"
-            Flyway
-                .configure()
-                .dataSource(url, postgres.username, postgres.password)
-                .locations("classpath:db/migration")
-                .load()
-                .migrate()
-            return block(JdbcClient.create(DriverManagerDataSource(url, postgres.username, postgres.password)))
-        } finally {
-            jdbc.sql("DROP DATABASE $name WITH (FORCE)").update()
+    /** Startdaten aus V0023 auf einer frisch migrierten eigenen Datenbank (Entscheidung zu Task 1, S1-1b). */
+    private fun <T> onFreshDatabase(block: (JdbcClient) -> T): T =
+        FreshDatabase.use(jdbc, postgres) { db ->
+            db.migrate()
+            block(db.jdbc)
         }
-    }
 
     @Test
     fun `standard schemes and roles are seeded`() {
