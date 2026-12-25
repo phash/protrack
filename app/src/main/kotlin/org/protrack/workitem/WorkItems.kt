@@ -65,8 +65,9 @@ data class WorkItemChange(
 /**
  * Eintrag der Historie (Spec S1-2a 7.7): ein geändertes Feld oder eine Änderung an einem Kommentar. [oldValue] und [newValue]
  * sind Text, Zahl (Kommazahlen als `BigDecimal`), Wahrheitswert, Liste oder eine ID als Text. Ein freies Feld heißt in [field]
- * `custom:<Feld-ID>`. [causeKind] ist `direct`, `container_level` oder `move`; bei den letzten beiden nennt
- * [causeWorkItemId] das Ticket, an dem die Änderung ansetzte.
+ * `custom:<Feld-ID>`. [causeKind] ist `direct`, `container_level`, `move` oder `field_migration` (Wechsel des Datentyps eines
+ * freien Felds, [FieldMigrations]); bei `container_level` und `move` nennt [causeWorkItemId] das Ticket, an dem die Änderung
+ * ansetzte.
  *
  * Tickets, die der Lesende nicht sieht, fehlen ohne Hinweis, weil schon der Hinweis sie verriete. Beim Feld `parent` ist null
  * deshalb mehrdeutig: Das Ticket stand oben oder unter einem Elternteil, das der Lesende nicht sieht. Ebenso kann

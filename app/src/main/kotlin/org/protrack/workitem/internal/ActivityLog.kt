@@ -136,6 +136,34 @@ class ActivityLog(
             .update()
     }
 
+    /** Je Ticket ein Eintrag für den Wert des Felds [fieldId], den der Wechsel des Datentyps geändert hat (Spec S1-2b 7.5). */
+    fun recordMigration(
+        actor: Actor,
+        fieldId: UUID,
+        changes: List<Pair<UUID, ValueChange>>,
+    ) {
+        if (changes.isEmpty()) return
+        val entries =
+            changes.map { (workItemId, change) ->
+                mapOf("id" to UuidV7.generate(), "work_item_id" to workItemId, "old_value" to change.old, "new_value" to change.new)
+            }
+        jdbc
+            .sql(
+                """
+                INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, old_value, new_value, cause_kind)
+                SELECT e.id, e.work_item_id, :actorKind, CAST(:principalId AS uuid), CAST(:tokenId AS uuid), :field,
+                       e.old_value, e.new_value, 'field_migration'
+                  FROM jsonb_to_recordset(CAST(:entries AS jsonb))
+                       AS e (id uuid, work_item_id uuid, old_value jsonb, new_value jsonb)
+                """.trimIndent(),
+            ).param("actorKind", actor.kind.key)
+            .param("principalId", actor.principalId)
+            .param("tokenId", actor.tokenId)
+            .param("field", "$CUSTOM_PREFIX$fieldId")
+            .param("entries", json.writeValueAsString(entries))
+            .update()
+    }
+
     /**
      * Einträge des Tickets, neueste zuerst, ältere als der Eintrag [before] dieses Tickets; keine, wenn das Ticket selbst eine
      * Stufe außerhalb von [visible] hat (dieselbe Anweisung, damit ein Stufenwechsel nicht dazwischenkommt). Texte eines
