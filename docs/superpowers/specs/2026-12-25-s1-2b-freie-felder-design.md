@@ -139,6 +139,7 @@ Name mit einer archivierten Auswahl überein, gilt diese.
 - Der echte Lauf verlangt die Angabe, was mit nicht umwandelbaren Werten geschieht: abbrechen oder leeren. Er nennt die
   erwartete Zahl nicht umwandelbarer Werte und die Zahl zu leerender Standardwerte aus dem Probelauf; weicht eine ab,
   bricht er ab.
+- „Abbrechen“ betrifft nur Werte in Tickets. Entfallende Standardwerte nennt der Probelauf; eine eigene Wahl gibt es nicht.
 - Fehlende Auswahlwerte legt er nur an, wenn ihr Name in einem Ticket steht, das der Benutzer sieht, oder in einem
   Standardwert. Sonst würde Text aus geschützten Tickets für alle sichtbar, die das Feld sehen. Werte mit solchen Namen
   gelten als nicht umwandelbar; der Bericht nennt nur ihre Zahl. Ein Administrator ohne Sicht auf Tickets legt also keine
