@@ -90,7 +90,7 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 | `field.priority` | 1 bis 5 oder leer |
 | `field.owner`, `field.reporter` | ID des Kontos oder leer |
 | `field.type` | Schlüssel des Typs |
-| `field.has_description` | wahr, wenn die Beschreibung nicht leer ist |
+| `field.has_description` | wahr, wenn die Beschreibung nicht leer ist; nur Leerraum zählt als leer, wie bei Textfeldern |
 | `field.cf_<schlüssel>` | freies Feld; `-` im Schlüssel wird `_`; Auswahl und Benutzer als ID, Mehrfachauswahl nicht verfügbar |
 | `hasRole('<schlüssel>')` | globale Rolle, die der Handelnde im Projekt hat |
 
