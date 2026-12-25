@@ -3,6 +3,7 @@ package org.protrack.workitem.http
 import org.protrack.workitem.Comment
 import org.protrack.workitem.Comments
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -53,7 +54,7 @@ data class CommentResponse(
  * nicht des Tickets; `PATCH` und `DELETE` verlangen diesen Wert in `If-Match`.
  */
 @RestController
-@RequestMapping("/api/v1/projects/{key}/work-items/{number}/comments")
+@RequestMapping("/api/v1/projects/{key}/work-items/{number}/comments", produces = [MediaType.APPLICATION_JSON_VALUE])
 class CommentController(
     private val scope: ProjectScope,
     private val comments: Comments,

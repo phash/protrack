@@ -8,6 +8,7 @@ import org.protrack.workitem.WorkItemChange
 import org.protrack.workitem.WorkItems
 import org.protrack.workitem.internal.ActivityField
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -111,10 +112,11 @@ data class ActivityResponse(
 
 /**
  * Tickets eines Projekts (Spec S1-2a 7.8). Antworten mit einem Ticket tragen `ETag: "<revision>"`; `PATCH` und `PUT` verlangen
- * diesen Wert in `If-Match`. Rechte und Sichtbarkeit prüfen [ProjectScope] und [WorkItems].
+ * diesen Wert in `If-Match`. Alle Controller hier legen JSON als Antwort fest, damit eine Anfrage mit anderem `Accept` schon vor
+ * dem Schreiben scheitert (406) und nicht danach. Rechte und Sichtbarkeit prüfen [ProjectScope] und [WorkItems].
  */
 @RestController
-@RequestMapping("/api/v1/projects/{key}/work-items")
+@RequestMapping("/api/v1/projects/{key}/work-items", produces = [MediaType.APPLICATION_JSON_VALUE])
 class WorkItemController(
     private val scope: ProjectScope,
     private val items: WorkItems,

@@ -2,6 +2,7 @@ package org.protrack.workitem.http
 
 import org.protrack.workitem.WorkItemTypes
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -18,7 +19,7 @@ import tools.jackson.databind.JsonNode
  * die eigenen. Der Administrator darf beides ohne Mitgliedschaft. `PATCH` setzt den vollständigen neuen Stand.
  */
 @RestController
-@RequestMapping("/api/v1/projects/{key}/work-item-types")
+@RequestMapping("/api/v1/projects/{key}/work-item-types", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ProjectWorkItemTypeController(
     private val scope: ProjectScope,
     private val types: WorkItemTypes,

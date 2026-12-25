@@ -20,26 +20,34 @@ private fun idOf(raw: String): UUID? = raw.takeIf(ID::matches)?.let(UUID::fromSt
 
 /**
  * Zahl aus Pfad oder Abfrage, nur Ziffern ohne führende Null. Spring läse als `Long` auch `0x1`, `+1` und `01`; dasselbe Ticket
- * hätte dann viele Pfade. Spring ruft den Konstruktor auf; scheitert er, ist die Antwort 400 `request.invalid`.
+ * hätte dann viele Pfade. Spring wandelt mit [valueOf] um; scheitert es, ist die Antwort 400 `request.invalid`. Ein leerer Wert
+ * in der Abfrage gilt als nicht angegeben; im Pfad gibt es keinen.
  */
-class PlainNumber(
-    raw: String,
+class PlainNumber private constructor(
+    val value: Long,
 ) {
-    val value: Long = requireNotNull(numberOf(raw)) { "not a plain number" }
+    companion object {
+        @JvmStatic
+        fun valueOf(raw: String): PlainNumber? =
+            if (raw.isEmpty()) null else PlainNumber(requireNotNull(numberOf(raw)) { "not a plain number" })
+    }
 }
 
-/** Seitengröße aus der Abfrage, geschrieben wie [PlainNumber]; den erlaubten Bereich prüft der Dienst. */
+/** Seitengröße aus der Abfrage, geschrieben wie [PlainNumber]; leer gilt die Vorgabe. Den erlaubten Bereich prüft der Dienst. */
 class PageLimit(
     raw: String,
 ) {
-    val value: Int = Math.toIntExact(PlainNumber(raw).value)
+    val value: Int = Math.toIntExact(requireNotNull(numberOf(raw)) { "not a plain number" })
 }
 
 /** ID aus Pfad oder Abfrage in der Form 8-4-4-4-12; `UUID.fromString` nähme auch `1-1-1-1-1`. Sonst wie [PlainNumber]. */
-class PlainId(
-    raw: String,
+class PlainId private constructor(
+    val value: UUID,
 ) {
-    val value: UUID = requireNotNull(idOf(raw)) { "not a plain id" }
+    companion object {
+        @JvmStatic
+        fun valueOf(raw: String): PlainId? = if (raw.isEmpty()) null else PlainId(requireNotNull(idOf(raw)) { "not a plain id" })
+    }
 }
 
 /**

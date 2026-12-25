@@ -2,6 +2,7 @@ package org.protrack.workitem.http
 
 import org.protrack.workitem.WorkItemTypes
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -15,7 +16,7 @@ import tools.jackson.databind.JsonNode
 
 /** Globale Typen verwalten (nur Administratoren, Modul `web`). `PATCH` setzt den vollständigen neuen Stand. */
 @RestController
-@RequestMapping("/api/v1/admin/work-item-types")
+@RequestMapping("/api/v1/admin/work-item-types", produces = [MediaType.APPLICATION_JSON_VALUE])
 class AdminWorkItemTypeController(
     private val types: WorkItemTypes,
 ) {

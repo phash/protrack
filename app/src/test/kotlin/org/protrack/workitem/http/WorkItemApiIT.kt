@@ -481,6 +481,79 @@ class WorkItemApiIT : WorkItemApiTestBase() {
     }
 
     @Test
+    fun `an empty query value counts as not given`() {
+        val s = Setup()
+        repeat(51) { s.ticket() }
+        repeat(50) { call(PATCH, "$ITEMS/1", s.lea, """{"title":"t$it"}""", ifMatch = "\"${it + 1}\"") }
+
+        listOf(
+            "" to listOf("?afterNumber=", "?limit=", "?afterNumber=&limit="),
+            "/1/activity" to listOf("?before=", "?limit=", "?before=&limit="),
+        ).forEach { (path, queries) ->
+            val expected = get("$ITEMS$path", s.lea)
+            assertThat(expected.tree.size()).isEqualTo(50)
+            queries.forEach {
+                val result = get("$ITEMS$path$it", s.lea)
+                assertThat(result.status to result.json).`as`("$path$it").isEqualTo(200 to expected.json)
+            }
+        }
+    }
+
+    @Test
+    fun `an unacceptable Accept is refused before anything is written`() {
+        val s = Setup()
+        val hidden = s.hiddenTicket()
+        val number = s.ticket()
+        val commentId = call(POST, "$ITEMS/$number/comments", s.mia, """{"body":"Text"}""").field("id")
+        val typeId = data.type("free", projectId = s.project.id)
+        val root = loggedIn("root")
+        val draft = """"name":"x","icon":"flag","capabilities":[],"parentTypeIds":[],"mayBeRoot":true}"""
+
+        fun html(
+            probe: Probe,
+            base: String,
+            cookie: Cookie,
+        ): MvcResult {
+            val builder = request(probe.method, base + probe.path).cookie(cookie).with(mvc.xsrf()).accept(MediaType.TEXT_HTML)
+            probe.ifMatch?.let { builder.header("If-Match", it) }
+            probe.body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
+            return mvc.perform(builder).andReturn()
+        }
+
+        fun stored() =
+            listOf("work_item", "work_item_comment", "work_item_type", "activity").map {
+                jdbc
+                    .sql("SELECT * FROM $it ORDER BY id")
+                    .query()
+                    .listOfRows()
+                    .toString()
+            }
+        val before = stored()
+
+        val ticket = ticketProbes(s, commentId)
+        val types =
+            listOf(Probe(POST, "", body = """{"key":"new",$draft"""), Probe(PATCH, "/$typeId", body = "{$draft"), Probe(DELETE, "/$typeId"))
+        val global = listOf(Probe(POST, "", body = """{"key":"new",$draft"""), Probe(PATCH, "/${s.epic}", body = "{$draft"))
+        val answers =
+            ticket.map { html(it, "$ITEMS/$number", s.lea) } +
+                html(Probe(POST, "", body = """{"typeId":"${s.epic}","title":"x"}"""), ITEMS, s.lea) +
+                types.map { html(it, "/api/v1/projects/PT/work-item-types", s.lea) } +
+                global.map { html(it, "/api/v1/admin/work-item-types", root) }
+        answers.forEach {
+            val request = "${it.request.method} ${it.request.requestURI}"
+            assertThat(it.status to it.key).`as`(request).isEqualTo(406 to "request.invalid")
+            assertThat(it.response.contentType).`as`(request).isEqualTo("application/problem+json")
+        }
+        assertThat(stored()).isEqualTo(before)
+
+        ticket.forEach { probe ->
+            val invisible = html(probe, "$ITEMS/$hidden", s.mia)
+            val missing = html(probe, "$ITEMS/999", s.mia)
+            assertThat(visible(invisible, "$ITEMS/$hidden")).`as`("$probe").isEqualTo(visible(missing, "$ITEMS/999"))
+        }
+    }
+
+    @Test
     fun `a field given twice is refused`() {
         val s = Setup()
         val number = s.ticket()
