@@ -59,8 +59,8 @@ class WorkflowsConcurrencyIT : WorkflowsTestBase() {
 
         assertThat(whileOpen({ save(own, withReview()) }) { problem { save(own, draft(null, name = "Zwei")) } }).isEqualTo(conflict)
 
-        assertThat(workflows.usableIn(project.id).single { it.id == own.id }.let { Triple(it.version, it.name, it.revision) })
-            .isEqualTo(Triple(2, "Eigener", 2L))
+        val stored = workflows.find(project.id, own.id, withUsage = false)
+        assertThat(Triple(stored.version, stored.name, stored.revision)).isEqualTo(Triple(2, "Eigener", 2L))
     }
 
     @Test
@@ -70,7 +70,7 @@ class WorkflowsConcurrencyIT : WorkflowsTestBase() {
         val second = create()
         assertThat(whileOpen({ delete(second) }) { problem { save(second, withReview()) } }).isEqualTo(notFound)
 
-        assertThat(workflows.usableIn(project.id).map { it.key }).containsExactly("simple")
+        assertThat(workflows.usableIn(project.id, withUsage = true).map { it.key }).containsExactly("simple")
     }
 
     @Test
@@ -216,7 +216,7 @@ class WorkflowsConcurrencyIT : WorkflowsTestBase() {
         assertThat(whileOpen({ create(draft("first")) }) { problem { create(draft("first"), scope = null) } }).isEqualTo(taken)
         assertThat(whileOpen({ create(draft("second"), scope = null) }) { problem { create(draft("second")) } }).isEqualTo(taken)
 
-        assertThat(workflows.usableIn(project.id).map { it.key }).containsExactly("first", "second", "simple")
+        assertThat(workflows.usableIn(project.id, withUsage = true).map { it.key }).containsExactly("first", "second", "simple")
     }
 
     @Test

@@ -107,7 +107,7 @@ abstract class WorkflowsTestBase : FieldMigrationTestBase() {
     protected fun effective(
         typeId: UUID,
         scope: UUID? = project.id,
-    ) = workflows.bindings(scope).single { it.typeId == typeId }
+    ) = workflows.bindings(scope, withUsage = true).single { it.typeId == typeId }
 
     /** Ticket, das wie nach dem Anlegen im Startstatus von [model] steht, oder in [status]. */
     protected fun ticketOn(

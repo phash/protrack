@@ -549,7 +549,8 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
         assertThat(state(item).key to moves(item).size).isEqualTo("done" to 2)
 
         // Messdaten: geschlossen ohne letzten offenen Status.
-        val bare = byId(ticketOn(workflows.usableIn(project.id).single { it.key == "own" }.model!!, story, status = "done"))
+        val own = workflows.usableIn(project.id, withUsage = false).single { it.key == "own" }
+        val bare = byId(ticketOn(own.model!!, story, status = "done"))
         assertThat(refusal { reopen(bare) }).isEqualTo(required)
         assertThat(reopen(bare, "in_progress").status.name).isEqualTo("In Arbeit")
     }

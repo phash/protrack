@@ -1,6 +1,7 @@
 package org.protrack.workflow.internal
 
 import org.protrack.common.isEmptyText
+import org.protrack.project.Role
 import org.protrack.project.Roles
 import org.protrack.workflow.ConditionProblem
 import org.protrack.workflow.expression.DateFn
@@ -47,7 +48,10 @@ class ConditionRules(
         return { if (it == null) global else own }
     }
 
-    private fun roleKeys() = lazy { roles.list().map { it.key }.toSet() }
+    /** Rollen, die `hasRole` nennen darf: alle globalen, auch solche ohne Rechte im Schema des Projekts. */
+    fun usableRoles(): List<Role> = roles.list()
+
+    private fun roleKeys() = lazy { usableRoles().map { it.key }.toSet() }
 
     private enum class Kind { TEXT, ID, NUMBER, BOOLEAN, DATE, NOT_USABLE }
 

@@ -3,6 +3,7 @@ package org.protrack.workflow.http
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.protrack.workitem.http.WorkItemApiTestBase
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
 import org.springframework.test.web.servlet.MvcResult
@@ -71,6 +72,19 @@ abstract class WorkflowApiTestBase : WorkItemApiTestBase() {
         typeId: Any,
         definitionId: String,
     ) = call(PUT, "$base/workflow-bindings/$typeId", cookie, """{"definitionId":"$definitionId"}""").ok(204)
+
+    /**
+     * Alle Methoden und Pfade der Controller dieses Pakets. Gewählt nach Paket statt nach Pfad, damit auch ein neuer Pfad an anderer
+     * Stelle oder mit anderem Namen der Variablen auffällt; ein Pfad ohne Methode nimmt jede an und erscheint mit null.
+     */
+    protected fun workflowPaths(): Set<Pair<HttpMethod?, String>> =
+        mappings.handlerMethods
+            .filterValues { it.beanType.packageName == AdminWorkflowController::class.java.packageName }
+            .keys
+            .flatMap { info ->
+                val methods = info.methodsCondition.methods.ifEmpty { setOf(null) }
+                info.patternValues.flatMap { pattern -> methods.map { it?.asHttpMethod() to pattern } }
+            }.toSet()
 
     protected fun rowsOf(vararg tables: String) = tables.map { jdbc.sql("SELECT * FROM $it ORDER BY 1, 2").query().listOfRows() }
 }

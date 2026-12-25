@@ -30,7 +30,7 @@ class AdminWorkflowController(
     private val workflows: Workflows,
 ) {
     @GetMapping("/workflows")
-    fun list(): List<WorkflowResponse> = workflows.global().map { WorkflowResponse.of(it, withUsage = true) }
+    fun list(): List<WorkflowResponse> = workflows.global().map(WorkflowResponse::of)
 
     @PostMapping("/workflows")
     fun create(
@@ -40,7 +40,7 @@ class AdminWorkflowController(
     @GetMapping("/workflows/{id}")
     fun get(
         @PathVariable id: PlainId,
-    ): ResponseEntity<WorkflowResponse> = workflowAnswer(workflows.find(null, id.value))
+    ): ResponseEntity<WorkflowResponse> = workflowAnswer(workflows.find(null, id.value, withUsage = true))
 
     @PutMapping("/workflows/{id}")
     fun save(
@@ -60,7 +60,7 @@ class AdminWorkflowController(
     fun templates(): List<WorkflowTemplateResponse> = WorkflowTemplates.all.map(WorkflowTemplateResponse::of)
 
     @GetMapping("/workflow-bindings")
-    fun bindings(): List<WorkflowBindingResponse> = workflows.bindings(null).map { WorkflowBindingResponse.of(it, withUsage = true) }
+    fun bindings(): List<WorkflowBindingResponse> = workflows.bindings(null, withUsage = false).map(WorkflowBindingResponse::of)
 
     @PutMapping("/workflow-bindings/{typeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -74,4 +74,8 @@ class AdminWorkflowController(
     fun unbind(
         @PathVariable typeId: PlainId,
     ) = workflows.unbind(scope.actor(), null, typeId.value)
+
+    /** Der Editor braucht auch frühere Status: Wer deren Schlüssel neu vergibt, benennt sie für Tickets um, die noch darin stehen. */
+    @GetMapping("/workflow-statuses")
+    fun statuses(): List<WorkflowStatusResponse> = workflows.globalStatuses().map(WorkflowStatusResponse::of)
 }

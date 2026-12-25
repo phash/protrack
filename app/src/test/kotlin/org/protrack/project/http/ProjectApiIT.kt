@@ -135,6 +135,46 @@ class ProjectApiIT : ApiTestBase() {
         assertThat(admin.json).contains("\"canAdminister\":true")
     }
 
+    /** Nur über eine Rolle, nie über das Admin-Kennzeichen, und nie ohne „ansehen“ (Spec S1-3 6.6). */
+    @Test
+    fun `project list and detail carry canDeployWorkflows`() {
+        val s = Setup()
+        val deployer = data.role("deployer")
+        val blind = data.role("blind")
+        for ((role, action) in listOf(deployer to "view", deployer to "deploy_workflow", blind to "deploy_workflow")) {
+            jdbc
+                .sql("INSERT INTO permission_scheme_grant (scheme_id, role_id, action) VALUES (?, ?, ?)")
+                .params(s.scheme, role, action)
+                .update()
+        }
+
+        fun member(
+            login: String,
+            role: UUID,
+            isAdmin: Boolean,
+        ) {
+            val group = data.group("$login-g")
+            data.groupMember(group, active(login, isAdmin).id)
+            data.member(s.project.id, role, group)
+        }
+        member("dora", deployer, isAdmin = false)
+        member("bob", deployer, isAdmin = true)
+        member("carl", blind, isAdmin = true)
+        val expected = mapOf("dora" to true, "bob" to true, "mia" to false, "vic" to false, "root" to false, "carl" to false)
+
+        for ((login, can) in expected) {
+            val cookie = loggedIn(login)
+            val field = "\"canDeployWorkflows\":$can"
+            assertThat(call(GET, "/api/v1/projects/PT", cookie).json).`as`(login).contains(field)
+            val list = call(GET, "/api/v1/projects", cookie).json
+            // Ohne „ansehen“ steht das Projekt nicht in der Liste, auch nicht für Administratoren.
+            if (login in setOf("root", "carl")) assertThat(list).isEqualTo("[]") else assertThat(list).`as`(login).contains(field)
+        }
+        val body = """{"levelId":"${s.security.levelIds[1]}"}"""
+        assertThat(call(PUT, "/api/v1/projects/PT/default-level", loggedIn("bob"), body).json).contains("\"canDeployWorkflows\":true")
+        assertThat(call(PUT, "/api/v1/projects/PT/default-level", loggedIn("mia"), body).json).contains("\"canDeployWorkflows\":false")
+    }
+
     @Test
     fun `manager maintains and reads members and default level, viewer may not`() {
         val s = Setup()

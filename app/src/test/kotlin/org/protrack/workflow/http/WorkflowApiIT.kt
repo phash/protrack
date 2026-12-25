@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.protrack.identity.http.xsrf
 import org.protrack.testsupport.TestData.Companion.DEFAULT_WORKFLOW
 import org.protrack.workflow.WorkflowTemplates
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
@@ -14,11 +15,18 @@ import org.springframework.http.HttpMethod.PUT
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
+import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 
 /** Definitionen, Vorlagen und Bindungen über HTTP (Spec S1-3 6.6, 7.4); das Ticket prüft [TicketWorkflowApiIT]. */
 class WorkflowApiIT : WorkflowApiTestBase() {
+    @Autowired lateinit var transactions: PlatformTransactionManager
+
     /** Anfrage unter `/api/v1/admin` oder `/api/v1/projects/{key}`; `{n}` im Körper steht für eine laufende Nummer. */
     private data class Probe(
         val method: HttpMethod,
@@ -40,7 +48,8 @@ class WorkflowApiIT : WorkflowApiTestBase() {
             Probe(GET, "/workflow-bindings"),
             Probe(PUT, "/workflow-bindings/{typeId}", """{"definitionId":"{id}"}""", success = 204),
             Probe(DELETE, "/workflow-bindings/{typeId}", success = 204),
-            Probe(GET, "/workflow-statuses", onlyInProject = true),
+            Probe(GET, "/workflow-statuses"),
+            Probe(GET, "/workflow-roles", onlyInProject = true),
         )
     private var count = 0
 
@@ -139,15 +148,99 @@ class WorkflowApiIT : WorkflowApiTestBase() {
         assertThat(statuses.size()).isEqualTo(6)
     }
 
+    private fun JsonNode.keysAndCurrent(definitionId: String) =
+        values()
+            .filter { it["definitionId"].stringValue() == definitionId }
+            .map { it["key"].stringValue() to it["current"].booleanValue() }
+
+    /** Schon genannte Schlüssel früherer Status braucht der Editor: Wer einen neu vergibt, benennt den alten Status um. */
+    @Test
+    fun `statuses stand in the order of the newest version, earlier ones follow by key`() {
+        val s = Setup()
+        val root = loggedIn("root")
+        val first = listOf("open", "zeta", "beta", "alpha").map { statusJson(it) } + statusJson("done", "done")
+        val steps = listOf("open", "zeta", "beta", "alpha", "done").zipWithNext { a, b -> stepJson("to_$b", a, b) }
+        val second = listOf(statusJson("done", "done"), statusJson("mid"), statusJson("open"))
+        val newer = modelJson(second, listOf(stepJson("a", "open", "mid"), stepJson("b", "mid", "done")))
+        val expected = listOf("done" to true, "mid" to true, "open" to true, "alpha" to false, "beta" to false, "zeta" to false)
+
+        val ids =
+            listOf(Triple(ADMIN, root, "global"), Triple(PROJECT, s.lea, "own")).map { (base, cookie, key) ->
+                val id = createWorkflow(base, cookie, key, modelJson(first, steps))
+                call(PUT, "$base/workflows/$id", cookie, """{"name":"x","model":$newer}""", ifMatch = REV1).ok()
+                id
+            }
+
+        val inProject = get("$PROJECT/workflow-statuses", s.mia).ok().tree
+        ids.forEach { assertThat(inProject.keysAndCurrent(it)).isEqualTo(expected) }
+        // Global dieselbe Form und Reihenfolge, aber nichts aus Projekten.
+        val global = get("$ADMIN/workflow-statuses", root).ok().tree
+        assertThat(global.values().toList()).isEqualTo(inProject.values().filter { it["definitionId"].stringValue() != ids[1] })
+        assertThat(global.keysAndCurrent(ids[0])).isEqualTo(expected)
+        assertThat(global.keysAndCurrent("${DEFAULT_WORKFLOW.definitionId}").map { it.first })
+            .containsExactly("open", "in_progress", "done")
+    }
+
+    /** Wer die Nutzung nicht sehen darf, dessen Anfrage zählt auch keine Tickets: Sie wartet nicht einmal auf die gesperrte Tabelle. */
+    @Test
+    fun `usage is not even read for a viewer`() {
+        val s = Setup()
+        val own = createWorkflow(PROJECT, s.lea, "own")
+        val reads = listOf("/workflows", "/workflows/$own", "/workflow-bindings")
+        Executors.newSingleThreadExecutor().use { pool ->
+            TransactionTemplate(transactions).executeWithoutResult {
+                jdbc.sql("SET LOCAL idle_in_transaction_session_timeout = '60s'").update()
+                jdbc.sql("LOCK TABLE work_item_workflow IN ACCESS EXCLUSIVE MODE").update()
+                for (path in reads) {
+                    val answer = pool.submit(Callable { get(PROJECT + path, s.mia).answer })
+                    assertThat(answer).`as`(path).succeedsWithin(Duration.ofSeconds(10)).isEqualTo(200 to null)
+                }
+            }
+        }
+    }
+
+    /** Bedingungen gelten gegen alle globalen Rollen; `GET …/roles` nennt nur die mit Rechten im Schema des Projekts. */
+    @Test
+    fun `workflow roles are those a condition may name`() {
+        val s = Setup()
+        for ((key, name) in listOf("z-first" to "Ärztin", "a-last" to "zuletzt")) {
+            jdbc.sql("UPDATE role SET name = ? WHERE id = ?").params(name, data.role(key)).update()
+        }
+
+        val roles = get("$PROJECT/workflow-roles", s.mia).ok()
+
+        assertThat(roles.json).isEqualTo(
+            """[{"key":"z-first","name":"Ärztin"},{"key":"lead","name":"lead"},{"key":"member","name":"member"},""" +
+                """{"key":"viewer","name":"viewer"},{"key":"a-last","name":"zuletzt"}]""",
+        )
+        roles.tree.texts("key").forEach { createWorkflow(PROJECT, s.lea, "with-$it", simpleModel("hasRole('$it')")) }
+        assertThat(get("$PROJECT/roles", s.mia).ok().tree.texts("key")).containsExactly("lead", "member", "viewer")
+    }
+
+    /** Wer deployen, aber nicht verwalten darf, braucht für den Reiter „Workflows“ jeden dieser Pfade. */
+    @Test
+    fun `every read of the workflow tab works with view and deploy_workflow alone`() {
+        val s = Setup()
+        jdbc.sql("DELETE FROM permission_scheme_grant WHERE action NOT IN ('view', 'deploy_workflow')").update()
+        val own = createWorkflow(PROJECT, s.lea, "own")
+        val project = get(PROJECT, s.lea).ok().tree
+        assertThat(listOf("canAdminister", "canDeployWorkflows").map { project[it].booleanValue() }).containsExactly(false, true)
+        val reads = paths.filter { it.method == GET }.map { it.pattern.replace("{id}", own) } + "/work-item-types" + "/fields" + "/roles"
+        for (path in reads) assertThat(get(PROJECT + path, s.lea).answer).`as`(path).isEqualTo(200 to null)
+    }
+
     /** Spec 6.6. Kommt ein Pfad dazu, muss er in die Tabelle. */
     @Test
     fun `rights per path and role`() {
         val s = Setup()
         val root = loggedIn("root")
 
-        fun mapped(base: String) = mappedPaths(base).filter { (_, path) -> path.startsWith("/workflow") }.toSet()
-        assertThat(paths.map { it.method to it.pattern }.toSet()).isEqualTo(mapped("/api/v1/projects/{key}"))
-        assertThat(paths.filterNot { it.onlyInProject }.map { it.method to it.pattern }.toSet()).isEqualTo(mapped(ADMIN))
+        val ticket = "/api/v1/projects/{key}/work-items/{number}/workflow"
+        // Die Rechte an den Ticketpfaden prüfen WorkItemApiIT und TicketWorkflowApiIT.
+        val ofTickets = setOf(GET to ticket, POST to "$ticket/transitions", POST to "$ticket/reopen")
+        val inProject = paths.map { it.method to "/api/v1/projects/{key}${it.pattern}" }
+        val inAdmin = paths.filterNot { it.onlyInProject }.map { it.method to ADMIN + it.pattern }
+        assertThat(workflowPaths()).isEqualTo((inProject + inAdmin + ofTickets).toSet())
         val cookies = mapOf("lea" to s.lea, "mia" to s.mia, "root" to root) + listOf("vic", "otto").associateWith(::loggedIn)
 
         fun answers(

@@ -3,6 +3,7 @@ package org.protrack.workflow.http
 import org.protrack.common.http.JsonBody
 import org.protrack.common.http.etag
 import org.protrack.common.http.invalidRequest
+import org.protrack.project.Role
 import org.protrack.workflow.EffectiveBinding
 import org.protrack.workflow.StatusCategory
 import org.protrack.workflow.StatusDef
@@ -84,21 +85,8 @@ data class WorkflowResponse(
     val model: ModelBody?,
 ) {
     companion object {
-        /** [withUsage] nur für Aufrufer, die im Bereich der Anfrage deployen dürfen. */
-        fun of(
-            w: Workflow,
-            withUsage: Boolean,
-        ) = WorkflowResponse(
-            w.id,
-            w.key,
-            w.name,
-            w.projectId,
-            w.isFixed,
-            w.version,
-            w.revision,
-            w.inUse.takeIf { withUsage },
-            w.model?.let(ModelBody::of),
-        )
+        fun of(w: Workflow) =
+            WorkflowResponse(w.id, w.key, w.name, w.projectId, w.isFixed, w.version, w.revision, w.inUse, w.model?.let(ModelBody::of))
     }
 }
 
@@ -120,10 +108,7 @@ data class WorkflowBindingResponse(
     val otherTickets: Long?,
 ) {
     companion object {
-        fun of(
-            b: EffectiveBinding,
-            withUsage: Boolean,
-        ) = WorkflowBindingResponse(b.typeId, b.definitionId, b.source.apiKey, b.otherTickets.takeIf { withUsage })
+        fun of(b: EffectiveBinding) = WorkflowBindingResponse(b.typeId, b.definitionId, b.source.apiKey, b.otherTickets)
     }
 }
 
@@ -138,6 +123,15 @@ data class WorkflowStatusResponse(
 ) {
     companion object {
         fun of(s: WorkflowStatus) = WorkflowStatusResponse(s.id, s.definitionId, s.key.value, s.name, s.category.apiKey, s.isEnd, s.current)
+    }
+}
+
+data class WorkflowRoleResponse(
+    val key: String,
+    val name: String,
+) {
+    companion object {
+        fun of(r: Role) = WorkflowRoleResponse(r.key, r.name)
     }
 }
 
@@ -182,13 +176,10 @@ data class TicketWorkflowResponse(
     }
 }
 
-/** Nur für Aufrufer, die [workflow] ändern dürfen: Die Antwort nennt die Nutzung. */
 internal fun workflowAnswer(
     workflow: Workflow,
     status: HttpStatus = HttpStatus.OK,
-    withUsage: Boolean = true,
-): ResponseEntity<WorkflowResponse> =
-    ResponseEntity.status(status).eTag(etag(workflow.revision)).body(WorkflowResponse.of(workflow, withUsage))
+): ResponseEntity<WorkflowResponse> = ResponseEntity.status(status).eTag(etag(workflow.revision)).body(WorkflowResponse.of(workflow))
 
 internal fun newWorkflow(node: JsonNode): WorkflowDraft = workflowDraft(node).also { if (it.key == null) throw invalidRequest() }
 

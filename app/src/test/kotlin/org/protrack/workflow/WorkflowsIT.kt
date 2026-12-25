@@ -67,7 +67,7 @@ class WorkflowsIT : WorkflowsTestBase() {
 
         assertThat(default)
             .isEqualTo(Workflow(defaultId, "simple", "Einfach", null, true, 1, DEFAULT_WORKFLOW, inUse = false, revision = 1))
-        assertThat(workflows.usableIn(project.id)).containsExactly(default.copy(inUse = null))
+        assertThat(workflows.usableIn(project.id, withUsage = true)).containsExactly(default.copy(inUse = null))
     }
 
     @Test
@@ -84,7 +84,9 @@ class WorkflowsIT : WorkflowsTestBase() {
         )
         assertThat(model.transitions.map { it.key.value to it.condition })
             .containsExactly("start" to null, "finish" to "field.priority < 3", "back" to null)
-        assertThat(workflows.usableIn(project.id)).containsExactly(created, workflows.global().single().copy(inUse = null))
+        val default = workflows.global().single().copy(inUse = null)
+        assertThat(workflows.usableIn(project.id, withUsage = true)).containsExactly(created, default)
+        assertThat(workflows.usableIn(project.id, withUsage = false)).containsExactly(created.copy(inUse = null), default)
         assertThat(versionRow(model.definitionVersionId)).isEqualTo(
             mapOf("version" to 1, "bpmn_xml" to BpmnGenerator.toBpmnXml(model), "needs_engine" to false, "created_by" to lead.id),
         )
@@ -96,7 +98,7 @@ class WorkflowsIT : WorkflowsTestBase() {
         val own = create()
         val global = create(draft("shared"), scope = null)
 
-        assertThat(workflows.usableIn(far).map { it.key }).containsExactly("shared", "simple")
+        assertThat(workflows.usableIn(far, withUsage = true).map { it.key }).containsExactly("shared", "simple")
         assertThat(workflows.global().map { it.key }).containsExactly("shared", "simple")
         val notFound = "workflow.notFound" to 404
         assertThat(problem { workflows.save(lead, far, own.id, 1, draft(null)) }).isEqualTo(notFound)
@@ -180,7 +182,7 @@ class WorkflowsIT : WorkflowsTestBase() {
         val own = create()
         assertThat(problem { save(own, broken.copy(key = null)) }).isEqualTo("workflow.modelInvalid" to 400)
         assertThat(problem { save(own, draft(null, name = "")) }).isEqualTo("workflow.nameInvalid" to 400)
-        assertThat(workflows.usableIn(project.id)).contains(own)
+        assertThat(workflows.usableIn(project.id, withUsage = true)).contains(own)
     }
 
     @Test
@@ -207,7 +209,7 @@ class WorkflowsIT : WorkflowsTestBase() {
         assertThat(v2.model!!.statuses.take(3)).isEqualTo(v1.model!!.statuses)
         assertThat(versionRow(v1.model!!.definitionVersionId)).isEqualTo(oldRow)
         assertThat(registry.byVersion(v1.model!!.definitionVersionId)).isEqualTo(v1.model)
-        assertThat(workflows.usableIn(project.id)).contains(v2)
+        assertThat(workflows.usableIn(project.id, withUsage = true)).contains(v2)
 
         // Ein entfernter Status behält seine ID und bekommt sie zurück.
         val v3 = save(v2, draft(null))
@@ -280,7 +282,7 @@ class WorkflowsIT : WorkflowsTestBase() {
         val v3 = save(save(v1, withReview()), draft(null))
 
         assertThat(problem { save(v3, refused) }).isEqualTo(changed)
-        assertThat(workflows.usableIn(project.id)).contains(v3)
+        assertThat(workflows.usableIn(project.id, withUsage = true)).contains(v3)
     }
 
     /** Name und Kategorie gehören zum Status: Sie gelten auch für Tickets auf alten Versionen und für entfernte Status. */
@@ -319,7 +321,7 @@ class WorkflowsIT : WorkflowsTestBase() {
 
         assertThat(problem { delete(withTicket) }).isEqualTo(inUse)
         assertThat(workflows.global().associate { it.key to it.inUse }).isEqualTo(mapOf("simple" to false, "ticket" to true))
-        assertThat(workflows.usableIn(project.id).associate { it.key to it.inUse })
+        assertThat(workflows.usableIn(project.id, withUsage = true).associate { it.key to it.inUse })
             .isEqualTo(mapOf("bound" to false, "simple" to null, "ticket" to null))
         assertThat(problem { workflows.delete(admin, null, defaultId) }).isEqualTo("workflow.fixed" to 409)
 
@@ -365,8 +367,8 @@ class WorkflowsIT : WorkflowsTestBase() {
     @Test
     fun `bindings list every usable type by key`() {
         val own = data.type("audit", projectId = project.id)
-        assertThat(workflows.bindings(project.id).map { it.typeId }).containsExactly(own, epic, phase, story, subtask)
-        assertThat(workflows.bindings(null).map { it.typeId }).containsExactly(epic, phase, story, subtask)
+        assertThat(workflows.bindings(project.id, withUsage = true).map { it.typeId }).containsExactly(own, epic, phase, story, subtask)
+        assertThat(workflows.bindings(null, withUsage = true).map { it.typeId }).containsExactly(epic, phase, story, subtask)
     }
 
     @Test
@@ -456,7 +458,7 @@ class WorkflowsIT : WorkflowsTestBase() {
         val (_, broken) = data.workflowStatus("perf_mig_01", "done", "done", true)
         jdbc.sql("UPDATE workflow_definition_version SET bpmn_xml = '<x/>' WHERE id = :id").param("id", broken).update()
 
-        val listed = workflows.usableIn(project.id).associateBy { it.key }
+        val listed = workflows.usableIn(project.id, withUsage = true).associateBy { it.key }
 
         assertThat(listed.keys).containsExactly("own", "perf_mig_01", "perf_simple", "simple")
         assertThat(listed.filterValues { it.model == null }.keys).containsExactly("perf_mig_01", "perf_simple")
@@ -511,7 +513,8 @@ class WorkflowsIT : WorkflowsTestBase() {
             scope: UUID?,
         ): List<Pair<String, Int>?> {
             val target = if (scope == null) global else own
-            val spare = workflows.usableIn(project.id).first { it.projectId == scope && it.id != target.id && !it.isFixed }
+            val usable = workflows.usableIn(project.id, withUsage = false)
+            val spare = usable.first { it.projectId == scope && it.id != target.id && !it.isFixed }
             return listOf(
                 problem { workflows.create(actor, scope, draft("k-" + UuidV7.generate().toString().takeLast(12))) },
                 problem { workflows.save(actor, scope, target.id, target.revision, draft(null)) },

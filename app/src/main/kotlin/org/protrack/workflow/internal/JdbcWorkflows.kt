@@ -7,6 +7,7 @@ import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
+import org.protrack.project.Role
 import org.protrack.workflow.BindingSource
 import org.protrack.workflow.ConditionProblem
 import org.protrack.workflow.ConditionViolation
@@ -33,6 +34,8 @@ import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
+import java.text.Collator
+import java.util.Locale
 import java.util.UUID
 
 /** Dieselbe Regel wie bei Typen und Feldern; die Datenbank prüft sie nicht, weil Messdaten andere Schlüssel tragen (V0026). */
@@ -82,18 +85,23 @@ class JdbcWorkflows(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun usableIn(projectId: UUID): List<Workflow> {
+    override fun usableIn(
+        projectId: UUID,
+        withUsage: Boolean,
+    ): List<Workflow> {
         val rows = load(USABLE, projectId)
-        return workflows(rows, usedOf(rows.filter { it.projectId != null }.map { it.id }))
+        return workflows(rows, usedOf(rows.filter { withUsage && it.projectId != null }.map { it.id }))
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     override fun find(
         projectId: UUID?,
         id: UUID,
+        withUsage: Boolean,
     ): Workflow {
         val rows = load("d.id = :id AND $USABLE", projectId, id)
-        return workflows(rows, usedOf(rows.filter { it.projectId == projectId }.map { it.id })).singleOrNull() ?: throw notFound()
+        val used = usedOf(rows.filter { withUsage && it.projectId == projectId }.map { it.id })
+        return workflows(rows, used).singleOrNull() ?: throw notFound()
     }
 
     override fun create(
@@ -175,13 +183,16 @@ class JdbcWorkflows(
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    override fun bindings(projectId: UUID?): List<EffectiveBinding> {
+    override fun bindings(
+        projectId: UUID?,
+        withUsage: Boolean,
+    ): List<EffectiveBinding> {
         val usableTypes = if (projectId == null) types.global() else types.usableIn(projectId)
         val definitions = load(USABLE, projectId)
         val default = definitions.first { it.isFixed }.id
         val newestVersion = definitions.associate { it.id to it.versionId }
         val bound = boundDefinitions(projectId)
-        val open = projectId?.let(::openTickets)
+        val open = projectId?.takeIf { withUsage }?.let(::openTickets)
         return usableTypes.map { type ->
             val (definitionId, source) =
                 bound[type.id to projectId]?.let { it to if (projectId == null) BindingSource.GLOBAL else BindingSource.PROJECT }
@@ -239,11 +250,31 @@ class JdbcWorkflows(
         projectId: UUID,
     ): List<WorkflowStatus> {
         if (!can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
-        val rows = load(USABLE, projectId)
+        return orderedStatuses(load(USABLE, projectId))
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun globalStatuses(): List<WorkflowStatus> = orderedStatuses(load(USABLE, null))
+
+    @Transactional(readOnly = true)
+    override fun conditionRoles(): List<Role> {
+        val byName = Collator.getInstance(Locale.GERMAN)
+        return conditions.usableRoles().sortedWith(compareBy<Role, String>(byName) { it.name }.thenBy { it.key })
+    }
+
+    /** Je Definition erst die Status der neuesten Version in deren Reihenfolge, dann frühere nach Schlüssel. */
+    private fun orderedStatuses(rows: List<Row>): List<WorkflowStatus> {
         val statuses = statusesOf(rows.map { it.id }).groupBy { it.definitionId }
         return rows.flatMap { row ->
-            val current = modelOf(row)?.statuses?.map { it.id }
-            statuses[row.id].orEmpty().map { it.copy(current = current == null || it.id in current) }
+            val position =
+                modelOf(row)
+                    ?.statuses
+                    ?.withIndex()
+                    ?.associate { (index, status) -> status.id to index }
+            statuses[row.id]
+                .orEmpty()
+                .map { it.copy(current = position == null || it.id in position) }
+                .sortedWith(compareBy({ position?.get(it.id) ?: Int.MAX_VALUE }, { it.key.value }))
         }
     }
 
@@ -517,11 +548,11 @@ class JdbcWorkflows(
         return copy(statuses = statuses.map { s -> byId[s.id]?.let { s.copy(name = it.name, category = it.category) } ?: s })
     }
 
-    /** Alle Status der Definitionen, auch frühere; [WorkflowStatus.current] ist hier noch nicht ermittelt. */
+    /** Alle Status der Definitionen, auch frühere; [WorkflowStatus.current] und die Reihenfolge ergeben sich erst aus dem Modell. */
     private fun statusesOf(definitionIds: List<UUID>): List<WorkflowStatus> {
         if (definitionIds.isEmpty()) return emptyList()
         return jdbc
-            .sql("SELECT id, definition_id, key, name, category, is_end FROM workflow_status WHERE definition_id IN (:ids) ORDER BY id")
+            .sql("SELECT id, definition_id, key, name, category, is_end FROM workflow_status WHERE definition_id IN (:ids)")
             .param("ids", definitionIds)
             .query { rs, _ -> status(rs) }
             .list()

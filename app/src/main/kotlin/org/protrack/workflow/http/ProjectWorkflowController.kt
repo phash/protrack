@@ -38,8 +38,7 @@ class ProjectWorkflowController(
         @PathVariable key: String,
     ): List<WorkflowResponse> {
         val project = scope.visible(key)
-        val withUsage = scope.canDeploy(project)
-        return workflows.usableIn(project.projectId).map { WorkflowResponse.of(it, withUsage) }
+        return workflows.usableIn(project.projectId, withUsage = scope.canDeploy(project)).map(WorkflowResponse::of)
     }
 
     @PostMapping("/workflows")
@@ -57,7 +56,7 @@ class ProjectWorkflowController(
         @PathVariable id: PlainId,
     ): ResponseEntity<WorkflowResponse> {
         val project = scope.visible(key)
-        return workflowAnswer(workflows.find(project.projectId, id.value), withUsage = scope.canDeploy(project))
+        return workflowAnswer(workflows.find(project.projectId, id.value, withUsage = scope.canDeploy(project)))
     }
 
     @PutMapping("/workflows/{id}")
@@ -95,8 +94,7 @@ class ProjectWorkflowController(
         @PathVariable key: String,
     ): List<WorkflowBindingResponse> {
         val project = scope.visible(key)
-        val withUsage = scope.canDeploy(project)
-        return workflows.bindings(project.projectId).map { WorkflowBindingResponse.of(it, withUsage) }
+        return workflows.bindings(project.projectId, withUsage = scope.canDeploy(project)).map(WorkflowBindingResponse::of)
     }
 
     @PutMapping("/workflow-bindings/{typeId}")
@@ -127,5 +125,14 @@ class ProjectWorkflowController(
     ): List<WorkflowStatusResponse> {
         val (actor, projectId) = scope.visible(key)
         return workflows.statuses(actor, projectId).map(WorkflowStatusResponse::of)
+    }
+
+    /** Auswahl für `hasRole`; `GET …/roles` nennt nur Rollen mit Rechten im Schema des Projekts, Bedingungen kennen alle. */
+    @GetMapping("/workflow-roles")
+    fun roles(
+        @PathVariable key: String,
+    ): List<WorkflowRoleResponse> {
+        scope.visible(key)
+        return workflows.conditionRoles().map(WorkflowRoleResponse::of)
     }
 }
