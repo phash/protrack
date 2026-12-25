@@ -667,7 +667,8 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
   - Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`:
     In 1.0 hat ein Kind immer genau die Stufe seines Elternteils. Gesetzt wird die Stufe am obersten Container; der ganze
     Baum folgt. Umhängen übernimmt die Stufe des neuen Elternteils und braucht „verwalten“, wenn sich dadurch Stufen
-    ändern. Verliert ein Verantwortlicher die Sicht auf ein Ticket, wird er dort geleert.
+    ändern. Verliert ein Verantwortlicher dabei die Sicht auf ein Ticket, wird er dort geleert. Ändern sich
+    dagegen Gruppen, Rollen, Freigaben oder Mitgliedschaften, bleibt er eingetragen, sieht das Ticket aber nicht.
   - **Strikte Vererbung:** Ein Kind ist nie restriktiver als sein Container. Ein Summenbalken enthält
     damit nie Werte, die sein Betrachter nicht sehen darf.
   - Abhängigkeiten zwischen Arbeitspaketen verschiedener Stufen im selben Projekt rechnen normal. Wer

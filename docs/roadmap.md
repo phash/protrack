@@ -477,4 +477,4 @@ Dadurch geändert: Jede Stufe hat jetzt eine Untergrenze aus ihrer längsten Ket
 
 **Nachtrag 2026-12-25 (S1-2a geplant):** Der Plan steht in `docs/superpowers/plans/2026-12-25-s1-2a-arbeitspakete.md`. S1-6a nennt den Editor mit Vorschau. Größen, Spannen und Reihenfolge der Stufen sind unverändert.
 
-**Nachtrag 2026-12-25 (Funde aus S1-2a):** Bäume haben höchstens 50 Ebenen (Konzept 4.1, Entwurf S1-2a Abschnitt 10). Vor der OpenAPI-Beschreibung in S1-7 ist zu entscheiden, ob die Listen der Kindtickets und Kommentare Seiten bekommen. Größen, Spannen und Reihenfolge der Stufen sind unverändert.
+**Nachtrag 2026-12-25 (Funde aus S1-2a):** Bäume haben höchstens 50 Ebenen (Konzept 4.1, Entwurf S1-2a Abschnitt 10). Vor S1-7 sind vier Punkte zu klären: Seiten und Textlänge in Kindtickets, Kommentaren und Historie; Kennzeichnung eines vom Agenten bearbeiteten menschlichen Kommentars; Ablehnung eines unpassenden `Accept` vor dem Schreiben in `identity` und `project`; Verantwortliche, die durch geänderte Rechte die Sicht verlieren. Größen, Spannen und Reihenfolge der Stufen sind unverändert.
