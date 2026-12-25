@@ -233,6 +233,15 @@ class JdbcProjects(
             .orElse(null)
 
     @Transactional(readOnly = true)
+    override fun schemeLevelIds(id: UUID): Map<UUID, UUID> =
+        jdbc
+            .sql("SELECT id, scheme_level_id FROM security_level WHERE project_id = :id")
+            .param("id", id)
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getObject("scheme_level_id", UUID::class.java) }
+            .list()
+            .toMap()
+
+    @Transactional(readOnly = true)
     override fun members(id: UUID): List<Membership> {
         requireProject(id)
         return jdbc

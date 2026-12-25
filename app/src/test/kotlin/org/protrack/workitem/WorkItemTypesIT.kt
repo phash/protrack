@@ -92,6 +92,19 @@ class WorkItemTypesIT : PostgresTestBase() {
     }
 
     @Test
+    fun `name is trimmed and holds 1 to 100 characters`() {
+        val type = types.create(null, draft("risk").copy(name = " \t" + "😀".repeat(100) + "\n"))
+        assertThat(type.name).isEqualTo("😀".repeat(100))
+        assertThat(types.update(null, type.id, type.asChange().copy(name = " Neu ")).name).isEqualTo("Neu")
+        listOf("" to "type.nameInvalid", " \n" to "type.nameInvalid", "a".repeat(101) to "type.nameInvalid", "a\u0000" to "request.invalid")
+            .forEach { (name, key) ->
+                assertThat(failure { types.create(null, draft("other").copy(name = name)) }).`as`(name).isEqualTo(key to 400)
+                assertThat(failure { types.update(null, type.id, type.asChange().copy(name = name)) }).`as`(name).isEqualTo(key to 400)
+            }
+        assertThat(types.global().map { it.name }).containsExactly("Neu")
+    }
+
+    @Test
     fun `icon must be known, the icons of the fixed types are`() {
         assertThat(failure { types.create(null, draft("risk", icon = "rocket")) }).isEqualTo("type.iconUnknown" to 400)
         val type = types.create(null, draft("risk"))

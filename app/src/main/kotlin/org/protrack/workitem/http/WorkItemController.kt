@@ -1,0 +1,240 @@
+package org.protrack.workitem.http
+
+import org.protrack.project.Projects
+import org.protrack.workitem.ActivityEntry
+import org.protrack.workitem.NewWorkItem
+import org.protrack.workitem.WorkItem
+import org.protrack.workitem.WorkItemChange
+import org.protrack.workitem.WorkItems
+import org.protrack.workitem.internal.ActivityField
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.JsonNode
+import java.time.Instant
+import java.util.UUID
+
+internal const val DEFAULT_LIMIT = "50"
+
+/**
+ * Ticket in der API. [levelId] ist die Stufe des Sichtbarkeitsschemas, also dieselbe ID wie in `GET …/security-levels` und wie
+ * sie `PUT …/security-level` erwartet; die interne Projektstufe kommt nicht vor. Null nur, wenn die Stufe zwischen dem Lesen
+ * des Tickets und ihrem Nachschlagen gelöscht wurde.
+ */
+data class WorkItemResponse(
+    val id: UUID,
+    val number: Long,
+    val typeId: UUID,
+    val title: String,
+    val description: String?,
+    val descriptionHtml: String?,
+    val parentId: UUID?,
+    val parentNumber: Long?,
+    val path: String,
+    val ownerId: UUID?,
+    val reporterId: UUID?,
+    val priority: Int?,
+    val levelId: UUID?,
+    val revision: Long,
+) {
+    companion object {
+        fun of(
+            w: WorkItem,
+            schemeLevelIds: Map<UUID, UUID>,
+        ) = WorkItemResponse(
+            w.id,
+            w.number,
+            w.typeId,
+            w.title,
+            w.description,
+            w.descriptionHtml,
+            w.parentId,
+            w.parentNumber,
+            w.path,
+            w.ownerId,
+            w.reporterId,
+            w.priority,
+            schemeLevelIds[w.securityLevelId],
+            w.revision,
+        )
+    }
+}
+
+/**
+ * Eintrag der Historie in der API. Beim Feld `security_level` sind die Werte Stufen des Schemas wie [WorkItemResponse.levelId];
+ * null steht dort für eine inzwischen gelöschte Stufe.
+ */
+data class ActivityResponse(
+    val id: UUID,
+    val createdAt: Instant,
+    val actorKind: String,
+    val principalId: UUID?,
+    val tokenId: UUID?,
+    val field: String,
+    val oldValue: Any?,
+    val newValue: Any?,
+    val causeKind: String,
+    val causeWorkItemId: UUID?,
+    val commentId: UUID?,
+) {
+    companion object {
+        fun of(
+            e: ActivityEntry,
+            schemeLevelIds: Map<UUID, UUID>,
+        ): ActivityResponse {
+            fun value(raw: Any?) = if (e.field == ActivityField.SECURITY_LEVEL.key) schemeLevelIds[UUID.fromString(raw as String)] else raw
+            return ActivityResponse(
+                e.id,
+                e.createdAt,
+                e.actorKind.key,
+                e.principalId,
+                e.tokenId,
+                e.field,
+                value(e.oldValue),
+                value(e.newValue),
+                e.causeKind,
+                e.causeWorkItemId,
+                e.commentId,
+            )
+        }
+    }
+}
+
+/**
+ * Tickets eines Projekts (Spec S1-2a 7.8). Antworten mit einem Ticket tragen `ETag: "<revision>"`; `PATCH` und `PUT` verlangen
+ * diesen Wert in `If-Match`. Rechte und Sichtbarkeit prüfen [ProjectScope] und [WorkItems].
+ */
+@RestController
+@RequestMapping("/api/v1/projects/{key}/work-items")
+class WorkItemController(
+    private val scope: ProjectScope,
+    private val items: WorkItems,
+    private val projects: Projects,
+) {
+    /** Oberste Tickets nach Nummer; die nächste Seite beginnt nach [afterNumber]. */
+    @GetMapping
+    fun roots(
+        @PathVariable key: String,
+        @RequestParam(required = false) afterNumber: Long?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: Int,
+    ): List<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber, limit)) }
+
+    @PostMapping
+    fun create(
+        @PathVariable key: String,
+        @RequestBody node: JsonNode,
+    ): ResponseEntity<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId ->
+            val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority"))
+            val new =
+                NewWorkItem(
+                    typeId = body.uuid("typeId"),
+                    title = body.text("title"),
+                    description = body.optionalText("description"),
+                    parentNumber = body.optionalLong("parentNumber"),
+                    ownerId = body.optionalUuid("ownerId"),
+                    priority = body.optionalInt("priority"),
+                )
+            answer(items.create(actor, projectId, new), HttpStatus.CREATED)
+        }
+
+    @GetMapping("/{number}")
+    fun get(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+    ): ResponseEntity<WorkItemResponse> = scope.tickets(key) { actor, projectId -> answer(items.find(actor, projectId, number)) }
+
+    /** Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. */
+    @PatchMapping("/{number}")
+    fun update(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+        @RequestBody node: JsonNode,
+    ): ResponseEntity<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId ->
+            val revision = expectedRevision(ifMatch)
+            val body = JsonBody(node, setOf("title", "description", "ownerId", "priority"))
+            val change =
+                WorkItemChange(
+                    title = body.change("title", body::text),
+                    description = body.change("description", body::optionalText),
+                    ownerId = body.change("ownerId", body::optionalUuid),
+                    priority = body.change("priority", body::optionalInt),
+                )
+            answer(items.update(actor, projectId, number, revision, change))
+        }
+
+    @GetMapping("/{number}/children")
+    fun children(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+    ): List<WorkItemResponse> = scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number)) }
+
+    /** `{"parentNumber": 12}` hängt unter Ticket 12, `{"parentNumber": null}` nach oben. */
+    @PutMapping("/{number}/parent")
+    fun move(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+        @RequestBody node: JsonNode,
+    ): ResponseEntity<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId ->
+            val revision = expectedRevision(ifMatch)
+            val body = JsonBody(node, setOf("parentNumber"))
+            answer(items.move(actor, projectId, number, revision, body.present("parentNumber", body::optionalLong)))
+        }
+
+    /** `{"levelId": …}` nennt eine Stufe des Sichtbarkeitsschemas des Projekts. */
+    @PutMapping("/{number}/security-level")
+    fun setSecurityLevel(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+        @RequestHeader("If-Match", required = false) ifMatch: String?,
+        @RequestBody node: JsonNode,
+    ): ResponseEntity<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId ->
+            val revision = expectedRevision(ifMatch)
+            val levelId = JsonBody(node, setOf("levelId")).uuid("levelId")
+            answer(items.setSecurityLevel(actor, projectId, number, revision, levelId))
+        }
+
+    /** Historie, neueste zuerst; [before] ist die ID des letzten Eintrags der vorigen Seite. */
+    @GetMapping("/{number}/activity")
+    fun activity(
+        @PathVariable key: String,
+        @PathVariable number: Long,
+        @RequestParam(required = false) before: UUID?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: Int,
+    ): List<ActivityResponse> =
+        scope.tickets(key) { actor, projectId ->
+            val entries = items.activity(actor, projectId, number, before, limit)
+            val levels = projects.schemeLevelIds(projectId)
+            entries.map { ActivityResponse.of(it, levels) }
+        }
+
+    /** Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */
+    private fun responses(
+        projectId: UUID,
+        found: List<WorkItem>,
+    ): List<WorkItemResponse> {
+        val levels = projects.schemeLevelIds(projectId)
+        return found.map { WorkItemResponse.of(it, levels) }
+    }
+
+    private fun answer(
+        item: WorkItem,
+        status: HttpStatus = HttpStatus.OK,
+    ): ResponseEntity<WorkItemResponse> =
+        ResponseEntity.status(status).eTag(etag(item.revision)).body(responses(item.projectId, listOf(item)).single())
+}

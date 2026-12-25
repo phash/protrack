@@ -43,6 +43,7 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'project.levelNotInScheme',
       'project.notFound',
       'project.timeZoneInvalid',
+      'request.ifMatchMissing',
       'request.invalid',
       'role.inUse',
       'role.keyInvalid',

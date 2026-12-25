@@ -194,6 +194,12 @@ class ProjectAccessIT : PostgresTestBase() {
             assertThat(projects.projectLevel(s.pt.id, id)).isNull()
         }
         assertThat(projects.projectLevel(UUID.randomUUID(), s.securityScheme.levelIds[0])).isNull()
+        val schemeLevelIds =
+            s.project.securityLevelIds
+                .zip(s.securityScheme.levelIds)
+                .toMap()
+        assertThat(projects.schemeLevelIds(s.pt.id)).isEqualTo(schemeLevelIds)
+        assertThat(projects.schemeLevelIds(UUID.randomUUID())).isEmpty()
     }
 
     /** Zufällige Rollen, Freigaben, Gruppen und Projekte; je Projekt und Stufe ein Arbeitspaket. Liefert Benutzer und Projekte. */

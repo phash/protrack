@@ -35,6 +35,7 @@ export const API_ERROR_KEYS = [
   'project.levelNotInScheme',
   'project.notFound',
   'project.timeZoneInvalid',
+  'request.ifMatchMissing',
   'request.invalid',
   'role.inUse',
   'role.keyInvalid',

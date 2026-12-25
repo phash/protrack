@@ -5,6 +5,7 @@
     "forbidden": "Dafür fehlt die Berechtigung."
   },
   "request": {
+    "ifMatchMissing": "Der Anfrage fehlt der Bearbeitungsstand (If-Match). Bitte laden Sie die Seite neu.",
     "invalid": "Die Eingabe ist ungültig."
   },
   "link": {

@@ -93,6 +93,9 @@ interface Projects {
         schemeLevelId: UUID,
     ): UUID?
 
+    /** Umkehrung von [projectLevel] für alle Stufen des Projekts: Projektstufe -> [SchemeLevel.id]. */
+    fun schemeLevelIds(id: UUID): Map<UUID, UUID>
+
     fun members(id: UUID): List<Membership>
 
     /**

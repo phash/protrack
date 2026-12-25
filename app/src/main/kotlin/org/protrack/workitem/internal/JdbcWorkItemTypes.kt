@@ -41,6 +41,7 @@ class JdbcWorkItemTypes(
         draft: TypeDraft,
     ): WorkItemType {
         if (!KEY.matches(draft.key)) throw WorkItemException("type.keyInvalid", 400)
+        val name = checkedName(draft.name)
         checkIcon(draft.icon)
         checkCapabilities(draft.capabilities, draft.mayBeRoot)
         lockTypes()
@@ -55,7 +56,7 @@ class JdbcWorkItemTypes(
                 """.trimIndent(),
             ).param("id", id)
             .param("key", draft.key)
-            .param("name", draft.name)
+            .param("name", name)
             .param("icon", draft.icon)
             .param("capabilities", joined(draft.capabilities))
             .param("mayBeRoot", draft.mayBeRoot)
@@ -70,6 +71,7 @@ class JdbcWorkItemTypes(
         id: UUID,
         change: TypeChange,
     ): WorkItemType {
+        val name = checkedName(change.name)
         checkIcon(change.icon)
         val current = lockType(projectId, id)
         val capabilitiesChanged = change.capabilities != current.capabilities
@@ -85,7 +87,7 @@ class JdbcWorkItemTypes(
                    SET name = :name, icon = :icon, capabilities = string_to_array(:capabilities, ','), may_be_root = :mayBeRoot
                  WHERE id = :id
                 """.trimIndent(),
-            ).param("name", change.name)
+            ).param("name", name)
             .param("icon", change.icon)
             .param("capabilities", joined(change.capabilities))
             .param("mayBeRoot", change.mayBeRoot)
@@ -140,6 +142,13 @@ class JdbcWorkItemTypes(
             .optional()
             .orElseThrow { WorkItemException("type.notFound", 404) }
         return find(id)
+    }
+
+    private fun checkedName(raw: String): String {
+        checkStorable(raw)
+        val name = raw.trim()
+        if (isEmptyText(name) || codePoints(name) > MAX_NAME) throw WorkItemException("type.nameInvalid", 400)
+        return name
     }
 
     private fun checkIcon(icon: String) {
@@ -246,4 +255,8 @@ class JdbcWorkItemTypes(
     private fun typeFixed() = WorkItemException("type.fixed", 409)
 
     private fun typeInUse() = WorkItemException("type.inUse", 409)
+
+    private companion object {
+        const val MAX_NAME = 100
+    }
 }

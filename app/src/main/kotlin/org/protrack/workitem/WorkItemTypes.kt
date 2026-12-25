@@ -61,7 +61,8 @@ data class TypeChange(
  * Feste und freie Typen (Spec S1-2a 7.3). `projectId` ist der Geltungsbereich: null für globale Typen, sonst das Projekt. Ein
  * Typ außerhalb des genannten Bereichs ist `type.notFound` 404. Rechte prüft der Aufrufer.
  *
- * Anlegen und Ändern melden außerdem `type.iconUnknown` 400 (nicht in [ICONS]), `type.capabilitiesConflict` 400 (`subitem`
+ * Anlegen und Ändern melden außerdem `type.nameInvalid` 400 (nach Entfernen des Leerraums am Rand 1 bis 100 Zeichen),
+ * `request.invalid` 400 (Zeichen U+0000 im Namen), `type.iconUnknown` 400 (nicht in [ICONS]), `type.capabilitiesConflict` 400 (`subitem`
  * darf nicht oben stehen, `milestone` und `container` schließen sich aus) und `type.parentInvalid` 400 (ein Projekttyp nennt
  * globale Typen und Typen desselben Projekts als Eltern, ein globaler nur globale).
  */
