@@ -77,6 +77,7 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'workItem.priorityInvalid',
       'workItem.revisionConflict',
       'workItem.titleInvalid',
+      'workItem.tooDeep',
       'workItem.typeNotAllowedHere',
       'workItem.typeNotRoot',
     ].sort(),

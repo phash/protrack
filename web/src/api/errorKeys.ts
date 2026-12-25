@@ -69,6 +69,7 @@ export const API_ERROR_KEYS = [
   'workItem.priorityInvalid',
   'workItem.revisionConflict',
   'workItem.titleInvalid',
+  'workItem.tooDeep',
   'workItem.typeNotAllowedHere',
   'workItem.typeNotRoot',
 ] as const;

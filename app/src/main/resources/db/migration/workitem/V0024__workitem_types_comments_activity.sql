@@ -36,11 +36,14 @@ CREATE TABLE work_item_type_parent (
 
 -- title enthält mindestens ein Zeichen, das kein Leerraum ist (auch Tabulator und Zeilenumbruch zählen als Leerraum).
 -- description bleibt der Markdown-Quelltext; description_html ist das bereinigte HTML, render_version die Version der Umwandlung.
+-- path hat höchstens 50 Ebenen: Bei sehr langen Pfaden wächst das Backend beim Einfügen in work_item_path_gist auf mehrere GB,
+-- und der ganze Server startet neu. Der Dienst prüft dieselbe Grenze vorher (JdbcWorkItems.MAX_DEPTH).
 ALTER TABLE work_item
     ADD COLUMN description_html text,
     ADD COLUMN render_version   smallint NOT NULL DEFAULT 1,
     ADD CONSTRAINT work_item_title_check CHECK (title ~ '\S' AND char_length(title) <= 255),
     ADD CONSTRAINT work_item_description_check CHECK (char_length(description) <= 100000),
+    ADD CONSTRAINT work_item_path_depth_check CHECK (nlevel(path) <= 50),
     ADD CONSTRAINT work_item_priority_check CHECK (priority BETWEEN 1 AND 5);
 
 -- parent_id allein: Der Trigger work_item_security_inheritance (V0006) sucht direkte Kinder nur danach.

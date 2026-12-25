@@ -66,6 +66,7 @@ class JdbcWorkItems(
         val levelId = parent?.securityLevelId ?: checkNotNull(defaultLevelId)
         if (levelId !in visible) throw WorkItemException("workItem.levelNotVisible", 409)
         if (levelId !in creatable) throw forbidden()
+        checkDepth(parent, 1)
         new.ownerId?.let { checkOwner(it, projectId, levelId) }
 
         val id = UuidV7.generate()
@@ -223,6 +224,7 @@ class JdbcWorkItems(
         val levelId = parent?.securityLevelId ?: current.securityLevelId
         // Sonst wäre Umhängen ein Umweg um das Setzen der Stufe (Spec 7.5).
         if (levelId != current.securityLevelId) tickets.requireAdminister(actor, projectId)
+        checkDepth(parent, subtrees.height(current))
 
         subtrees.move(actor, current, parent, levelId)
         return find(actor, projectId, number)
@@ -344,6 +346,18 @@ class JdbcWorkItems(
         if (!allowed) throw WorkItemException("workItem.typeNotAllowedHere", 409)
     }
 
+    /**
+     * [levels] Ebenen unter [parent] halten die Grenze ein; nur unter [lockTree] und nach den Rechten aufrufen. Die Höhe eines
+     * Teilbaums verrät nichts: Alle Nachfahren haben die Stufe seiner Wurzel, wer sie sieht, sieht auch jene.
+     */
+    private fun checkDepth(
+        parent: WorkItem?,
+        levels: Int,
+    ) {
+        val above = parent?.path?.split('.')?.size ?: 0
+        if (above + levels > MAX_DEPTH) throw WorkItemException("workItem.tooDeep", 409)
+    }
+
     private fun checkOwner(
         ownerId: UUID,
         projectId: UUID,
@@ -394,5 +408,8 @@ class JdbcWorkItems(
         const val MAX_DESCRIPTION = 100_000
         const val LOWEST_PRIORITY = 5
         const val MAX_PAGE = 100
+
+        /** Ebenen eines Baums, die Wurzel eingeschlossen; gleich dem CHECK `work_item_path_depth_check` (V0024). */
+        const val MAX_DEPTH = 50
     }
 }

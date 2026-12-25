@@ -95,6 +95,7 @@
     "priorityInvalid": "Die Priorität ist ungültig (1 bis 5 oder leer).",
     "revisionConflict": "Das Ticket wurde inzwischen geändert. Bitte laden Sie es neu.",
     "titleInvalid": "Der Titel ist ungültig (1 bis 255 Zeichen).",
+    "tooDeep": "Der Baum wäre zu tief (höchstens 50 Ebenen).",
     "typeNotAllowedHere": "Dieser Typ ist unter dem gewählten Elternteil nicht erlaubt.",
     "typeNotRoot": "Dieser Typ braucht ein Elternteil."
   }

@@ -43,6 +43,19 @@ class SubtreeWriter(
             .list()
     }
 
+    /** Zahl der Ebenen von [root] bis zum tiefsten Nachfahren, [root] eingeschlossen. */
+    fun height(root: WorkItem): Int =
+        jdbc
+            .sql(
+                """
+                SELECT max(nlevel(path)) - nlevel(CAST(:path AS ltree)) + 1
+                  FROM work_item WHERE project_id = :projectId AND path <@ CAST(:path AS ltree)
+                """.trimIndent(),
+            ).param("projectId", root.projectId)
+            .param("path", root.path)
+            .query(Int::class.java)
+            .single()
+
     /** Setzt die Stufe des obersten Containers [root] und aller Nachfahren. */
     fun setLevel(
         actor: Actor,

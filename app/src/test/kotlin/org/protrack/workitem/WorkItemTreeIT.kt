@@ -396,6 +396,54 @@ class WorkItemTreeIT : WorkItemTreeTestBase() {
         assertThat(move(root, ten).path).isEqualTo("${ten.number}.${root.number}")
     }
 
+    // --- Tiefe. Nie mehr als 60 Ebenen anlegen: Zu lange Pfade bringen den GiST-Index und damit den Server zum Absturz.
+
+    /** Kette aus [levels] Phasen, die oberste zuerst. */
+    private fun chain(
+        levels: Int,
+        below: WorkItem? = null,
+    ): List<WorkItem> = generateSequence(item(phase, below)) { item(phase, it) }.take(levels).toList()
+
+    @Test
+    fun `create reaches level 50 and stops there`() {
+        val chain = chain(49)
+        val last = items.create(member, project.id, NewWorkItem(epic, "Ebene 50", parentNumber = chain.last().number))
+        assertThat(last.path.split(".")).hasSize(50)
+
+        assertRefused("workItem.tooDeep" to 409) {
+            items.create(member, project.id, NewWorkItem(story, "Ebene 51", parentNumber = last.number))
+        }
+        // Ohne das Recht verrät die Antwort die Tiefe nicht.
+        assertRefused("auth.forbidden" to 403) {
+            items.create(guest, project.id, NewWorkItem(story, "Ebene 51", parentNumber = last.number))
+        }
+    }
+
+    @Test
+    fun `move counts the deepest branch of the subtree`() {
+        val chain = chain(48)
+        val moved = item(phase)
+        item(story, moved)
+        val branch = item(epic, moved)
+        val leaf = item(story, branch)
+
+        // Der Teilbaum hat drei Ebenen: unter Ebene 48 reicht er bis 51, unter Ebene 47 bis 50.
+        assertRefused("workItem.tooDeep" to 409) { move(moved, chain[47]) }
+        assertRefused("auth.forbidden" to 403) { move(moved, chain[47], guest) }
+        assertThat(move(moved, chain[46]).path.split(".")).hasSize(48)
+        assertThat(reload(leaf).path.split(".")).hasSize(50)
+        assertThat(move(moved, null, revision = 2).path).isEqualTo("${moved.number}")
+    }
+
+    @Test
+    fun `move of a single ticket reaches level 50 and stops there`() {
+        val chain = chain(50)
+        val moved = item(epic)
+
+        assertRefused("workItem.tooDeep" to 409) { move(moved, chain[49]) }
+        assertThat(move(moved, chain[48]).path.split(".")).hasSize(50)
+    }
+
     @Test
     fun `move follows the type rules`() {
         val root = item(epic)

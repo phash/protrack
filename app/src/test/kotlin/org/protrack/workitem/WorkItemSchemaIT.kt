@@ -62,6 +62,14 @@ class WorkItemSchemaIT : PostgresTestBase() {
     }
 
     @Test
+    fun `path has at most 50 levels`() {
+        // Nie mehr als 60 Ebenen: Zu lange Pfade bringen den GiST-Index und damit den Server zum Absturz.
+        val chain = generateSequence(data.workItem(p, t, s)) { data.workItem(p, t, s, parentId = it) }.take(50).toList()
+
+        assertSqlState("23514") { data.workItem(p, t, s, parentId = chain.last()) }
+    }
+
+    @Test
     fun `path holds the numbers of the ancestors and answers subtree queries`() {
         val root = data.workItem(p, t, s)
         val child = data.workItem(p, t, s, parentId = root)

@@ -89,7 +89,8 @@ interface WorkItems {
      * Legt ein Ticket mit der Stufe seines Elternteils an, ohne Elternteil mit der Vorgabestufe des Projekts. Braucht
      * „anlegen“ bis zu dieser Stufe. `type.notFound` 404 (nicht im Projekt nutzbar), `workItem.typeNotRoot` 409,
      * `workItem.typeNotAllowedHere` 409 (der Typ erlaubt den Typ des Elternteils nicht), `workItem.levelNotVisible` 409 (die
-     * Vorgabestufe sieht der Anlegende nicht), `workItem.ownerCannotSee` 409.
+     * Vorgabestufe sieht der Anlegende nicht), `workItem.ownerCannotSee` 409, `workItem.tooDeep` 409 (tiefer als 50 Ebenen,
+     * das oberste Ticket ist Ebene 1).
      */
     fun create(
         actor: Actor,
@@ -139,8 +140,9 @@ interface WorkItems {
      * Elternteils, oben behält er seine. Braucht „bearbeiten“ am Ticket und am neuen Elternteil, bei anderer Stufe zusätzlich
      * „verwalten“. Ein neues Elternteil, das der Auftraggeber nicht sieht, antwortet wie ein fehlendes (`workItem.notFound`
      * 404). `workItem.revisionConflict` 412, `workItem.moveIntoSubtree` 409, `workItem.typeNotRoot` und
-     * `workItem.typeNotAllowedHere` 409. Verantwortliche, die die neue Stufe nicht sehen, werden geleert. Die Revision jedes
-     * Tickets im Teilbaum steigt um 1; unter das bisherige Elternteil gehängt ändert sich nichts.
+     * `workItem.typeNotAllowedHere` 409, `workItem.tooDeep` 409 (der tiefste Nachfahre läge unter Ebene 50). Verantwortliche, die
+     * die neue Stufe nicht sehen, werden geleert. Die Revision jedes Tickets im Teilbaum steigt um 1; unter das bisherige
+     * Elternteil gehängt ändert sich nichts.
      */
     fun move(
         actor: Actor,
