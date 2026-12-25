@@ -25,8 +25,10 @@ import java.util.UUID
  *   gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen.
  * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
  *
- * Rechte, Stufe und Revision werden erst nach der Sperre gelesen, jeweils in einer eigenen Anweisung: Nur sie sieht, was
- * während des Wartens festgeschrieben wurde.
+ * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein
+ * unsichtbares Ticket erkennt, und maßgeblich danach. Stufe und Revision zählen erst nach der Sperre, jeweils in einer
+ * eigenen Anweisung gelesen: Nur sie sieht, was während des Wartens festgeschrieben wurde. Markdown wird zwischen Vorprüfung
+ * und Sperre umgewandelt, damit ein langer Text keine Sperre verlängert.
  */
 @Repository
 @Transactional
@@ -46,16 +48,14 @@ class JdbcWorkItems(
         val title = checkedTitle(new.title)
         checkDescription(new.description)
         checkPriority(new.priority)
-        // Vorab, weil lockTree ein vorhandenes Projekt braucht; maßgeblich ist die Prüfung nach der Sperre.
         visibleLevels(actor, projectId)
-        // Vor der Sperre umwandeln: Ein langer Text hält sonst das Anlegen im ganzen Projekt auf.
+        creatableLevels(actor, projectId)
         val html = new.description?.let(richText::render)
 
         lockTree(projectId)
         val defaultLevelId = if (new.parentNumber == null) projects.defaultProjectLevel(projectId) else null
         val visible = visibleLevels(actor, projectId)
-        val creatable = clearedLevels(actor, projectId, PermissionAction.CREATE)
-        if (creatable.isEmpty()) throw forbidden()
+        val creatable = creatableLevels(actor, projectId)
         val parent = new.parentNumber?.let { visibleItem(projectId, it, visible) }
         checkPlacement(projectId, new.typeId, parent)
         val levelId = parent?.securityLevelId ?: checkNotNull(defaultLevelId)
@@ -152,17 +152,15 @@ class JdbcWorkItems(
         val newTitle = (change.title as? Change.Set)?.let { checkedTitle(it.value) }
         checkDescription(change.description.or(null))
         checkPriority(change.priority.or(null))
+        val id = editableItem(actor, projectId, number).id
+        val newHtml = change.description.or(null)?.let(richText::render)
 
-        // Ohne Ergebnis weiter: Welche Antwort ein fehlendes Ticket bekommt, hängt von der Sicht auf das Projekt ab.
         jdbc
-            .sql("SELECT id FROM work_item WHERE project_id = :projectId AND number = :number FOR UPDATE")
-            .param("projectId", projectId)
-            .param("number", number)
+            .sql("SELECT id FROM work_item WHERE id = :id FOR UPDATE")
+            .param("id", id)
             .query(UUID::class.java)
-            .optional()
-        val visible = visibleLevels(actor, projectId)
-        val current = visibleItem(projectId, number, visible)
-        if (current.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
+            .single()
+        val current = editableItem(actor, projectId, number)
         if (current.revision != expectedRevision) throw WorkItemException("workItem.revisionConflict", 412)
 
         val title = newTitle ?: current.title
@@ -192,20 +190,21 @@ class JdbcWorkItems(
             .param("priority", priority)
             .param("id", current.id)
             .update()
-        if (description != current.description) writeDescription(current.id, description)
+        if (description != current.description) writeDescription(current.id, description, newHtml)
         changes.forEach { (field, old, new) -> activity.record(actor, current.id, field, old, new) }
-        return visibleItem(projectId, number, visible)
+        return find(actor, projectId, number)
     }
 
     private fun writeDescription(
         id: UUID,
         description: String?,
+        html: String?,
     ) {
         jdbc
             .sql(
                 "UPDATE work_item SET description = :description, description_html = :html, render_version = :renderVersion WHERE id = :id",
             ).param("description", description)
-            .param("html", description?.let(richText::render))
+            .param("html", html)
             .param("renderVersion", RichText.VERSION)
             .param("id", id)
             .update()
@@ -279,6 +278,23 @@ class JdbcWorkItems(
         projectId: UUID,
         action: PermissionAction,
     ): Set<UUID> = actor.principalId?.let { access.clearedLevels(it, projectId, action) }.orEmpty()
+
+    /** Stufen, bis zu denen der Auftraggeber anlegen darf, nie leer. */
+    private fun creatableLevels(
+        actor: Actor,
+        projectId: UUID,
+    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.CREATE).ifEmpty { throw forbidden() }
+
+    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und bearbeiten darf (sonst 403). */
+    private fun editableItem(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): WorkItem {
+        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
+        if (item.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
+        return item
+    }
 
     /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
     private fun visibleItem(

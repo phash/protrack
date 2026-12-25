@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
@@ -159,7 +160,7 @@ class WorkItemsIT : PostgresTestBase() {
                 """
                 SELECT field, old_value::text AS old, new_value::text AS new, actor_kind, principal_id, token_id, cause_kind,
                        cause_work_item_id, comment_id
-                  FROM activity WHERE work_item_id = :id ORDER BY created_at, field
+                  FROM activity WHERE work_item_id = :id ORDER BY created_at
                 """.trimIndent(),
             ).param("id", item.id)
             .query { rs, _ ->
@@ -430,10 +431,10 @@ class WorkItemsIT : PostgresTestBase() {
         )
         assertThat(items.find(member, project.id, item.number)).isEqualTo(changed)
         assertThat(history(item).drop(1)).containsExactly(
+            direct("title", "\"Alt\"", "\"Neu\""),
             direct("description", "\"alt \\\"1\\\"\"", "\"*neu*\""),
             direct("owner", null, "\"$other\""),
             direct("priority", "3", "1"),
-            direct("title", "\"Alt\"", "\"Neu\""),
         )
 
         val cleared = update(changed, WorkItemChange(Change.Keep, Change.Set(null), Change.Set(null), Change.Set(null)))
@@ -590,6 +591,63 @@ class WorkItemsIT : PostgresTestBase() {
         assertThat(result).isEqualTo("workItem.ownerCannotSee" to 409)
         assertThat(items.find(member, project.id, item.number).ownerId).isNull()
     }
+
+    @Test
+    fun `without the right nobody waits for a lock`() {
+        val public = create()
+        val secret = items.find(mixed, project.id, rawItem(2))
+        val change = WorkItemChange(title = Change.Set("Neu"))
+
+        val answers =
+            answersWhileLocked {
+                listOf(
+                    failure { update(secret, change) },
+                    failure { update(public, change, reader) },
+                    failure { update(public, change, blind) },
+                    failure { create(actor = reader) },
+                )
+            }
+
+        assertThat(answers).containsExactly(
+            "workItem.notFound" to 404,
+            "auth.forbidden" to 403,
+            "project.notFound" to 404,
+            "auth.forbidden" to 403,
+        )
+    }
+
+    @Test
+    fun `history follows the order of the changes, not of the transactions`() {
+        val item = create()
+
+        TransactionTemplate(transactions).executeWithoutResult {
+            // Legt den Beginn dieser Transaktion vor die Änderung in der anderen.
+            jdbc.sql("SELECT now()").query(String::class.java).single()
+            Executors.newSingleThreadExecutor().use { pool ->
+                pool.submit(Callable { update(item, WorkItemChange(title = Change.Set("Erst"))) }).get(20, TimeUnit.SECONDS)
+            }
+            update(item, WorkItemChange(title = Change.Set("Dann")), revision = 2)
+        }
+
+        listOf("created_at", "id").forEach { order ->
+            val titles =
+                jdbc
+                    .sql("SELECT new_value #>> '{}' FROM activity WHERE field = 'title' ORDER BY $order")
+                    .query(String::class.java)
+                    .list()
+            assertThat(titles).`as`(order).containsExactly("Erst", "Dann")
+        }
+    }
+
+    /** Führt [block] aus, während eine andere Transaktion alle Tickets und Zähler sperrt; wartet er, scheitert der Test. */
+    private fun <T> answersWhileLocked(block: () -> T): T =
+        Executors.newSingleThreadExecutor().use { pool ->
+            TransactionTemplate(transactions).execute {
+                jdbc.sql("SELECT id FROM work_item FOR UPDATE").query(UUID::class.java).list()
+                jdbc.sql("SELECT project_id FROM work_item_number_seq FOR UPDATE").query(UUID::class.java).list()
+                pool.submit(Callable { block() }).get(10, TimeUnit.SECONDS)
+            }!!
+        }
 
     private fun <T> parallel(
         threads: Int,

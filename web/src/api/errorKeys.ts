@@ -1,6 +1,7 @@
 /**
  * Alle Fehlerschlüssel, die der Server in `problem+json` liefert: jede `IdentityException("…")` unter
- * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
+ * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
+ * `org.protrack.workitem` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [

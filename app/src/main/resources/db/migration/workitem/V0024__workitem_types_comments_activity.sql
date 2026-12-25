@@ -87,10 +87,11 @@ CREATE INDEX work_item_comment_item_idx ON work_item_comment (work_item_id, crea
 
 -- Historie: ein Eintrag je geändertem Feld und Arbeitspaket. cause_work_item_id nennt bei einer Folgeänderung den Container
 -- (container_level) oder das umgehängte Arbeitspaket (move); eine direkte Änderung hat keinen Auslöser.
+-- created_at ist die Uhrzeit des Eintrags, nicht der Beginn der Transaktion: Wer auf eine Sperre gewartet hat, steht danach.
 CREATE TABLE activity (
     id                 uuid PRIMARY KEY,
     work_item_id       uuid NOT NULL REFERENCES work_item (id),
-    created_at         timestamptz NOT NULL DEFAULT now(),
+    created_at         timestamptz NOT NULL DEFAULT clock_timestamp(),
     actor_kind         text NOT NULL,
     principal_id       uuid NULL REFERENCES app_user (id) ON DELETE RESTRICT,
     token_id           uuid NULL,
