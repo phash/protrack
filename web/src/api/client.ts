@@ -7,12 +7,15 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export class ApiError extends Error {
   readonly status: number;
   readonly key: string;
+  /** Alle Angaben der Antwort, zum Beispiel `violations`; leer ohne `problem+json`. */
+  readonly problem: Readonly<Record<string, unknown>>;
 
-  constructor(status: number, key: string) {
+  constructor(status: number, key: string, problem: Record<string, unknown> = {}) {
     super(`${status} ${key}`);
     this.name = 'ApiError';
     this.status = status;
     this.key = key;
+    this.problem = problem;
   }
 }
 
@@ -67,15 +70,10 @@ async function fetchToken(): Promise<string | undefined> {
 }
 
 async function toError(response: Response): Promise<ApiError> {
-  const problem: unknown = await response.json().catch(() => undefined);
-  const key =
-    typeof problem === 'object' &&
-    problem !== null &&
-    'key' in problem &&
-    typeof problem.key === 'string'
-      ? problem.key
-      : UNKNOWN_ERROR_KEY;
-  return new ApiError(response.status, key);
+  const body: unknown = await response.json().catch(() => undefined);
+  const problem = typeof body === 'object' && body !== null ? { ...body } : {};
+  const key = 'key' in problem && typeof problem.key === 'string' ? problem.key : UNKNOWN_ERROR_KEY;
+  return new ApiError(response.status, key, problem);
 }
 
 /**

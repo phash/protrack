@@ -12,7 +12,11 @@ interface WorkflowModelRegistry {
         bpmnXml: String,
     )
 
-    /** Wirft IllegalStateException, wenn die Version in diesem Prozess nicht registriert wurde. */
+    /**
+     * Aufbau der Version; eine in diesem Prozess unbekannte wird einmal aus der Datenbank gelesen und dann gemerkt. Name und Kategorie
+     * der Status sind der Stand vom Speichern; wer sie ausgibt, liest die heutigen aus `workflow_status`. Wirft
+     * IllegalStateException, wenn es die Version nicht gibt oder ihr BPMN unlesbar ist.
+     */
     fun byVersion(definitionVersionId: UUID): WorkflowModel
 }
 

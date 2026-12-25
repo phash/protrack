@@ -254,7 +254,7 @@ erDiagram
 **Datenbank-Invarianten:** `(project_id, number)` eindeutig mit atomarem Zähler je Projekt. Eltern und
 Sprint im selben Projekt. Ein Baum hat höchstens 50 Ebenen, das oberste Ticket zählt als erste; ohne diese
 Grenze bringt der Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz (gemessen in S1-2a).
-Genau eine globale Workflow-Bindung je Typ. Abhängigkeit je Paar eindeutig.
+Höchstens eine globale Workflow-Bindung je Typ; ohne Bindung gilt die Vorgabe „Einfach“ (S1-3). Abhängigkeit je Paar eindeutig.
 `security_level` eines Kindes ist nie restriktiver als die des Elternteils (9).
 
 ### 4.2 Ticket-Typen: fest und frei
@@ -312,8 +312,8 @@ Stufe des Containers, Umhängen, seit S1-2b auch Wechsel des Feldtyps). Der Dien
 
 ### 5.1 Grundprinzip
 
-Jedes Paar aus Projekt und Ticket-Typ ist an eine Workflow-Definition gebunden. Das Artefakt ist immer
-BPMN-2.0-XML.
+Jedes Paar aus Projekt und Ticket-Typ ist an eine Workflow-Definition gebunden; ohne eigene Bindung gilt
+die Vorgabe „Einfach“ (S1-3). Das Artefakt ist immer BPMN-2.0-XML.
 
 - Ein **Status** ist ein User Task mit Attribut `protrack:status`. Seine Activity-ID lautet
   `status_{schlüssel}` und bleibt über alle Versionen gleich.
@@ -410,7 +410,8 @@ Der Code verbirgt die Wahl hinter einer Schnittstelle `WorkflowRuntime`. Für be
 - Fristen und SLA einfacher Workflows prüft ein Scanner über die Tabelle, kein Timer je Ticket.
 - Beendete Jobs werden gelöscht, ungenutzte Deployments nach einer Frist entfernt.
 - **Wiedereröffnen** startet immer in der aktuell gebundenen Definitionsversion. Fehlt der frühere
-  Status dort, verlangt die Aktion einen Ziel-Status.
+  Status dort, verlangt die Aktion einen Ziel-Status. Ein selbst gewählter Ziel-Status muss vom
+  Startstatus aus über erfüllte Bedingungen erreichbar sein (S1-3).
 
 ### 5.6 Bedienung in zwei Stufen
 
@@ -434,7 +435,7 @@ erreichbar ist. Vorlagen: „Einfach", „Software" (mit Review), „Bug" (mit T
 
 ### 5.8 Versionierung und Migration
 
-- Jede Änderung erzeugt eine neue Definitionsversion. Speichern gilt nur für neue Tickets.
+- Jede Änderung erzeugt eine neue Definitionsversion. Speichern gilt nur für neue Tickets. Ausnahme: Name und Kategorie gehören zum Status und ändern sich für alle Tickets sofort (S1-3).
 - Der Editor bietet „auf N offene Tickets anwenden": Probelauf mit Ergebnis je Ticket, Blocker-Liste
   (Status fehlt in neuer Version, aktive Jobs), Ausführung in Stapeln, Fehler auf das einzelne Ticket begrenzt.
 - Tickets mit Blocker bleiben auf der alten Version und bleiben gelistet.

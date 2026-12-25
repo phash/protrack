@@ -143,7 +143,7 @@ flowchart TB
 | `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`); nutzt nur die öffentliche API von `identity` | keine | S1-1a |
 | `project` | Projekte, globale Rollen, Rechteschemata, Sichtbarkeitsschemata, Projektmitglieder, Agentengrenze | `role`, `permission_scheme`, `permission_scheme_grant`, `security_scheme`, `security_scheme_level`, `security_scheme_clearance`, `security_level`, `project_member`, `project_agent_limit` | Tabellen, versionierte Leseviews, Aktionskatalog (`PermissionAction`); Dienste, Prüfung `ProjectAccess` und REST-Controller unter `project.http` (S1-1b) |
 | `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item`, `work_item_type`, `work_item_type_parent`, `field_definition`, `field_option`, `field_binding`, `work_item_comment`, `activity` | Dienste für Typen, Tickets, Kommentare und Historie, Markdown mit bereinigtem HTML, REST-Controller unter `workitem.http` (S1-2a); freie Felder mit Bindung an Typen, geprüften Werten und Wechsel des Datentyps mit Probelauf (S1-2b) |
-| `workflow` | Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer |
+| `workflow` | Definitionen mit Versionen, Zuordnung zu Typen, Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `workflow_definition`, `workflow_definition_version`, `workflow_status`, `workflow_binding`, `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer (Stufe 0); Verwaltung, Vorlagen, Ablauf und Wiedereröffnen am Ticket, REST-Controller unter `workflow.http` (S1-3) |
 | `planning` | Plan-, Ist-, Aufwandsfelder, Abhängigkeiten, Kalender, Rechenkern | `work_item_schedule` | Rechenkern als reine Funktion |
 | `agile` | Rang, Sprint, Release, Boards, Versionen | `work_item_agile` | Tabelle mit Kopie von `status_key` (ADR 0008) |
 | `query` | liest nur: verbindet Leseviews, Rechteprüfung in SQL (`AccessPredicate`) | keine | Listen, Board, Zählung |
@@ -175,7 +175,8 @@ Alle Tickets eines Baums haben dieselbe Sichtbarkeitsstufe. Gesetzt wird sie am 
 ganzen Baum; beim Umhängen gilt die Stufe des neuen Elternteils. Ein Baum hat höchstens 50 Ebenen (`workItem.tooDeep`, dazu
 ein CHECK auf `work_item.path`), weil der GiST-Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz bringt.
 Anlegen, Umhängen und Stufe setzen laufen je Projekt nacheinander. Alle Vorgänge sperren in derselben Reihenfolge: Typ, freie
-Felder nach ID, Zählerzeilen der Projekte, Sichtbarkeitsschema, Projektzeile, Stufe, Tickets, zuletzt über die Historie das Konto. Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
+Felder nach ID, Zählerzeilen der Projekte, Sichtbarkeitsschema, Projektzeile, Stufe, Tickets, Workflow-Definition, Ablaufzeile, zuletzt über
+die Historie das Konto (Einzelheiten: Entwurf S1-3, Abschnitt 7.3). Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
 Administratorrecht allein öffnet keine Tickets. Die Historie (`activity`) wird nur angefügt. Markdown wird beim Schreiben in
 bereinigtes HTML umgewandelt (`RichText`, Positivliste); Grenzen für Klammern und Bilder halten die Laufzeit klein und sind
 bei jedem Wechsel von commonmark-java neu zu messen.
@@ -189,10 +190,17 @@ Programm (Stufe 1, S1-13).
 | Baustein | Aufgabe |
 |---|---|
 | `WorkflowRuntime` | Schnittstelle zu Variante A (Engine je Ticket) und B (Zustand in Tabelle); gilt: B |
-| `TransitionCatalog` | Transitionen aus einem Status, mit Bedingungen |
+| `Workflows` | Definitionen, Versionen und Zuordnungen; global durch Administratoren, im Projekt mit `deploy_workflow` |
+| `TicketWorkflow` | Status, Transitionen und Wiedereröffnen am Ticket, mit Rechten, Sperren und Historie; einziger Weg für das Produkt (`TransitionCatalog` des Konzepts) |
+| `ConditionRules` | prüft Bedingungen gegen heutige Felder und Rollen, beim Speichern und vor jeder Auswertung |
+| `BpmnGenerator`, `BpmnReader` | schreiben und lesen eine Version als BPMN; der Leser nimmt nur an, was der Generator erzeugt |
 | Ausdrucksprüfer (`workflow/expression`) | lässt nur Feldvergleich, Rollenprüfung, Datumsfunktion, Literal zu |
 | `StatusProjector` | einzige Schreibstelle für `status_id`, in der Transaktion des Zustandswechsels; löst `StatusProjected` aus |
-| `WorkflowMigrationJob` | migriert offene Tickets auf neue Workflow-Versionen, mit Probelauf |
+| `WorkflowMigrationJob` | migriert offene Tickets auf neue Workflow-Versionen; Probelauf und Bedienung folgen mit S1-4 |
+
+Jedes Ticket startet seinen Ablauf beim Anlegen (`WorkItemCreated`, synchron in derselben Transaktion). Ohne Zuordnung gilt die
+feste Definition „Einfach“. Name und Kategorie eines Status stehen in `workflow_status` und gelten für alle Versionen; Aufbau und
+Bedingungen stehen unveränderlich im BPMN der Version.
 
 Geschützte Felder (`status_id`, `process_instance_id`, `definition_version_id`, `security_level_id`,
 `project_id`, `type_id`) schreiben weder Aktionen noch Plugins noch Massenänderungen.

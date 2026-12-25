@@ -1,7 +1,8 @@
 /**
  * Alle Fehlerschlüssel, die der Server in `problem+json` liefert: jede `IdentityException("…")` unter
  * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
- * `org.protrack.workitem` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
+ * `org.protrack.workitem`, jede `WorkflowException("…")` unter `org.protrack.workflow`, jede `RequestException("…")` unter
+ * `org.protrack.common.http` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [
@@ -90,6 +91,23 @@ export const API_ERROR_KEYS = [
   'workItem.tooDeep',
   'workItem.typeNotAllowedHere',
   'workItem.typeNotRoot',
+  'workflow.conditionNotMet',
+  'workflow.endStatusChanged',
+  'workflow.fixed',
+  'workflow.inUse',
+  'workflow.keyInvalid',
+  'workflow.keyTaken',
+  'workflow.modelInvalid',
+  'workflow.nameInvalid',
+  'workflow.notClosed',
+  'workflow.notFound',
+  'workflow.revisionConflict',
+  'workflow.scopeInvalid',
+  'workflow.stateConflict',
+  'workflow.targetStatusInvalid',
+  'workflow.targetStatusRequired',
+  'workflow.transitionNotFromStatus',
+  'workflow.transitionUnknown',
 ] as const;
 
 /** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */

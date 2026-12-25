@@ -85,6 +85,13 @@ class EngineWorkflowRuntime(
             WorkflowState(workItemId, target, model.definitionVersionId, newInstanceId, revision)
         }
 
+    override fun reopen(
+        workItemId: UUID,
+        model: WorkflowModel,
+        target: StatusKey,
+        expectedRevision: Long,
+    ): WorkflowState = throw UnsupportedOperationException("Variant A does not reopen work items")
+
     override fun migrate(
         workItemId: UUID,
         target: WorkflowModel,

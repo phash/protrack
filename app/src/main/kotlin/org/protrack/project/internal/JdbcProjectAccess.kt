@@ -75,4 +75,24 @@ class JdbcProjectAccess(
             .param("projectId", projectId)
             .query { rs, _ -> rs.getObject("id", UUID::class.java) }
             .set()
+
+    override fun roleKeys(
+        userId: UUID,
+        projectId: UUID,
+    ): Set<String> =
+        jdbc
+            .sql(
+                """
+                SELECT DISTINCT r.key
+                  FROM v_identity_group_member_v1 gm
+                  JOIN project_member pm ON pm.group_id = gm.group_id
+                  JOIN role r ON r.id = pm.role_id
+                 WHERE gm.user_id = :userId AND pm.project_id = :projectId
+                """.trimIndent(),
+            ).param("userId", userId)
+            .param("projectId", projectId)
+            .query(String::class.java)
+            .list()
+            .filterNotNull()
+            .toSet()
 }

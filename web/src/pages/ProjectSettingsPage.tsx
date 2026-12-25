@@ -5,6 +5,7 @@ import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useAdminAction } from './admin/adminShared';
 import { FieldManager } from './fields/FieldManager';
+import { WorkflowManager } from './workflows/WorkflowManager';
 import { TypeManager } from './workItemTypes/TypeManager';
 import { AGENT_LIMIT_MODES, AGENT_SELECTABLE_ACTIONS, type AgentLimitMode } from './agentLimit';
 
@@ -23,6 +24,7 @@ interface Project {
   name: string;
   defaultLevelId: string;
   canAdminister: boolean;
+  canDeployWorkflows: boolean;
 }
 
 interface Membership {
@@ -247,7 +249,7 @@ function AgentLimitSection(props: {
   );
 }
 
-/** Einstellungen eines Projekts für Projektverwalter; nutzt nur `/api/v1/projects/{key}/…`, nie Admin-Pfade. */
+/** Einstellungen eines Projekts für Projektverwalter; wer nur Workflows ausrollen darf, sieht nur diese. Nutzt nur `/api/v1/projects/{key}/…`, nie Admin-Pfade. */
 export function ProjectSettingsPage(): JSX.Element {
   const { key = '' } = useParams();
   // `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück.
@@ -265,6 +267,7 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
   const { error, busy, run } = useAdminAction();
   const [saved, setSaved] = useState(false);
   const [typesVersion, setTypesVersion] = useState(0);
+  const [membersVersion, setMembersVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -283,7 +286,12 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
     };
   }, [base, errorText]);
 
+  /** Mit den Mitgliedern ändern sich auch die eigenen Rechte, im Grenzfall bis zum Verlust von „Verwalten“. */
   const reloadMembers = useCallback(async () => {
+    const loaded = await apiFetch<Project>('GET', base);
+    setProject(loaded);
+    setMembersVersion((v) => v + 1);
+    if (!loaded.canAdminister) return;
     const members = await apiFetch<Membership[]>('GET', `${base}/members`);
     setSettings((s) => (s === null ? s : { ...s, members }));
   }, [base]);
@@ -307,7 +315,11 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
       {project === null ? (
         loadError === null && <p role="status">{t('project:common.loading')}</p>
       ) : !project.canAdminister ? (
-        <p>{t('errors:auth.forbidden')}</p>
+        project.canDeployWorkflows ? (
+          <WorkflowManager scope={{ projectKey: key }} mayChange />
+        ) : (
+          <p>{t('errors:auth.forbidden')}</p>
+        )
       ) : settings === null ? (
         loadError === null && <p role="status">{t('project:common.loading')}</p>
       ) : (
@@ -362,6 +374,13 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
             <h3>{t('workitem:fields.title')}</h3>
             <FieldManager scope={{ projectKey: key }} typesVersion={typesVersion} />
           </section>
+          <WorkflowManager
+            // Lädt mit den neuen Rechten von vorn.
+            key={membersVersion}
+            scope={{ projectKey: key }}
+            mayChange={project.canDeployWorkflows}
+            typesVersion={typesVersion}
+          />
         </>
       )}
     </section>

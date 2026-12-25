@@ -95,6 +95,8 @@ globalen Felds den Administrator.
 
 ### 7.1 Sperren
 
+Die Reihenfolge ist in S1-3 fortgesetzt (Entwurf `2026-12-25-s1-3-workflows-design.md`, Abschnitt 7.3).
+
 Schreiben von Werten sperrt die benutzten Felddefinitionen `FOR SHARE`, nach ID geordnet; Ändern von Prüfung,
 Auswahl, Bindung und Migration sperrt sie `FOR UPDATE`. So entsteht kein Wert nach alter Regel.
 

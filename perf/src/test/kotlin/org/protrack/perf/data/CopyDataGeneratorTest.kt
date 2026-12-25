@@ -251,9 +251,9 @@ class CopyDataGeneratorTest {
         CopyDataGenerator(writer).generate(DatasetProfile.CI_SMALL, db)
         assertThat(seen).containsExactlyInAnyOrderEntriesOf(
             mapOf(
-                "workflow_definition" to 5L, // perf_simple und vier Migrationsgruppen
-                "workflow_definition_version" to 9L,
-                "workflow_status" to 24L,
+                "workflow_definition" to 6L, // perf_simple, vier Migrationsgruppen und die Vorgabe aus V0026
+                "workflow_definition_version" to 10L,
+                "workflow_status" to 27L,
                 "work_item" to 11_000L,
                 "work_item_workflow" to 1_000L, // nur die geschlossenen
                 "items" to 10_000L,

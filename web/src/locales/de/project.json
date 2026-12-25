@@ -12,6 +12,11 @@
     "deleteConfirm": "Endgültig löschen",
     "forName": "{{action}}: {{name}}",
     "reload": "Neu laden",
+    "discardTitle": "Änderungen verwerfen?",
+    "discardText": "Ihre Änderungen sind noch nicht gespeichert und gehen verloren.",
+    "keepEditing": "Weiter bearbeiten",
+    "discard": "Verwerfen",
+    "sending": "Die Anfrage ist schon gesendet. Der Dialog bleibt offen, bis die Antwort da ist.",
     "reloadHint": "Neu laden zeigt den aktuellen Stand und verwirft Ihre Eingaben."
   },
   "roles": {

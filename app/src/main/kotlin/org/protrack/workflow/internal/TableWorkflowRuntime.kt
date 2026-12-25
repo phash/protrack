@@ -91,6 +91,24 @@ class TableWorkflowRuntime(
             WorkflowState(workItemId, target, model.definitionVersionId, newInstanceId, revision)
         }
 
+    override fun reopen(
+        workItemId: UUID,
+        model: WorkflowModel,
+        target: StatusKey,
+        expectedRevision: Long,
+    ): WorkflowState =
+        inTx {
+            val status = requireNotNull(model.status(target)) { "Status ${target.value} is not part of ${model.definitionVersionId}" }
+            require(!status.isEnd) { "Status ${target.value} is an end status" }
+            val current = store.read(workItemId, forUpdate = true) ?: throw missingState(workItemId)
+            if (current.revision != expectedRevision) throw RevisionConflictException(RESOURCE, workItemId, expectedRevision)
+            check(current.status.isEnd) { "Work item $workItemId is not closed" }
+            // Mit dem Abschluss endete die alte Instanz.
+            val processInstanceId = if (model.needsEngine) engine.startAt(workItemId, model, target) else null
+            val revision = projector.project(workItemId, status, model.definitionVersionId, processInstanceId, expectedRevision)
+            WorkflowState(workItemId, status, model.definitionVersionId, processInstanceId, revision)
+        }
+
     override fun migrate(
         workItemId: UUID,
         target: WorkflowModel,

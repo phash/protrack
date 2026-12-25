@@ -8,7 +8,12 @@ import { ProjectsPage } from './ProjectsPage';
 afterEach(() => vi.unstubAllGlobals());
 
 const ADA = { id: 'u1', login: 'ada', displayName: 'Ada', isAdmin: false };
-const project = (key: string, name: string, canAdminister: boolean) => ({
+const project = (
+  key: string,
+  name: string,
+  canAdminister: boolean,
+  canDeployWorkflows = false,
+) => ({
   id: key,
   key,
   name,
@@ -17,13 +22,20 @@ const project = (key: string, name: string, canAdminister: boolean) => ({
   securitySchemeId: 'b',
   defaultLevelId: 'c',
   canAdminister,
+  canDeployWorkflows,
 });
 
-test('listet sichtbare Projekte; Einstellungen nur bei canAdminister', async () => {
+test('listet sichtbare Projekte; Einstellungen nur mit einem Recht darin', async () => {
   const { calls } = mockFetch((call) =>
     call.path === '/api/v1/session'
       ? { json: ADA }
-      : { json: [project('AA', 'Alpha', true), project('BB', 'Beta', false)] },
+      : {
+          json: [
+            project('AA', 'Alpha', true),
+            project('BB', 'Beta', false),
+            project('CC', 'Gamma', false, true),
+          ],
+        },
   );
   await renderApp(
     <Routes>
@@ -35,8 +47,10 @@ test('listet sichtbare Projekte; Einstellungen nur bei canAdminister', async () 
   expect(screen.getByText('Beta')).toBeInTheDocument();
   expect(calls.some((c) => c.path === '/api/v1/projects')).toBe(true);
   const links = screen.getAllByRole('link', { name: /Einstellungen/ });
-  expect(links).toHaveLength(1);
-  expect(links[0]).toHaveAttribute('href', '/projekte/AA/einstellungen');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '/projekte/AA/einstellungen',
+    '/projekte/CC/einstellungen',
+  ]);
 });
 
 test('zeigt einen Hinweis, wenn es keine Projekte gibt', async () => {

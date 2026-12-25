@@ -158,3 +158,13 @@ test('Felder: für Administratoren erreichbar, sonst Kein Zugriff', async () => 
   await renderAt('/verwaltung/felder');
   expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
 });
+
+test('Workflows: für Administratoren erreichbar, sonst Kein Zugriff', async () => {
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ROOT : [] }));
+  const { unmount } = await renderAt('/verwaltung/workflows');
+  expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument();
+  unmount();
+  mockFetch(() => ({ json: ADA }));
+  await renderAt('/verwaltung/workflows');
+  expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});

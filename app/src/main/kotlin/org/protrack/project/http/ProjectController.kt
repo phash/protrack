@@ -25,7 +25,10 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-/** Projekt aus Sicht des Benutzers; [canAdminister]: er darf Mitglieder, Vorgabestufe und Agentengrenze ändern. */
+/**
+ * Projekt aus Sicht des Benutzers; [canAdminister]: er darf Mitglieder, Vorgabestufe und Agentengrenze ändern. [canDeployWorkflows]: er
+ * darf Workflows des Projekts ändern; anders als [canAdminister] nie allein durch das Admin-Kennzeichen (Spec S1-3 6.6).
+ */
 data class ProjectResponse(
     val id: UUID,
     val key: String,
@@ -35,12 +38,24 @@ data class ProjectResponse(
     val securitySchemeId: UUID,
     val defaultLevelId: UUID,
     val canAdminister: Boolean,
+    val canDeployWorkflows: Boolean,
 ) {
     companion object {
         fun of(
             p: Project,
             canAdminister: Boolean,
-        ) = ProjectResponse(p.id, p.key, p.name, p.timeZone, p.permissionSchemeId, p.securitySchemeId, p.defaultLevelId, canAdminister)
+            canDeployWorkflows: Boolean,
+        ) = ProjectResponse(
+            p.id,
+            p.key,
+            p.name,
+            p.timeZone,
+            p.permissionSchemeId,
+            p.securitySchemeId,
+            p.defaultLevelId,
+            canAdminister,
+            canDeployWorkflows,
+        )
     }
 }
 
@@ -77,15 +92,20 @@ class ProjectController(
     @GetMapping
     fun list(): List<ProjectResponse> {
         val account = currentAccount.require()
+        // „Ansehen“ steht für jedes Projekt der Liste schon fest.
         return access.visibleProjects(account.id).map {
-            ProjectResponse.of(it, account.isAdmin || access.can(account.id, it.id, PermissionAction.ADMINISTER))
+            ProjectResponse.of(
+                it,
+                canAdminister = account.isAdmin || access.can(account.id, it.id, PermissionAction.ADMINISTER),
+                canDeployWorkflows = access.can(account.id, it.id, PermissionAction.DEPLOY_WORKFLOW),
+            )
         }
     }
 
     @GetMapping("/{key}")
     fun get(
         @PathVariable key: String,
-    ): ProjectResponse = guard.visible(key).let { (project, canAdminister) -> ProjectResponse.of(project, canAdminister) }
+    ): ProjectResponse = guard.visible(key).let { (project, canAdminister) -> answer(project, canAdminister) }
 
     @GetMapping("/{key}/members")
     fun members(
@@ -125,7 +145,7 @@ class ProjectController(
     fun setDefaultLevel(
         @PathVariable key: String,
         @RequestBody body: DefaultLevelRequest,
-    ): ProjectResponse = ProjectResponse.of(projects.setDefaultLevel(guard.administrable(key).id, body.levelId), true)
+    ): ProjectResponse = answer(projects.setDefaultLevel(guard.administrable(key).id, body.levelId), canAdminister = true)
 
     /** Stufen des Sichtbarkeitsschemas nach Rang; `id` ist die Schemastufe, wie sie `PUT …/default-level` erwartet. */
     @GetMapping("/{key}/security-levels")
@@ -162,5 +182,16 @@ class ProjectController(
     ): List<GroupResponse> {
         guard.administrable(key)
         return groups.list().map { GroupResponse(it.id, it.key, it.name) }.sortedBy { it.key }
+    }
+
+    /** Für ein einzelnes Projekt, das ein Administrator auch ohne „ansehen“ erreicht; die Workflow-Pfade antworten ihm dann mit 404. */
+    private fun answer(
+        project: Project,
+        canAdminister: Boolean,
+    ): ProjectResponse {
+        val userId = currentAccount.require().id
+        val canDeployWorkflows =
+            listOf(PermissionAction.DEPLOY_WORKFLOW, PermissionAction.VIEW).all { access.can(userId, project.id, it) }
+        return ProjectResponse.of(project, canAdminister, canDeployWorkflows)
     }
 }

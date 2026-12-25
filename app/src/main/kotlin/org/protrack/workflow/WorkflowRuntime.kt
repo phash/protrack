@@ -29,6 +29,17 @@ interface WorkflowRuntime {
     ): WorkflowState
 
     /**
+     * Setzt ein abgeschlossenes Ticket auf [target] in [model], das eine andere Definition sein darf. Ein offenes Ticket ist
+     * IllegalStateException; ein Status, den [model] nicht kennt, oder ein End-Status IllegalArgumentException.
+     */
+    fun reopen(
+        workItemId: UUID,
+        model: WorkflowModel,
+        target: StatusKey,
+        expectedRevision: Long,
+    ): WorkflowState
+
+    /**
      * Stellt ein Ticket auf [target] um. [statusMapping] ordnet fehlende Status zu. Zeigt die Zuordnung auf einen
      * End-Status, bleibt das Ticket unverändert ([MigrationOutcome.BLOCKED_END_STATUS]); geschlossen wird über eine Transition.
      */

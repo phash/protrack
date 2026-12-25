@@ -6,6 +6,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,6 +57,17 @@ class DefaultExpressionEvaluatorTest {
         val ctx = RecordingContext(fields = mapOf("priority" to 3L, "secret" to "x"))
         eval("field.priority >= 3", ctx)
         assertThat(ctx.calls).containsExactly("field:priority")
+    }
+
+    @Test fun `decimals compare by value, not by scale`() {
+        val ctx = RecordingContext(fields = mapOf("half" to BigDecimal("2.50"), "whole" to BigDecimal("3.0"), "text" to "3"))
+        val holds = listOf("field.whole == 3", "3 == field.whole", "field.half != 2", "field.half > 2", "field.half < 3", "2 < field.half")
+        val fails = listOf("field.whole != 3", "field.half == 2", "field.half >= 3", "field.whole == '3'", "field.whole < 'x'")
+
+        assertThat(holds.filterNot { eval(it, ctx) } + fails.filter { eval(it, ctx) }).isEmpty()
+        assertThat(eval("field.whole == null", ctx)).isFalse()
+        val scales = RecordingContext(fields = mapOf("a" to BigDecimal("1.50"), "b" to BigDecimal("1.5"), "c" to BigDecimal("1.51")))
+        assertThat(eval("field.a == field.b", scales) && eval("field.a < field.c", scales)).isTrue()
     }
 
     @Test fun `an unsupported field type is an error, not a result`() {

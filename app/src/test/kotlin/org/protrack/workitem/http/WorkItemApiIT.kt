@@ -44,6 +44,9 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         Probe(POST, "/comments", body = """{"body":"Text"}"""),
         Probe(PATCH, "/comments/{id}", "/comments/$commentId", """{"body":"neu"}""", REV1),
         Probe(DELETE, "/comments/{id}", "/comments/$commentId", ifMatch = REV1),
+        Probe(GET, "/workflow"),
+        Probe(POST, "/workflow/transitions", body = """{"transition":"start_work"}""", ifMatch = REV1),
+        Probe(POST, "/workflow/reopen", body = """{"targetStatus":"open"}""", ifMatch = REV1),
     )
 
     /** Dieselbe Anfrage gültig, ohne und mit falscher Revision und mit falschem Körper. */
@@ -278,7 +281,7 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         val number = s.ticket()
         val commentId = call(POST, "$ITEMS/$number/comments", s.lea, """{"body":"Text"}""").field("id")
         val changes = ticketProbes(s, commentId).filter { it.ifMatch != null }
-        assertThat(changes).hasSize(5)
+        assertThat(changes).hasSize(7)
 
         changes.forEach { probe ->
             fun answer(ifMatch: String?) = send("$ITEMS/$number", probe.copy(ifMatch = ifMatch), s.lea).let { it.status to it.key }
@@ -286,7 +289,12 @@ class WorkItemApiIT : WorkItemApiTestBase() {
             listOf("", "1", "*", "W/\"1\"", "\"x\"", "\"-1\"", "\"1\",\"2\"", "\"9223372036854775808\"").forEach {
                 assertThat(answer(it)).`as`("$probe $it").isEqualTo(400 to "request.invalid")
             }
-            val conflict = if ("comments" in probe.path) "comment.revisionConflict" else "workItem.revisionConflict"
+            val conflict =
+                when {
+                    "comments" in probe.path -> "comment.revisionConflict"
+                    "workflow" in probe.path -> "workflow.stateConflict"
+                    else -> "workItem.revisionConflict"
+                }
             assertThat(answer("\"2\"")).`as`("$probe").isEqualTo(412 to conflict)
         }
         assertThat(get("$ITEMS/$number", s.lea).etag).isEqualTo(REV1)

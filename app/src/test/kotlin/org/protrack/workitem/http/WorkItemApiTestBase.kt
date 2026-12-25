@@ -3,7 +3,9 @@ package org.protrack.workitem.http
 import jakarta.servlet.http.Cookie
 import org.protrack.project.PermissionAction.ADMINISTER
 import org.protrack.project.PermissionAction.CREATE
+import org.protrack.project.PermissionAction.DEPLOY_WORKFLOW
 import org.protrack.project.PermissionAction.EDIT
+import org.protrack.project.PermissionAction.TRANSITION
 import org.protrack.project.PermissionAction.VIEW
 import org.protrack.project.http.ApiTestBase
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,8 +26,8 @@ abstract class WorkItemApiTestBase : ApiTestBase() {
     lateinit var mappings: RequestMappingHandlerMapping
 
     /**
-     * Projekt `PT` mit den Stufen public und internal: `lea` darf alles und sieht beide Stufen, `mia` darf ansehen, anlegen und
-     * bearbeiten und `vic` nur ansehen, beide nur bis public. `otto` hat keine Rolle, `root` ist Administrator ohne
+     * Projekt `PT` mit den Stufen public und internal: `lea` darf alles und sieht beide Stufen, `mia` darf ansehen, anlegen,
+     * bearbeiten und den Status ändern und `vic` nur ansehen, beide nur bis public. `otto` hat keine Rolle, `root` ist Administrator ohne
      * Mitgliedschaft.
      */
     protected inner class Setup {
@@ -36,8 +38,8 @@ abstract class WorkItemApiTestBase : ApiTestBase() {
             data.permissionScheme(
                 "std",
                 mapOf(
-                    lead to setOf(VIEW, CREATE, EDIT, ADMINISTER),
-                    member to setOf(VIEW, CREATE, EDIT),
+                    lead to setOf(VIEW, CREATE, EDIT, TRANSITION, DEPLOY_WORKFLOW, ADMINISTER),
+                    member to setOf(VIEW, CREATE, EDIT, TRANSITION),
                     viewer to setOf(VIEW),
                 ),
             )

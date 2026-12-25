@@ -1,5 +1,10 @@
 package org.protrack.workitem.http
 
+import org.protrack.common.http.JsonBody
+import org.protrack.common.http.PlainId
+import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.etag
+import org.protrack.common.http.expectedRevision
 import org.protrack.workitem.Comment
 import org.protrack.workitem.Comments
 import org.springframework.http.HttpStatus

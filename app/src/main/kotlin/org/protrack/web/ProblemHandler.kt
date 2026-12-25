@@ -1,7 +1,10 @@
 package org.protrack.web
 
+import org.protrack.common.http.RequestException
 import org.protrack.identity.IdentityException
 import org.protrack.project.ProjectException
+import org.protrack.workflow.RuleViolation
+import org.protrack.workflow.WorkflowException
 import org.protrack.workitem.WorkItemException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -33,6 +36,40 @@ class ProblemHandler {
 
     @ExceptionHandler(WorkItemException::class)
     fun workItem(e: WorkItemException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
+
+    /**
+     * `workflow.modelInvalid` nennt alle Verstöße auf einmal: `violations` mit Regel und dem Schlüssel des betroffenen Status oder
+     * Übergangs (beide null, wenn die Regel die ganze Definition meint) und `conditions` mit Übergang und Art des Problems.
+     */
+    @ExceptionHandler(WorkflowException::class)
+    fun workflow(e: WorkflowException): ResponseEntity<ProblemDetail> {
+        val answer = problem(HttpStatusCode.valueOf(e.status), e.key)
+        if (e.key == "workflow.modelInvalid") {
+            answer.body!!.setProperty("violations", e.violations.map(::violation))
+            answer.body!!.setProperty("conditions", e.conditions.map { ConditionBody(it.transition.value, it.problem.name.lowercase()) })
+        }
+        return answer
+    }
+
+    data class ViolationBody(
+        val rule: String,
+        val status: String?,
+        val transition: String?,
+    )
+
+    data class ConditionBody(
+        val transition: String,
+        val problem: String,
+    )
+
+    /** Die Regeln über Übergänge heißen alle `TRANSITION_…`; jeder andere Schlüssel ist der eines Status. */
+    private fun violation(v: RuleViolation): ViolationBody {
+        val isTransition = v.rule.name.startsWith("TRANSITION_")
+        return ViolationBody(v.rule.name.lowercase(), v.subject.takeUnless { isTransition }, v.subject.takeIf { isTransition })
+    }
+
+    @ExceptionHandler(RequestException::class)
+    fun request(e: RequestException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
 
     /** Jede fehlgeschlagene Anmeldung gleich: verrät nicht, ob der Anmeldename existiert. */
     @ExceptionHandler(AuthenticationException::class)

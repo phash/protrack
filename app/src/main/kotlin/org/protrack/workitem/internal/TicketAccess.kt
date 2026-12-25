@@ -42,9 +42,17 @@ class TicketAccess(
         actor: Actor,
         projectId: UUID,
         number: Long,
+    ): WorkItem = permittedItem(actor, projectId, number, PermissionAction.EDIT)
+
+    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und an ihm [action] darf (sonst 403). */
+    fun permittedItem(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        action: PermissionAction,
     ): WorkItem {
         val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
-        if (item.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
+        if (item.securityLevelId !in clearedLevels(actor, projectId, action)) throw forbidden()
         return item
     }
 

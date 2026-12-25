@@ -73,6 +73,7 @@ export function AccountPage(): JSX.Element | null {
           </Link>{' '}
           <Link to="/verwaltung/typen">{t('auth:account.manageTypes')}</Link>{' '}
           <Link to="/verwaltung/felder">{t('auth:account.manageFields')}</Link>{' '}
+          <Link to="/verwaltung/workflows">{t('auth:account.manageWorkflows')}</Link>{' '}
           <Link to="/verwaltung/projekte">{t('auth:account.manageProjects')}</Link>
         </nav>
       )}

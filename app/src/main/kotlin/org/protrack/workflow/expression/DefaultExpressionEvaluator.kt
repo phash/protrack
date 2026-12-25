@@ -1,13 +1,14 @@
 package org.protrack.workflow.expression
 
 import org.springframework.stereotype.Component
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /**
  * Evaluates the allowlist syntax tree. Calls only [ConditionContext.field], [ConditionContext.hasRole],
- * [ConditionContext.now] and [ConditionContext.zone]; no reflection, no state.
+ * [ConditionContext.now] and [ConditionContext.zone]; no reflection, no state. Decimals compare by value (`1.50` equals `1.5`).
  */
 @Component
 class DefaultExpressionEvaluator : ExpressionEvaluator {
@@ -57,7 +58,7 @@ class DefaultExpressionEvaluator : ExpressionEvaluator {
         raw: Any?,
     ): Any? =
         when (raw) {
-            null, is String, is Long, is Boolean, is Instant, is LocalDate -> raw
+            null, is String, is Long, is BigDecimal, is Boolean, is Instant, is LocalDate -> raw
             is Int -> raw.toLong()
             else -> throw IllegalStateException("Field '$name' has unsupported type ${raw::class.java.name}")
         }
@@ -104,6 +105,8 @@ class DefaultExpressionEvaluator : ExpressionEvaluator {
     ): Boolean =
         if (left == null || right == null) {
             left == null && right == null
+        } else if (left is BigDecimal || right is BigDecimal) {
+            order(left, right) == 0
         } else {
             left::class == right::class && left == right
         }
@@ -114,6 +117,9 @@ class DefaultExpressionEvaluator : ExpressionEvaluator {
     ): Int? =
         when {
             left is Long && right is Long -> left.compareTo(right)
+            left is BigDecimal && right is BigDecimal -> left.compareTo(right)
+            left is BigDecimal && right is Long -> left.compareTo(right.toBigDecimal())
+            left is Long && right is BigDecimal -> left.toBigDecimal().compareTo(right)
             left is String && right is String -> left.compareTo(right)
             left is Instant && right is Instant -> left.compareTo(right)
             left is LocalDate && right is LocalDate -> left.compareTo(right)

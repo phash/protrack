@@ -68,6 +68,8 @@ class ProjectsIT : PostgresTestBase() {
         val long = projects.create(s.newProject("ABCDEFGHIJ"))
         assertThat(projects.findByKey("PT")).isEqualTo(p)
         assertThat(projects.findByKey("XX")).isNull()
+        assertThat(projects.find(p.id)).isEqualTo(p)
+        assertThat(keyAndStatus { projects.find(UUID.randomUUID()) }).isEqualTo("project.notFound" to 404)
         assertThat(projects.list()).containsExactly(long, p)
     }
 

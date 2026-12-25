@@ -64,8 +64,18 @@ class BpmnGeneratorTest {
         assertThat(byTag("sequenceFlow")).hasSize(10)
     }
 
-    @Test fun `ticket conditions never reach the BPMN`() {
-        assertThat(xml).doesNotContain("field.estimate_min").doesNotContain("hasRole")
+    /** Seit S1-3 steht die Bedingung in der Datei, aber nur als Angabe von ProTrack, die die Engine nicht auswertet. */
+    @Test fun `ticket conditions stand only in the protrack element and never in an expression`() {
+        val elements = doc.documentElement.allElements()
+        val conditions = elements.filter { it.namespaceURI == BpmnGenerator.NAMESPACE && it.localName == "condition" }
+        assertThat(conditions.map { it.textContent }).containsExactly("field.estimate_min > 0", "hasRole('reviewer')")
+
+        val attributes = elements.flatMap { e -> (0 until e.attributes.length).map { e.attributes.item(it).nodeValue } }
+        val otherTexts = elements.filter { it.allElements().isEmpty() && it !in conditions }.map { it.textContent }
+        assertThat(attributes + otherTexts).noneMatch { "field." in it || "hasRole" in it }
+        assertThat(byTag("conditionExpression").map { it.textContent })
+            .isNotEmpty()
+            .allMatch { Regex("\\$\\{protrack_transition == '[a-z][a-z0-9_]*'}").matches(it) }
     }
 
     @Test fun `user tasks carry no assignee, candidates, name or listeners`() {

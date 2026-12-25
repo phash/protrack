@@ -2,6 +2,8 @@ package org.protrack.testsupport
 
 import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction
+import org.protrack.workflow.WorkflowTemplates
+import org.protrack.workflow.internal.BpmnGenerator
 import org.springframework.jdbc.core.simple.JdbcClient
 import java.util.UUID
 
@@ -276,7 +278,65 @@ class TestData(
         )
     }
 
-    /** Legt Definition und Version 1 an, falls sie fehlen, und dazu den Status; liefert (statusId, definitionVersionId). */
+    /** Die Vorgabe „Einfach“ mit den festen IDs aus V0026; `WorkflowDefinitionSchemaIT` vergleicht beide. */
+    fun defaultWorkflow() {
+        jdbc
+            .sql("INSERT INTO workflow_definition (id, key, name, is_fixed) VALUES (:id, 'simple', 'Einfach', true)")
+            .param("id", DEFAULT_WORKFLOW.definitionId)
+            .update()
+        for (status in DEFAULT_WORKFLOW.statuses) {
+            jdbc
+                .sql(
+                    "INSERT INTO workflow_status (id, definition_id, key, name, category, is_end) " +
+                        "VALUES (:id, :definitionId, :key, :name, :category, :isEnd)",
+                ).param("id", status.id)
+                .param("definitionId", DEFAULT_WORKFLOW.definitionId)
+                .param("key", status.key.value)
+                .param("name", status.name)
+                .param("category", status.category.name.lowercase())
+                .param("isEnd", status.isEnd)
+                .update()
+        }
+        jdbc
+            .sql(
+                "INSERT INTO workflow_definition_version (id, definition_id, version, bpmn_xml, needs_engine) " +
+                    "VALUES (:id, :definitionId, 1, :bpmn, false)",
+            ).param("id", DEFAULT_WORKFLOW.definitionVersionId)
+            .param("definitionId", DEFAULT_WORKFLOW.definitionId)
+            .param("bpmn", DEFAULT_BPMN)
+            .update()
+    }
+
+    /** Definition ohne Version und Status, ohne [projectId] global; `name` gleich dem Schlüssel. */
+    fun workflowDefinition(
+        key: String,
+        projectId: UUID? = null,
+        isFixed: Boolean = false,
+    ): UUID =
+        insert(
+            "INSERT INTO workflow_definition (id, key, name, project_id, is_fixed) " +
+                "VALUES (:id, :key, :key, CAST(:projectId AS uuid), :isFixed)",
+            "key" to key,
+            "projectId" to projectId,
+            "isFixed" to isFixed,
+        )
+
+    fun workflowBinding(
+        typeId: UUID,
+        definitionId: UUID,
+        projectId: UUID? = null,
+    ) {
+        jdbc
+            .sql(
+                "INSERT INTO workflow_binding (type_id, project_id, definition_id) " +
+                    "VALUES (:typeId, CAST(:projectId AS uuid), :definitionId)",
+            ).param("typeId", typeId)
+            .param("projectId", projectId)
+            .param("definitionId", definitionId)
+            .update()
+    }
+
+    /** Legt die globale Definition und Version 1 an, falls sie fehlen, und dazu den Status; liefert (statusId, definitionVersionId). */
     fun workflowStatus(
         definitionKey: String = "default",
         statusKey: String = "open",
@@ -284,13 +344,15 @@ class TestData(
         isEnd: Boolean = false,
     ): Pair<UUID, UUID> {
         jdbc
-            .sql("INSERT INTO workflow_definition (id, key) VALUES (:id, :key) ON CONFLICT (key) DO NOTHING")
-            .param("id", UuidV7.generate())
+            .sql(
+                "INSERT INTO workflow_definition (id, key, name) VALUES (:id, :key, :key) " +
+                    "ON CONFLICT (key) WHERE project_id IS NULL DO NOTHING",
+            ).param("id", UuidV7.generate())
             .param("key", definitionKey)
             .update()
         val definitionId =
             jdbc
-                .sql("SELECT id FROM workflow_definition WHERE key = :key")
+                .sql("SELECT id FROM workflow_definition WHERE key = :key AND project_id IS NULL")
                 .param("key", definitionKey)
                 .query(UUID::class.java)
                 .single()
@@ -311,8 +373,8 @@ class TestData(
                 .single()
         val statusId =
             insert(
-                "INSERT INTO workflow_status (id, definition_id, key, category, is_end) " +
-                    "VALUES (:id, :definitionId, :key, :category, :isEnd)",
+                "INSERT INTO workflow_status (id, definition_id, key, name, category, is_end) " +
+                    "VALUES (:id, :definitionId, :key, :key, :category, :isEnd)",
                 "definitionId" to definitionId,
                 "key" to statusKey,
                 "category" to category,
@@ -371,5 +433,17 @@ class TestData(
         val id = UuidV7.generate()
         params.fold(jdbc.sql(sql).param("id", id)) { spec, (name, value) -> spec.param(name, value) }.update()
         return id
+    }
+
+    companion object {
+        private fun fixedId(suffix: Int) = UUID.fromString("00000000-0000-7000-8000-000000000$suffix")
+
+        /** Version 1 der Vorgabe „Einfach“ (Vorlage `simple`), wie V0026 sie anlegt. */
+        val DEFAULT_WORKFLOW =
+            WorkflowTemplates.all.first { it.key == "simple" }.let { template ->
+                val ids = template.statuses.mapIndexed { i, status -> status.key to fixedId(411 + i) }.toMap()
+                template.toModel(fixedId(401), fixedId(402), ids::getValue)
+            }
+        private val DEFAULT_BPMN = BpmnGenerator.toBpmnXml(DEFAULT_WORKFLOW)
     }
 }

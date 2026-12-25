@@ -10,11 +10,15 @@ import org.protrack.workflow.ModelViolation
 import org.protrack.workflow.StatusKey
 import org.protrack.workflow.WorkflowModelRegistry
 import org.protrack.workflow.WorkflowTestModels
+import org.protrack.workflow.expression.ExpressionChecker
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.simple.JdbcClient
 import java.util.UUID
 
 class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
     @Autowired private lateinit var registry: WorkflowModelRegistry
+
+    @Autowired private lateinit var checker: ExpressionChecker
 
     private fun count(
         tail: String,
@@ -74,7 +78,7 @@ class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
     fun `register adopts rows that exist already and leaves key and bpmn_xml untouched`() {
         val m = WorkflowTestModels.simple()
         jdbc
-            .sql("INSERT INTO workflow_definition (id, key) VALUES (?, 'perf_simple')")
+            .sql("INSERT INTO workflow_definition (id, key, name) VALUES (?, 'perf_simple', 'perf_simple')")
             .param(m.definitionId)
             .update()
         jdbc
@@ -84,10 +88,11 @@ class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
             .update()
         m.statuses.forEach { s ->
             jdbc
-                .sql("INSERT INTO workflow_status (id, definition_id, key, category, is_end) VALUES (?, ?, ?, ?, ?)")
+                .sql("INSERT INTO workflow_status (id, definition_id, key, name, category, is_end) VALUES (?, ?, ?, ?, ?, ?)")
                 .param(s.id)
                 .param(m.definitionId)
                 .param(s.key.value)
+                .param(s.name)
                 .param(s.category.name.lowercase())
                 .param(s.isEnd)
                 .update()
@@ -126,6 +131,54 @@ class JdbcWorkflowModelRegistryTest : PostgresTestBase() {
         val e = assertThrows<InvalidWorkflowModelException> { registry.register(m, "<definitions/>") }
         assertThat(e.violations).containsExactly(ModelViolation(ModelRule.CONDITION_REJECTED, "to_review"))
         assertThat(count("workflow_definition WHERE id = ?", m.definitionId)).isEqualTo(0)
+    }
+
+    /** Zählt die Anweisungen: Der Messweg liest eine bekannte Version nie aus der Datenbank. */
+    private class CountingJdbc(
+        private val delegate: JdbcClient,
+    ) : JdbcClient by delegate {
+        var statements = 0
+
+        override fun sql(sql: String): JdbcClient.StatementSpec {
+            statements++
+            return delegate.sql(sql)
+        }
+    }
+
+    @Test
+    fun `a new process reads a stored version once from the database`() {
+        val v1 = WorkflowTestModels.withTimer(WorkflowTestModels.simple())
+        registry.register(v1, BpmnGenerator.toBpmnXml(v1))
+        val counting = CountingJdbc(jdbc)
+        val fresh = JdbcWorkflowModelRegistry(counting, checker)
+
+        assertThat(fresh.byVersion(v1.definitionVersionId)).isEqualTo(v1)
+        val statements = counting.statements
+        assertThat(statements).isPositive()
+        repeat(3) { assertThat(fresh.byVersion(v1.definitionVersionId)).isEqualTo(v1) }
+        assertThat(counting.statements).isEqualTo(statements)
+    }
+
+    @Test
+    fun `a registered version is never read`() {
+        val counting = CountingJdbc(jdbc)
+        val fresh = JdbcWorkflowModelRegistry(counting, checker)
+        val m = WorkflowTestModels.simple()
+        fresh.register(m, "")
+        val statements = counting.statements
+
+        assertThat(fresh.byVersion(m.definitionVersionId)).isEqualTo(m)
+        assertThat(counting.statements).isEqualTo(statements)
+    }
+
+    @Test
+    fun `a stored version without readable BPMN cannot be loaded`() {
+        val m = WorkflowTestModels.simple()
+        for (bpmn in listOf("", "<definitions/>")) {
+            val broken = m.copy(definitionVersionId = UUID.randomUUID(), version = if (bpmn.isEmpty()) 1 else 2)
+            registry.register(broken, bpmn)
+            assertThrows<IllegalStateException> { JdbcWorkflowModelRegistry(jdbc, checker).byVersion(broken.definitionVersionId) }
+        }
     }
 
     @Test

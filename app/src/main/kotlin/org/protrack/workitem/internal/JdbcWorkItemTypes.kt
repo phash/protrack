@@ -1,14 +1,18 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.UuidV7
+import org.protrack.common.isEmptyText
 import org.protrack.workitem.Capability
 import org.protrack.workitem.TypeChange
 import org.protrack.workitem.TypeDraft
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.WorkItemType
+import org.protrack.workitem.WorkItemTypeDeleting
 import org.protrack.workitem.WorkItemTypes
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
@@ -22,12 +26,14 @@ private val KEY = Regex("^[a-z][a-z0-9-]{1,31}$")
  *   Projektschlüssel nicht gleichzeitig, genannte Eltern-Typen verschwinden nicht, und zwei Typen, die einander als Eltern
  *   nennen, sperren sich nicht gegenseitig aus. Lesen und das Anlegen von Arbeitspaketen (`FOR SHARE`) laufen weiter.
  * - Ändern und Löschen sperren dann die Typzeile (`FOR UPDATE`) und warten damit auf Arbeitspakete, die gerade mit diesem
- *   Typ entstehen; erst danach wird geprüft, ob der Typ genutzt ist. Dieselbe Zeile sperrt [JdbcFields] beim Binden.
+ *   Typ entstehen; erst danach wird geprüft, ob der Typ genutzt ist. Dieselbe Zeile sperren [JdbcFields] beim Binden
+ *   und andere Module über [lockForBinding].
  */
 @Repository
 @Transactional
 class JdbcWorkItemTypes(
     private val jdbc: JdbcClient,
+    private val events: ApplicationEventPublisher,
 ) : WorkItemTypes {
     @Transactional(readOnly = true)
     override fun global(): List<WorkItemType> = load("t.project_id IS NULL")
@@ -119,7 +125,25 @@ class JdbcWorkItemTypes(
         // Bindungen halten den Typ nicht (Spec S1-2b 6.1). Die Felder brauchen keine Sperre: Ohne Ticket dieses Typs schreibt
         // niemand einen Wert nach diesen Bindungen, und Binden und Lösen warten auf die Typzeile.
         jdbc.sql("DELETE FROM field_binding WHERE type_id = :id").param("id", id).update()
+        events.publishEvent(WorkItemTypeDeleting(id))
         jdbc.sql("DELETE FROM work_item_type WHERE id = :id").param("id", id).update()
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun lockForBinding(
+        projectId: UUID?,
+        typeId: UUID,
+    ): WorkItemType {
+        jdbc
+            .sql(
+                "SELECT id FROM work_item_type " +
+                    "WHERE id = :id AND (project_id IS NULL OR project_id = CAST(:projectId AS uuid)) FOR UPDATE",
+            ).param("id", typeId)
+            .param("projectId", projectId)
+            .query(UUID::class.java)
+            .optional()
+            .orElseThrow { WorkItemException("type.notFound", 404) }
+        return find(typeId)
     }
 
     private fun lockTypes() {

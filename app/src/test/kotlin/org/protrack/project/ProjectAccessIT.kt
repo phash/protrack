@@ -67,6 +67,28 @@ class ProjectAccessIT : PostgresTestBase() {
         }
     }
 
+    /** Zählt wie `hasRole` in Bedingungen: jede Mitgliedschaft über eine Gruppe, auch in einer Rolle ohne Rechte. */
+    @Test
+    fun `role keys are the roles of the memberships in the project`() {
+        val s = Scenario()
+        val far = data.project("QQ", s.permissionScheme, s.securityScheme.id)
+        val without = data.role("without")
+        val (user, group) = userInGroup("user")
+        val (other, otherGroup) = userInGroup("other")
+        val second = data.group("second")
+        data.groupMember(second, user)
+        data.member(s.project.id, s.reader, group)
+        data.member(s.project.id, s.reader, second)
+        data.member(s.project.id, without, second)
+        data.member(s.project.id, s.admin, otherGroup)
+        data.member(far.id, s.editor, group)
+
+        assertThat(access.roleKeys(user, s.project.id)).containsExactlyInAnyOrder("reader", "without")
+        assertThat(access.roleKeys(user, far.id)).containsExactly("editor")
+        assertThat(access.roleKeys(other, far.id)).isEmpty()
+        assertThat(access.roleKeys(UUID.randomUUID(), s.project.id)).isEmpty()
+    }
+
     @Test
     fun `visible projects need view`() {
         val s = Scenario()
