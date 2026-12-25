@@ -64,7 +64,7 @@ internal class JdbcTicketWorkflow(
         number: Long,
     ): TicketState {
         val item = gate.require(actor, projectId, number, PermissionAction.VIEW, GateLock.NONE)
-        return describe(actor, item, store.read(item.id, forUpdate = false) ?: throw missingState(item))
+        return describe(actor, item, store.read(item.id, forUpdate = false) ?: throw missingState(item), conditions.of(actor, item))
     }
 
     override fun fire(
@@ -77,14 +77,15 @@ internal class JdbcTicketWorkflow(
         val locked = gate.require(actor, projectId, number, PermissionAction.TRANSITION, GateLock.TICKET)
         val (item, state) = lockState(actor, locked, expectedRevision)
         val (model, definitionProjectId) = current(state)
+        val onTicket = conditions.of(actor, item)
+        val onModel = onTicket.on(model, definitionProjectId)
         val def = model.transitions.find { it.key == transition && it.timerAfter == null } ?: throw refused("workflow.transitionUnknown")
         if (def.from != state.status.key) throw refused("workflow.transitionNotFromStatus")
-        val onTicket = conditions.of(actor, item, model, definitionProjectId)
-        if (!onTicket.isMet(def)) throw refused("workflow.conditionNotMet")
+        if (!onModel.isMet(def)) throw refused("workflow.conditionNotMet")
 
-        val next = runtime.fire(item.id, transition, expectedRevision, onTicket.context)
+        val next = runtime.fire(item.id, transition, expectedRevision, onModel.context)
         record(actor, item, model.status(def.from)!!, model.status(def.to)!!)
-        return describe(actor, item, next)
+        return describe(actor, item, next, onTicket)
     }
 
     override fun reopen(
@@ -95,17 +96,45 @@ internal class JdbcTicketWorkflow(
         target: StatusKey?,
     ): TicketState {
         val locked = gate.require(actor, projectId, number, PermissionAction.TRANSITION, GateLock.TYPE_AND_TICKET)
-        val bound = workflows.modelFor(projectId, locked.typeId)
+        val bound = current(workflows.modelFor(projectId, locked.typeId))
         val (item, state) = lockState(actor, locked, expectedRevision)
         if (!state.status.isEnd) throw refused("workflow.notClosed")
+        val onTicket = conditions.of(actor, item)
         val status =
-            (target ?: lastOpenStatus(item.id))?.let(bound::status)?.takeUnless { it.isEnd }
-                ?: throw refused(if (target == null) "workflow.targetStatusRequired" else "workflow.targetStatusInvalid")
+            if (target == null) {
+                lastOpenStatus(item.id)?.let(bound.model::status)?.takeUnless { it.isEnd } ?: throw refused("workflow.targetStatusRequired")
+            } else {
+                reopenTargets(item, bound, onTicket).find { it.key == target } ?: throw refused("workflow.targetStatusInvalid")
+            }
 
         val old = current(state).model.status(state.status.key)!!
-        val next = runtime.reopen(item.id, bound, status.key, expectedRevision)
+        val next = runtime.reopen(item.id, bound.model, status.key, expectedRevision)
         record(actor, item, old, status)
-        return describe(actor, item, next)
+        return describe(actor, item, next, onTicket)
+    }
+
+    /**
+     * Was der Handelnde beim Wiedereröffnen als Ziel nennen darf (Spec 6.5): der letzte offene Status und alles, was er vom Startstatus
+     * aus jetzt erreichte. Jeder Schritt zählt, sonst führte Schließen und Wiedereröffnen an einer Bedingung vorbei.
+     */
+    private fun reopenTargets(
+        item: WorkItem,
+        bound: Current,
+        onTicket: TicketConditions.OnTicket,
+    ): List<StatusDef> {
+        val onModel = onTicket.on(bound.model, bound.projectId)
+        val allowed = mutableSetOf(bound.model.initial)
+        val queue = ArrayDeque(allowed)
+        // Jeder Status kommt höchstens einmal in die Schlange: Ein Kreis endet, und jede Bedingung wird höchstens einmal ausgewertet.
+        while (queue.isNotEmpty()) {
+            for (transition in bound.model.transitionsFrom(queue.removeFirst())) {
+                if (transition.to in allowed || transition.timerAfter != null || !onModel.isMet(transition)) continue
+                allowed += transition.to
+                queue += transition.to
+            }
+        }
+        lastOpenStatus(item.id)?.let(allowed::add)
+        return bound.model.statuses.filter { it.key in allowed && !it.isEnd }
     }
 
     /** Sperrt die Ablaufzeile von [locked] und prüft danach noch einmal die Rechte und erst dann die Revision. */
@@ -124,17 +153,22 @@ internal class JdbcTicketWorkflow(
         actor: Actor,
         item: WorkItem,
         state: WorkflowState,
+        onTicket: TicketConditions.OnTicket,
     ): TicketState {
         val (model, definitionProjectId) = current(state)
         val status = model.status(state.status.key)!!
         val transitionLevels = actor.principalId?.let { access.clearedLevels(it, item.projectId, PermissionAction.TRANSITION) }.orEmpty()
         val mayTransition = item.securityLevelId in transitionLevels
-        val onTicket = conditions.of(actor, item, model, definitionProjectId)
+        val onModel = onTicket.on(model, definitionProjectId)
         val transitions =
             model.transitionsFrom(status.key).filter { it.timerAfter == null }.map {
-                AvailableTransition(it.key, it.name, model.status(it.to)!!, available = mayTransition && onTicket.isMet(it))
+                AvailableTransition(it.key, it.name, model.status(it.to)!!, available = mayTransition && onModel.isMet(it))
             }
-        return TicketState(status, model.definitionId, model.version, state.revision, transitions, mayTransition && status.isEnd)
+        val canReopen = mayTransition && status.isEnd
+        val bound = if (canReopen) workflows.currentFor(item.projectId, item.typeId) else null
+        // Ohne Modell, wenn die gebundene Version unlesbar ist (Messdaten).
+        val targets = bound?.model?.let { reopenTargets(item, Current(it, bound.projectId), onTicket) }.orEmpty()
+        return TicketState(status, model.definitionId, model.version, state.revision, transitions, canReopen, targets)
     }
 
     private data class StatusRow(
@@ -144,8 +178,9 @@ internal class JdbcTicketWorkflow(
         val projectId: UUID?,
     )
 
-    private fun current(state: WorkflowState): Current {
-        val model = registry.byVersion(state.definitionVersionId)
+    private fun current(state: WorkflowState): Current = current(registry.byVersion(state.definitionVersionId))
+
+    private fun current(model: WorkflowModel): Current {
         val rows =
             jdbc
                 .sql(
@@ -165,7 +200,7 @@ internal class JdbcTicketWorkflow(
         return Current(model.copy(statuses = statuses), rows.first().projectId)
     }
 
-    /** Schlüssel des letzten Status vor dem Abschluss; die Ablaufzeile ist gesperrt. */
+    /** Schlüssel des letzten Status vor dem Abschluss, nur bei einem abgeschlossenen Ticket gesetzt. */
     private fun lastOpenStatus(workItemId: UUID): StatusKey? =
         jdbc
             .sql(

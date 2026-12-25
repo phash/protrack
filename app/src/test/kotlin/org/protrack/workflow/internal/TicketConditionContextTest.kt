@@ -78,7 +78,10 @@ class TicketConditionContextTest {
             .containsExactly(3L, "$owner", "$owner", "bug", true)
         assertThat(listOf("priority", "owner", "reporter").map(context()::field)).containsOnlyNulls()
         assertThat(context().field("has_description")).isEqualTo(false)
-        assertThat(context(bare.copy(description = " \n")).field("has_description")).isEqualTo(false)
+        // Leer wie bei jedem anderen Text: auch nur aus Leerraum und Steuerzeichen.
+        for (empty in listOf("", " \n", "\u0001", " \u007f")) {
+            assertThat(context(bare.copy(description = empty)).field("has_description")).`as`(empty).isEqualTo(false)
+        }
     }
 
     @Test
@@ -128,5 +131,7 @@ class TicketConditionContextTest {
 
         assertThat(holds("hasRole('lead')", context) && !holds("hasRole('guest')", context)).isTrue()
         assertThat(reads).containsExactly("roles")
+        assertThat(holds("field.type == 'bug'", context) && holds("field.type != 'epic'", context)).isTrue()
+        assertThat(reads).containsExactly("roles", "type")
     }
 }

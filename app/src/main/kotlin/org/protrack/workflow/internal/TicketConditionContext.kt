@@ -27,11 +27,12 @@ import java.util.UUID
 internal class TicketConditionContext(
     private val item: WorkItem,
     private val customField: (String) -> Field?,
-    private val typeKey: () -> String,
+    typeKey: () -> String,
     roleKeys: () -> Set<String>,
     timeZone: () -> ZoneId,
     override val now: Instant,
 ) : ConditionContext {
+    private val type by lazy(typeKey)
     private val roles by lazy(roleKeys)
     override val zone by lazy(timeZone)
 
@@ -40,8 +41,8 @@ internal class TicketConditionContext(
             "priority" -> item.priority?.toLong()
             "owner" -> item.ownerId?.toString()
             "reporter" -> item.reporterId?.toString()
-            "type" -> typeKey()
-            "has_description" -> !item.description.isNullOrBlank()
+            "type" -> type
+            "has_description" -> item.description?.let(::isEmptyText) == false
             else -> custom(checkNotNull(customField(name)) { "Condition names the unknown field '$name'" })
         }
 
@@ -74,40 +75,48 @@ internal class TicketConditions(
     private val access: ProjectAccess,
     private val clock: Clock,
 ) {
-    /** [definitionProjectId] ist das Projekt der Definition von [model], null bei einer globalen. */
     fun of(
         actor: Actor,
         item: WorkItem,
-        model: WorkflowModel,
-        definitionProjectId: UUID?,
-    ) = OnTicket(actor, item, model, definitionProjectId)
+    ) = OnTicket(actor, item)
 
-    /** Prüfung und Auswertung teilen einen Stand der Felder, damit ein Wechsel des Datentyps nicht dazwischenkommt. */
+    /**
+     * Felder, Rollen, Typ und Zeitzone werden für alle Modelle zusammen höchstens einmal gelesen. Prüfung und Auswertung teilen
+     * damit einen Stand der Felder, und ein Wechsel des Datentyps kommt nicht dazwischen.
+     */
     inner class OnTicket(
         actor: Actor,
-        item: WorkItem,
-        private val model: WorkflowModel,
-        definitionProjectId: UUID?,
+        private val item: WorkItem,
     ) {
-        private val scope = rules.scope(definitionProjectId)
+        private val scopes = rules.scopesIn(item.projectId)
+        private val typeKey by lazy { types.usableIn(item.projectId).single { it.id == item.typeId }.key }
+        private val roleKeys by lazy { actor.principalId?.let { access.roleKeys(it, item.projectId) }.orEmpty() }
+        private val timeZone by lazy { ZoneId.of(projects.find(item.projectId).timeZone) }
+        private val now = clock.instant()
 
-        val context: ConditionContext =
-            TicketConditionContext(
-                item,
-                scope::customField,
-                typeKey = { types.usableIn(item.projectId).single { it.id == item.typeId }.key },
-                roleKeys = { actor.principalId?.let { access.roleKeys(it, item.projectId) }.orEmpty() },
-                timeZone = { ZoneId.of(projects.find(item.projectId).timeZone) },
-                now = clock.instant(),
-            )
+        /** [definitionProjectId] ist das Projekt der Definition von [model], null bei einer globalen. */
+        fun on(
+            model: WorkflowModel,
+            definitionProjectId: UUID?,
+        ) = OnModel(model, scopes(definitionProjectId))
 
-        /**
-         * Für den Auswerter ist ein fehlendes Feld nur leer und ein anderer Datentyp nur ungleich; `!=` und `== null` würden wahr.
-         * Deshalb entscheidet zuerst die Prüfung, gleich mit welchem Vergleichszeichen.
-         */
-        fun isMet(transition: TransitionDef): Boolean {
-            val condition = compiler.compiled(model, transition) ?: return true
-            return scope.check(condition) == null && evaluator.evaluate(condition, context)
+        private fun contextIn(scope: ConditionRules.Scope): ConditionContext =
+            TicketConditionContext(item, scope::customField, { typeKey }, { roleKeys }, { timeZone }, now)
+
+        inner class OnModel internal constructor(
+            private val model: WorkflowModel,
+            private val scope: ConditionRules.Scope,
+        ) {
+            val context = contextIn(scope)
+
+            /**
+             * Für den Auswerter ist ein fehlendes Feld nur leer und ein anderer Datentyp nur ungleich; `!=` und `== null` würden
+             * wahr. Deshalb entscheidet zuerst die Prüfung, gleich mit welchem Vergleichszeichen.
+             */
+            fun isMet(transition: TransitionDef): Boolean {
+                val condition = compiler.compiled(model, transition) ?: return true
+                return scope.check(condition) == null && evaluator.evaluate(condition, context)
+            }
         }
     }
 }

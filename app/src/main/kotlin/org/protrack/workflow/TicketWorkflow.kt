@@ -14,6 +14,7 @@ data class AvailableTransition(
 /**
  * Ablauf eines Tickets. Aufbau und Namen der Übergänge stammen aus seiner [version], Name und Kategorie der Status sind die heutigen.
  * [revision] zählt nur den Ablauf, nicht das Ticket. [canReopen]: Das Ticket ist abgeschlossen und der Handelnde darf „Status ändern“.
+ * [reopenTargets]: Was er dann als Ziel nennen darf, in der Reihenfolge der gebundenen Version ([TicketWorkflow.reopen]); sonst leer.
  */
 data class TicketState(
     val status: StatusDef,
@@ -22,6 +23,7 @@ data class TicketState(
     val revision: Long,
     val transitions: List<AvailableTransition>,
     val canReopen: Boolean,
+    val reopenTargets: List<StatusDef>,
 )
 
 /**
@@ -53,8 +55,12 @@ interface TicketWorkflow {
 
     /**
      * Öffnet ein abgeschlossenes Ticket in der neuesten Version der heute gebundenen Definition: in [target], sonst im letzten Status
-     * vor dem Abschluss, zugeordnet über den Schlüssel. `workflow.notClosed`; `workflow.targetStatusInvalid`, wenn [target] dort
-     * fehlt oder ein End-Status ist; `workflow.targetStatusRequired`, wenn dasselbe für den letzten Status gilt oder er fehlt.
+     * vor dem Abschluss, zugeordnet über den Schlüssel. Fehlt dieser oder ist er dort ein End-Status, ist [target] nötig:
+     * `workflow.targetStatusRequired`.
+     *
+     * [target] ist der letzte Status oder einer, der vom Startstatus aus über Übergänge erreichbar ist, deren Bedingungen alle gerade
+     * für den Handelnden und das Ticket gelten; sonst umginge Schließen und Wiedereröffnen eine Bedingung. Fristen zählen nicht als
+     * Weg. Jeder andere und jeder End-Status ist `workflow.targetStatusInvalid`. Ein offenes Ticket ist `workflow.notClosed`.
      */
     fun reopen(
         actor: Actor,

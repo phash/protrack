@@ -7,10 +7,13 @@ import org.protrack.common.Actor
 import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
+import org.protrack.project.Projects
+import org.protrack.project.Roles
 import org.protrack.workflow.expression.ExpressionChecker
 import org.protrack.workflow.expression.ExpressionEvaluator
 import org.protrack.workflow.internal.BpmnGenerator
 import org.protrack.workflow.internal.ConditionCompiler
+import org.protrack.workflow.internal.ConditionRules
 import org.protrack.workflow.internal.EngineInstances
 import org.protrack.workflow.internal.JdbcTicketWorkflow
 import org.protrack.workflow.internal.JdbcWorkflowModelRegistry
@@ -21,6 +24,7 @@ import org.protrack.workitem.Change
 import org.protrack.workitem.Field
 import org.protrack.workitem.FieldDraft
 import org.protrack.workitem.FieldType
+import org.protrack.workitem.Fields
 import org.protrack.workitem.GateLock
 import org.protrack.workitem.HistoryStatus
 import org.protrack.workitem.NewWorkItem
@@ -30,6 +34,7 @@ import org.protrack.workitem.WorkItemChange
 import org.protrack.workitem.WorkItemCreated
 import org.protrack.workitem.WorkItemGate
 import org.protrack.workitem.WorkItemHistory
+import org.protrack.workitem.WorkItemTypes
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEvent
 import org.springframework.context.ConfigurableApplicationContext
@@ -37,6 +42,9 @@ import org.springframework.context.PayloadApplicationEvent
 import org.springframework.context.event.SmartApplicationListener
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
+import java.lang.reflect.Proxy
+import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -63,6 +71,14 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
 
     @Autowired private lateinit var conditions: TicketConditions
 
+    @Autowired lateinit var types: WorkItemTypes
+
+    @Autowired lateinit var roles: Roles
+
+    @Autowired lateinit var projects: Projects
+
+    @Autowired lateinit var clock: Clock
+
     // Anlegen
 
     @Test
@@ -78,7 +94,7 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
         assertThat(listOf(inDefault, inGlobal, inProject).map { it.definitionId }).containsExactly(defaultId, global.id, own.id)
         assertThat(inDefault.key to inDefault.status.name).isEqualTo("open" to "Offen")
         assertThat(inDefault.copy(transitions = emptyList()))
-            .isEqualTo(TicketState(inDefault.status, defaultId, 1, 1, emptyList(), canReopen = false))
+            .isEqualTo(TicketState(inDefault.status, defaultId, 1, 1, emptyList(), canReopen = false, reopenTargets = emptyList()))
         assertThat(inDefault.transitions.map { listOf(it.key.value, it.name, it.to.name, it.available) })
             .containsExactly(listOf("start_work", "Arbeit beginnen", "In Arbeit", true))
     }
@@ -547,6 +563,183 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
         assertThat(reopen(item, "open").key).isEqualTo("open")
     }
 
+    /** Kreis open ⇄ doing; review nur mit der Rolle `lead`, qa nur bei Priorität 1, behind liegt hinter review. */
+    private fun twoGuards() =
+        WorkflowDraft(
+            "guards",
+            "Zwei Bedingungen",
+            StatusKey("open"),
+            listOf(
+                status("open"),
+                status("behind", StatusCategory.IN_PROGRESS),
+                status("doing", StatusCategory.IN_PROGRESS),
+                status("review", StatusCategory.IN_PROGRESS),
+                status("qa", StatusCategory.IN_PROGRESS),
+                status("done", StatusCategory.DONE),
+            ),
+            listOf(
+                step("start", "open", "doing"),
+                step("back", "doing", "open"),
+                step("ask", "doing", "review", "hasRole('lead')"),
+                step("rework", "review", "doing"),
+                step("check", "doing", "qa", "field.priority == 1"),
+                step("deepen", "review", "behind"),
+                step("finish", "doing", "done"),
+                step("accept", "review", "done"),
+                step("pass", "qa", "done"),
+                step("close", "behind", "done"),
+            ),
+        )
+
+    private fun TicketState.targets() = reopenTargets.map { it.key.value }
+
+    private val targetInvalid = "workflow.targetStatusInvalid" to 409
+
+    @Test
+    fun `reopening does not lead around a condition, not even behind it`() {
+        bind(epic, create(twoGuards()).id)
+        val item = newTicket()
+        fire(item, "start", actor = member)
+        fire(item, "finish", actor = member)
+
+        for (target in listOf("review", "behind", "qa")) {
+            assertThat(refusal { reopen(item, target, actor = member) }).`as`(target).isEqualTo(targetInvalid)
+        }
+        assertThat(state(item).revision to moves(item).size).isEqualTo(3L to 2)
+        assertThat(refusal { reopen(item, "qa") }).isEqualTo(targetInvalid)
+        assertThat(reopen(item, "behind").key).isEqualTo("behind")
+    }
+
+    @Test
+    fun `the last open status is allowed whatever its condition says`() {
+        bind(epic, create(twoGuards()).id)
+        val item = newTicket()
+        listOf("start", "ask", "accept").forEach { fire(item, it) }
+
+        assertThat(state(item, member).targets()).containsExactly("open", "doing", "review")
+        // Der letzte Status zählt nur für sich, nicht als Anfang eines Wegs.
+        assertThat(refusal { reopen(item, "behind", actor = member) }).isEqualTo(targetInvalid)
+        assertThat(reopen(item, "review", actor = member).key).isEqualTo("review")
+    }
+
+    @Test
+    fun `the targets named are exactly those reopening accepts`() {
+        val model = create(twoGuards())
+        bind(epic, model.id)
+        val seen = mutableSetOf<List<String>>()
+        for (path in listOf(listOf("start", "finish"), listOf("start", "ask", "accept"), listOf("start", "ask", "deepen", "close"))) {
+            for (priority in listOf(1, 2)) {
+                val item = newTicket(new = NewWorkItem(epic, "T", priority = priority))
+                path.forEach { fire(item, it) }
+                for (actor in listOf(lead, member)) {
+                    val accepted =
+                        model.model!!.statuses.map { it.key.value }.filter { target ->
+                            TransactionTemplate(transactions).execute { transaction ->
+                                transaction.setRollbackOnly()
+                                refusal { reopen(item, target, actor = actor) } == null
+                            }
+                        }
+                    assertThat(state(item, actor).targets()).`as`("$path $priority").isEqualTo(accepted)
+                    seen += accepted
+                }
+                assertThat(state(item, guest).targets()).isEmpty()
+            }
+        }
+        assertThat(seen).hasSizeGreaterThan(4)
+        val open = newTicket()
+        assertThat(state(open).targets()).isEmpty()
+        assertThat(fire(open, "start").targets()).isEmpty()
+        assertThat(fire(open, "finish").targets()).containsExactly("open", "behind", "doing", "review")
+        assertThat(reopen(open).targets()).isEmpty()
+    }
+
+    /** Aus dem Editor kommt keine Frist (S4-1); hier steht sie deshalb direkt im BPMN der Version. */
+    @Test
+    fun `a transition only a timer fires is no way to a target`() {
+        val own = create(twoGuards())
+        bind(epic, own.id)
+        val item = newTicket()
+        listOf("start", "finish").forEach { fire(item, it) }
+        val timed =
+            own.model!!.let { model ->
+                model.copy(
+                    definitionVersionId = UuidV7.generate(),
+                    version = 2,
+                    transitions =
+                        model.transitions.map {
+                            if (it.key.value == "check") it.copy(condition = null, timerAfter = Duration.ofDays(1)) else it
+                        },
+                )
+            }
+        jdbc
+            .sql(
+                "INSERT INTO workflow_definition_version (id, definition_id, version, bpmn_xml, needs_engine) " +
+                    "VALUES (:id, :definitionId, 2, :bpmn, true)",
+            ).param("id", timed.definitionVersionId)
+            .param("definitionId", own.id)
+            .param("bpmn", BpmnGenerator.toBpmnXml(timed))
+            .update()
+
+        assertThat(state(item).targets()).containsExactly("open", "behind", "doing", "review")
+        assertThat(refusal { reopen(item, "qa") }).isEqualTo(targetInvalid)
+    }
+
+    /** Übergänge und Ziele werten viele Bedingungen aus, hier auch aus einer globalen und einer eigenen Definition. */
+    @Test
+    fun `fields, roles, type and time zone are read once per request`() {
+        val conditions =
+            arrayOf("field.type == 'epic'", "field.type != 'x'", "hasRole('lead')", "hasRole('member')", "field.cf_field == null") +
+                arrayOf("field.cf_field != today()", "field.cf_field == today()", "field.priority == null")
+        boundField(FieldType.DATE)
+        val global = create(guarded(*conditions, key = "global"), scope = null)
+        bind(epic, global.id, null)
+        val item = newTicket()
+        bind(epic, create(guarded(*conditions, key = "own")).id)
+        val reads = mutableListOf<String>()
+
+        fun <T : Any> counted(
+            type: Class<T>,
+            real: T,
+        ): T =
+            type.cast(
+                Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
+                    reads += "${type.simpleName}.${method.name}"
+                    method.invoke(real, *args.orEmpty())
+                },
+            )
+        val counting =
+            TicketConditions(
+                ConditionRules(counted(Fields::class.java, fields), counted(Roles::class.java, roles)),
+                ConditionCompiler(checker),
+                evaluator,
+                counted(WorkItemTypes::class.java, types),
+                counted(Projects::class.java, projects),
+                counted(ProjectAccess::class.java, projectAccess),
+                clock,
+            )
+        val once = listOf("Fields.usableIn", "ProjectAccess.roleKeys", "Projects.find", "Roles.list", "WorkItemTypes.usableIn")
+
+        assertThat(inTransaction { restarted(counting).state(lead, project.id, item.number) }.available()).hasSize(7)
+        assertThat(reads).containsExactlyInAnyOrderElementsOf(once)
+        reads.clear()
+        fire(item, "plain")
+        val closed = inTransaction { restarted(counting).fire(lead, project.id, item.number, 2, TransitionKey("finish")) }
+        assertThat(closed.targets()).containsExactly("open", "doing")
+        assertThat(reads).doesNotHaveDuplicates()
+    }
+
+    /** Nur Messdaten: Dort ist die gebundene Version leer. Das Ticket bleibt lesbar. */
+    @Test
+    fun `a closed ticket stays readable when the bound workflow is not`() {
+        val item = newTicket()
+        listOf("start_work", "finish").forEach { fire(item, it) }
+        val (_, version) = data.workflowStatus("broken")
+        val broken = jdbc.sql("SELECT definition_id FROM workflow_definition_version WHERE id = ?").param(version).query(UUID::class.java)
+        data.workflowBinding(epic, broken.single())
+
+        assertThat(state(item).let { Triple(it.key, it.canReopen, it.targets()) }).isEqualTo(Triple("done", true, emptyList<String>()))
+    }
+
     @Test
     fun `only a closed ticket is reopened, and only with the current revision`() {
         val item = closed(create())
@@ -562,7 +755,7 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
     // Alte Versionen
 
     /** Wie nach einem Neustart: Kein Aufbau ist gemerkt, alles kommt aus der Datenbank. */
-    private fun restarted(): TicketWorkflow {
+    private fun restarted(conditions: TicketConditions = this.conditions): TicketWorkflow {
         val fresh = JdbcWorkflowModelRegistry(jdbc, checker)
         val store = WorkflowStateStore(jdbc, fresh)
         val runtime =

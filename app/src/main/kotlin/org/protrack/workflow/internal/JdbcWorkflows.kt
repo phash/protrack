@@ -243,12 +243,25 @@ class JdbcWorkflows(
         projectId: UUID,
         typeId: UUID,
     ): WorkflowModel {
-        val bound = boundDefinitions(projectId)
-        val definitionId = bound[typeId to projectId] ?: bound[typeId to null] ?: defaultId()
+        val definitionId = definitionFor(projectId, typeId)
         checkNotNull(lockShared(definitionId)) { "Workflow definition $definitionId is gone; was type $typeId locked?" }
         // Erst nach der Sperre in einer eigenen Anweisung: Nur sie sieht eine Version, auf deren Speichern gewartet wurde.
         val row = load("d.id = :id", projectId, definitionId).single()
         return registry.byVersion(row.versionId).with(statusesOf(listOf(definitionId)))
+    }
+
+    @Transactional(readOnly = true)
+    override fun currentFor(
+        projectId: UUID,
+        typeId: UUID,
+    ): Workflow? = workflows(load("d.id = :id", projectId, definitionFor(projectId, typeId)), emptyMap()).singleOrNull()
+
+    private fun definitionFor(
+        projectId: UUID,
+        typeId: UUID,
+    ): UUID {
+        val bound = boundDefinitions(projectId)
+        return bound[typeId to projectId] ?: bound[typeId to null] ?: defaultId()
     }
 
     private fun checkRights(

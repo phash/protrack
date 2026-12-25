@@ -158,4 +158,13 @@ interface Workflows {
         projectId: UUID,
         typeId: UUID,
     ): WorkflowModel
+
+    /**
+     * Definition wie bei [modelFor], aber ohne Sperre und damit nur zum Anzeigen; ohne Angabe zur Nutzung. null, wenn sie zwischen
+     * zwei Anweisungen gelöscht wurde.
+     */
+    fun currentFor(
+        projectId: UUID,
+        typeId: UUID,
+    ): Workflow?
 }

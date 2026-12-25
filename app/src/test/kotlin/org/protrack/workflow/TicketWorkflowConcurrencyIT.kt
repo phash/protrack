@@ -264,6 +264,25 @@ class TicketWorkflowConcurrencyIT : TicketWorkflowTestBase() {
     }
 
     @Test
+    fun `reopening and saving the bound definition, in both orders`() {
+        val own = create()
+        val (first, second) = List(2) { closedOn(own) }
+
+        whileOpen({ reopen(first, revision = 3) }) { save(own, withReview()) }
+        assertThat(state(first).version).isEqualTo(1)
+
+        // Die neue Version zählt schon, auch für das Ziel: review ist jetzt gesperrt.
+        val guarded =
+            withReview().let { draft ->
+                val (ask, others) = draft.transitions.partition { it.key.value == "ask" }
+                draft.copy(transitions = others + ask.map { it.copy(condition = "hasRole('deputy')") })
+            }
+        val refused = whileOpen({ save(own, guarded, revision = 2) }) { refusal { reopen(second, "review", 3) } }
+        assertThat(refused).isEqualTo("workflow.targetStatusInvalid" to 409)
+        assertThat(reopen(second).let { it.key to it.version }).isEqualTo("doing" to 3)
+    }
+
+    @Test
     fun `reopening and a move, in both orders`() {
         val item = closedOn(create())
         val parent = item(phase)
@@ -274,6 +293,23 @@ class TicketWorkflowConcurrencyIT : TicketWorkflowTestBase() {
 
         assertThat(state(item).key to reload(item).parentId).isEqualTo("doing" to null)
     }
+
+    @Test
+    fun `a target counts by the condition as it is after waiting for the ticket`() {
+        bind(epic, create(guarded().copy(transitions = guardedOnly("field.priority == 1"))).id)
+        val item = newTicket(new = NewWorkItem(epic, "T", priority = 1))
+        fire(item, "leave", 1)
+
+        fun priority(value: Int) =
+            reload(item).let { items.update(lead, project.id, it.number, it.revision, WorkItemChange(priority = Change.Set(value))) }
+
+        assertThat(whileOpen({ priority(2) }) { refusal { reopen(item, "doing", 2) } }).isEqualTo("workflow.targetStatusInvalid" to 409)
+        assertThat(whileOpen({ priority(1) }) { reopen(item, "doing", 2) }.key).isEqualTo("doing")
+    }
+
+    /** Nach doing nur mit [condition], nach done auch ohne. */
+    private fun guardedOnly(condition: String) =
+        listOf(step("leave", "open", "done"), step("enter", "open", "doing", condition), step("finish", "doing", "done"))
 
     /**
      * Die Migration hält das Feld und braucht bald das Ticket, das Binden hält den Typ und wartet auf das Feld, das Wiedereröffnen

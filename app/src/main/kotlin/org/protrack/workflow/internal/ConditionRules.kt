@@ -12,6 +12,9 @@ import org.protrack.workitem.Fields
 import org.springframework.stereotype.Component
 import java.util.UUID
 
+/** Leerer Text steht am Ticket als null; dieselbe Regel wie dort (`isEmptyText` in workitem). */
+internal fun isEmptyText(text: String) = text.all { it.isWhitespace() || it.isISOControl() }
+
 /**
  * Prüft eine Bedingung gegen die heutigen Felder und Rollen (Tabelle in Spec S1-3, 6.4). Dieselbe Prüfung läuft beim Speichern und
  * unmittelbar vor jeder Auswertung, denn für den Auswerter ist ein fehlendes Feld nur leer: `!=` und `== null` würden dann wahr.
@@ -29,18 +32,32 @@ class ConditionRules(
     ): ConditionProblem? = scope(projectId).check(expr)
 
     /** Für viele Bedingungen einer Definition: Felder und Rollen werden höchstens einmal gelesen. */
-    fun scope(projectId: UUID?) = Scope(projectId)
+    fun scope(projectId: UUID?): Scope {
+        // Global über ein Projekt, das es nicht gibt: `Fields.global` ermittelte auch die Nutzung und läse dafür alle Tickets.
+        val usable by lazy { fields.usableIn(projectId ?: NO_PROJECT, withUsage = false) }
+        return Scope({ usable }, roleKeys())
+    }
+
+    /**
+     * Für ein Ticket in [projectId], das Bedingungen globaler und eigener Definitionen braucht: Geltungsbereich je Projekt der
+     * Definition (null = global), alle zusammen lesen Felder und Rollen höchstens einmal.
+     */
+    fun scopesIn(projectId: UUID): (UUID?) -> Scope {
+        val usable by lazy { fields.usableIn(projectId, withUsage = false) }
+        val global = Scope({ usable.filter { it.projectId == null } }, roleKeys())
+        val own = Scope({ usable }, global.roleKeys)
+        return { if (it == null) global else own }
+    }
+
+    private fun roleKeys() = lazy { roles.list().map { it.key }.toSet() }
 
     private enum class Kind { TEXT, ID, NUMBER, BOOLEAN, DATE, NOT_USABLE }
 
-    inner class Scope internal constructor(
-        private val projectId: UUID?,
+    class Scope internal constructor(
+        usableFields: () -> List<Field>,
+        internal val roleKeys: Lazy<Set<String>>,
     ) {
-        // Global über ein Projekt, das es nicht gibt: `Fields.global` ermittelte auch die Nutzung und läse dafür alle Tickets.
-        private val customFields by lazy {
-            fields.usableIn(projectId ?: NO_PROJECT, withUsage = false).associateBy { it.key }
-        }
-        private val roleKeys by lazy { roles.list().map { it.key }.toSet() }
+        private val customFields by lazy { usableFields().associateBy { it.key } }
 
         /** Freies Feld zum Namen `cf_<schlüssel>` oder null. Feldschlüssel enthalten nie `_`, der Name ist also umkehrbar. */
         fun customField(name: String): Field? =
@@ -48,7 +65,7 @@ class ConditionRules(
 
         fun check(expr: Expr): ConditionProblem? =
             when (expr) {
-                is Expr.RoleCheck -> if (expr.roleKey in roleKeys) null else ConditionProblem.ROLE_UNKNOWN
+                is Expr.RoleCheck -> if (expr.roleKey in roleKeys.value) null else ConditionProblem.ROLE_UNKNOWN
                 is Expr.Comparison -> check(expr)
             }
 
@@ -101,7 +118,7 @@ class ConditionRules(
         ): Boolean {
             val literal = (value as? Operand.Literal)?.value
             return when (kind) {
-                Kind.TEXT -> literal is String && !isBlank(literal)
+                Kind.TEXT -> literal is String && !isEmptyText(literal)
                 Kind.ID -> literal is String && isId(literal)
                 Kind.NUMBER -> literal is Long
                 Kind.BOOLEAN -> literal is Boolean
@@ -150,9 +167,6 @@ class ConditionRules(
 
         /** Genau die Schreibweise, in der die Werte am Ticket stehen; jede andere wäre nie gleich und immer ungleich. */
         fun isId(text: String) = ID.matches(text)
-
-        /** Leerer Text steht am Ticket als null; dieselbe Regel wie dort (`isEmptyText` in workitem). */
-        fun isBlank(text: String) = text.all { it.isWhitespace() || it.isISOControl() }
 
         fun fieldNames(operand: Operand): List<String> =
             when (operand) {
