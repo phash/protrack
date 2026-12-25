@@ -345,7 +345,9 @@ jetzt als Parameter entgegen.
   Sonst verklemmen sich beide Vorgänge mit einem Schemawechsel oder dem Löschen einer Stufe. Die Schemazeile sperrt
   auch das Anlegen, damit sich Ränge nicht mitten in der Prüfung des Triggers verschieben.
 - **`inUse` eines Typs** ist im Projektpfad nur für projekteigene Typen und nur für Verwaltende gesetzt, sonst
-  `null`. Sonst ließe sich daran erkennen, dass es unsichtbare Tickets dieses Typs gibt.
+  `null`. Sonst ließe sich daran erkennen, dass es unsichtbare Tickets dieses Typs gibt. Bewusste Ausnahme von
+  Abschnitt 5: Verwaltende ohne Freigabe für eine Stufe erfahren bei eigenen Typen, Administratoren bei globalen, dass
+  irgendein Ticket den Typ nutzt, aber weder Nummer noch Titel noch Stufe. Sonst wäre die Sperre nicht erklärbar.
 - **Historie:** Beim Umhängen bekommt jeder Nachfahre einen Eintrag `path` ohne alten und neuen Wert, weil alte Pfade
   Nummern unsichtbarer Tickets verraten könnten. Frühere Fassungen eines gelöschten Kommentars bleiben in `activity`
   gespeichert und werden beim Lesen ausgeblendet; aus der Kommentarzeile selbst ist der Text entfernt.

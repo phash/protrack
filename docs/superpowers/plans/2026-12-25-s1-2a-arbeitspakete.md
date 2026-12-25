@@ -41,9 +41,9 @@
 
 **Files:** Modify `docs/konzept-v3.md` (§4.2, §4.4, §9, §12, Änderungstabelle), `docs/roadmap.md` (Zeile S1-6a, Prüfhistorie)
 
-- [ ] **Step 1:** Nachträge nach Spec 7.10, je Abschnitt als Punkt „Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`“. §15.1 erhält den Hinweis, dass die menschliche Prüfung ab S1-2a nach dem Merge folgt (E-S1-1).
-- [ ] **Step 2:** Roadmap: S1-6a nennt „Editor mit Vorschau für Beschreibung und Kommentar“; Prüfhistorie ergänzen. Größen bleiben.
-- [ ] **Step 3:** Doku-Tests (`*RepositoryLayoutTest*`, `*DecisionRecordTest*`) grün, Commit `docs: Nachträge zu S1-2a in Konzept und Roadmap`.
+- [x] **Step 1:** Nachträge nach Spec 7.10, je Abschnitt als Punkt „Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`“. §15.1 erhält den Hinweis, dass die menschliche Prüfung ab S1-2a nach dem Merge folgt (E-S1-1).
+- [x] **Step 2:** Roadmap: S1-6a nennt „Editor mit Vorschau für Beschreibung und Kommentar“; Prüfhistorie ergänzen. Größen bleiben.
+- [x] **Step 3:** Doku-Tests (`*RepositoryLayoutTest*`, `*DecisionRecordTest*`) grün, Commit `docs: Nachträge zu S1-2a in Konzept und Roadmap`.
 
 ### Task 1: Schema, Startdaten, Testdaten, Datengenerator
 
@@ -63,11 +63,11 @@
 - `TestData.type(key, capabilities, parents: Set<UUID> = emptySet(), mayBeRoot: Boolean = "subitem" !in capabilities, projectId: UUID? = null)`; `name` = Schlüssel, `icon` = `task`.
 - Der Datengenerator füllt die neuen Pflichtspalten und kollidiert nicht mit den Startdaten (Schlüssel mit Präfix `perf_`, sofern keine Abfrage die Schlüssel nennt; sonst die Startdaten nutzen). Zahl und Verteilung der Tickets bleiben gleich.
 
-- [ ] **Step 1: Failing tests.** `WorkItemTypeSchemaIT`: acht feste Typen mit genau den Fähigkeiten, Eltern und `may_be_root` aus Spec 7.2 (eigens migrierte Datenbank); gleicher Schlüssel in zwei Projekten erlaubt, zweimal global oder zweimal im selben Projekt nicht; `subitem` mit `may_be_root` und `milestone` mit `container` abgelehnt. `ActivitySchemaIT`: `UPDATE` und `DELETE` abgewiesen; jede verbotene Kombination von `actor_kind`, `principal_id`, `token_id` abgewiesen, je erlaubte angenommen.
-- [ ] **Step 2:** Tests laufen lassen, Expected: FAIL.
-- [ ] **Step 3:** Migration, `TestData`, Generator.
-- [ ] **Step 4:** `./gradlew ktlintCheck :app:test :app:integrationTest :perf:test :perf:integrationTest` grün.
-- [ ] **Step 5:** Commit `feat(workitem): Schema für Typen, Kommentare und Historie`.
+- [x] **Step 1: Failing tests.** `WorkItemTypeSchemaIT`: acht feste Typen mit genau den Fähigkeiten, Eltern und `may_be_root` aus Spec 7.2 (eigens migrierte Datenbank); gleicher Schlüssel in zwei Projekten erlaubt, zweimal global oder zweimal im selben Projekt nicht; `subitem` mit `may_be_root` und `milestone` mit `container` abgelehnt. `ActivitySchemaIT`: `UPDATE` und `DELETE` abgewiesen; jede verbotene Kombination von `actor_kind`, `principal_id`, `token_id` abgewiesen, je erlaubte angenommen.
+- [x] **Step 2:** Tests laufen lassen, Expected: FAIL.
+- [x] **Step 3:** Migration, `TestData`, Generator.
+- [x] **Step 4:** `./gradlew ktlintCheck :app:test :app:integrationTest :perf:test :perf:integrationTest` grün.
+- [x] **Step 5:** Commit `feat(workitem): Schema für Typen, Kommentare und Historie`.
 
 ### Task 2: Rich Text
 
@@ -78,9 +78,9 @@
 
 **Interfaces – Produces:** `class RichText { fun render(markdown: String): String; companion object { const val VERSION: Short = 1 } }` (Spring-Komponente, zustandslos, threadsicher). commonmark-java mit Tabellen und Durchstreichen, `escapeHtml(true)`, danach OWASP-Positivliste aus Spec 7.6.
 
-- [ ] **Step 1: Failing tests:** erwartetes HTML je erlaubtem Element; Link mit `http`, `https`, `mailto` erhält `rel="nofollow noopener noreferrer"`; Bilder entfallen; je Zeile der Angriffssammlung (mindestens 25: `<script>`, `<svg onload>`, `javascript:` in Groß-/Kleinschreibung, mit Tab, Zeilenumbruch und HTML-Entities, `data:`, `vbscript:`, Autolinks, Referenzlinks, Ausbruch aus Codeblock-Infozeile und Linktitel) ergibt das geparste Ergebnis nur Elemente und Attribute der Positivliste. Geprüft wird am geparsten Baum, nicht per Textsuche. 100 000 Zeichen tief verschachtelter Zitate und Listen brechen nicht mit `StackOverflowError` ab und dauern unter 5 s.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün.
-- [ ] **Step 3:** Commit `feat(workitem): Markdown mit bereinigtem HTML`.
+- [x] **Step 1: Failing tests:** erwartetes HTML je erlaubtem Element; Link mit `http`, `https`, `mailto` erhält `rel="nofollow noopener noreferrer"`; Bilder entfallen; je Zeile der Angriffssammlung (mindestens 25: `<script>`, `<svg onload>`, `javascript:` in Groß-/Kleinschreibung, mit Tab, Zeilenumbruch und HTML-Entities, `data:`, `vbscript:`, Autolinks, Referenzlinks, Ausbruch aus Codeblock-Infozeile und Linktitel) ergibt das geparste Ergebnis nur Elemente und Attribute der Positivliste. Geprüft wird am geparsten Baum, nicht per Textsuche. 100 000 Zeichen tief verschachtelter Zitate und Listen brechen nicht mit `StackOverflowError` ab und dauern unter 5 s.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün.
+- [x] **Step 3:** Commit `feat(workitem): Markdown mit bereinigtem HTML`.
 
 ### Task 3: Typen (Fachlogik)
 
@@ -95,8 +95,8 @@
 - Fehler: `type.keyInvalid` 400, `type.keyTaken` 409, `type.notFound` 404, `type.fixed` 409, `type.inUse` 409, `type.usedAsParent` 409, `type.capabilitiesConflict` 400, `type.parentInvalid` 400, `type.iconUnknown` 400.
 - Anlegen nimmt `LOCK TABLE work_item_type IN SHARE ROW EXCLUSIVE MODE`, damit globaler und Projektschlüssel nicht gleichzeitig entstehen. Ändern der Fähigkeiten sperrt die Typzeile `FOR UPDATE`; Anlegen von Tickets nimmt sie `FOR SHARE` (Task 4), damit kein Ticket zwischen Prüfung und Änderung entsteht.
 
-- [ ] **Step 1: Failing tests:** jede Regel aus Spec 7.3 einzeln; Schlüssel eines Projekttyps gleich einem globalen und umgekehrt abgelehnt, auch bei zwei gleichzeitigen Transaktionen; Projekttyp aus Projekt A ist in B weder sichtbar noch als Eltern-Typ nennbar; globaler Typ nennt keinen Projekttyp als Eltern.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): feste und freie Typen`.
+- [x] **Step 1: Failing tests:** jede Regel aus Spec 7.3 einzeln; Schlüssel eines Projekttyps gleich einem globalen und umgekehrt abgelehnt, auch bei zwei gleichzeitigen Transaktionen; Projekttyp aus Projekt A ist in B weder sichtbar noch als Eltern-Typ nennbar; globaler Typ nennt keinen Projekttyp als Eltern.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): feste und freie Typen`.
 
 ### Task 4: Tickets anlegen, lesen, ändern; Historie
 
@@ -117,8 +117,8 @@
 - Fehler: `workItem.notFound` 404, `workItem.titleInvalid` 400, `workItem.descriptionTooLong` 400, `workItem.priorityInvalid` 400, `workItem.typeNotAllowedHere` 409 (Elternregel), `workItem.typeNotRoot` 409, `workItem.ownerCannotSee` 409, `workItem.levelNotVisible` 409, `workItem.revisionConflict` 412, `type.notFound` 404.
 - Strukturänderungen (anlegen, umhängen, Stufe setzen) sperren zuerst die Zeile des Projekts in `work_item_number_seq` `FOR UPDATE` (vorher anlegen, falls sie fehlt); `update` sperrt nur die eigene Ticketzeile.
 
-- [ ] **Step 1: Failing tests:** Anlegen mit und ohne Elternteil (Pfad, Nummer, Stufe, `reporter`, Eintrag `created`); jede Typregel; Vorgabestufe nicht sichtbar → abgelehnt; Eintrag je geändertem Feld mit altem und neuem Wert und Handelndem; unveränderter Wert ohne Eintrag und ohne neue Revision (Review Focus 5); falsche Revision; Verantwortlicher ohne Sicht abgelehnt; schlägt die Historie fehl, ist auch die Änderung zurückgerollt. `clearedLevels` liefert für zufällige Rollen, Freigaben und Benutzer dieselbe Menge wie `AccessPredicate` (mindestens 100 Seeds). `WorkItemWriteSiteTest` (Muster `StatusWriteSiteTest`): nur Dateien in `workitem/internal` schreiben `work_item`, `work_item_comment`, `activity`.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Tickets mit Historie`.
+- [x] **Step 1: Failing tests:** Anlegen mit und ohne Elternteil (Pfad, Nummer, Stufe, `reporter`, Eintrag `created`); jede Typregel; Vorgabestufe nicht sichtbar → abgelehnt; Eintrag je geändertem Feld mit altem und neuem Wert und Handelndem; unveränderter Wert ohne Eintrag und ohne neue Revision (Review Focus 5); falsche Revision; Verantwortlicher ohne Sicht abgelehnt; schlägt die Historie fehl, ist auch die Änderung zurückgerollt. `clearedLevels` liefert für zufällige Rollen, Freigaben und Benutzer dieselbe Menge wie `AccessPredicate` (mindestens 100 Seeds). `WorkItemWriteSiteTest` (Muster `StatusWriteSiteTest`): nur Dateien in `workitem/internal` schreiben `work_item`, `work_item_comment`, `activity`.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Tickets mit Historie`.
 
 ### Task 5: Umhängen und Stufe setzen
 
@@ -128,8 +128,8 @@
 
 **Algorithmus:** Projektzeile sperren, Teilbaum (`path <@ wurzel`) nach `path` sortiert `FOR UPDATE` sperren. Neue Stufe restriktiver: Tiefe für Tiefe von oben nach unten, je Tiefe eine `UPDATE`-Anweisung; offener: von unten nach oben. Beim Umhängen wechselt `parent_id` der Wurzel in derselben Anweisung wie ihre Stufe. `path` = Pfad des neuen Elternteils plus `subpath(path, nlevel(alter Wurzelpfad) - 1)`. `revision` jeder betroffenen Zeile steigt je Vorgang genau um 1. Verantwortliche: je verschiedenem `owner_id` im Teilbaum `clearedLevels(owner, projekt, VIEW)`; fehlt die neue Stufe, wird er geleert. Historie als `INSERT … SELECT` mit `cause_kind` und `cause_work_item_id`; die Wurzel selbst trägt `direct`.
 
-- [ ] **Step 1: Failing tests:** alle Fälle aus Spec §8 „Stufe setzen“, „Umhängen“; Umhängen mit Stufenänderung ohne „verwalten“ → 403 und nichts geändert; Umhängen auf dasselbe Elternteil ändert nichts; nach jeder Operation prüft ein Helfer für den ganzen Baum: gleiche Stufe wie das Elternteil, `path` stimmt mit der `parent_id`-Kette überein, kein Verantwortlicher ohne Sicht. Nebenläufig (Review Focus 1 und 2): je 20 Runden mit zwei Threads für Stufe gegen Stufe, Stufe gegen Umhängen, Umhängen über Kreuz (A unter B, B unter A), Kaskade gegen `PATCH owner`, Anlegen eines Kindes gegen Stufe; erlaubt sind nur Erfolg oder `WorkItemException`, danach gilt der Helfer.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Umhängen und Sichtbarkeitsstufe je Container`.
+- [x] **Step 1: Failing tests:** alle Fälle aus Spec §8 „Stufe setzen“, „Umhängen“; Umhängen mit Stufenänderung ohne „verwalten“ → 403 und nichts geändert; Umhängen auf dasselbe Elternteil ändert nichts; nach jeder Operation prüft ein Helfer für den ganzen Baum: gleiche Stufe wie das Elternteil, `path` stimmt mit der `parent_id`-Kette überein, kein Verantwortlicher ohne Sicht. Nebenläufig (Review Focus 1 und 2): je 20 Runden mit zwei Threads für Stufe gegen Stufe, Stufe gegen Umhängen, Umhängen über Kreuz (A unter B, B unter A), Kaskade gegen `PATCH owner`, Anlegen eines Kindes gegen Stufe; erlaubt sind nur Erfolg oder `WorkItemException`, danach gilt der Helfer.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Umhängen und Sichtbarkeitsstufe je Container`.
 
 ### Task 6: Kommentare und Lesen der Historie
 
@@ -142,8 +142,8 @@
 - Fehler: `comment.notFound` 404, `comment.empty` 400, `comment.tooLong` 400, `comment.revisionConflict` 412, sonst 403 `auth.forbidden`.
 - **Festlegung:** `comment_deleted` trägt keinen Text, die früheren Einträge `comment_added` und `comment_edited` ebenfalls nicht: Sie nennen nur `comment_id`; nur `comment_edited` enthält nach Spec 7.7 alten und neuen Text. Wird der Kommentar gelöscht, liefert `activity(…)` für seine Einträge keine Texte mehr aus; die Zeilen selbst bleiben unverändert.
 
-- [ ] **Step 1: Failing tests:** Rechte aus Spec 7.5 (Autor, fremder mit und ohne „verwalten“); weiches Löschen; gelöschter Kommentar nicht bearbeitbar; Text eines gelöschten Kommentars erscheint weder in `list` noch in `activity`; Kommentar über ein anderes, sichtbares Ticket angesprochen → `comment.notFound`.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Kommentare`.
+- [x] **Step 1: Failing tests:** Rechte aus Spec 7.5 (Autor, fremder mit und ohne „verwalten“); weiches Löschen; gelöschter Kommentar nicht bearbeitbar; Text eines gelöschten Kommentars erscheint weder in `list` noch in `activity`; Kommentar über ein anderes, sichtbares Ticket angesprochen → `comment.notFound`.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün, Commit `feat(workitem): Kommentare`.
 
 ### Task 7: HTTP-Schnittstelle
 
@@ -151,8 +151,8 @@
 
 **Interfaces – Produces:** Pfade aus Spec 7.8. Antworten mit einem Ticket oder Kommentar tragen `ETag: "<revision>"`; `PATCH`, `PUT` und `DELETE` darauf verlangen `If-Match` (fehlt: 428 `request.ifMatchMissing`, nicht lesbar: 400 `request.invalid`). `PATCH` unterscheidet fehlendes Feld und `null`; unbekannte Felder 400 `request.invalid`. `PUT …/parent` mit `{"parentNumber": 12|null}`, `PUT …/security-level` mit `{"levelId": <Schemastufe>}`. Der Handelnde ist `Actor.human(CurrentAccount.require().id)`. Typen ändern: `/admin/work-item-types` nur Administrator, `/projects/{key}/work-item-types` „verwalten“ oder Administrator; `GET` mit „ansehen“.
 
-- [ ] **Step 1: Failing tests:** Durchlauf Epic → Story → Subtask → Stufe → Kommentar → Historie; für **jeden** Ticketpfad und jede Methode ist die Antwort auf ein unsichtbares Ticket nach Status und Körper gleich der auf eine fehlende Nummer; Administrator ohne Mitgliedschaft sieht kein Ticket; Review Focus 3 und 4; 412, 428, CSRF; Projekttyp über fremdes Projekt 404.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, grün (`./gradlew check`), Commit `feat(workitem): REST-Schnittstelle`.
+- [x] **Step 1: Failing tests:** Durchlauf Epic → Story → Subtask → Stufe → Kommentar → Historie; für **jeden** Ticketpfad und jede Methode ist die Antwort auf ein unsichtbares Ticket nach Status und Körper gleich der auf eine fehlende Nummer; Administrator ohne Mitgliedschaft sieht kein Ticket; Review Focus 3 und 4; 412, 428, CSRF; Projekttyp über fremdes Projekt 404.
+- [x] **Step 2:** FAIL bestätigen, implementieren, grün (`./gradlew check`), Commit `feat(workitem): REST-Schnittstelle`.
 
 ### Task 8: Oberfläche der Typen
 
@@ -160,12 +160,12 @@
 
 **Interfaces:** Consumes API aus Task 7. Route `/verwaltung/typen` (Administrator), Abschnitt „Typen“ in den Projekteinstellungen. Beide nutzen `TypeManager` mit `scope: 'global' | { projectKey: string }`. Icons: eigene schlichte SVG, Schlüssel gleich `WorkItemTypes.ICONS`; ein Test vergleicht beide Listen.
 
-- [ ] **Step 1: Failing tests:** feste Typen nur Name und Icon änderbar; Fähigkeiten gesperrt mit Grund, wenn `inUse`; im Projekt globale Typen nur lesend; `subitem` sperrt „darf oben stehen“; `milestone` und `container` schließen sich aus; Fehlerschlüssel erscheint als Katalogtext. Playwright: freien Typ anlegen, bearbeiten, löschen.
-- [ ] **Step 2:** FAIL bestätigen, implementieren, `pnpm --dir web run ci` grün, Commit `feat(web): Verwaltung der Ticket-Typen`.
+- [x] **Step 1: Failing tests:** feste Typen nur Name und Icon änderbar; Fähigkeiten gesperrt mit Grund, wenn `inUse`; im Projekt globale Typen nur lesend; `subitem` sperrt „darf oben stehen“; `milestone` und `container` schließen sich aus; Fehlerschlüssel erscheint als Katalogtext. Playwright: freien Typ anlegen, bearbeiten, löschen.
+- [x] **Step 2:** FAIL bestätigen, implementieren, `pnpm --dir web run ci` grün, Commit `feat(web): Verwaltung der Ticket-Typen`.
 
 ### Task 9: Gesamtlauf, Rauchtest, Nachweise, Merge
 
-- [ ] **Step 1:** `./ci.sh` über tb-run, Exit 0.
-- [ ] **Step 2:** Rauchtest über REST auf testbox nach Spec §8 (freier hoher Port, danach `docker compose down` ohne `-v`).
-- [ ] **Step 3:** `docs/nachweise/stufe-1-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md` (Rich Text, Stufenkaskade, `clearedLevels`: „Prüfung offen“ nach E-S1-1), Roadmap-Stand, `README.md`, arc42.
-- [ ] **Step 4:** Prüfung des ganzen Zweigs durch einen Claude-Agenten, Befunde beheben, Pull Request, `tb-ci` grün, Merge.
+- [x] **Step 1:** `./ci.sh` über tb-run, Exit 0.
+- [x] **Step 2:** Rauchtest über REST auf testbox nach Spec §8 (freier hoher Port, danach `docker compose down` ohne `-v`).
+- [x] **Step 3:** `docs/nachweise/stufe-1-ist-aufwand.md`, `docs/nachweise/sicherheitspruefungen.md` (Rich Text, Stufenkaskade, `clearedLevels`: „Prüfung offen“ nach E-S1-1), Roadmap-Stand, `README.md`, arc42.
+- [x] **Step 4:** Prüfung des ganzen Zweigs durch einen Claude-Agenten, Befunde beheben, Pull Request, `tb-ci` grün, Merge.
