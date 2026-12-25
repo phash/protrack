@@ -1,6 +1,7 @@
 package org.protrack.workitem
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.protrack.common.UuidV7
 import org.protrack.testsupport.FreshDatabase
@@ -130,7 +131,7 @@ class FieldSchemaIT : PostgresTestBase() {
         val withField = data.projectWithLevels("AA").id
         data.field("customer", "text", projectId = withField)
         val withBinding = data.projectWithLevels("BB").id
-        data.binding(data.type("task"), data.field("severity", "text"), projectId = withBinding)
+        data.binding(data.type("task", projectId = withBinding), data.field("severity", "text"), projectId = withBinding)
         jdbc.sql("DELETE FROM security_level").update()
 
         assertSqlState("23001") { delete("project", withField) }
@@ -142,10 +143,48 @@ class FieldSchemaIT : PostgresTestBase() {
         val type = data.type("task")
         val field = data.field("customer", "text")
         val project = data.projectWithLevels("PT").id
+        val own = data.field("own", "text", projectId = project)
         data.binding(type, field)
+        data.binding(type, own, projectId = project)
 
         assertSqlState("23505") { data.binding(type, field) }
-        assertSqlState("23505") { data.binding(type, field, projectId = project) }
+        assertSqlState("23505") { data.binding(type, own, projectId = project) }
+    }
+
+    @Test
+    fun `the scope of a binding follows from its field and its type`() {
+        val a = data.projectWithLevels("AA").id
+        val b = data.projectWithLevels("BB").id
+        val globalType = data.type("task")
+        val typeOfA = data.type("audit", projectId = a)
+        val globalField = data.field("severity", "text")
+        val fieldOfA = data.field("customer", "text", projectId = a)
+        val fieldOfB = data.field("customer", "text", projectId = b)
+
+        refusedScope { data.binding(globalType, fieldOfA) }
+        refusedScope { data.binding(globalType, fieldOfA, projectId = b) }
+        refusedScope { data.binding(globalType, globalField, projectId = a) }
+        refusedScope { data.binding(typeOfA, globalField) }
+        refusedScope { data.binding(typeOfA, globalField, projectId = b) }
+        for (project in listOf(null, a, b)) refusedScope { data.binding(typeOfA, fieldOfB, projectId = project) }
+
+        data.binding(globalType, globalField)
+        data.binding(globalType, fieldOfA, projectId = a)
+        data.binding(typeOfA, globalField, projectId = a)
+        data.binding(typeOfA, fieldOfA, projectId = a)
+        refusedScope { jdbc.sql("UPDATE field_binding SET project_id = NULL WHERE field_id = :id").param("id", fieldOfA).update() }
+    }
+
+    /** 23514 melden auch die CHECKs der Tabelle; der Name zeigt, dass es diese Regel war. */
+    private fun refusedScope(block: () -> Unit) {
+        assertThatThrownBy { block() }.hasStackTraceContaining("field_binding_scope")
+        assertSqlState("23514", block)
+    }
+
+    @Test
+    fun `a binding to an unknown field or type is reported by the foreign key`() {
+        assertSqlState("23503") { data.binding(data.type("task"), UuidV7.generate()) }
+        assertSqlState("23503") { data.binding(UuidV7.generate(), data.field("severity", "text")) }
     }
 
     @Test
@@ -164,7 +203,7 @@ class FieldSchemaIT : PostgresTestBase() {
         activity(jdbc, item, "field_migration", null)
 
         assertSqlState("23514") { activity(jdbc, item, "field_migration", item) }
-        assertSqlState("23514") { activity(jdbc, item, "magic", null) }
+        assertSqlState("23514") { activity(jdbc, item, "magic", item) }
     }
 
     @Test

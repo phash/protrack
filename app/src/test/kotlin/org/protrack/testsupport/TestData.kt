@@ -208,7 +208,7 @@ class TestData(
 
     /**
      * Bindet ein Feld an einen Typ. [projectId] wird unverändert übernommen: Bei einem Projektfeld oder Projekttyp muss der
-     * Aufrufer dessen Projekt angeben (V0025). [defaultValue] ist JSON.
+     * Aufrufer dessen Projekt angeben, sonst weist der Trigger `field_binding_scope` sie ab. [defaultValue] ist JSON.
      */
     fun binding(
         typeId: UUID,

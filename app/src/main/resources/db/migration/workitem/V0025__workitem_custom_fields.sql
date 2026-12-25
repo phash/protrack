@@ -1,12 +1,11 @@
 -- Freie Felder: Definition, Auswahlwerte, Bindung an Typen (S1-2b, Spec 5/6; Besitzer: workitem).
 -- Läuft auf einer Datenbank mit Typen, Arbeitspaketen und Historie; vorhandene Zeilen bleiben unverändert.
 --
--- Die Datenbank erzwingt, was sich an einer Zeile, einem Index oder einem Fremdschlüssel prüfen lässt; das steht an den
--- Tabellen. Der Dienst prüft unter den Sperren aus Spec 7.1:
+-- Die Datenbank erzwingt, was sich an einer Zeile, einem Index oder einem Fremdschlüssel prüfen lässt, dazu per Trigger den
+-- Geltungsbereich einer Bindung; das steht an den Tabellen. Der Dienst prüft unter den Sperren aus Spec 7.1:
 --   * Ein Projektfeld nutzt keinen globalen Schlüssel und umgekehrt.
 --   * key, project_id und (außerhalb der Migration nach Spec 7.5) data_type eines Felds bleiben unverändert.
 --   * Der Inhalt von validation und default_value passt zu data_type; Auswahlwerte gibt es nur bei select und multi_select.
---   * field_binding.project_id passt zu Feld und Typ (siehe dort).
 --   * Mengen: 50 Felder je Typ und Projekt, 200 Auswahlwerte je Feld.
 --   * Die Werte in work_item.custom: Feld-ID, Form, Bindung, Auswahl. custom hat keine Fremdschlüssel. Ob ein Feld oder eine
 --     Auswahl dort benutzt ist, stellt deshalb der Dienst fest, bevor er löscht.
@@ -47,8 +46,9 @@ CREATE TABLE field_option (
 -- Bindung eines Felds an einen Typ, höchstens eine je Paar. Ein gebundenes Feld und ein gebundener Typ lassen sich nicht
 -- löschen; wer sie löscht, löst zuerst die Bindungen.
 -- project_id NULL = gilt in allen Projekten, sonst nur in diesem. Der Wert folgt aus Feld und Typ: das Projekt des Felds,
--- sonst das des Typs, sonst NULL; gehören beide zu einem Projekt, muss es dasselbe sein. Das prüft der Dienst: Ein
--- Fremdschlüssel über (field_id, project_id) ließe NULL bei einem Projektfeld zu und wiese ein globales Feld am Projekttyp ab.
+-- sonst das des Typs, sonst NULL; gehören beide zu einem Projekt, muss es dasselbe sein. Das prüft der Trigger
+-- field_binding_scope: Ein Fremdschlüssel über (field_id, project_id) ließe NULL bei einem Projektfeld zu und wiese ein
+-- globales Feld am Projekttyp ab.
 -- position ordnet die Anzeige und darf doppelt vorkommen, denn global und im Projekt gebundene Felder zählen getrennt.
 CREATE TABLE field_binding (
     type_id       uuid NOT NULL REFERENCES work_item_type (id) ON DELETE RESTRICT,
@@ -63,6 +63,34 @@ CREATE TABLE field_binding (
 
 -- Ob ein Feld gebunden ist, und der Fremdschlüssel beim Löschen eines Felds.
 CREATE INDEX field_binding_field_idx ON field_binding (field_id);
+-- Der Fremdschlüssel beim Löschen eines Projekts.
+CREATE INDEX field_binding_project_idx ON field_binding (project_id) WHERE project_id IS NOT NULL;
+
+-- Geltungsbereich einer Bindung (siehe Tabelle). Es genügt, die Bindung zu prüfen: Das Projekt eines Felds oder Typs ändert
+-- sich nie. Ein fehlendes Feld und einen fehlenden Typ meldet der jeweilige Fremdschlüssel.
+CREATE FUNCTION field_binding_scope() RETURNS trigger
+    LANGUAGE plpgsql
+AS $$
+DECLARE
+    field_project uuid;
+    type_project  uuid;
+BEGIN
+    SELECT f.project_id, t.project_id INTO field_project, type_project
+      FROM field_definition f, work_item_type t
+     WHERE f.id = NEW.field_id AND t.id = NEW.type_id;
+    IF FOUND AND (field_project <> type_project
+                  OR NEW.project_id IS DISTINCT FROM coalesce(field_project, type_project)) THEN
+        RAISE EXCEPTION 'field_binding_scope: project_id % does not follow from field % and type %',
+            NEW.project_id, NEW.field_id, NEW.type_id
+            USING ERRCODE = '23514', CONSTRAINT = 'field_binding_scope';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER field_binding_scope
+    BEFORE INSERT OR UPDATE ON field_binding
+    FOR EACH ROW EXECUTE FUNCTION field_binding_scope();
 
 -- Neuer Auslöser field_migration: Wechsel des Datentyps (Spec 7.5). Er nennt wie eine direkte Änderung kein Arbeitspaket.
 -- Vorhandene Einträge erfüllen beide Regeln; ALTER TABLE prüft sie und löst den Trigger activity_append_only nicht aus.
