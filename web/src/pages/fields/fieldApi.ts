@@ -81,6 +81,30 @@ export interface BindingInput {
   position: number;
 }
 
+export interface MigrationRequest {
+  target: DataType;
+  createMissingOptions: boolean;
+}
+
+export interface MigrationRun extends MigrationRequest {
+  onImpossible: 'abort' | 'clear';
+  /** `impossible` aus dem Probelauf mit denselben Angaben. */
+  expectedImpossible: number;
+}
+
+export interface MigrationReport {
+  total: number;
+  convertible: number;
+  impossible: number;
+  /** Höchstens 20 und nur aus sichtbaren Tickets; der Wert in der bisherigen Form. */
+  examples: { projectKey: string; number: number; value: FieldValue }[];
+  /** Nur Namen aus sichtbaren Tickets und Standardwerten. */
+  missingOptions: string[];
+  /** Zahl der übrigen fehlenden Namen. */
+  otherMissingOptions: number;
+  clearedDefaults: number;
+}
+
 export interface FieldApi {
   fieldsPath: string;
   typesPath: string;
@@ -90,6 +114,8 @@ export interface FieldApi {
   update(field: Field, values: FieldValues): Promise<Field>;
   setOptions(field: Field, options: OptionInput[]): Promise<Field>;
   remove(id: string): Promise<void>;
+  dryRunMigration(id: string, request: MigrationRequest): Promise<MigrationReport>;
+  runMigration(field: Field, run: MigrationRun): Promise<MigrationReport>;
   bind(typeId: string, fieldId: string, input: BindingInput): Promise<void>;
   unbind(typeId: string, fieldId: string): Promise<void>;
 }
@@ -114,6 +140,10 @@ export function fieldApi(scope: Scope): FieldApi {
     setOptions: (field, options) =>
       apiFetch('PUT', `${fieldsPath}/${field.id}/options`, { options }, etag(field)),
     remove: (id) => apiFetch('DELETE', `${fieldsPath}/${id}`),
+    dryRunMigration: (id, request) =>
+      apiFetch('POST', `${fieldsPath}/${id}/migration/dry-run`, request),
+    runMigration: (field, run) =>
+      apiFetch('POST', `${fieldsPath}/${field.id}/migration`, run, etag(field)),
     bind: (typeId, fieldId, input) => apiFetch('PUT', `${bindingsPath(typeId)}/${fieldId}`, input),
     unbind: (typeId, fieldId) => apiFetch('DELETE', `${bindingsPath(typeId)}/${fieldId}`),
   };

@@ -76,7 +76,7 @@ test('im Projekt: globale Felder nur lesend, eigene änderbar, nur Pfade des Pro
     within(own)
       .getAllByRole('button')
       .map((b) => b.textContent),
-  ).toEqual(['Bearbeiten', 'Löschen']);
+  ).toEqual(['Bearbeiten', 'Datentyp ändern', 'Löschen']);
   expect(calls.every((c) => c.path.startsWith('/api/v1/projects/PT/'))).toBe(true);
 });
 

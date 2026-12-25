@@ -1,4 +1,4 @@
-import { useId, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDecimal } from '../../api/decimal';
 import { ConfirmDialog } from '../admin/adminShared';
@@ -8,13 +8,15 @@ import { BindingEditor } from './BindingEditor';
 import { DATA_TYPES, fieldApi, type Field } from './fieldApi';
 import { FieldFormDialog } from './FieldForm';
 import { formatDate } from './fieldText';
+import { MigrationDialog } from './MigrationDialog';
 import { OptionEditor } from './OptionEditor';
 
 /**
  * Offener Dialog mit dem Feld, wie es beim Öffnen war. Er übernimmt eine neuere Revision aus der Liste nicht von selbst:
  * Sonst überschriebe das nächste Speichern eine fremde Änderung, die der Benutzer nie gesehen hat.
  */
-type OpenDialog = { kind: 'create' } | { kind: 'edit' | 'options' | 'delete'; field: Field };
+type OpenDialog = { kind: 'create' } | { kind: FieldAction; field: Field };
+type FieldAction = 'edit' | 'options' | 'migrate' | 'delete';
 
 const hasOptions = (field: Field): boolean =>
   field.dataType === 'select' || field.dataType === 'multi_select';
@@ -54,7 +56,7 @@ function FieldTable(props: {
     return inUse ? t('workitem:fields.used') : t('workitem:fields.unused');
   }
 
-  function actionButton(kind: 'edit' | 'options' | 'delete', text: string, field: Field) {
+  function actionButton(kind: FieldAction, text: string, field: Field) {
     const locked = kind === 'delete' && field.inUse === true;
     return (
       <button
@@ -101,6 +103,7 @@ function FieldTable(props: {
                 {hasOptions(field) && (
                   <>{actionButton('options', t('workitem:fields.options'), field)} </>
                 )}
+                {actionButton('migrate', t('workitem:fields.changeType'), field)}{' '}
                 {actionButton('delete', t('project:common.delete'), field)}
                 {field.inUse === true && (
                   <>
@@ -127,7 +130,8 @@ export function FieldManager(props: {
   const { scope } = props;
   const api = fieldApi(scope);
   const list = useManagedList<Field, OpenDialog>(api.fieldsPath);
-  const { items: fields, loadError, dialog, open, busy } = list;
+  const { items: fields, loadError, dialog, busy } = list;
+  const [notice, setNotice] = useState<string | null>(null);
 
   const all = fields ?? [];
   // Ein inzwischen gelöschtes Feld lässt sich nicht mehr bearbeiten; der Fehler steht dann auf der Seite.
@@ -140,6 +144,11 @@ export function FieldManager(props: {
   const formError = formOpen && list.savedFrom === dialog ? list.error : null;
   const pageError = (formError === null ? list.error : null) ?? loadError;
   const createButton = useRescuedFocus(list.reloads, formOpen);
+
+  function open(next: OpenDialog | null): void {
+    if (next !== null) setNotice(null);
+    list.open(next);
+  }
 
   /** Die Antwort trägt die neue Revision; der nächste Dialog darf nicht auf die neu geladene Liste warten müssen. */
   function store(saved: Field): void {
@@ -177,29 +186,62 @@ export function FieldManager(props: {
       onClose: () => open(null),
     };
     const key = `${kind}-${field.id}-${field.revision}`;
-    return kind === 'edit' ? (
-      <FieldFormDialog
-        key={key}
-        {...shared}
-        onSave={(_key, _dataType, values) =>
-          void list.save(async () => store(await api.update(field, values)))
-        }
-      />
-    ) : (
-      <OptionEditor
-        key={key}
-        {...shared}
-        current={current}
-        onSave={(options) =>
-          void list.save(async () => store(await api.setOptions(field, options)))
-        }
-      />
-    );
+    switch (kind) {
+      case 'edit':
+        return (
+          <FieldFormDialog
+            key={key}
+            {...shared}
+            onSave={(_key, _dataType, values) =>
+              void list.save(async () => store(await api.update(field, values)))
+            }
+          />
+        );
+      case 'options':
+        return (
+          <OptionEditor
+            key={key}
+            {...shared}
+            current={current}
+            onSave={(options) =>
+              void list.save(async () => store(await api.setOptions(field, options)))
+            }
+          />
+        );
+      case 'migrate':
+        return (
+          <MigrationDialog
+            key={key}
+            {...shared}
+            api={api}
+            inProject={scope !== 'global'}
+            onAction={(action) =>
+              void list.save(async () => {
+                if (!(await action())) return dialog;
+                // Der Bericht nennt die neue Revision nicht. Scheitert das Lesen, folgt sie mit der neu geladenen Liste.
+                await api.find(field.id).then(store, () => undefined);
+                return null;
+              })
+            }
+            onDone={(target, report) =>
+              setNotice(
+                t('workitem:migration.done', {
+                  name: field.name,
+                  type: t(`workitem:dataTypes.${DATA_TYPES[target]}`),
+                  converted: report.convertible,
+                  cleared: report.impossible,
+                }),
+              )
+            }
+          />
+        );
+    }
   }
 
   return (
     <>
       {pageError !== null && <p role="alert">{pageError}</p>}
+      {notice !== null && <p role="status">{notice}</p>}
       {fields === null ? (
         loadError === null && <p role="status">{t('project:common.loading')}</p>
       ) : (
