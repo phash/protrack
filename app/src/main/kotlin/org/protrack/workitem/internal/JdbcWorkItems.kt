@@ -23,7 +23,9 @@ import java.util.UUID
  *
  * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq`
  *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen. Umhängen
- *   und Stufe setzen sperren danach die Zeilen des Teilbaums ([SubtreeWriter.lock]).
+ *   und Stufe setzen sperren danach das Projekt gegen einen Wechsel des Sichtbarkeitsschemas, die Zielstufe und erst dann
+ *   die Zeilen des Teilbaums ([SubtreeWriter.lock]). `project` geht in derselben Reihenfolge vor: Wechsel des Schemas und
+ *   Löschen einer Stufe sperren Projekt und Projektstufen und warten zuletzt auf Tickets.
  * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
  *
  * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein
@@ -209,6 +211,7 @@ class JdbcWorkItems(
         newParentNumber?.let { tickets.editableItem(actor, projectId, it) }
 
         lockTree(projectId)
+        projects.lockSecurityScheme(projectId)
         // Erst hier gelesen, steht der Pfad fest, der den Teilbaum bestimmt.
         subtrees.lock(tickets.editableItem(actor, projectId, number))
         val current = tickets.editableItem(actor, projectId, number)
@@ -235,11 +238,14 @@ class JdbcWorkItems(
         tickets.administeredItem(actor, projectId, number)
 
         lockTree(projectId)
+        projects.lockSecurityScheme(projectId)
+        // Vor den Tickets, weil er die Stufe sperrt; ob sie fehlt, zählt erst nach den Prüfungen am Ticket.
+        val target = projects.projectLevel(projectId, schemeLevelId)
         subtrees.lock(tickets.administeredItem(actor, projectId, number))
         val current = tickets.administeredItem(actor, projectId, number)
         checkRevision(current, expectedRevision)
         if (current.parentId != null || !isContainer(current.typeId)) throw WorkItemException("workItem.levelNotRootContainer", 409)
-        val levelId = projects.projectLevel(projectId, schemeLevelId) ?: throw WorkItemException("workItem.levelUnknown", 400)
+        val levelId = target ?: throw WorkItemException("workItem.levelUnknown", 400)
         if (levelId !in tickets.visibleLevels(actor, projectId)) throw WorkItemException("workItem.levelNotVisible", 409)
         if (levelId == current.securityLevelId) return current
 

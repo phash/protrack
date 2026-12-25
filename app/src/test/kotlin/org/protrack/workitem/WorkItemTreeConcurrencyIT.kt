@@ -4,11 +4,15 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
+import org.protrack.project.ProjectException
+import org.protrack.project.Projects
 import org.protrack.project.SecuritySchemes
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.util.SplittableRandom
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -16,7 +20,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Gleichzeitige Änderungen am Baum (Review Focus 1 und 2): erst Paare mit erzwungenem Warten auf die Sperre, dann je
- * [ROUNDS] Runden mit zwei Threads.
+ * [ROUNDS] Runden mit zufälligen Aufrufen in mehreren Threads.
  */
 class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
     @Autowired lateinit var transactions: PlatformTransactionManager
@@ -24,6 +28,10 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
     @Autowired lateinit var types: WorkItemTypes
 
     @Autowired lateinit var securitySchemes: SecuritySchemes
+
+    @Autowired lateinit var projects: Projects
+
+    @Autowired lateinit var comments: Comments
 
     @AfterEach
     fun treeIsValid() = assertTreeValid()
@@ -156,9 +164,7 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
     @Test
     fun `a level deleted meanwhile is unknown`() {
         val root = item(phase)
-        // Ohne Freigabe und Arbeitspaket, damit sie sich löschen lässt.
-        val levels = securitySchemes.addLevel(schemeId, "free", "Frei", schemeLevels[0]).levels
-        val free = levels.single { it.key == "free" }.id
+        val free = addFreeLevel()
 
         val result =
             whileOpen({ securitySchemes.deleteLevel(schemeId, free) }) {
@@ -166,6 +172,148 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
             }
 
         assertThat(result).isEqualTo("workItem.levelUnknown" to 400)
+    }
+
+    @Test
+    fun `a level change against a change of the security scheme does not deadlock`() {
+        val root = item(phase)
+        val child = item(epic, root)
+
+        val (level, scheme) = bothWaiting(child, { setLevel(root, 1) }, { changeScheme() })
+
+        assertThat(level.getOrThrow().securityLevelId).isEqualTo(level(1))
+        assertRefused(scheme, "project.hasWorkItems")
+        assertThat(reload(child).securityLevelId).isEqualTo(level(1))
+    }
+
+    @Test
+    fun `a move with a change of level against a change of the security scheme does not deadlock`() {
+        val moved = item(epic)
+        val child = item(story, moved)
+        val target = item(phase, rank = 1)
+
+        val (move, scheme) = bothWaiting(child, { move(moved, target) }, { changeScheme() })
+
+        assertThat(move.getOrThrow().securityLevelId).isEqualTo(level(1))
+        assertRefused(scheme, "project.hasWorkItems")
+        assertThat(reload(child).securityLevelId).isEqualTo(level(1))
+    }
+
+    @Test
+    fun `setting the current level against the deletion of this level does not deadlock`() {
+        val free = addFreeLevel()
+        val root = item(phase)
+        val child = item(epic, root)
+        val current = items.setSecurityLevel(lead, project.id, root.number, 1, free)
+
+        val (level, deletion) =
+            bothWaiting(
+                child,
+                { items.setSecurityLevel(lead, project.id, root.number, current.revision, free) },
+                { securitySchemes.deleteLevel(schemeId, free) },
+            )
+
+        assertThat(level.getOrThrow()).isEqualTo(current)
+        assertRefused(deletion, "level.inUse")
+    }
+
+    /** Stufe ohne Freigabe, damit sie sich ohne Arbeitspaket löschen lässt. */
+    private fun addFreeLevel(): UUID {
+        val levels = securitySchemes.addLevel(schemeId, "free", "Frei", schemeLevels[0]).levels
+        return levels.single { it.key == "free" }.id
+    }
+
+    private val otherScheme by lazy { data.securityScheme("other", listOf("x", "y")) }
+
+    private fun changeScheme() = projects.assignSecurityScheme(project.id, otherScheme.id, otherScheme.levelIds[0])
+
+    private fun assertRefused(
+        result: Result<*>,
+        key: String,
+    ) = assertThat(result.exceptionOrNull()).isInstanceOfSatisfying(ProjectException::class.java) {
+        assertThat(it.key to it.status).isEqualTo(key to 409)
+    }
+
+    /**
+     * Hält die Zeile von [child], bis erst [tree] und dann auch [admin] auf eine Sperre warten: [tree] hat dann alle Sperren,
+     * die es vor dieser Zeile nimmt, und [admin] trifft auf sie. Danach läuft beides zu Ende.
+     */
+    private fun <A, B> bothWaiting(
+        child: WorkItem,
+        tree: () -> A,
+        admin: () -> B,
+    ): Pair<Result<A>, Result<B>> {
+        otherScheme
+        return Executors.newFixedThreadPool(2).use { pool ->
+            val (first, second) =
+                TransactionTemplate(transactions).execute {
+                    jdbc
+                        .sql("SELECT id FROM work_item WHERE id = :id FOR UPDATE")
+                        .param("id", child.id)
+                        .query()
+                        .singleRow()
+                    val first = pool.submit(Callable { runCatching(tree) })
+                    awaitWaiting(1)
+                    val second = pool.submit(Callable { runCatching(admin) })
+                    awaitWaiting(2)
+                    first to second
+                }!!
+            first.get(30, TimeUnit.SECONDS) to second.get(30, TimeUnit.SECONDS)
+        }
+    }
+
+    private fun awaitWaiting(backends: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+        while (true) {
+            val waiting =
+                jdbc
+                    .sql("SELECT count(DISTINCT pid) FROM pg_locks WHERE NOT granted")
+                    .query(Int::class.java)
+                    .single()
+            if (waiting >= backends) return
+            assertThat(System.nanoTime()).`as`("$backends Transaktionen warten auf eine Sperre").isLessThan(deadline)
+            Thread.sleep(20)
+        }
+    }
+
+    /** Alle Schreiber zugleich: Die Reihenfolge der Sperren gilt auch gegen Anlegen, Ändern, Kommentare, Typen und Schemata. */
+    @Test
+    fun `random tree changes against every other writer`() {
+        otherScheme
+        val type = types.global().single { it.id == epic }
+        var free = addFreeLevel()
+        rounds { r ->
+            val root = item(phase)
+            val other = item(phase, rank = r.nextInt(3))
+            val branch = grow(root)
+            val targets = listOf(root, other, null)
+            listOf(
+                { retrying(root) { items.setSecurityLevel(lead, project.id, root.number, it, (schemeLevels + free)[r.nextInt(4)]) } },
+                { retrying(branch) { move(branch, targets[r.nextInt(3)], revision = it) } },
+                {
+                    retrying(branch) { setOwner(branch, editor, revision = it) }
+                    retrying(branch) { items.create(lead, project.id, NewWorkItem(story, "Kind", parentNumber = branch.number)) }
+                    retrying(root) { items.create(lead, project.id, NewWorkItem(epic, "Oben")) }
+                },
+                { retrying(branch) { comments.add(lead, project.id, branch.number, "Text") } },
+                { types.update(null, epic, TypeChange("Epic ${r.nextInt(100)}", type.icon, type.capabilities, type.parentTypeIds, true)) },
+                {
+                    refusable { changeScheme() }
+                    refusable {
+                        securitySchemes.deleteLevel(schemeId, free)
+                        free = addFreeLevel()
+                    }
+                },
+            )
+        }
+    }
+
+    private fun refusable(call: () -> Unit) {
+        try {
+            call()
+        } catch (e: ProjectException) {
+            assertThat(e.status).isEqualTo(409)
+        }
     }
 
     @Test
@@ -244,11 +392,11 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
     }
 
     /**
-     * Je Runde ein neuer Baum aus [setup] und zwei Threads, die ihren Aufruf je [CALLS]-mal wiederholen. Erlaubt sind Erfolg
+     * Je Runde ein neuer Baum aus [setup] und ein Thread je Aufruf, der ihn je [CALLS]-mal wiederholt. Erlaubt sind Erfolg
      * und [WorkItemException]; alles andere, auch eine Verklemmung, lässt den Test scheitern.
      */
     private fun rounds(setup: (SplittableRandom) -> List<() -> Unit>) {
-        Executors.newFixedThreadPool(2).use { pool ->
+        Executors.newCachedThreadPool().use { pool ->
             repeat(ROUNDS) { round ->
                 // Beide Threads ziehen aus derselben Quelle; dass sie dabei gleiche Werte bekommen können, schadet nicht.
                 val calls = setup(SplittableRandom(round.toLong()))

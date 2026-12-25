@@ -56,6 +56,10 @@ data class WorkItemChange(
  * Eintrag der Historie (Spec S1-2a 7.7): ein geändertes Feld oder eine Änderung an einem Kommentar. [oldValue] und [newValue]
  * sind Text, Zahl oder eine ID als Text. [causeKind] ist `direct`, `container_level` oder `move`; bei den letzten beiden nennt
  * [causeWorkItemId] das Ticket, an dem die Änderung ansetzte.
+ *
+ * Tickets, die der Lesende nicht sieht, fehlen ohne Hinweis, weil schon der Hinweis sie verriete. Beim Feld `parent` ist null
+ * deshalb mehrdeutig: Das Ticket stand oben oder unter einem Elternteil, das der Lesende nicht sieht. Ebenso kann
+ * [causeWorkItemId] bei `container_level` und `move` null sein.
  */
 data class ActivityEntry(
     val id: UUID,
@@ -163,7 +167,7 @@ interface WorkItems {
 
     /**
      * Historie des Tickets, neueste Einträge zuerst; braucht „ansehen“. [before] ist die ID des letzten Eintrags der vorigen
-     * Seite, [limit] 1 bis 100, sonst `request.invalid` 400. Einträge zu einem gelöschten Kommentar kommen ohne Texte. Eine ID
+     * Seite; mit einer ID, die kein Eintrag dieses Tickets ist, bleibt die Liste leer. [limit] 1 bis 100, sonst `request.invalid` 400. Einträge zu einem gelöschten Kommentar kommen ohne Texte. Eine ID
      * eines Tickets, das der Auftraggeber nicht sieht (früheres Elternteil, Auslöser), fehlt.
      */
     fun activity(

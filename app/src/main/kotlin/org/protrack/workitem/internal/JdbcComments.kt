@@ -31,10 +31,18 @@ class JdbcComments(
         projectId: UUID,
         number: Long,
     ): List<Comment> {
-        val ticket = tickets.visibleItem(projectId, number, tickets.visibleLevels(actor, projectId))
+        val visible = tickets.visibleLevels(actor, projectId)
+        val ticket = tickets.visibleItem(projectId, number, visible)
+        // Die Stufe zählt noch einmal in derselben Anweisung wie der Text, damit ein Stufenwechsel nicht dazwischenkommt.
         return jdbc
-            .sql("$SELECT WHERE work_item_id = :workItemId ORDER BY created_at, id")
-            .param("workItemId", ticket.id)
+            .sql(
+                """
+                $SELECT
+                 WHERE work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                 ORDER BY created_at, id
+                """.trimIndent(),
+            ).param("workItemId", ticket.id)
+            .param("visible", visible)
             .query { rs, _ -> comment(rs) }
             .list()
     }

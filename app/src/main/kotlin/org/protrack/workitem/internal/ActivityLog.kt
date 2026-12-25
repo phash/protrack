@@ -121,7 +121,8 @@ class ActivityLog(
     }
 
     /**
-     * Einträge des Tickets, neueste zuerst, ältere als [before]. Texte eines gelöschten Kommentars und IDs von Tickets mit einer
+     * Einträge des Tickets, neueste zuerst, ältere als der Eintrag [before] dieses Tickets; keine, wenn das Ticket selbst eine
+     * Stufe außerhalb von [visible] hat (dieselbe Anweisung, damit ein Stufenwechsel nicht dazwischenkommt). Texte eines gelöschten Kommentars und IDs von Tickets mit einer
      * Stufe außerhalb von [visible] bleiben weg: Beides steht in der Zeile, darf aber niemand mehr lesen.
      */
     fun entries(
@@ -140,8 +141,11 @@ class ActivityLog(
                            AS cause_work_item_id
                   FROM activity a
                   LEFT JOIN work_item_comment c ON c.id = a.comment_id
-                 WHERE a.work_item_id = :workItemId AND (CAST(:before AS uuid) IS NULL OR a.id < CAST(:before AS uuid))
-                 ORDER BY a.id DESC
+                 WHERE a.work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                   AND (CAST(:before AS uuid) IS NULL
+                        OR (a.created_at, a.id) < (SELECT b.created_at, b.id FROM activity b
+                                                    WHERE b.id = CAST(:before AS uuid) AND b.work_item_id = :workItemId))
+                 ORDER BY a.created_at DESC, a.id DESC
                  LIMIT :limit
                 """.trimIndent(),
             ).param("visible", visible)

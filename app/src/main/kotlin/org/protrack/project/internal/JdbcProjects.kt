@@ -219,6 +219,15 @@ class JdbcProjects(
             .single()
     }
 
+    override fun lockSecurityScheme(id: UUID) {
+        jdbc
+            .sql("SELECT id FROM project WHERE id = :id FOR SHARE")
+            .param("id", id)
+            .query(UUID::class.java)
+            .optional()
+            .orElseThrow { projectNotFound() }
+    }
+
     override fun projectLevel(
         id: UUID,
         schemeLevelId: UUID,

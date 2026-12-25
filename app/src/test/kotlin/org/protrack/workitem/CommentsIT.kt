@@ -366,6 +366,64 @@ class CommentsIT : WorkItemTreeTestBase() {
         listOf(0, 101).forEach { assertThat(failure { activity(ticket, limit = it) }).isEqualTo("request.invalid" to 400) }
     }
 
+    /** Der Leser hat das Ticket schon gesehen und wartet vor dem Lesen des Inhalts, während es vertraulich wird. */
+    @Test
+    fun `text added after the ticket became invisible is not read`() {
+        listOf<Pair<String, (WorkItem) -> List<Any>>>(
+            "work_item_comment" to { list(it, member) },
+            "activity" to { activity(it, member) },
+        ).forEach { (table, read) ->
+            val ticket = item(epic)
+            val comment = add(ticket, "offen", lead)
+
+            val seen =
+                whileOpen(transactions, jdbc, {
+                    jdbc.sql("LOCK TABLE $table IN ACCESS EXCLUSIVE MODE").update()
+                    setLevel(ticket, 2)
+                    edit(ticket, comment, "vertraulich", lead)
+                }) { read(ticket) }
+
+            assertThat(seen).`as`(table).isEmpty()
+        }
+    }
+
+    @Test
+    fun `activity orders and pages by time, then by id`() {
+        val ticket = item(epic)
+        val other = item(epic)
+        // Die IDs laufen gegen die Zeit; je drei Einträge tragen denselben Zeitpunkt.
+        val ids = List(9) { UUID.fromString("00000000-0000-7000-8000-00000000000${9 - it}") }
+        ids.forEachIndexed { i, id -> entry(ticket, id, i / 3) }
+        val foreign = UuidV7.generate().also { entry(other, it, 1) }
+
+        val all = activity(ticket).map { it.id }
+
+        assertThat(all).containsExactlyElementsOf(ids.chunked(3).reversed().flatten())
+        (1..9).forEach { limit ->
+            val pages =
+                generateSequence(activity(ticket, limit = limit)) { page ->
+                    page.lastOrNull()?.let { activity(ticket, before = it.id, limit = limit) }
+                }.takeWhile { it.isNotEmpty() }.toList()
+            assertThat(pages.flatten().map { it.id }).`as`("Seiten zu $limit").isEqualTo(all)
+        }
+        listOf(foreign, UUID.randomUUID()).forEach { assertThat(activity(ticket, before = it)).isEmpty() }
+    }
+
+    private fun entry(
+        ticket: WorkItem,
+        id: UUID,
+        second: Int,
+    ) = jdbc
+        .sql(
+            """
+            INSERT INTO activity (id, work_item_id, created_at, actor_kind, field, cause_kind)
+            VALUES (:id, :ticket, timestamptz '2026-01-01 00:00:00.123456Z' + make_interval(secs => :second), 'system', 'title', 'direct')
+            """.trimIndent(),
+        ).param("id", id)
+        .param("ticket", ticket.id)
+        .param("second", second)
+        .update()
+
     @Test
     fun `activity never names an invisible ticket`() {
         val hidden = item(phase, rank = 2)
