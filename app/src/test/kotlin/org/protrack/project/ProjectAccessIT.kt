@@ -1,17 +1,20 @@
 package org.protrack.project
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.Test
 import org.protrack.identity.Groups
 import org.protrack.project.PermissionAction.ADMINISTER
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
+import org.protrack.query.AccessPredicate
 import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemQueries
 import org.protrack.query.WorkItemSort
 import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
+import java.util.SplittableRandom
 import java.util.UUID
 
 class ProjectAccessIT : PostgresTestBase() {
@@ -152,5 +155,82 @@ class ProjectAccessIT : PostgresTestBase() {
         assertThat(access.can(admin, UUID.randomUUID(), ADMINISTER)).isFalse()
         val qq = data.projectWithLevels("QQ")
         assertThat(access.can(admin, qq.id, ADMINISTER)).isFalse()
+    }
+
+    @Test
+    fun `cleared levels end at the clearance of the role that has the action`() {
+        val s = Scenario()
+        val (reader, readerGroup) = userInGroup("reader")
+        projects.addMember(s.pt.id, Membership(s.reader, readerGroup))
+        val levels = s.project.securityLevelIds
+        assertThat(access.clearedLevels(reader, s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
+        assertThat(access.clearedLevels(reader, s.pt.id, EDIT)).isEmpty()
+
+        // Eine zweite Rolle gibt „bearbeiten“ nur bis Rang 0; die Freigabe von `reader` zählt dafür nicht.
+        projects.addMember(s.pt.id, Membership(s.editor, readerGroup))
+        assertThat(access.clearedLevels(reader, s.pt.id, EDIT)).containsExactly(levels[0])
+        assertThat(access.clearedLevels(reader, s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
+        assertThat(access.clearedLevels(reader, UUID.randomUUID(), VIEW)).isEmpty()
+    }
+
+    @Test
+    fun `default project level follows the default level of the project`() {
+        val s = Scenario()
+        assertThat(projects.defaultProjectLevel(s.pt.id)).isEqualTo(s.project.securityLevelIds[0])
+        projects.setDefaultLevel(s.pt.id, s.securityScheme.levelIds[2])
+        assertThat(projects.defaultProjectLevel(s.pt.id)).isEqualTo(s.project.securityLevelIds[2])
+        val missing = catchThrowableOfType(ProjectException::class.java) { projects.defaultProjectLevel(UUID.randomUUID()) }
+        assertThat(missing.key to missing.status).isEqualTo("project.notFound" to 404)
+    }
+
+    /** Zufällige Rollen, Freigaben, Gruppen und Projekte; je Projekt und Stufe ein Arbeitspaket. Liefert Benutzer und Projekte. */
+    private fun randomWorld(seed: Long): Pair<List<UUID>, List<UUID>> {
+        cleanDatabase()
+        val r = SplittableRandom(seed)
+        val type = data.type("task")
+        val groups = List(1 + r.nextInt(4)) { data.group("g$it") }
+        val users = List(1 + r.nextInt(4)) { data.user("u$it") }
+        users.forEach { u -> groups.filter { r.nextInt(2) == 0 }.forEach { g -> data.groupMember(g, u) } }
+        val roles = List(1 + r.nextInt(4)) { data.role("r$it") }
+        val projectIds =
+            List(1 + r.nextInt(3)) { i ->
+                val grants = roles.associateWith { PermissionAction.entries.filter { r.nextInt(3) == 0 }.toSet() }
+                val levels = List(1 + r.nextInt(4)) { "l$it" }
+                val clearances = roles.filter { r.nextInt(3) > 0 }.associateWith { r.nextInt(levels.size) }
+                val project = data.project("P$i", data.permissionScheme("p$i", grants), data.securityScheme("s$i", levels, clearances).id)
+                roles.forEach { role -> groups.filter { r.nextInt(3) == 0 }.forEach { g -> data.member(project.id, role, g) } }
+                project.securityLevelIds.forEach { data.workItem(project.id, type, it) }
+                project.id
+            }
+        return users + UUID.randomUUID() to projectIds
+    }
+
+    @Test
+    fun `cleared levels equal the access predicate for random worlds`() {
+        var partial = 0
+        repeat(150) { seed ->
+            val (users, projectIds) = randomWorld(seed.toLong())
+            for (user in users) {
+                for (action in PermissionAction.entries) {
+                    val predicate = AccessPredicate.workItem("w", user, action)
+                    val expected =
+                        jdbc
+                            .sql("SELECT w.project_id, w.security_level_id FROM v_workitem_item_v1 w WHERE ${predicate.sql}")
+                            .params(predicate.params)
+                            .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }
+                            .list()
+                            .groupBy({ it.first }, { it.second })
+                    for (projectId in projectIds) {
+                        val levels = expected[projectId].orEmpty().toSet()
+                        assertThat(access.clearedLevels(user, projectId, action))
+                            .describedAs("seed $seed, user $user, project $projectId, action ${action.key}")
+                            .isEqualTo(levels)
+                        if (levels.size > 1) partial++
+                    }
+                }
+            }
+        }
+        // Ohne Benutzer mit mehreren Stufen bewiese der Vergleich nichts über die Freigabe.
+        assertThat(partial).isGreaterThan(500)
     }
 }

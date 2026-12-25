@@ -78,6 +78,12 @@ interface Projects {
         levelId: UUID,
     ): Project
 
+    /**
+     * Projektstufe (`v_project_security_level_v1.id`) zur Vorgabestufe [Project.defaultLevelId]. Sperrt die Projektzeile bis
+     * zum Ende der Transaktion gegen einen Wechsel von Vorgabestufe und Sichtbarkeitsschema.
+     */
+    fun defaultProjectLevel(id: UUID): UUID
+
     fun members(id: UUID): List<Membership>
 
     /**

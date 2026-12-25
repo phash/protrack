@@ -1,0 +1,111 @@
+package org.protrack.workitem
+
+import org.protrack.common.Actor
+import java.util.UUID
+
+/**
+ * Ticket (Spec S1-2a 7.1). [description] ist der Markdown-Quelltext, [descriptionHtml] das daraus bereinigte HTML. [path]
+ * besteht aus den Nummern der Vorfahren und der eigenen, [securityLevelId] ist die Projektstufe.
+ */
+data class WorkItem(
+    val id: UUID,
+    val projectId: UUID,
+    val number: Long,
+    val typeId: UUID,
+    val title: String,
+    val description: String?,
+    val descriptionHtml: String?,
+    val parentId: UUID?,
+    val parentNumber: Long?,
+    val path: String,
+    val ownerId: UUID?,
+    val reporterId: UUID?,
+    val priority: Int?,
+    val securityLevelId: UUID,
+    val revision: Long,
+)
+
+data class NewWorkItem(
+    val typeId: UUID,
+    val title: String,
+    val description: String? = null,
+    val parentNumber: Long? = null,
+    val ownerId: UUID? = null,
+    val priority: Int? = null,
+)
+
+/** Änderung eines Felds: [Keep] lässt es, wie es ist, [Set] setzt es; `Set(null)` leert es. */
+sealed interface Change<out T> {
+    data object Keep : Change<Nothing>
+
+    data class Set<T>(
+        val value: T,
+    ) : Change<T>
+}
+
+data class WorkItemChange(
+    val title: Change<String> = Change.Keep,
+    val description: Change<String?> = Change.Keep,
+    val ownerId: Change<UUID?> = Change.Keep,
+    val priority: Change<Int?> = Change.Keep,
+)
+
+/**
+ * Tickets eines Projekts (Spec S1-2a 7.4, 7.5). Rechte gelten für den Auftraggeber des Handelnden, je Aktion bis zu seiner
+ * Freigabestufe; das Admin-Kennzeichen zählt nicht. Ohne „ansehen“ im Projekt antwortet jeder Aufruf mit `project.notFound`
+ * 404, ein unsichtbares Ticket wie ein fehlendes mit `workItem.notFound` 404. Ist das Ticket sichtbar, fehlt aber das Recht
+ * für den Vorgang: `auth.forbidden` 403.
+ *
+ * Texte: `workItem.titleInvalid` 400 (nach Entfernen des Leerraums am Rand 1 bis 255 Zeichen), `workItem.descriptionTooLong`
+ * 400 (über 100 000 Zeichen), `request.invalid` 400 (Zeichen U+0000). `workItem.priorityInvalid` 400 (nicht 1 bis 5).
+ */
+interface WorkItems {
+    /**
+     * Legt ein Ticket mit der Stufe seines Elternteils an, ohne Elternteil mit der Vorgabestufe des Projekts. Braucht
+     * „anlegen“ bis zu dieser Stufe. `type.notFound` 404 (nicht im Projekt nutzbar), `workItem.typeNotRoot` 409,
+     * `workItem.typeNotAllowedHere` 409 (der Typ erlaubt den Typ des Elternteils nicht), `workItem.levelNotVisible` 409 (die
+     * Vorgabestufe sieht der Anlegende nicht), `workItem.ownerCannotSee` 409.
+     */
+    fun create(
+        actor: Actor,
+        projectId: UUID,
+        new: NewWorkItem,
+    ): WorkItem
+
+    fun find(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): WorkItem
+
+    /**
+     * Sichtbare Tickets ohne Elternteil mit einer Nummer über [afterNumber], aufsteigend; [limit] 1 bis 100, sonst
+     * `request.invalid` 400.
+     */
+    fun roots(
+        actor: Actor,
+        projectId: UUID,
+        afterNumber: Long?,
+        limit: Int,
+    ): List<WorkItem>
+
+    /** Sichtbare direkte Kinder, nach Nummer aufsteigend. */
+    fun children(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): List<WorkItem>
+
+    /**
+     * Ändert Felder; braucht „bearbeiten“. Passt [expectedRevision] nicht: `workItem.revisionConflict` 412. Werte, die gleich
+     * bleiben, ändern nichts; ändert sich gar nichts, bleibt auch die Revision. `workItem.ownerCannotSee` 409, wenn der neue
+     * Verantwortliche das Ticket nicht sehen darf.
+     */
+    fun update(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        expectedRevision: Long,
+        change: WorkItemChange,
+    ): WorkItem
+}

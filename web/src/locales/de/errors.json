@@ -64,5 +64,19 @@
     "keyInvalid": "Der Schemaschlüssel ist ungültig.",
     "keyTaken": "Dieser Schemaschlüssel ist schon vergeben.",
     "notFound": "Das Schema wurde nicht gefunden."
+  },
+  "type": {
+    "notFound": "Der Typ wurde nicht gefunden."
+  },
+  "workItem": {
+    "descriptionTooLong": "Die Beschreibung ist zu lang (höchstens 100.000 Zeichen).",
+    "levelNotVisible": "Diese Stufe dürfen Sie nicht sehen.",
+    "notFound": "Das Ticket wurde nicht gefunden.",
+    "ownerCannotSee": "Der Verantwortliche darf dieses Ticket nicht sehen.",
+    "priorityInvalid": "Die Priorität ist ungültig (1 bis 5 oder leer).",
+    "revisionConflict": "Das Ticket wurde inzwischen geändert. Bitte laden Sie es neu.",
+    "titleInvalid": "Der Titel ist ungültig (1 bis 255 Zeichen).",
+    "typeNotAllowedHere": "Dieser Typ ist unter dem gewählten Elternteil nicht erlaubt.",
+    "typeNotRoot": "Dieser Typ braucht ein Elternteil."
   }
 }

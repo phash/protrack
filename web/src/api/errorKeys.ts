@@ -39,10 +39,20 @@ export const API_ERROR_KEYS = [
   'scheme.keyInvalid',
   'scheme.keyTaken',
   'scheme.notFound',
+  'type.notFound',
   'user.invalidTransition',
   'user.lastAdmin',
   'user.loginTaken',
   'user.notFound',
+  'workItem.descriptionTooLong',
+  'workItem.levelNotVisible',
+  'workItem.notFound',
+  'workItem.ownerCannotSee',
+  'workItem.priorityInvalid',
+  'workItem.revisionConflict',
+  'workItem.titleInvalid',
+  'workItem.typeNotAllowedHere',
+  'workItem.typeNotRoot',
 ] as const;
 
 /** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */

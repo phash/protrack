@@ -202,6 +202,23 @@ class JdbcProjects(
         return reload(id)
     }
 
+    override fun defaultProjectLevel(id: UUID): UUID {
+        val levelId =
+            jdbc
+                .sql("SELECT default_level_id FROM project WHERE id = :id FOR SHARE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+                .orElseThrow { projectNotFound() }
+        // Eigene Anweisung: Nur sie sieht die Projektstufen eines Wechsels, auf den die Sperre gewartet hat.
+        return jdbc
+            .sql("SELECT id FROM security_level WHERE project_id = :id AND scheme_level_id = :levelId")
+            .param("id", id)
+            .param("levelId", levelId)
+            .query(UUID::class.java)
+            .single()
+    }
+
     @Transactional(readOnly = true)
     override fun members(id: UUID): List<Membership> {
         requireProject(id)
