@@ -41,14 +41,17 @@ function ReportView(props: {
   function namesText(): string {
     const names = report.missingOptions.join(', ');
     const number = report.otherMissingOptions;
-    if (number === 0) return names;
+    // Mit „anlegen“ stehen die unsichtbaren Namen im eigenen Satz: Aus ihnen entsteht kein Auswahlwert.
+    if (number === 0 || request.createMissingOptions) return names;
     return names === ''
       ? t('workitem:migration.onlyMore', { number })
       : t('workitem:migration.andMore', { names, number });
   }
 
   const unnamed = report.impossible - report.examples.length;
-  const hasMissing = report.missingOptions.length > 0 || report.otherMissingOptions > 0;
+  const hasMissing =
+    report.missingOptions.length > 0 ||
+    (report.otherMissingOptions > 0 && !request.createMissingOptions);
   return (
     <section ref={region} tabIndex={-1} aria-labelledby={`${id}-title`}>
       <h4 id={`${id}-title`}>{t('workitem:migration.result')}</h4>
@@ -75,13 +78,22 @@ function ReportView(props: {
           </ul>
         </>
       )}
-      {unnamed > 0 && <p>{t('workitem:migration.moreExamples', { number: unnamed })}</p>}
+      {unnamed > 0 && (
+        <p>
+          {report.examples.length === 0
+            ? t('workitem:migration.noExamples')
+            : t('workitem:migration.moreExamples', { number: unnamed })}
+        </p>
+      )}
       {hasMissing && (
         <p>
           {request.createMissingOptions
             ? t('workitem:migration.newOptions', { names: namesText() })
             : t('workitem:migration.missingOptions', { names: namesText() })}
         </p>
+      )}
+      {request.createMissingOptions && report.otherMissingOptions > 0 && (
+        <p>{t('workitem:migration.hiddenOptions', { number: report.otherMissingOptions })}</p>
       )}
       {report.clearedDefaults > 0 && (
         <p>{t('workitem:migration.clearedDefaults', { number: report.clearedDefaults })}</p>
@@ -103,6 +115,8 @@ export function MigrationDialog(props: {
   inProject: boolean;
   busy: boolean;
   error: string | null;
+  /** Der Server hat das Recht verweigert; die Seite kennt „Migration starten“ vorher nicht. */
+  forbidden: boolean;
   onReload?: (() => void) | undefined;
   /** Führt Anfragen mit Fehleranzeige und Sperre aus; der Dialog schließt, wenn `action` true liefert. */
   onAction(action: () => Promise<boolean>): void;
@@ -133,13 +147,17 @@ export function MigrationDialog(props: {
     setChoice(null);
   }
 
-  async function run(request: MigrationRequest, impossible: number): Promise<boolean> {
+  async function run(
+    request: MigrationRequest,
+    { impossible, clearedDefaults }: MigrationReport,
+  ): Promise<boolean> {
     try {
       const report = await api.runMigration(field, {
         ...request,
         // Ohne Verluste im Probelauf darf auch der Lauf keine machen.
         onImpossible: impossible > 0 ? 'clear' : 'abort',
         expectedImpossible: impossible,
+        expectedClearedDefaults: clearedDefaults,
       });
       props.onDone(request.target, report);
       return true;
@@ -155,7 +173,7 @@ export function MigrationDialog(props: {
       const { request, report } = result;
       if (lossy && choice === null) return;
       if (lossy && choice === 'abort') props.onClose();
-      else props.onAction(() => run(request, report.impossible));
+      else props.onAction(() => run(request, report));
     } else if (target !== '') {
       const request = {
         target,
@@ -188,6 +206,7 @@ export function MigrationDialog(props: {
           type="radio"
           name={`${id}-choice`}
           required
+          aria-describedby={value === 'clear' ? `${id}-loss` : undefined}
           checked={choice === value}
           onChange={() => {
             if (!busy) setChoice(value);
@@ -203,7 +222,7 @@ export function MigrationDialog(props: {
       title={t('workitem:migration.title', { name: field.name })}
       submit={submitText()}
       busy={busy}
-      error={props.error}
+      error={props.forbidden && props.inProject ? t('workitem:migration.forbidden') : props.error}
       onReload={props.onReload}
       onSubmit={submit}
       onClose={props.onClose}
@@ -247,6 +266,12 @@ export function MigrationDialog(props: {
       {result !== null && lossy && (
         <fieldset>
           <legend>{t('workitem:migration.choice')}</legend>
+          <p id={`${id}-loss`}>
+            {t('workitem:migration.loss', {
+              values: result.report.impossible,
+              defaults: result.report.clearedDefaults,
+            })}
+          </p>
           {choiceInput('abort', t('workitem:migration.abort', { type: typeName(field.dataType) }))}
           {choiceInput(
             'clear',

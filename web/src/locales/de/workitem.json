@@ -190,6 +190,10 @@
     "abort": "Nichts ändern, der Datentyp bleibt {{type}}",
     "clear": "Die {{number}} Werte endgültig löschen und umwandeln",
     "clearOne": "Den einen Wert endgültig löschen und umwandeln",
-    "done": "Das Feld „{{name}}“ hat jetzt den Datentyp {{type}}. Umgewandelt: {{converted}}, gelöscht: {{cleared}}."
+    "done": "Das Feld „{{name}}“ hat jetzt den Datentyp {{type}}. Umgewandelt: {{converted}}, gelöscht: {{cleared}}.",
+    "hiddenOptions": "Namen nur aus Tickets, die Sie nicht sehen dürfen: {{number}}. Dafür entsteht kein Auswahlwert; diese Werte zählen als nicht umwandelbar.",
+    "noExamples": "Es sind Werte betroffen, obwohl hier kein Beispiel steht: Sie stehen in Tickets, die Sie nicht sehen dürfen.",
+    "loss": "Beim Löschen gehen verloren: Werte in Tickets: {{values}}, Standardwerte: {{defaults}}. Das zählt auch Tickets mit, die Sie nicht sehen dürfen.",
+    "forbidden": "Ihnen fehlt in diesem Projekt die Berechtigung „Migration starten“. „Verwalten“ oder ein Administratorkonto ersetzen sie nicht. Es wurde nichts geändert."
   }
 }

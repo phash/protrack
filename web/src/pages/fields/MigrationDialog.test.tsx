@@ -120,6 +120,7 @@ test('leeren: Lauf mit Revision und erwarteter Zahl, danach das Ergebnis auf der
       createMissingOptions: false,
       onImpossible: 'clear',
       expectedImpossible: 3,
+      expectedClearedDefaults: 0,
     },
   });
   expect(screen.getByRole('status')).toHaveTextContent(
@@ -150,14 +151,18 @@ test('alles umwandelbar: keine Wahl, der Lauf bricht bei neuen Verlusten ab; Fol
   expect(report).toHaveTextContent('Die Liste der Auswahlwerte wird gelöscht');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
   await waitFor(() => expect(posts(calls)).toHaveLength(2));
-  expect(posts(calls)[1]?.body).toMatchObject({ onImpossible: 'abort', expectedImpossible: 0 });
+  expect(posts(calls)[1]?.body).toMatchObject({
+    onImpossible: 'abort',
+    expectedImpossible: 0,
+    expectedClearedDefaults: 2,
+  });
 });
 
 test('Text zu Auswahl: fehlende Namen genannt, Anlegen verlangt einen neuen Probelauf', async () => {
   const missing = { ...REPORT, missingOptions: ['bald', 'offen'], otherMissingOptions: 1 };
   const { calls } = api(NOTE, (call) => ({
     json: (call.body as { createMissingOptions: boolean }).createMissingOptions
-      ? { ...missing, convertible: 4, impossible: 0, examples: [] }
+      ? { ...missing, convertible: 3, impossible: 1, examples: [] }
       : missing,
   }));
   await renderWithI18n(<FieldManager scope="global" />);
@@ -171,7 +176,11 @@ test('Text zu Auswahl: fehlende Namen genannt, Anlegen verlangt einen neuen Prob
   expect(within(dialog).queryByRole('region')).toBeNull();
   const second = await dryRun(dialog);
   expect(posts(calls)[1]?.body).toEqual({ target: 'select', createMissingOptions: true });
-  expect(second).toHaveTextContent('Neue Auswahlwerte: bald, offen und 1 weitere');
+  expect(second).toHaveTextContent('Neue Auswahlwerte: bald, offen');
+  // Namen nur aus unsichtbaren Tickets legt der Server nicht an.
+  expect(second).toHaveTextContent(
+    'Namen nur aus Tickets, die Sie nicht sehen dürfen: 1. Dafür entsteht kein Auswahlwert',
+  );
 });
 
 test('veralteter Bericht: neuer Probelauf von selbst, die Wahl beginnt von vorn', async () => {
@@ -241,7 +250,38 @@ test('im Projekt: Pfad des Projekts; fehlt „Migration starten“, steht das im
   const dialog = await openDialog('Kunde');
   await userEvent.selectOptions(within(dialog).getByLabelText('Neuer Datentyp'), 'Zahl');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Probelauf starten' }));
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('fehlt die Berechtigung');
-  expect(dialog).toHaveTextContent('Migration starten');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Ihnen fehlt in diesem Projekt die Berechtigung „Migration starten“.',
+  );
   expect(posts(calls)[0]?.path).toBe('/api/v1/projects/PT/fields/f-customer/migration/dry-run');
+});
+
+test('vor der Wahl steht der ganze Verlust, auch ohne sichtbares Beispiel', async () => {
+  const hidden = { ...REPORT, examples: [], clearedDefaults: 2 };
+  const { calls } = api(NOTE, () => ({ json: hidden }));
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  const report = await dryRun(dialog, 'Zahl');
+  expect(within(report).queryByRole('list')).toBeNull();
+  expect(report).toHaveTextContent(
+    'Es sind Werte betroffen, obwohl hier kein Beispiel steht: Sie stehen in Tickets, die Sie nicht sehen dürfen.',
+  );
+  const choice = within(dialog).getByRole('group', { name: /^Was soll/ });
+  const loss =
+    'Beim Löschen gehen verloren: Werte in Tickets: 3, Standardwerte: 2. Das zählt auch Tickets mit, die Sie nicht sehen dürfen.';
+  expect(choice).toHaveTextContent(loss);
+  const clear = within(choice).getByRole('radio', { name: /endgültig löschen/ });
+  expect(clear).toHaveAccessibleDescription(loss);
+  expect(
+    within(choice).getByText(loss).compareDocumentPosition(clear) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await userEvent.click(clear);
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  await waitFor(() => expect(posts(calls)).toHaveLength(2));
+  expect(posts(calls)[1]?.body).toMatchObject({
+    onImpossible: 'clear',
+    expectedImpossible: 3,
+    expectedClearedDefaults: 2,
+  });
 });

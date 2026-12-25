@@ -215,6 +215,7 @@ export function FieldManager(props: {
             {...shared}
             api={api}
             inProject={scope !== 'global'}
+            forbidden={formError !== null && list.errorKey === 'auth.forbidden'}
             onAction={(action) =>
               void list.save(async () => {
                 if (!(await action())) return dialog;

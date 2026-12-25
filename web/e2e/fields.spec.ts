@@ -188,7 +188,13 @@ test('Auswahlfeld anlegen, ordnen, binden und den Datentyp mit Probelauf wechsel
   await expect(migrate).toBeHidden();
   await expect(page.getByRole('status')).toContainText('Umgewandelt: 1, gelöscht: 2.');
   expect(migrations).toEqual([
-    { target: 'select', createMissingOptions: false, onImpossible: 'clear', expectedImpossible: 2 },
+    {
+      target: 'select',
+      createMissingOptions: false,
+      onImpossible: 'clear',
+      expectedImpossible: 2,
+      expectedClearedDefaults: 0,
+    },
   ]);
   await expect(
     page.getByRole('table', { name: 'Globale Felder' }).getByRole('row', { name: /Farbe/ }),

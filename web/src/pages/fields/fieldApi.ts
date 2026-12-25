@@ -90,6 +90,8 @@ export interface MigrationRun extends MigrationRequest {
   onImpossible: 'abort' | 'clear';
   /** `impossible` aus dem Probelauf mit denselben Angaben. */
   expectedImpossible: number;
+  /** `clearedDefaults` aus demselben Probelauf. */
+  expectedClearedDefaults: number;
 }
 
 export interface MigrationReport {
@@ -100,7 +102,7 @@ export interface MigrationReport {
   examples: { projectKey: string; number: number; value: FieldValue }[];
   /** Nur Namen aus sichtbaren Tickets und Standardwerten. */
   missingOptions: string[];
-  /** Zahl der übrigen fehlenden Namen. */
+  /** Zahl der Namen nur aus unsichtbaren Tickets; sie werden nie angelegt und zählen als `impossible`. */
   otherMissingOptions: number;
   clearedDefaults: number;
 }
