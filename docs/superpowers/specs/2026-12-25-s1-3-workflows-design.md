@@ -121,7 +121,10 @@ Ein Vergleich oder eine Rollenprüfung, wie vom Ausdrucksprüfer erlaubt. Der Pr
 - Nur aus einem End-Status, mit dem Recht „Status ändern“.
 - Das Ticket beginnt in der neuesten Version der heute gebundenen Definition, im letzten Status vor dem Abschluss. Gibt es dessen
   Schlüssel dort nicht, ist er ein End-Status oder fehlt der letzte offene Status, verlangt die Aktion einen Ziel-Status (409 `workflow.targetStatusRequired`).
-- Wählt der Aufrufer selbst einen Ziel-Status, gilt dieser; End-Status sind nicht erlaubt.
+- Wählt der Aufrufer selbst einen Ziel-Status, muss es der letzte offene Status sein oder einer, der vom Startstatus aus über
+  Übergänge erreichbar ist, deren Bedingungen für ihn und dieses Ticket gerade erfüllt sind. Sonst ließe sich eine Bedingung durch
+  Schließen und Wiedereröffnen umgehen. Der Startstatus ist immer erlaubt, ein End-Status nie (409 `workflow.targetStatusInvalid`).
+- Die Antwort nennt die erlaubten Ziele (`reopenTargets`), leer ohne das Recht oder bei einem offenen Ticket.
 
 ### 6.6 Rechte
 
@@ -190,7 +193,7 @@ Historie das Konto.
 - `GET …/workflow-bindings`, `PUT/DELETE …/workflow-bindings/{typeId}`
 - `GET /projects/{key}/workflow-statuses`: `id`, `definitionId`, `key`, `name`, `category`, `isEnd`, `current` für alle im Projekt nutzbaren
   Definitionen und die seiner sichtbaren Tickets; Grundlage für Filter, Board und Anzeige (S1-5, S1-6a, S1-6b)
-- `GET /projects/{key}/work-items/{number}/workflow`: Status, Revision (`ETag`), Übergänge mit `available`, `canReopen`
+- `GET /projects/{key}/work-items/{number}/workflow`: Status, Revision (`ETag`), Übergänge mit `available`, `canReopen`, `reopenTargets`
 - `POST …/workflow/transitions` mit `{transition}`, `POST …/workflow/reopen` mit `{targetStatus?}`, beide mit `If-Match`
 
 `PUT` einer Definition trägt das ganze Modell und verlangt `If-Match`. Ein unverändertes Modell erzeugt keine Version.
