@@ -69,6 +69,7 @@ Reguläre Ausdrücke als Prüfung gibt es nicht: Ein Benutzer könnte damit den 
 - Lösen einer Bindung lässt Werte in den Tickets stehen, aber unsichtbar; erneutes Binden zeigt sie wieder.
 - Löschen eines Felds nur, solange keine Bindung besteht und kein Ticket einen Wert dazu trägt.
 - Eine benutzte Auswahl wird archiviert statt gelöscht: Bestehende Werte bleiben, neu wählen geht nicht.
+  Benutzt ist sie auch, wenn nur ein Standardwert sie nennt. Archivierte Auswahlwerte lassen sich nicht umbenennen.
 
 ### 6.2 Werte
 
@@ -80,6 +81,9 @@ Reguläre Ausdrücke als Prüfung gibt es nicht: Ein Benutzer könnte damit den 
 - Ein Benutzerfeld nimmt nur Konten an, die das Ticket sehen dürfen. Verliert das Konto später die Sicht, bleibt der
   Wert stehen: Er ist eine Angabe, keine Verantwortung.
 - Jedes geänderte Feld ergibt einen Historieneintrag `custom:<Feld-ID>`.
+- Die Historie ist ein Protokoll: Einträge eines Felds bleiben am Ticket lesbar, auch wenn die Bindung später gelöst wird.
+- Ein Standardwert, der nicht mehr passt (engere Prüfung, archivierte Auswahl, Konto ohne Sicht), füllt nicht. Ist das Feld
+  Pflicht, verlangt das Anlegen einen Wert. Ein ausdrücklich leerer Wert bekommt keinen Standardwert.
 
 ### 6.3 Rechte
 
