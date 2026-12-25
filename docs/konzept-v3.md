@@ -270,6 +270,11 @@ Verhalten hängt an **Fähigkeiten**, die ein Typ trägt:
 
 - **Feste Typen:** Epic, Story, Task, Bug, Subtask, Phase, Arbeitspaket, Meilenstein.
 - **Freie Typen:** global oder je Projekt, mit Fähigkeiten, Feldern, Icon, Workflow, erlaubten Eltern-Typen.
+- Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`:
+  Globale freie Typen verwaltet der Administrator, Typen eines Projekts der Projektverwalter; sie gelten nur dort.
+  Jeder Typ sagt, ob er ohne Elternteil stehen darf. An festen Typen sind nur Name und Icon änderbar. Die Fähigkeiten
+  eines freien Typs sind änderbar, solange kein Ticket ihn nutzt; löschbar ist er nur, wenn ihn zusätzlich kein Typ als
+  Eltern nennt.
 
 Freie Typen und freie Felder gehören zu Stufe 1. Sie sind Anforderung des Auftraggebers und prägen das
 Datenmodell.
@@ -291,6 +296,11 @@ Datenmodell.
 `activity` ist ein reines Anfüge-Protokoll: wer, wann, welches Feld, alter und neuer Wert, Auslöser.
 Hauptzugriff je Ticket über Index auf (`work_item_id`, `created_at`). Die Historie gehört ProTrack.
 Flowable läuft mit History-Level `none`.
+
+Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`: Jeder Eintrag trägt
+die Art des Handelnden (Mensch, Agent, System), den Auftraggeber, bei Agenten die Token-ID und den Auslöser (direkt,
+Stufe des Containers, Umhängen). Der Dienst schreibt ihn in derselben Transaktion wie die Änderung; die Datenbank weist
+Ändern und Löschen ab.
 
 ## 5. Workflows
 
@@ -652,6 +662,10 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
   - Die Spalte `security_level_id` und die Rechteprüfung in SQL existieren ab Stufe 1. Nachrüsten
     hieße, jede Abfrage anzufassen.
   - In 1.0 wird Sichtbarkeit je Projekt und je Container gesetzt. Kinder erben.
+  - Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`:
+    In 1.0 hat ein Kind immer genau die Stufe seines Elternteils. Gesetzt wird die Stufe am obersten Container; der ganze
+    Baum folgt. Umhängen übernimmt die Stufe des neuen Elternteils und braucht „verwalten“, wenn sich dadurch Stufen
+    ändern. Verliert ein Verantwortlicher die Sicht auf ein Ticket, wird er dort geleert.
   - **Strikte Vererbung:** Ein Kind ist nie restriktiver als sein Container. Ein Summenbalken enthält
     damit nie Werte, die sein Betrachter nicht sehen darf.
   - Abhängigkeiten zwischen Arbeitspaketen verschiedener Stufen im selben Projekt rechnen normal. Wer
@@ -828,6 +842,8 @@ Stufe L die Architektur, aber nicht den Termin von 1.0.
 
 - Rechteprüfung serverseitig in SQL.
 - Rich Text serverseitig bereinigt, strenge Content Security Policy.
+  - Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`: Beschreibung
+    und Kommentar sind Markdown. Beim Schreiben entsteht daraus HTML nach einer Positivliste; gespeichert wird beides.
 - Workflows: eigener Ausdrucksprüfer, geschützte Felder, keine Skripte.
 - Plugins: Abschnitt 10.2. Fremde Dateiformate nur im Kindprozess.
 - Geheimnisse verschlüsselt, rotierbar. Ratenbegrenzung. Audit-Log für administrative Aktionen.
@@ -894,6 +910,8 @@ Produkt. Ab Stufe 1 nutzt das Team ProTrack für die eigene Entwicklung.
   Entscheidungen als ADRs, jede Änderung durch einen Menschen geprüft.
 - **Sicherheitskritische Teile** (Ausdrucksprüfer, `StatusProjector`, Rechte in SQL, Plugin-Sandbox,
   E-Mail-Eingang) erhalten immer eine menschliche Prüfung und eigene Angriffstests.
+  - Nachtrag 2026-12-25 (E-S1-1): Ab S1-2a folgt die menschliche Prüfung nach dem Merge. Vor dem Merge stehen grüner
+    Gesamtlauf, grünes `tb-ci` und die Prüfung durch einen Claude-Agenten.
 - **Eigennutzung** ist das wichtigste Korrektiv: Was das Team selbst täglich stört, wird vor neuen
   Funktionen behoben.
 
@@ -954,6 +972,7 @@ Migration, konkrete Zahlen der Lastbudgets und des Netzlimits nach Messung.
 | 2026-12-15 | Agenten-API (Entscheidungsregister E-AG-1 bis E-AG-4): Lokale KI-Agenten arbeiten im Auftrag eines Entwicklers über `/api/v1` und schreiben nur in bestehende Objekte (E-AG-1). Je Projekt gilt eine Agentengrenze, Voreinstellung „aus“ (E-AG-2). Gebaut wird mit Tokens im Auftrag in derselben API und einem dünnen MCP-Server; Freigaben und Deploys bleiben bei Menschen (E-AG-3). Persönliche Tokens ohne Zuschnitt entfallen; jeder Token außer der Anmelde-Sitzung ist zugeschnitten und im Auftrag (E-AG-4) |
 | 2026-12-18 | Konten und Sitzung (S1-1a): Konten entstehen per Einladungslink des Administrators (einmal nutzbar, 7 Tage gültig). Bis S1-1b gilt ein globales Admin-Kennzeichen, danach das Recht „verwalten“ auf Systemebene. Die Sitzung der Oberfläche liegt in PostgreSQL; Sperre und Passwort über Link beenden alle Sitzungen des Kontos, das eigene Passwort zu ändern beendet die anderen (die eigene erhält eine neue ID) |
 | 2026-12-19 | Rechte und Sichtbarkeit (S1-1b): Rollen sind global. Zwei wiederverwendbare Schemata, das Rechteschema (Rolle → Aktionen, Vorgabewert der Agentengrenze) und das Sichtbarkeitsschema (geordnete Stufen, je Rolle die strengste sichtbare Stufe, Rang 0 sieht jede Rolle); ein Projekt nutzt je eines. Mitglieder sind Gruppen in Rollen je Projekt. Die Ordnung bestehender Stufen ändert sich nie |
+| 2026-12-25 | Arbeitspakete (S1-2a): Geltungsbereich und Regeln freier Typen (4.2), Handelnder und Auslöser in der Historie (4.4), eine Stufe je Baum (9), Markdown mit bereinigtem HTML (12), Prüfung nach dem Merge (15.1, E-S1-1), Lizenz bpmn-js (13, E8) |
 
 ## 20. Offene Punkte und nächster Schritt
 
@@ -965,7 +984,7 @@ entscheiden lassen:
 | Zeitrahmen | Auftraggeber, nach Aufwandsschätzung je Stufe | vor Beginn Stufe 1 |
 | Workflow-Laufzeit, Variante A oder B (5.5) | Messung mit vorab festgelegter Regel | Stufe 0 |
 | Netzlimit der Terminrechnung und Lastbudgets (6.2, 11.2) | Messung | Stufe 0 |
-| Vereinbarkeit bpmn-js mit AGPL-3.0 (13) | juristische Prüfung | vor Stufe 4 |
+| Vereinbarkeit bpmn-js mit AGPL-3.0 (13) | entschieden ohne juristische Prüfung (E8, 2026-12-25); ADR zu den Bedingungen | vor Stufe 4 |
 
 Alle Aussagen zu Rechenzeiten, Engine-Last und Hardware in diesem Dokument sind Schätzungen. Keine davon
 ist gemessen.

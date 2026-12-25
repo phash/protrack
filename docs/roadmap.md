@@ -136,7 +136,7 @@ Der Ausführungsplan verfeinert die Vorbedingungen auf einzelne Aufgaben. Dort h
 | S1-3 | `WorkflowRuntime` nach G1, `TransitionCatalog`, `StatusProjector` mit geschützten Feldern (5.2), einfache Workflows mit Vorlagen und Listen-Editor, Wiedereröffnen (5.5) | workflow, Oberfläche | G1, S0-7, S1-2a | G |
 | S1-4 | Migrationsauftrag mit Probelauf, Vorfallsliste | workflow | S1-3, S1-7 | M |
 | S1-5 | Abfragemodell, SQL-Übersetzer, Filter-Baukasten mit Filter „durch Agenten“, Volltextsuche (3.4, 9) | query, Oberfläche | S1-2a, S1-2b | M |
-| S1-6a | Tabelle mit Bearbeiten in der Zeile (6.6), Ticketseite | Oberfläche | S1-3, S1-5, S1-7 | G |
+| S1-6a | Tabelle mit Bearbeiten in der Zeile (6.6), Ticketseite, Editor mit Vorschau für Beschreibung und Kommentar | Oberfläche | S1-3, S1-5, S1-7 | G |
 | S1-6b | Kanban-Board mit Rang, Swimlanes und WIP-Limits (7), Rückfrage bei mehreren Transitionen (5.1); Ablauf der Ausnahme nach ADR 0008: Die Kopie von `status_key` in `work_item_agile` wird durch einen eigenen Entwurf des Boards ersetzt oder per neuem ADR bestätigt, dazu erledigte Tickets im geordneten Scan klären | agile, Oberfläche | S1-3, S1-5, S1-7 | M |
 | S1-7 | REST-API mit OpenAPI, `If-Match`, Idempotenz; Tokens im Auftrag mit Zuschnitt, Ablauf und Widerruf statt persönlicher Tokens, harte Sperre, Ablehnung mit Ursache, `GET /api/v1/me` (9, 10.1); Outbox mit Worker, SSE-Invalidierung; strenge Content Security Policy (12); Ende-zu-Ende-Testgerüst mit Playwright (14) | übergreifend | S1-1a, S1-1b, S1-2a | G |
 | S1-8 | Benachrichtigungen in der Anwendung und per E-Mail, mit signiertem Antwort-Schlüssel und `Message-ID`/`References`-Kopfzeilen (10.4) | notification, Oberfläche | S1-7 | M |
@@ -474,3 +474,5 @@ Dadurch geändert: Jede Stufe hat jetzt eine Untergrenze aus ihrer längsten Ket
 **Nachtrag 2026-12-25 (E8 und G4):** Camunda hat am 2026-12-23 geantwortet; der Auftraggeber verzichtet auf die juristische Prüfung (E8). Angepasst sind der Stand der Stufe 0 (Abschnitt 3), G4 (Abschnitt 5), das Lizenzrisiko und der Stand der offenen Punkte (Abschnitt 9). Inhalte, Größen, Spannen und Reihenfolge der Stufen sind unverändert.
 
 **Nachtrag 2026-12-25 (E10 und E-S1-1):** E10 ist verneint. Ab S1-2a merged Claude die Pakete selbst, die Prüfung durch den Auftraggeber folgt nach dem Merge (E-S1-1); das Risiko der Prüfung durch eine Person (Abschnitt 9) nennt die neue Regel. Inhalte, Größen, Spannen und Reihenfolge der Stufen sind unverändert.
+
+**Nachtrag 2026-12-25 (S1-2a geplant):** Der Plan steht in `docs/superpowers/plans/2026-12-25-s1-2a-arbeitspakete.md`. S1-6a nennt den Editor mit Vorschau. Größen, Spannen und Reihenfolge der Stufen sind unverändert.
