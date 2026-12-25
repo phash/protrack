@@ -3,7 +3,6 @@ package org.protrack.workitem
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.protrack.identity.Accounts
 import org.protrack.testsupport.whileOpen
 import org.protrack.workitem.FieldType.MULTI_SELECT
 import org.protrack.workitem.FieldType.NUMBER
@@ -28,8 +27,6 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
     @Autowired lateinit var types: WorkItemTypes
 
     @Autowired lateinit var transactions: PlatformTransactionManager
-
-    @Autowired lateinit var accounts: Accounts
 
     @Autowired lateinit var activity: ActivityLog
 
@@ -185,8 +182,9 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
 
     /**
      * Die Historie sperrt das Konto des Handelnden. Hielte die Migration es schon, während sie auf ein Ticket des zweiten Blocks
-     * wartet, wäre mit dem Schreiber dieses Tickets und einer Kontoänderung (sperrt alle Administratoren nach ID) der Kreis
-     * geschlossen.
+     * wartet, wäre mit dem Schreiber dieses Tickets und jemandem, der Konten nach ID `FOR UPDATE` sperrt, der Kreis geschlossen.
+     * `Accounts` sperrt seit S1-2b schwächer (`FOR NO KEY UPDATE`) und kann ihn nicht mehr bilden; der Test nimmt deshalb die
+     * volle Sperre und sichert so, dass die Migration alle Tickets vor der ersten Historie sperrt.
      */
     @Test
     fun `a migration of several blocks, a ticket and an account do not deadlock`() {
@@ -201,7 +199,15 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
                     jdbc.sql("UPDATE work_item SET title = 'Neu', revision = 2 WHERE id = :id").param("id", last.id).update()
                     val migration = pool.submit(Callable { migrate() })
                     awaitWaiting(1)
-                    val account = pool.submit(Callable { accounts.update(guest.id, "Neu", null, null) })
+                    val account =
+                        pool.submit(
+                            Callable {
+                                jdbc
+                                    .sql("SELECT id FROM app_user WHERE is_admin ORDER BY id FOR UPDATE")
+                                    .query(UUID::class.java)
+                                    .list()
+                            },
+                        )
                     awaitWaiting(2) { account.isDone }
                     activity.record(lead, last.id, ActivityField.TITLE, "T", "Neu")
                     listOf(migration, account)
@@ -210,7 +216,6 @@ class FieldMigrationConcurrencyIT : FieldMigrationTestBase() {
         }
 
         assertThat(reload(last).let { Triple(it.title, it.revision, it.fields[field.id]) }).isEqualTo(Triple("Neu", 3L, json("1500")))
-        assertThat(accounts.find(guest.id)!!.displayName).isEqualTo("Neu")
     }
 
     @Test

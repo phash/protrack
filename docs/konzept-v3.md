@@ -305,7 +305,7 @@ Flowable läuft mit History-Level `none`.
 
 Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`: Jeder Eintrag trägt
 die Art des Handelnden (Mensch, Agent, System), den Auftraggeber, bei Agenten die Token-ID und den Auslöser (direkt,
-Stufe des Containers, Umhängen). Der Dienst schreibt ihn in derselben Transaktion wie die Änderung; die Datenbank weist
+Stufe des Containers, Umhängen, seit S1-2b auch Wechsel des Feldtyps). Der Dienst schreibt ihn in derselben Transaktion wie die Änderung; die Datenbank weist
 Ändern und Löschen ab.
 
 ## 5. Workflows

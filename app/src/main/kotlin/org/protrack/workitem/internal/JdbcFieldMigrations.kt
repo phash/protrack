@@ -35,7 +35,8 @@ import java.util.UUID
  *    genau einem `UPDATE` ([JdbcWorkItems.write] nennt den Grund). Sichtbarkeitsschema und Projekt braucht er nicht: Weder Stufe
  *    noch Elternteil ändern sich.
  * 4. zuletzt das Konto des Handelnden, durch den Fremdschlüssel der Historie. Hielte der Lauf es schon, während er auf ein Ticket
- *    wartet, verklemmte er sich mit dessen Schreiber und einer Änderung der Administratoren (`identity`).
+ *    wartet, verklemmte er sich mit dessen Schreiber und jedem, der Konten `FOR UPDATE` sperrt. `identity` sperrt sie schwächer;
+ *    die Reihenfolge bleibt als zweite Sicherung.
  *
  * Alles nach einer Sperre lesen eigene Anweisungen, denn nur sie sehen, was während des Wartens festgeschrieben wurde. Der
  * Probelauf sperrt nichts und liest alles in einem Stand (`REPEATABLE READ`).

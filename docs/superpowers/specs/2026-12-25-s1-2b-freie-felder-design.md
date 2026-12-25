@@ -40,7 +40,7 @@ Feldtyps mit Probelauf. Filtern auf freien Feldern folgt mit S1-5, die Eingabe a
 |---|---|
 | `field_definition` | `id`, `key`, `name`, `data_type`, `project_id` (leer = global), `validation jsonb`, `revision` |
 | `field_option` | `id`, `field_id`, `name`, `position`, `archived` |
-| `field_binding` | `type_id`, `field_id` (gemeinsamer Schlüssel), `required`, `default_value jsonb`, `position` |
+| `field_binding` | `type_id`, `field_id` (gemeinsamer Schlüssel), `project_id` (leer = in allen Projekten), `required`, `default_value jsonb`, `position` |
 
 - Schlüssel wie bei Typen: eindeutig global und je Projekt, keine Überschneidung zwischen beiden, unveränderlich.
 - Datentyp ist nur über die Migration (7.5) änderbar.
@@ -147,7 +147,8 @@ Name mit einer archivierten Auswahl überein, gilt diese.
 - Bewusst in Kauf genommen: Wer migrieren darf, kann einen vermuteten Text in ein sichtbares Ticket schreiben und an den
   Zahlen erkennen, ob er auch in einem unsichtbaren steht.
 - Er sperrt nach den Zählerzeilen alle Tickets mit Wert, bevor er Historie schreibt. Konten sperrt der Fremdschlüssel der
-  Historie, also zuletzt; sonst verklemmt sich der Lauf mit dem Ändern eines Kontos.
+  Historie, also zuletzt. Änderungen an Konten warten darauf nicht mehr (Abschnitt 9); die Reihenfolge bleibt als zweite
+  Sicherung.
 - Er läuft in einer Transaktion mit gesperrter Felddefinition, in Blöcken zu 1 000 Tickets. Er schreibt je geändertem
   Ticket Historie mit dem neuen Auslöser `field_migration` und erhöht dessen Revision.
 - Die Zahlen des Probelaufs zählen auch unsichtbare Tickets. Das ist gewollt wie `inUse` bei Typen (S1-2a Abschnitt 10):
@@ -173,6 +174,9 @@ Name mit einer archivierten Auswahl überein, gilt diese.
 - **Ein Ticket wird je Transaktion nur einmal geschrieben.** Ein zweites `UPDATE` derselben Zeile sperrt über den
   Fremdschlüssel das Elternteil und verklemmt sich mit Umhängen und Stufe setzen. Der Fehler bestand seit S1-2a, wenn Titel
   und Beschreibung zugleich geändert wurden, und ist behoben. Umhängen sperrt außerdem den Typ jetzt zuerst.
+- **Konten** sperrt `identity` jetzt `FOR NO KEY UPDATE`. Kontoänderungen schließen sich weiter gegenseitig aus, warten aber
+  nicht mehr auf Vorgänge, die das Konto nur über einen Fremdschlüssel nennen (Historie, Tickets). Das verhinderte einen
+  Sperrkreis mit Migration und Umhängen.
 - **Zahlen** laufen in der ganzen Anwendung als `BigDecimal` durch JSON. Eine Zahl mit übergroßem Exponenten ergibt 400
   `request.invalid`.
 - **Dauer der Migration:** 100 000 Tickets brauchten auf der testbox 10 bis 16 Sekunden, der Probelauf unter einer Sekunde. So
@@ -185,8 +189,14 @@ Name mit einer archivierten Auswahl überein, gilt diese.
   - Im Projekt gibt es keine Kontenliste. Ein Konto als Standardwert lässt sich dort behalten oder leeren, nicht wählen.
   - Wer „Migration starten“ hat, aber nicht „verwalten“, erreicht den Wechsel nur über die REST-Schnittstelle.
   - Fehler an Feldwerten nennen das Feld nicht.
+  - Ist ein globales Feld nur an einen Projekttyp gebunden, zeigt die globale Verwaltung „verwendet“, aber nicht wo.
+  - Ob Bindungen eine Revision bekommen, ist dann neu zu entscheiden.
   - Wird eine Auswahl zu Text, zeigt die ältere Historie nur noch die IDs der Auswahlwerte.
+- **Offen, älter als S1-2b:** Das Einlösen eines Passwortlinks sperrt erst den Link, dann das Konto; Sperren, Passwortwechsel und
+  Ausstellen eines Links sperren umgekehrt. Treffen beide zusammen, bricht PostgreSQL eine Anfrage ab (durch Lesen gefunden,
+  nicht nachgestellt).
 - **Offen bis S1-7:**
+  - Die Dienste für Felder und Bindungen kennen keinen Handelnden. Mit den Tokens müssen die Verwaltungspfade Agenten abweisen.
   - Der Server begrenzt die Größe eines Anfragekörpers nicht (gilt auch für Tickets und Typen).
   - Die Migration hat kein Zeitlimit; wartende Anfragen belegen währenddessen Datenbankverbindungen. Mit dem Worker ist zu
     entscheiden, ob sie zum Hintergrundauftrag wird.

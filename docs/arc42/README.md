@@ -174,8 +174,8 @@ Administratoren offen.
 Alle Tickets eines Baums haben dieselbe Sichtbarkeitsstufe. Gesetzt wird sie am obersten Ticket und gilt dann für den
 ganzen Baum; beim Umhängen gilt die Stufe des neuen Elternteils. Ein Baum hat höchstens 50 Ebenen (`workItem.tooDeep`, dazu
 ein CHECK auf `work_item.path`), weil der GiST-Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz bringt.
-Anlegen, Umhängen und Stufe setzen laufen je Projekt nacheinander: Sie sperren zuerst die Zählerzeile des Projekts, dann das
-Sichtbarkeitsschema, die Projektzeile, Stufe und Tickets. Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
+Anlegen, Umhängen und Stufe setzen laufen je Projekt nacheinander. Alle Vorgänge sperren in derselben Reihenfolge: Typ, freie
+Felder nach ID, Zählerzeilen der Projekte, Sichtbarkeitsschema, Projektzeile, Stufe, Tickets, zuletzt über die Historie das Konto. Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
 Administratorrecht allein öffnet keine Tickets. Die Historie (`activity`) wird nur angefügt. Markdown wird beim Schreiben in
 bereinigtes HTML umgewandelt (`RichText`, Positivliste); Grenzen für Klammern und Bilder halten die Laufzeit klein und sind
 bei jedem Wechsel von commonmark-java neu zu messen.
