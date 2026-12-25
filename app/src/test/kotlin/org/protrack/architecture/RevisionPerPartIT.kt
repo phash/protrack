@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.protrack.testsupport.PostgresTestBase
+import org.protrack.testsupport.withLockTimeout
 import java.util.UUID
 
 class RevisionPerPartIT : PostgresTestBase() {
@@ -74,13 +75,14 @@ class RevisionPerPartIT : PostgresTestBase() {
                 it.executeUpdate("UPDATE work_item_schedule SET duration_min = 5, revision = revision + 1 WHERE work_item_id = '$item'")
             }
             dataSource.connection.use { c2 ->
-                c2.createStatement().use { it.execute("SET lock_timeout = '500ms'") }
                 val changed =
-                    c2.createStatement().use {
-                        it.executeUpdate(
-                            "UPDATE work_item_workflow SET process_instance_id = 'p2', revision = revision + 1 " +
-                                "WHERE work_item_id = '$item'",
-                        )
+                    c2.withLockTimeout(500) {
+                        c2.createStatement().use {
+                            it.executeUpdate(
+                                "UPDATE work_item_workflow SET process_instance_id = 'p2', revision = revision + 1 " +
+                                    "WHERE work_item_id = '$item'",
+                            )
+                        }
                     }
                 assertThat(changed).isEqualTo(1)
             }
