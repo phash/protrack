@@ -21,7 +21,10 @@ abstract class PostgresTestBase {
 
     protected val data: TestData by lazy { TestData(jdbc) }
 
-    /** Leert vor jedem Test alle Tabellen in public außer act_*, flw_* und flyway_schema_history (TRUNCATE … CASCADE). */
+    /**
+     * Leert vor jedem Test alle Tabellen in public außer act_*, flw_* und flyway_schema_history (TRUNCATE … CASCADE) und legt die
+     * Vorgabe „Einfach“ wieder an, ohne die kein Ticket einen Ablauf bekäme.
+     */
     @BeforeEach
     fun cleanDatabase() {
         val tables =
@@ -35,5 +38,6 @@ abstract class PostgresTestBase {
                 ).query(String::class.java)
                 .list()
         if (tables.isNotEmpty()) jdbc.sql("TRUNCATE ${tables.joinToString(", ")} CASCADE").update()
+        data.defaultWorkflow()
     }
 }

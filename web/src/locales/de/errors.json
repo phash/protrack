@@ -120,5 +120,17 @@
     "tooDeep": "Der Baum wäre zu tief (höchstens 50 Ebenen).",
     "typeNotAllowedHere": "Dieser Typ ist unter dem gewählten Elternteil nicht erlaubt.",
     "typeNotRoot": "Dieser Typ braucht ein Elternteil."
+  },
+  "workflow": {
+    "endStatusChanged": "Ob ein Status ein End-Status ist, lässt sich nachträglich nicht ändern. Das gilt auch für früher entfernte Status mit demselben Schlüssel.",
+    "fixed": "Der vorgegebene Workflow lässt sich nicht löschen.",
+    "inUse": "Dieser Workflow ist einem Typ zugeordnet oder wird von Tickets benutzt und lässt sich deshalb nicht löschen.",
+    "keyInvalid": "Der Workflow-Schlüssel ist ungültig (2 bis 32 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche, mit einem Buchstaben am Anfang) oder weicht vom bisherigen ab.",
+    "keyTaken": "Dieser Workflow-Schlüssel ist schon vergeben.",
+    "modelInvalid": "Status, Übergänge oder Bedingungen des Workflows verstoßen gegen die Regeln.",
+    "nameInvalid": "Der Name des Workflows ist ungültig (1 bis 100 Zeichen).",
+    "notFound": "Der Workflow oder seine Zuordnung wurde nicht gefunden.",
+    "revisionConflict": "Der Workflow wurde inzwischen geändert. Bitte laden Sie ihn neu.",
+    "scopeInvalid": "Ein Workflow eines Projekts lässt sich nicht global zuordnen."
   }
 }

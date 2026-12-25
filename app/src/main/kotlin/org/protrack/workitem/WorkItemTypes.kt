@@ -96,12 +96,22 @@ interface WorkItemTypes {
 
     /**
      * `type.fixed`, `type.inUse` (ein Arbeitspaket nutzt ihn), `type.usedAsParent` (ein anderer Typ nennt ihn), je 409. Bindungen
-     * freier Felder verschwinden mit ihm.
+     * freier Felder verschwinden mit ihm; andere Module lösen ihre Verweise auf [WorkItemTypeDeleting] hin.
      */
     fun delete(
         projectId: UUID?,
         id: UUID,
     )
+
+    /**
+     * Sperrt den Typ `FOR UPDATE`, für Module, die etwas an ihn binden: Danach entsteht bis zum Ende der Transaktion kein
+     * Arbeitspaket dieses Typs, und er verschwindet nicht. Anders als bei [delete] genügt im Projekt auch ein globaler Typ. Nur in
+     * einer laufenden Transaktion und vor jeder Sperre auf der gebundenen Seite.
+     */
+    fun lockForBinding(
+        projectId: UUID?,
+        typeId: UUID,
+    ): WorkItemType
 
     companion object {
         /** Schlüssel der Icons, die die Oberfläche kennt; bei den festen Typen gleich dem Typschlüssel. */

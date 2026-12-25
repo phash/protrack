@@ -456,7 +456,12 @@ internal class MasterData(
             listOf("project_id", "next_number"),
             projectIds.asSequence().mapIndexed { p, id -> listOf(id, layout.openItemsOfProject(p) + layout.closedItemsOfProject(p) + 1) },
         )
-        PgCopy.copy(c, "workflow_definition", listOf("id", "key"), definitionIds.entries.asSequence().map { (key, id) -> listOf(id, key) })
+        PgCopy.copy(
+            c,
+            "workflow_definition",
+            listOf("id", "key", "name"),
+            definitionIds.entries.asSequence().map { (key, id) -> listOf(id, key, key) },
+        )
         PgCopy.copy(
             c,
             "workflow_definition_version",
@@ -466,10 +471,10 @@ internal class MasterData(
         PgCopy.copy(
             c,
             "workflow_status",
-            listOf("id", "definition_id", "key", "category", "is_end"),
+            listOf("id", "definition_id", "key", "name", "category", "is_end"),
             statusIds.entries.asSequence().map { (k, id) ->
                 val status = statusesOf(k.first).first { it.first == k.second }
-                listOf(id, definitionIds.getValue(k.first), status.first, status.second, status.third)
+                listOf(id, definitionIds.getValue(k.first), status.first, status.first, status.second, status.third)
             },
         )
     }

@@ -116,7 +116,7 @@ object WorkflowRules {
             .keys
 
     /** Zeichen wie `char_length` in PostgreSQL; leer ist auch ein Name nur aus Leerraum und Steuerzeichen. */
-    private fun hasNameLength(raw: String): Boolean {
+    internal fun hasNameLength(raw: String): Boolean {
         val name = raw.trim()
         return !name.all { it.isWhitespace() || it.isISOControl() } && name.codePointCount(0, name.length) <= MAX_NAME
     }

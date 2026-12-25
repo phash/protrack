@@ -27,4 +27,10 @@ interface ProjectAccess {
         projectId: UUID,
         action: PermissionAction,
     ): Set<UUID>
+
+    /** Schlüssel der globalen Rollen, die der Benutzer über seine Gruppen im Projekt hat, unabhängig von deren Rechten. */
+    fun roleKeys(
+        userId: UUID,
+        projectId: UUID,
+    ): Set<String>
 }

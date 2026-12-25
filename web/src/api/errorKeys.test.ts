@@ -98,6 +98,16 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'workItem.tooDeep',
       'workItem.typeNotAllowedHere',
       'workItem.typeNotRoot',
+      'workflow.endStatusChanged',
+      'workflow.fixed',
+      'workflow.inUse',
+      'workflow.keyInvalid',
+      'workflow.keyTaken',
+      'workflow.modelInvalid',
+      'workflow.nameInvalid',
+      'workflow.notFound',
+      'workflow.revisionConflict',
+      'workflow.scopeInvalid',
     ].sort(),
   );
 });
