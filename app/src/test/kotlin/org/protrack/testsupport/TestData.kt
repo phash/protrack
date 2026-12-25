@@ -175,6 +175,64 @@ class TestData(
         return id
     }
 
+    /** Freies Feld, ohne [projectId] global; [validation] ist ein JSON-Objekt. */
+    fun field(
+        key: String,
+        dataType: String,
+        projectId: UUID? = null,
+        validation: String = "{}",
+    ): UUID =
+        insert(
+            """
+            INSERT INTO field_definition (id, key, name, data_type, project_id, validation)
+            VALUES (:id, :key, :key, :dataType, CAST(:projectId AS uuid), CAST(:validation AS jsonb))
+            """.trimIndent(),
+            "key" to key,
+            "dataType" to dataType,
+            "projectId" to projectId,
+            "validation" to validation,
+        )
+
+    /** Auswahlwert eines Felds, nicht archiviert. */
+    fun option(
+        fieldId: UUID,
+        name: String,
+        position: Int,
+    ): UUID =
+        insert(
+            "INSERT INTO field_option (id, field_id, name, position) VALUES (:id, :fieldId, :name, :position)",
+            "fieldId" to fieldId,
+            "name" to name,
+            "position" to position,
+        )
+
+    /**
+     * Bindet ein Feld an einen Typ. [projectId] wird unverändert übernommen: Bei einem Projektfeld oder Projekttyp muss der
+     * Aufrufer dessen Projekt angeben (V0025). [defaultValue] ist JSON.
+     */
+    fun binding(
+        typeId: UUID,
+        fieldId: UUID,
+        projectId: UUID? = null,
+        required: Boolean = false,
+        defaultValue: String? = null,
+        position: Int = 0,
+    ) {
+        jdbc
+            .sql(
+                """
+                INSERT INTO field_binding (type_id, field_id, project_id, required, default_value, position)
+                VALUES (:typeId, :fieldId, CAST(:projectId AS uuid), :required, CAST(:defaultValue AS jsonb), :position)
+                """.trimIndent(),
+            ).param("typeId", typeId)
+            .param("fieldId", fieldId)
+            .param("projectId", projectId)
+            .param("required", required)
+            .param("defaultValue", defaultValue)
+            .param("position", position)
+            .update()
+    }
+
     /** Legt nur die Zeile in work_item an. number aus work_item_number_seq, path aus dem Pfad des Elternteils plus number. */
     fun workItem(
         projectId: UUID,
