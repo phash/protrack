@@ -142,7 +142,7 @@ flowchart TB
 | `identity` | Konten, Gruppen, Anmeldung, Tokens im Auftrag | `app_user`, `user_group`, `group_member`, `password_link`, `spring_session` | Konten, Gruppen, Einladungs- und Rücksetzlinks, erster Administrator, REST-Controller unter `identity.http` (S1-1a) |
 | `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`); nutzt nur die öffentliche API von `identity` | keine | S1-1a |
 | `project` | Projekte, globale Rollen, Rechteschemata, Sichtbarkeitsschemata, Projektmitglieder, Agentengrenze | `role`, `permission_scheme`, `permission_scheme_grant`, `security_scheme`, `security_scheme_level`, `security_scheme_clearance`, `security_level`, `project_member`, `project_agent_limit` | Tabellen, versionierte Leseviews, Aktionskatalog (`PermissionAction`); Dienste, Prüfung `ProjectAccess` und REST-Controller unter `project.http` (S1-1b) |
-| `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item`, `work_item_type`, `work_item_type_parent`, `work_item_comment`, `activity` | Dienste für Typen, Tickets, Kommentare und Historie, Markdown mit bereinigtem HTML, REST-Controller unter `workitem.http` (S1-2a); freie Felder folgen mit S1-2b |
+| `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item`, `work_item_type`, `work_item_type_parent`, `field_definition`, `field_option`, `field_binding`, `work_item_comment`, `activity` | Dienste für Typen, Tickets, Kommentare und Historie, Markdown mit bereinigtem HTML, REST-Controller unter `workitem.http` (S1-2a); freie Felder mit Bindung an Typen, geprüften Werten und Wechsel des Datentyps mit Probelauf (S1-2b) |
 | `workflow` | Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer |
 | `planning` | Plan-, Ist-, Aufwandsfelder, Abhängigkeiten, Kalender, Rechenkern | `work_item_schedule` | Rechenkern als reine Funktion |
 | `agile` | Rang, Sprint, Release, Boards, Versionen | `work_item_agile` | Tabelle mit Kopie von `status_key` (ADR 0008) |
@@ -174,8 +174,8 @@ Administratoren offen.
 Alle Tickets eines Baums haben dieselbe Sichtbarkeitsstufe. Gesetzt wird sie am obersten Ticket und gilt dann für den
 ganzen Baum; beim Umhängen gilt die Stufe des neuen Elternteils. Ein Baum hat höchstens 50 Ebenen (`workItem.tooDeep`, dazu
 ein CHECK auf `work_item.path`), weil der GiST-Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz bringt.
-Anlegen, Umhängen und Stufe setzen laufen je Projekt nacheinander: Sie sperren zuerst die Zählerzeile des Projekts, dann das
-Sichtbarkeitsschema, die Projektzeile, Stufe und Tickets. Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
+Anlegen, Umhängen und Stufe setzen laufen je Projekt nacheinander. Alle Vorgänge sperren in derselben Reihenfolge: Typ, freie
+Felder nach ID, Zählerzeilen der Projekte, Sichtbarkeitsschema, Projektzeile, Stufe, Tickets, zuletzt über die Historie das Konto. Ein unsichtbares Ticket antwortet auf jedem Pfad wie eine Nummer, die es nicht gibt; das
 Administratorrecht allein öffnet keine Tickets. Die Historie (`activity`) wird nur angefügt. Markdown wird beim Schreiben in
 bereinigtes HTML umgewandelt (`RichText`, Positivliste); Grenzen für Klammern und Bilder halten die Laufzeit klein und sind
 bei jedem Wechsel von commonmark-java neu zu messen.

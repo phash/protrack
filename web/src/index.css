@@ -1,0 +1,12 @@
+/* Gesperrt, aber fokussierbar: `disabled` nähme dem Knopf in Chromium den Fokus. Der Rahmen zeigt es auch ohne Farbe. */
+[aria-disabled='true'] {
+  border-style: dashed;
+  color: GrayText;
+  cursor: not-allowed;
+}
+
+/* Kästchen und Optionsfelder zeigen selbst weder Rahmen noch Farbe, ihre Beschriftung schon. */
+label:has([aria-disabled='true']) {
+  color: GrayText;
+  cursor: not-allowed;
+}

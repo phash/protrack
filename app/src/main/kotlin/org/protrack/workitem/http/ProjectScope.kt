@@ -11,10 +11,10 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Projekt aus dem Pfad `/api/v1/projects/{key}` für Tickets und Typen (Spec S1-2a 7.5); Gegenstück zu
+ * Projekt aus dem Pfad `/api/v1/projects/{key}` für Tickets, Typen und freie Felder (Spec S1-2a 7.5, S1-2b 6.3); Gegenstück zu
  * `project.http.ProjectGuard`, der außerhalb seines Moduls nicht sichtbar ist. Ein unsichtbares Projekt antwortet wie ein
  * unbekannter Schlüssel: 404 `project.notFound`, noch vor der Prüfung von Kopfzeilen und Körper. Das Admin-Kennzeichen
- * zählt nur für die Typen.
+ * zählt nur für Typen und Felder, die dieselben Rechte haben.
  */
 @Component
 class ProjectScope(
@@ -31,14 +31,14 @@ class ProjectScope(
         return use(Actor.human(account.id), project(key) { can(account, it, PermissionAction.VIEW) })
     }
 
-    /** Projekt, dessen Typen der angemeldete Benutzer lesen darf, und ob er sie auch verwalten darf. */
+    /** Projekt, dessen Typen und Felder der angemeldete Benutzer lesen darf, und ob er sie auch verwalten darf. */
     fun readableTypes(key: String): Pair<UUID, Boolean> {
         val account = currentAccount.require()
         val id = project(key) { account.isAdmin || can(account, it, PermissionAction.VIEW) }
         return id to (account.isAdmin || can(account, id, PermissionAction.ADMINISTER))
     }
 
-    /** Projekt, dessen Typen der angemeldete Benutzer verwalten darf; sonst 403 `auth.forbidden`. */
+    /** Projekt, dessen Typen und Felder der angemeldete Benutzer verwalten darf; sonst 403 `auth.forbidden`. */
     fun manageableTypes(key: String): UUID {
         val (id, canManage) = readableTypes(key)
         if (!canManage) throw ProjectException("auth.forbidden", 403)

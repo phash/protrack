@@ -91,7 +91,7 @@ class WorkItemApiIT : WorkItemApiTestBase() {
                 """
                 {"id":"${epic["id"].stringValue()}","number":1,"typeId":"${s.epic}","title":"Epic","description":"**x**",
                  "descriptionHtml":"<p><strong>x</strong></p>\n","parentId":null,"parentNumber":null,"path":"1","ownerId":"${s.vicId}",
-                 "reporterId":"${s.miaId}","priority":2,"levelId":"${s.security.levelIds[0]}","revision":1}
+                 "reporterId":"${s.miaId}","priority":2,"levelId":"${s.security.levelIds[0]}","revision":1,"fields":{}}
                 """.trimIndent(),
             ),
         )
@@ -229,6 +229,21 @@ class WorkItemApiIT : WorkItemApiTestBase() {
             assertThat(visible(invisible, "")).isEqualTo(visible(request(999), ""))
         }
         assertThat(rows()).isEqualTo(before)
+    }
+
+    /** Jackson wirft bei diesen Exponenten eine rohe `NumberFormatException`, wenn es Kommazahlen als `BigDecimal` liest. */
+    @Test
+    fun `a number with an exponent out of range is an invalid request`() {
+        val s = Setup()
+        val number = s.ticket()
+
+        for (value in listOf("1e99999999999", "1e2147483648", "1e-2147483648")) {
+            val created = call(POST, ITEMS, s.lea, """{"typeId":"${s.epic}","title":"x","priority":$value}""")
+            assertThat(created.status to created.key).`as`(value).isEqualTo(400 to "request.invalid")
+            val changed = call(PATCH, "$ITEMS/$number", s.lea, """{"priority":$value}""", ifMatch = REV1)
+            assertThat(changed.status to changed.key).`as`(value).isEqualTo(400 to "request.invalid")
+        }
+        assertThat(get("$ITEMS/$number", s.lea).etag).isEqualTo(REV1)
     }
 
     @Test

@@ -63,9 +63,10 @@ data class TypeChange(
  * Typ außerhalb des genannten Bereichs ist `type.notFound` 404. Rechte prüft der Aufrufer.
  *
  * Anlegen und Ändern melden außerdem `type.nameInvalid` 400 (nach Entfernen des Leerraums am Rand 1 bis 100 Zeichen),
- * `request.invalid` 400 (Zeichen U+0000 im Namen), `type.iconUnknown` 400 (nicht in [ICONS]), `type.capabilitiesConflict` 400 (`subitem`
- * darf nicht oben stehen, `milestone` und `container` schließen sich aus) und `type.parentInvalid` 400 (ein Projekttyp nennt
- * globale Typen und Typen desselben Projekts als Eltern, ein globaler nur globale).
+ * `request.invalid` 400 (U+0000 oder ein halbes Ersatzpaar im Namen), `type.iconUnknown` 400 (nicht in [ICONS]),
+ * `type.capabilitiesConflict` 400 (`subitem` darf nicht oben stehen, `milestone` und `container` schließen sich aus) und
+ * `type.parentInvalid` 400 (ein Projekttyp nennt globale Typen und Typen desselben Projekts als Eltern, ein globaler nur
+ * globale).
  */
 interface WorkItemTypes {
     /** Alle globalen Typen, sortiert nach Schlüssel. */
@@ -93,7 +94,10 @@ interface WorkItemTypes {
         change: TypeChange,
     ): WorkItemType
 
-    /** `type.fixed`, `type.inUse` (ein Arbeitspaket nutzt ihn), `type.usedAsParent` (ein anderer Typ nennt ihn), je 409. */
+    /**
+     * `type.fixed`, `type.inUse` (ein Arbeitspaket nutzt ihn), `type.usedAsParent` (ein anderer Typ nennt ihn), je 409. Bindungen
+     * freier Felder verschwinden mit ihm.
+     */
     fun delete(
         projectId: UUID?,
         id: UUID,

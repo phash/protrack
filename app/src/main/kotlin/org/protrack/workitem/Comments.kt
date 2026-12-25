@@ -29,8 +29,9 @@ data class Comment(
  * 404, `auth.forbidden` 403. Autor ist, wer denselben Auftraggeber hat; ein Agent im Auftrag und sein Auftraggeber gelten also
  * als derselbe Autor.
  *
- * Texte: `comment.empty` 400 (nur Leerraum), `comment.tooLong` 400 (über 50 000 Zeichen), `request.invalid` 400 (Zeichen
- * U+0000). `comment.notFound` 404: kein Kommentar dieses Tickets oder schon gelöscht. `comment.revisionConflict` 412.
+ * Texte: `comment.empty` 400 (nur Leerraum), `comment.tooLong` 400 (über 50 000 Zeichen), `request.invalid` 400
+ * (U+0000 oder ein halbes Ersatzpaar). `comment.notFound` 404: kein Kommentar dieses Tickets oder schon gelöscht.
+ * `comment.revisionConflict` 412.
  */
 interface Comments {
     /** Alle Kommentare, auch gelöschte (ohne Text), die ältesten zuerst; braucht „ansehen“ am Ticket. */

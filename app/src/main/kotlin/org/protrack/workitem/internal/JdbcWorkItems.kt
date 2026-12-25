@@ -19,16 +19,20 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Tickets (Spec S1-2a 7.4, 7.5). Sperren:
+ * Tickets (Spec S1-2a 7.4, 7.5 und S1-2b 6.2). Sperren in dieser Reihenfolge (Spec S1-2b 7.1):
  *
- * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq`
+ * - Anlegen, Umhängen und Ändern freier Felder sperren zuerst die Typzeile `FOR SHARE` ([lockType]), Anlegen und Ändern dann
+ *   die freien Felder ([CustomValues.lockBound]). Typ und Projekt eines Tickets ändern sich nie; was vor der Sperre über sie
+ *   gelesen wurde, gilt also danach noch. Käme der Typ beim Umhängen erst nach den Tickets, verklemmte es sich mit einem Binden,
+ *   das den Typ hält und auf ein Feld wartet, dessen Schreiber auf eines dieser Tickets wartet.
+ * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt danach die Zeile des Projekts in `work_item_number_seq`
  *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen.
  * - Danach `FOR SHARE` das Sichtbarkeitsschema und das Projekt ([Projects.lockSecurityScheme]), damit der Trigger
  *   `work_item_security_inheritance` nicht Ränge von vor und nach einer Änderung des Schemas vergleicht, dann beim Setzen der
  *   Stufe die Zielstufe und erst zuletzt Tickets, beim Umhängen und Setzen den ganzen Teilbaum ([SubtreeWriter.lock]).
  * - `project` geht in derselben Reihenfolge vor: Der Wechsel des Schemas sperrt Schemata, Projekt und Projektstufen, das
  *   Löschen einer Stufe Schema und Projektstufen; beide warten zuletzt auf Tickets.
- * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
+ * - Wer keine freien Felder ändert (Titel, Beschreibung, Verantwortlicher, Priorität), sperrt allein die eigene Ticketzeile.
  *
  * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein
  * unsichtbares Ticket erkennt, und maßgeblich danach. Stufe und Revision zählen erst nach der Sperre, jeweils in einer
@@ -46,6 +50,7 @@ class JdbcWorkItems(
     private val activity: ActivityLog,
     private val subtrees: SubtreeWriter,
     private val tickets: TicketAccess,
+    private val customValues: CustomValues,
 ) : WorkItems {
     override fun create(
         actor: Actor,
@@ -59,18 +64,21 @@ class JdbcWorkItems(
         creatableLevels(actor, projectId)
         val html = new.description?.let(richText::render)
 
+        val mayBeRoot = lockType(projectId, new.typeId)
+        val bound = if (mayBeRoot == null) emptyList() else customValues.lockBound(projectId, new.typeId)
         lockTree(projectId)
         projects.lockSecurityScheme(projectId)
         val defaultLevelId = if (new.parentNumber == null) projects.defaultProjectLevel(projectId) else null
         val visible = tickets.visibleLevels(actor, projectId)
         val creatable = creatableLevels(actor, projectId)
         val parent = new.parentNumber?.let { tickets.visibleItem(projectId, it, visible) }
-        checkPlacement(projectId, new.typeId, parent)
+        checkPlacement(new.typeId, mayBeRoot, parent)
         val levelId = parent?.securityLevelId ?: checkNotNull(defaultLevelId)
         if (levelId !in visible) throw WorkItemException("workItem.levelNotVisible", 409)
         if (levelId !in creatable) throw forbidden()
         checkDepth(parent, 1)
         new.ownerId?.let { checkOwner(it, projectId, levelId) }
+        val fields = customValues.forNewItem(bound, new.fields) { sees(it, projectId, levelId) }
 
         val id = UuidV7.generate()
         val number = numbers.next(projectId)
@@ -78,10 +86,10 @@ class JdbcWorkItems(
             .sql(
                 """
                 INSERT INTO work_item (id, project_id, number, type_id, title, description, description_html, render_version,
-                                       parent_id, path, owner_id, reporter_id, priority, security_level_id)
+                                       parent_id, path, owner_id, reporter_id, priority, security_level_id, custom)
                 VALUES (:id, :projectId, :number, :typeId, :title, :description, :html, :renderVersion,
                         CAST(:parentId AS uuid), CAST(:path AS ltree), CAST(:ownerId AS uuid), CAST(:reporterId AS uuid),
-                        CAST(:priority AS smallint), :levelId)
+                        CAST(:priority AS smallint), :levelId, CAST(:custom AS jsonb))
                 """.trimIndent(),
             ).param("id", id)
             .param("projectId", projectId)
@@ -97,6 +105,7 @@ class JdbcWorkItems(
             .param("reporterId", actor.principalId)
             .param("priority", new.priority)
             .param("levelId", levelId)
+            .param("custom", customValues.toJson(fields))
             .update()
         activity.record(actor, id, ActivityField.CREATED)
         return tickets.visibleItem(projectId, number, visible)
@@ -131,7 +140,7 @@ class JdbcWorkItems(
             .param("afterNumber", afterNumber ?: 0)
             .param("visible", visible)
             .param("limit", limit)
-            .query { rs, _ -> TicketAccess.workItem(rs) }
+            .query { rs, _ -> tickets.workItem(rs) }
             .list()
     }
 
@@ -147,7 +156,7 @@ class JdbcWorkItems(
             .sql("${TicketAccess.SELECT} WHERE w.parent_id = :parentId AND w.security_level_id IN (:visible) ORDER BY w.number")
             .param("parentId", parent.id)
             .param("visible", visible)
-            .query { rs, _ -> TicketAccess.workItem(rs) }
+            .query { rs, _ -> tickets.workItem(rs) }
             .list()
     }
 
@@ -161,12 +170,19 @@ class JdbcWorkItems(
         val newTitle = (change.title as? Change.Set)?.let { checkedTitle(it.value) }
         checkDescription(change.description.or(null))
         checkPriority(change.priority.or(null))
-        val id = tickets.editableItem(actor, projectId, number).id
+        val before = tickets.editableItem(actor, projectId, number)
         val newHtml = change.description.or(null)?.let(richText::render)
 
+        val bound =
+            if (change.fields.isEmpty()) {
+                emptyList()
+            } else {
+                lockType(projectId, before.typeId)
+                customValues.lockBound(projectId, before.typeId, change.fields.keys)
+            }
         jdbc
             .sql("SELECT id FROM work_item WHERE id = :id FOR UPDATE")
-            .param("id", id)
+            .param("id", before.id)
             .query(UUID::class.java)
             .single()
         val current = tickets.editableItem(actor, projectId, number)
@@ -183,24 +199,14 @@ class JdbcWorkItems(
                 Triple(ActivityField.OWNER, current.ownerId, ownerId),
                 Triple(ActivityField.PRIORITY, current.priority, priority),
             ).filter { (_, old, new) -> old != new }
-        if (changes.isEmpty()) return current
+        val fieldChanges =
+            customValues.changes(bound, change.fields, current.fields) { sees(it, projectId, current.securityLevelId) }
+        if (changes.isEmpty() && fieldChanges.isEmpty()) return current
         if (ownerId != null && ownerId != current.ownerId) checkOwner(ownerId, projectId, current.securityLevelId)
 
-        jdbc
-            .sql(
-                """
-                UPDATE work_item
-                   SET title = :title, owner_id = CAST(:ownerId AS uuid), priority = CAST(:priority AS smallint),
-                       revision = revision + 1
-                 WHERE id = :id
-                """.trimIndent(),
-            ).param("title", title)
-            .param("ownerId", ownerId)
-            .param("priority", priority)
-            .param("id", current.id)
-            .update()
-        if (description != current.description) writeDescription(current.id, description, newHtml)
+        write(current.id, title, ownerId, priority, (description to newHtml).takeIf { description != current.description }, fieldChanges)
         changes.forEach { (field, old, new) -> activity.record(actor, current.id, field, old, new) }
+        fieldChanges.forEach { activity.recordCustom(actor, current.id, it) }
         return find(actor, projectId, number)
     }
 
@@ -211,9 +217,10 @@ class JdbcWorkItems(
         expectedRevision: Long,
         newParentNumber: Long?,
     ): WorkItem {
-        tickets.editableItem(actor, projectId, number)
+        val typeId = tickets.editableItem(actor, projectId, number).typeId
         newParentNumber?.let { tickets.editableItem(actor, projectId, it) }
 
+        val mayBeRoot = lockType(projectId, typeId)
         lockTree(projectId)
         projects.lockSecurityScheme(projectId)
         // Erst hier gelesen, steht der Pfad fest, der den Teilbaum bestimmt.
@@ -223,7 +230,7 @@ class JdbcWorkItems(
         checkRevision(current, expectedRevision)
         if (parent?.id == current.parentId) return current
         if (parent != null && "${parent.path}.".startsWith("${current.path}.")) throw WorkItemException("workItem.moveIntoSubtree", 409)
-        checkPlacement(projectId, current.typeId, parent)
+        checkPlacement(typeId, mayBeRoot, parent)
         val levelId = parent?.securityLevelId ?: current.securityLevelId
         // Sonst wäre Umhängen ein Umweg um das Setzen der Stufe (Spec 7.5).
         if (levelId != current.securityLevelId) tickets.requireAdminister(actor, projectId)
@@ -285,17 +292,44 @@ class JdbcWorkItems(
             .query(Boolean::class.java)
             .single()
 
-    private fun writeDescription(
+    /**
+     * Schreibt alle Änderungen in einer Anweisung. Eine zweite Änderung derselben Zeile in derselben Transaktion prüfte jeden
+     * Fremdschlüssel erneut und sperrte dabei das Elternteil; Umhängen und Stufe setzen sperren umgekehrt erst das Elternteil,
+     * dann das Kind. [description] ist Quelltext und HTML, null = unverändert. Werte in `custom`, die nicht in [fields] stehen,
+     * bleiben, auch die nicht gebundener Felder.
+     */
+    private fun write(
         id: UUID,
-        description: String?,
-        html: String?,
+        title: String,
+        ownerId: UUID?,
+        priority: Int?,
+        description: Pair<String?, String?>?,
+        fields: List<ValueChange>,
     ) {
         jdbc
             .sql(
-                "UPDATE work_item SET description = :description, description_html = :html, render_version = :renderVersion WHERE id = :id",
-            ).param("description", description)
-            .param("html", html)
+                """
+                UPDATE work_item
+                   SET title = :title, owner_id = CAST(:ownerId AS uuid), priority = CAST(:priority AS smallint),
+                       description = CASE WHEN :newDescription THEN :description ELSE description END,
+                       description_html = CASE WHEN :newDescription THEN :html ELSE description_html END,
+                       render_version = CASE WHEN :newDescription THEN :renderVersion ELSE render_version END,
+                       custom = CASE WHEN :newFields
+                                     THEN (custom - CAST(string_to_array(:cleared, ',') AS text[])) || CAST(:fields AS jsonb)
+                                     ELSE custom END,
+                       revision = revision + 1
+                 WHERE id = :id
+                """.trimIndent(),
+            ).param("title", title)
+            .param("ownerId", ownerId)
+            .param("priority", priority)
+            .param("newDescription", description != null)
+            .param("description", description?.first)
+            .param("html", description?.second)
             .param("renderVersion", RichText.VERSION)
+            .param("newFields", fields.isNotEmpty())
+            .param("cleared", fields.filter { it.new == null }.joinToString(",") { "${it.fieldId}" })
+            .param("fields", customValues.toJson(fields.mapNotNull { c -> c.new?.let { c.fieldId to it } }.toMap()))
             .param("id", id)
             .update()
     }
@@ -314,26 +348,35 @@ class JdbcWorkItems(
     }
 
     /**
-     * Typregeln für ein Ticket unter [parent], ohne Elternteil oben. `FOR SHARE` wartet auf eine Änderung des Typs und hält
-     * die nächste auf, bis das Ticket festgeschrieben ist (Gegenstück in [JdbcWorkItemTypes]). Die erlaubten Eltern-Typen
-     * liest erst die nächste Anweisung: Die sperrende sähe nach dem Warten zwar die neue Typzeile, die Eltern-Typen aber im
-     * alten Stand.
+     * Sperrt den Typ `FOR SHARE` und liefert, ob er oben stehen darf; null, wenn er im Projekt nicht nutzbar ist. Wartet auf eine
+     * Änderung des Typs und seiner Bindungen und hält die nächste auf, bis das Ticket festgeschrieben ist (Gegenstücke in
+     * [JdbcWorkItemTypes] und [JdbcFields]).
      */
-    private fun checkPlacement(
+    private fun lockType(
         projectId: UUID,
         typeId: UUID,
+    ): Boolean? =
+        jdbc
+            .sql(
+                "SELECT may_be_root FROM work_item_type " +
+                    "WHERE id = :typeId AND (project_id IS NULL OR project_id = :projectId) FOR SHARE",
+            ).param("typeId", typeId)
+            .param("projectId", projectId)
+            .query { rs, _ -> rs.getBoolean("may_be_root") }
+            .optional()
+            .orElse(null)
+
+    /**
+     * Typregeln für ein Ticket unter [parent], ohne Elternteil oben. [mayBeRoot] kommt aus [lockType]; dass ein Typ fehlt, meldet
+     * erst diese Prüfung, nach der des Elternteils. Die erlaubten Eltern-Typen liest eine eigene Anweisung nach der Sperre, denn
+     * die sperrende sähe sie nach dem Warten im alten Stand.
+     */
+    private fun checkPlacement(
+        typeId: UUID,
+        mayBeRoot: Boolean?,
         parent: WorkItem?,
     ) {
-        val mayBeRoot =
-            jdbc
-                .sql(
-                    "SELECT may_be_root FROM work_item_type " +
-                        "WHERE id = :typeId AND (project_id IS NULL OR project_id = :projectId) FOR SHARE",
-                ).param("typeId", typeId)
-                .param("projectId", projectId)
-                .query(Boolean::class.java)
-                .optional()
-                .orElseThrow { WorkItemException("type.notFound", 404) }
+        if (mayBeRoot == null) throw WorkItemException("type.notFound", 404)
         if (parent == null) {
             if (!mayBeRoot) throw WorkItemException("workItem.typeNotRoot", 409)
             return
@@ -366,10 +409,15 @@ class JdbcWorkItems(
         projectId: UUID,
         levelId: UUID,
     ) {
-        if (levelId !in access.clearedLevels(ownerId, projectId, PermissionAction.VIEW)) {
-            throw WorkItemException("workItem.ownerCannotSee", 409)
-        }
+        if (!sees(ownerId, projectId, levelId)) throw WorkItemException("workItem.ownerCannotSee", 409)
     }
+
+    /** Ob das Konto Tickets dieser Stufe sieht; ein unbekanntes Konto sieht keine. */
+    private fun sees(
+        userId: UUID,
+        projectId: UUID,
+        levelId: UUID,
+    ): Boolean = levelId in access.clearedLevels(userId, projectId, PermissionAction.VIEW)
 
     /** Stufen, bis zu denen der Auftraggeber anlegen darf, nie leer. */
     private fun creatableLevels(

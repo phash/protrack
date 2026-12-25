@@ -83,3 +83,17 @@ test('account page verlinkt die Typen nur für Administratoren', async () => {
   expect(await screen.findByRole('link', { name: 'Projekte' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Typen verwalten' })).toBeNull();
 });
+
+test('account page verlinkt die Felder nur für Administratoren', async () => {
+  mockFetch(() => ({ json: { ...ADA, isAdmin: true } }));
+  const { unmount } = await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Felder verwalten' })).toHaveAttribute(
+    'href',
+    '/verwaltung/felder',
+  );
+  unmount();
+  mockFetch(() => ({ json: ADA }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Projekte' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Felder verwalten' })).toBeNull();
+});

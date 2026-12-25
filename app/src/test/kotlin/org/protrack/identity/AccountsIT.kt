@@ -11,6 +11,7 @@ import org.springframework.test.context.event.RecordApplicationEvents
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @RecordApplicationEvents
 class AccountsIT : PostgresTestBase() {
@@ -19,6 +20,8 @@ class AccountsIT : PostgresTestBase() {
     @Autowired lateinit var encoder: PasswordEncoder
 
     @Autowired lateinit var events: ApplicationEvents
+
+    @Autowired lateinit var links: PasswordLinks
 
     private fun activeAdmin(login: String): Account {
         val a = accounts.create(login, login, true)
@@ -143,6 +146,37 @@ class AccountsIT : PostgresTestBase() {
         }
         val remaining = jdbc.sql("SELECT count(*) FROM app_user WHERE is_admin AND status = 'active'").query(Long::class.java).single()
         assertThat(remaining).isEqualTo(1L)
+    }
+
+    /**
+     * Jeder Eintrag in der Historie sperrt über seinen Fremdschlüssel das Konto des Handelnden (`FOR KEY SHARE`). Warteten
+     * Änderungen an Konten darauf, entstünde mit zwei Tickets und einem weiteren Administrator ein Sperrkreis.
+     */
+    @Test
+    fun `account changes do not wait for a transaction that only references the account`() {
+        val admin = activeAdmin("a")
+        val user = activeUser("ada", "correct horse battery")
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            dataSource.connection.use { other ->
+                other.autoCommit = false
+                other.createStatement().use { it.execute("SELECT id FROM app_user FOR KEY SHARE") }
+                val done =
+                    pool.submit {
+                        accounts.update(user.id, "Ada L.", null, null)
+                        accounts.changePassword(user.id, "correct horse battery", "another horse battery")
+                        links.issue(user.id, admin.id)
+                    }
+                try {
+                    done.get(5, TimeUnit.SECONDS)
+                } finally {
+                    other.rollback()
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+        }
+        assertThat(accounts.find(user.id)!!.displayName).isEqualTo("Ada L.")
     }
 
     @Test

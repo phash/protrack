@@ -292,6 +292,10 @@ Datenmodell.
   ist `workitem`. Wird ein bestehendes Feld freigegeben, füllt ein Reindex-Auftrag die Tabelle; bis er
   fertig ist, gilt das Feld als nicht sortierbar.
 - Ein Wechsel des Feldtyps ist eine Migration mit Probelauf.
+- **Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-25-s1-2b-freie-felder-design.md`:** Felder sind global oder
+  gehören einem Projekt. Datentypen sind Text, Zahl, Datum, Ja/Nein, Auswahl, Mehrfachauswahl und Benutzer; reguläre Ausdrücke
+  als Prüfung gibt es nicht. Die Migration läuft bis 100 000 Tickets in einer Transaktion und legt keine Auswahlwerte aus
+  Tickets an, die der Ausführende nicht sehen darf.
 
 ### 4.4 Historie
 
@@ -301,7 +305,7 @@ Flowable läuft mit History-Level `none`.
 
 Nachtrag 2026-12-25, Entwurf `docs/superpowers/specs/2026-12-20-s1-2a-arbeitspakete-design.md`: Jeder Eintrag trägt
 die Art des Handelnden (Mensch, Agent, System), den Auftraggeber, bei Agenten die Token-ID und den Auslöser (direkt,
-Stufe des Containers, Umhängen). Der Dienst schreibt ihn in derselben Transaktion wie die Änderung; die Datenbank weist
+Stufe des Containers, Umhängen, seit S1-2b auch Wechsel des Feldtyps). Der Dienst schreibt ihn in derselben Transaktion wie die Änderung; die Datenbank weist
 Ändern und Löschen ab.
 
 ## 5. Workflows

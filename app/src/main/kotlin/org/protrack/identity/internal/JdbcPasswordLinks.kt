@@ -41,7 +41,7 @@ class JdbcPasswordLinks(
     ): IssuedLink {
         val row =
             jdbc
-                .sql("SELECT status, password_hash IS NOT NULL AS has_password FROM app_user WHERE id = :id FOR UPDATE")
+                .sql("SELECT status, password_hash IS NOT NULL AS has_password FROM app_user WHERE id = :id FOR NO KEY UPDATE")
                 .param("id", userId)
                 .query { rs, _ -> rs.getString("status") to rs.getBoolean("has_password") }
                 .optional()

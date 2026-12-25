@@ -10,7 +10,9 @@
     "rename": "Umbenennen",
     "delete": "Löschen",
     "deleteConfirm": "Endgültig löschen",
-    "forName": "{{action}}: {{name}}"
+    "forName": "{{action}}: {{name}}",
+    "reload": "Neu laden",
+    "reloadHint": "Neu laden zeigt den aktuellen Stand und verwirft Ihre Eingaben."
   },
   "roles": {
     "title": "Rollen",

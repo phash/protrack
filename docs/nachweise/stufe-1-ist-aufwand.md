@@ -8,6 +8,8 @@
 | Prüfzeit des Auftraggebers für S1-1b | Prüfung | offen | offen |
 | 1 bis 9 (Plan, Konzept-Nachtrag, Bau, Prüfungen, Gesamtlauf, Rauchtest und Nachweise; Plan `docs/superpowers/plans/2026-12-25-s1-2a-arbeitspakete.md`) | S1-2a | 0.49 | 2026-12-25 |
 | Prüfzeit des Auftraggebers für S1-2a | Prüfung | offen | offen |
+| 1 bis 7 (Plan, Bau, Prüfungen, Gesamtlauf, Rauchtest und Nachweise; Plan `docs/superpowers/plans/2026-12-25-s1-2b-freie-felder.md`) | S1-2b | 0.49 | 2026-12-25 |
+| Prüfzeit des Auftraggebers für S1-2b | Prüfung | offen | offen |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; die Prüfzeit des Auftraggebers steht nach G5 in einer eigenen Zeile mit dem Paket „Prüfung“ und wird nach seiner Prüfung eingetragen, nicht geschätzt.
 
@@ -16,3 +18,5 @@ Die KI-Laufzeit von S1-1a ist aus den Zeitstempeln der Commits gerechnet: vom En
 Die KI-Laufzeit von S1-1b ist ebenso aus den Zeitstempeln der Commits gerechnet: vom Entwurf (`e52f380`, 2026-12-19 18:10) bis zum Commit „docs: S1-1b abgeschlossen“ (2026-12-19 20:32), also 2 Stunden 22 Minuten (2,37 ÷ 8 ≈ 0,30). Auch das ist die Spanne von Anfang bis Ende ohne Abzug, mit Wartezeit in der Warteschlange der testbox; die Berechnung ist wie bei S1-1a und deshalb mit ihr vergleichbar, nicht mit den Werten der Stufe 0.
 
 Die KI-Laufzeit von S1-2a ist aus Zeitstempeln am 2026-12-25 gerechnet: von 01:59 (Commit des Plans) bis 02:53 und von 13:04 bis zum Abschluss der Nachweise um 16:04, zusammen 3 Stunden 54 Minuten (3,9 ÷ 8 ≈ 0,49). Die Pause dazwischen zählt nicht mit; in ihr wartete die Arbeit nach einem Bedienfehler auf der testbox auf eine Entscheidung. Der Entwurf vom 2026-12-20 und die letzten Prüfläufe vor dem Merge sind nicht enthalten. Mehrere Agenten arbeiteten gleichzeitig, gezählt ist die Uhrzeit, nicht die Summe der Agenten; Wartezeit in der Warteschlange der testbox ist enthalten.
+
+Die KI-Laufzeit von S1-2b ist ebenso gerechnet: vom Commit des Plans (`64efe21`, 2026-12-25 17:10) bis zum Abschluss der Nachweise um 21:05, also 3 Stunden 55 Minuten (3,92 ÷ 8 ≈ 0,49). Der Entwurf und die letzten Prüfläufe vor dem Merge sind nicht enthalten. Auch hier arbeiteten mehrere Agenten gleichzeitig; gezählt ist die Uhrzeit, einschließlich Wartezeit auf der testbox.

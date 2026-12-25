@@ -59,6 +59,22 @@ class ActivityLog(
         old: Any? = null,
         new: Any? = null,
         commentId: UUID? = null,
+    ) = insert(actor, workItemId, field.key, old, new, commentId)
+
+    /** Eintrag für den geänderten Wert eines freien Felds (Spec S1-2b 6.2). */
+    fun recordCustom(
+        actor: Actor,
+        workItemId: UUID,
+        change: ValueChange,
+    ) = insert(actor, workItemId, "$CUSTOM_PREFIX${change.fieldId}", change.old, change.new, null)
+
+    private fun insert(
+        actor: Actor,
+        workItemId: UUID,
+        field: String,
+        old: Any?,
+        new: Any?,
+        commentId: UUID?,
     ) {
         jdbc
             .sql(
@@ -73,7 +89,7 @@ class ActivityLog(
             .param("actorKind", actor.kind.key)
             .param("principalId", actor.principalId)
             .param("tokenId", actor.tokenId)
-            .param("field", field.key)
+            .param("field", field)
             .param("old", old?.let(json::writeValueAsString))
             .param("new", new?.let(json::writeValueAsString))
             .param("commentId", commentId)
@@ -117,6 +133,34 @@ class ActivityLog(
             .param("field", field.key)
             .param("old", old?.let(json::writeValueAsString))
             .param("new", new?.let(json::writeValueAsString))
+            .update()
+    }
+
+    /** Je Ticket ein Eintrag für den Wert des Felds [fieldId], den der Wechsel des Datentyps geändert hat (Spec S1-2b 7.5). */
+    fun recordMigration(
+        actor: Actor,
+        fieldId: UUID,
+        changes: List<Pair<UUID, ValueChange>>,
+    ) {
+        if (changes.isEmpty()) return
+        val entries =
+            changes.map { (workItemId, change) ->
+                mapOf("id" to UuidV7.generate(), "work_item_id" to workItemId, "old_value" to change.old, "new_value" to change.new)
+            }
+        jdbc
+            .sql(
+                """
+                INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, old_value, new_value, cause_kind)
+                SELECT e.id, e.work_item_id, :actorKind, CAST(:principalId AS uuid), CAST(:tokenId AS uuid), :field,
+                       e.old_value, e.new_value, 'field_migration'
+                  FROM jsonb_to_recordset(CAST(:entries AS jsonb))
+                       AS e (id uuid, work_item_id uuid, old_value jsonb, new_value jsonb)
+                """.trimIndent(),
+            ).param("actorKind", actor.kind.key)
+            .param("principalId", actor.principalId)
+            .param("tokenId", actor.tokenId)
+            .param("field", "$CUSTOM_PREFIX$fieldId")
+            .param("entries", json.writeValueAsString(entries))
             .update()
     }
 
@@ -177,6 +221,11 @@ class ActivityLog(
                            WHERE w.id = CAST(a.$column #>> '{}' AS uuid) AND w.security_level_id IN (:visible))
              ELSE c.deleted_at IS NULL END
         """.trimIndent()
+
+    private companion object {
+        /** Vor der ID eines freien Felds in `activity.field`. */
+        const val CUSTOM_PREFIX = "custom:"
+    }
 }
 
 internal fun actorKind(rs: ResultSet): ActorKind = rs.getString("actor_kind").let { key -> ActorKind.entries.single { it.key == key } }

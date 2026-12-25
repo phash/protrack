@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.UuidV7
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.assertSqlState
+import org.protrack.testsupport.withLockTimeout
 import java.sql.SQLException
 import java.util.UUID
 
@@ -103,21 +104,22 @@ class SecurityInheritanceIT : PostgresTestBase() {
                 it.executeUpdate()
             }
             dataSource.connection.use { c2 ->
-                c2.createStatement().use { it.execute("SET lock_timeout = '500ms'") }
                 val ex =
-                    catchThrowableOfType(SQLException::class.java) {
-                        c2
-                            .prepareStatement(
-                                "INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id, parent_id) " +
-                                    "VALUES (?, ?, 99, ?, 'x', '1.99', ?, ?)",
-                            ).use {
-                                it.setObject(1, UuidV7.generate())
-                                it.setObject(2, p)
-                                it.setObject(3, t)
-                                it.setObject(4, secret)
-                                it.setObject(5, parent)
-                                it.executeUpdate()
-                            }
+                    c2.withLockTimeout(500) {
+                        catchThrowableOfType(SQLException::class.java) {
+                            c2
+                                .prepareStatement(
+                                    "INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id, parent_id) " +
+                                        "VALUES (?, ?, 99, ?, 'x', '1.99', ?, ?)",
+                                ).use {
+                                    it.setObject(1, UuidV7.generate())
+                                    it.setObject(2, p)
+                                    it.setObject(3, t)
+                                    it.setObject(4, secret)
+                                    it.setObject(5, parent)
+                                    it.executeUpdate()
+                                }
+                        }
                     }
                 assertThat(ex.sqlState).isEqualTo("55P03") // lock_not_available
             }

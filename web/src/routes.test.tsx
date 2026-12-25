@@ -148,3 +148,13 @@ test('Typen: für Administratoren erreichbar, sonst Kein Zugriff', async () => {
   await renderAt('/verwaltung/typen');
   expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
 });
+
+test('Felder: für Administratoren erreichbar, sonst Kein Zugriff', async () => {
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ROOT : [] }));
+  const { unmount } = await renderAt('/verwaltung/felder');
+  expect(await screen.findByRole('heading', { name: 'Felder' })).toBeInTheDocument();
+  unmount();
+  mockFetch(() => ({ json: ADA }));
+  await renderAt('/verwaltung/felder');
+  expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});
