@@ -7,6 +7,7 @@ const EXPECTED = [
   '../locales/de/errors.json',
   '../locales/de/admin.json',
   '../locales/de/project.json',
+  '../locales/de/workitem.json',
 ];
 const files = import.meta.glob('../locales/de/*.json', {
   eager: true,

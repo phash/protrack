@@ -5,10 +5,19 @@ import common from '../locales/de/common.json';
 import errors from '../locales/de/errors.json';
 import gantt from '../locales/de/gantt.json';
 import project from '../locales/de/project.json';
+import workitem from '../locales/de/workitem.json';
 
-export const NAMESPACES = ['common', 'gantt', 'auth', 'errors', 'admin', 'project'] as const;
+export const NAMESPACES = [
+  'common',
+  'gantt',
+  'auth',
+  'errors',
+  'admin',
+  'project',
+  'workitem',
+] as const;
 
-const resources = { de: { common, gantt, auth, errors, admin, project } };
+const resources = { de: { common, gantt, auth, errors, admin, project, workitem } };
 
 function onMissingKey(_lngs: readonly string[], ns: string, key: string): void {
   const message = `missing translation key: ${ns}:${key}`;

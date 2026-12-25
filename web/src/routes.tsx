@@ -11,6 +11,7 @@ import { PermissionSchemesPage } from './pages/admin/PermissionSchemesPage';
 import { RolesPage } from './pages/admin/RolesPage';
 import { SecuritySchemesPage } from './pages/admin/SecuritySchemesPage';
 import { UsersPage } from './pages/admin/UsersPage';
+import { WorkItemTypesPage } from './pages/admin/WorkItemTypesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -51,6 +52,7 @@ export function AppRoutes(): JSX.Element {
             <Route path="/verwaltung/rollen" element={<RolesPage />} />
             <Route path="/verwaltung/rechteschemata" element={<PermissionSchemesPage />} />
             <Route path="/verwaltung/sichtbarkeitsschemata" element={<SecuritySchemesPage />} />
+            <Route path="/verwaltung/typen" element={<WorkItemTypesPage />} />
             <Route path="/verwaltung/projekte" element={<ProjectsAdminPage />} />
           </Route>
         </Route>

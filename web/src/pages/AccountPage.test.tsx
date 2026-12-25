@@ -69,3 +69,17 @@ test('account page verlinkt die Projekte für jeden Angemeldeten', async () => {
     '/projekte',
   );
 });
+
+test('account page verlinkt die Typen nur für Administratoren', async () => {
+  mockFetch(() => ({ json: { ...ADA, isAdmin: true } }));
+  const { unmount } = await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Typen verwalten' })).toHaveAttribute(
+    'href',
+    '/verwaltung/typen',
+  );
+  unmount();
+  mockFetch(() => ({ json: ADA }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Projekte' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Typen verwalten' })).toBeNull();
+});

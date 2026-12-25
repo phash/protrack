@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Link, Route, Routes } from 'react-router';
 import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockFetch';
 import { renderApp } from '../test/renderApp';
+import { CHANGE, RISK } from '../test/workItemTypes';
 import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
 import { ProjectSettingsPage } from './ProjectSettingsPage';
 
@@ -59,6 +60,8 @@ function api(
         return { json: [{ roleId: 'r2', groupId: 'g2' }] };
       case '/api/v1/projects/PT/agent-limit':
         return { json: options.limit ?? { mode: 'read_write', actions: null } };
+      case '/api/v1/projects/PT/work-item-types':
+        return { json: [CHANGE, RISK] };
       default:
         return { status: 404 };
     }
@@ -245,6 +248,17 @@ test('ohne Verwalterrecht ein Hinweis statt Formular', async () => {
   expect(screen.queryByLabelText('Vorgabestufe')).toBeNull();
   expect(calls.some((c) => c.path.endsWith('/groups'))).toBe(false);
   expect(calls.some((c) => c.path.includes('/members'))).toBe(false);
+  expect(calls.some((c) => c.path.includes('/work-item-types'))).toBe(false);
+});
+
+test('Abschnitt „Typen“ zeigt eigene Typen änderbar und globale nur lesend', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('heading', { name: 'Typen' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Risiko' })).toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'Globale Typen (nur lesend)' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Bearbeiten: Änderung' })).toBeNull();
+  expect(calls.some((c) => c.path.startsWith('/api/v1/admin'))).toBe(false);
 });
 
 test('unbekanntes Projekt zeigt project.notFound', async () => {

@@ -73,7 +73,16 @@
     "notFound": "Das Schema wurde nicht gefunden."
   },
   "type": {
-    "notFound": "Der Typ wurde nicht gefunden."
+    "capabilitiesConflict": "Diese Angaben passen nicht zusammen: Meilenstein und Container schließen sich aus, ein Unterpunkt darf nicht oben stehen.",
+    "fixed": "Bei einem festen Typ lassen sich nur Name und Icon ändern; er lässt sich nicht löschen.",
+    "iconUnknown": "Dieses Icon gibt es nicht.",
+    "inUse": "Tickets nutzen diesen Typ: Er lässt sich nicht löschen, und seine Fähigkeiten lassen sich nicht ändern.",
+    "keyInvalid": "Der Typschlüssel ist ungültig (2 bis 32 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche, mit einem Buchstaben am Anfang).",
+    "keyTaken": "Dieser Typschlüssel ist schon vergeben.",
+    "nameInvalid": "Der Name des Typs ist ungültig (1 bis 100 Zeichen).",
+    "notFound": "Der Typ wurde nicht gefunden.",
+    "parentInvalid": "Ein gewählter Eltern-Typ ist hier nicht erlaubt oder wurde inzwischen gelöscht.",
+    "usedAsParent": "Ein anderer Typ nennt diesen Typ als erlaubtes Elternteil."
   },
   "workItem": {
     "descriptionTooLong": "Die Beschreibung ist zu lang (höchstens 100.000 Zeichen).",

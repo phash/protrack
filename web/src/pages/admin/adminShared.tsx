@@ -8,6 +8,8 @@ export function useAdminAction(): {
   error: string | null;
   busy: boolean;
   run(action: () => Promise<void>): Promise<boolean>;
+  /** Verwirft die Fehleranzeige, zum Beispiel beim Öffnen eines Dialogs. */
+  clear(): void;
 } {
   const errorText = useErrorText();
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export function useAdminAction(): {
       setBusy(false);
     }
   }
-  return { error, busy, run };
+  return { error, busy, run, clear: () => setError(null) };
 }
 
 export function NameDialog(props: {
