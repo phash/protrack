@@ -87,6 +87,12 @@ interface Workflows {
     /** Alle globalen Definitionen und die des Projekts, sortiert nach Schlüssel. */
     fun usableIn(projectId: UUID): List<Workflow>
 
+    /** Eine im Bereich nutzbare Definition, im Projekt also auch eine globale; sonst `workflow.notFound` 404. Der Aufrufer prüft. */
+    fun find(
+        projectId: UUID?,
+        id: UUID,
+    ): Workflow
+
     /**
      * Legt eine Definition mit Version 1 an. `workflow.keyInvalid` 400 (Muster wie bei Typen), `workflow.nameInvalid` 400,
      * `workflow.modelInvalid` 400 mit allen Verstößen; `workflow.keyTaken` 409 bei gleichem Schlüssel im selben Bereich, einer

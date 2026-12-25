@@ -1,5 +1,6 @@
 package org.protrack.workflow
 
+import org.protrack.common.isEmptyText
 import org.protrack.workflow.internal.isXmlText
 
 /** Regeln für eine speicherbare Definition (Spec S1-3, 6.1). [RuleViolation.subject] nennt den Schlüssel, wo es einen gibt. */
@@ -118,7 +119,7 @@ object WorkflowRules {
     /** Zeichen wie `char_length` in PostgreSQL; leer ist auch ein Name nur aus Leerraum und Steuerzeichen. */
     internal fun hasNameLength(raw: String): Boolean {
         val name = raw.trim()
-        return !name.all { it.isWhitespace() || it.isISOControl() } && name.codePointCount(0, name.length) <= MAX_NAME
+        return !isEmptyText(name) && name.codePointCount(0, name.length) <= MAX_NAME
     }
 
     private fun reachable(

@@ -87,6 +87,15 @@ class JdbcWorkflows(
         return workflows(rows, usedOf(rows.filter { it.projectId != null }.map { it.id }))
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun find(
+        projectId: UUID?,
+        id: UUID,
+    ): Workflow {
+        val rows = load("d.id = :id AND $USABLE", projectId, id)
+        return workflows(rows, usedOf(rows.filter { it.projectId == projectId }.map { it.id })).singleOrNull() ?: throw notFound()
+    }
+
     override fun create(
         actor: Actor,
         projectId: UUID?,

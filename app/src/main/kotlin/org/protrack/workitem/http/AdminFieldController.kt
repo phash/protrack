@@ -1,5 +1,7 @@
 package org.protrack.workitem.http
 
+import org.protrack.common.http.PlainId
+import org.protrack.common.http.expectedRevision
 import org.protrack.workitem.Fields
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType

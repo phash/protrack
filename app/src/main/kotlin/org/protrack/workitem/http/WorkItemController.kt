@@ -1,5 +1,11 @@
 package org.protrack.workitem.http
 
+import org.protrack.common.http.JsonBody
+import org.protrack.common.http.PageLimit
+import org.protrack.common.http.PlainId
+import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.etag
+import org.protrack.common.http.expectedRevision
 import org.protrack.project.Projects
 import org.protrack.workitem.ActivityEntry
 import org.protrack.workitem.NewWorkItem

@@ -1,6 +1,7 @@
 package org.protrack.workflow.internal
 
 import org.protrack.common.Actor
+import org.protrack.common.isEmptyText
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.workflow.TransitionDef

@@ -135,7 +135,7 @@
     "revisionConflict": "Der Workflow wurde inzwischen geändert. Bitte laden Sie ihn neu.",
     "scopeInvalid": "Ein Workflow eines Projekts lässt sich nicht global zuordnen.",
     "stateConflict": "Der Status des Tickets wurde inzwischen geändert. Bitte laden Sie es neu.",
-    "targetStatusInvalid": "Der gewählte Status gehört nicht zum heutigen Workflow oder schließt das Ticket ab.",
+    "targetStatusInvalid": "Dieser Status ist beim Wiedereröffnen nicht möglich: Es gibt ihn im heutigen Workflow nicht, er schließt das Ticket ab, oder eine Bedingung auf dem Weg dorthin ist nicht erfüllt.",
     "targetStatusRequired": "Bitte wählen Sie einen Status zum Wiedereröffnen. Den letzten Status vor dem Abschluss gibt es im heutigen Workflow nicht.",
     "transitionNotFromStatus": "Dieser Übergang ist aus dem aktuellen Status nicht möglich.",
     "transitionUnknown": "Diesen Übergang gibt es im Workflow des Tickets nicht."

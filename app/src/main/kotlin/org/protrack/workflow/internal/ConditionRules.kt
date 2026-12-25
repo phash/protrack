@@ -1,5 +1,6 @@
 package org.protrack.workflow.internal
 
+import org.protrack.common.isEmptyText
 import org.protrack.project.Roles
 import org.protrack.workflow.ConditionProblem
 import org.protrack.workflow.expression.DateFn
@@ -11,9 +12,6 @@ import org.protrack.workitem.FieldType
 import org.protrack.workitem.Fields
 import org.springframework.stereotype.Component
 import java.util.UUID
-
-/** Leerer Text steht am Ticket als null; dieselbe Regel wie dort (`isEmptyText` in workitem). */
-internal fun isEmptyText(text: String) = text.all { it.isWhitespace() || it.isISOControl() }
 
 /**
  * Prüft eine Bedingung gegen die heutigen Felder und Rollen (Tabelle in Spec S1-3, 6.4). Dieselbe Prüfung läuft beim Speichern und
@@ -117,6 +115,7 @@ class ConditionRules(
             value: Operand,
         ): Boolean {
             val literal = (value as? Operand.Literal)?.value
+            // Leerer Text steht am Ticket als null und wäre hier nie gleich.
             return when (kind) {
                 Kind.TEXT -> literal is String && !isEmptyText(literal)
                 Kind.ID -> literal is String && isId(literal)

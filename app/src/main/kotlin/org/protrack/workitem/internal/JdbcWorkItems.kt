@@ -2,6 +2,7 @@ package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
 import org.protrack.common.UuidV7
+import org.protrack.common.isEmptyText
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
