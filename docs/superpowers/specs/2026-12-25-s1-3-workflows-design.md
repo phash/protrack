@@ -150,7 +150,7 @@ prüft der Dienst, deshalb nennt jede schreibende Methode den Handelnden. Überg
 - Eine Version mit leerem oder unlesbarem BPMN macht die Liste nicht unlesbar: Der Eintrag erscheint ohne Modell.
 - Die Views `v_workflow_item_v1` und `v2` bleiben unverändert.
 - **BPMN ist die Quelle für Aufbau, Reihenfolge, Übergänge und Bedingungen einer Version.** Für Name und Kategorie eines Status gilt
-  `workflow_status`; das BPMN hält nur den Stand beim Speichern fest. Es trägt eine Formatversion (`protrack:format="1"`). `BpmnGenerator` schreibt Name, Kategorie, Reihenfolge und Bedingung als Attribute im
+  `workflow_status`; das BPMN hält nur den Stand beim Speichern fest. Es trägt eine Formatversion (`protrack:format="1"`). `BpmnGenerator` schreibt Name und Kategorie als Attribute, die Bedingung als Element und die Reihenfolge über die Stellung im Dokument, im
   Namensraum `protrack`; `BpmnReader` liest genau diese Form zurück, ohne DTD und externe Entitäten. Bedingungen gelangen nie als
   Ausdruck in die Engine.
 - Die Registry lädt eine unbekannte Version aus der Datenbank. Sie merkt sich den Aufbau; wer Name oder
