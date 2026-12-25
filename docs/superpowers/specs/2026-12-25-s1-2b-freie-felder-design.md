@@ -94,6 +94,11 @@ globalen Felds den Administrator.
 Schreiben von Werten sperrt die benutzten Felddefinitionen `FOR SHARE`, nach ID geordnet; Ändern von Prüfung,
 Auswahl, Bindung und Migration sperrt sie `FOR UPDATE`. So entsteht kein Wert nach alter Regel.
 
+Feste Reihenfolge, passend zu S1-2a Abschnitt 10: Typ, Felder nach ID, Zählerzeilen der Projekte nach Projekt-ID, dann
+Sichtbarkeitsschema, Projekt, Stufe, Tickets. Anlegen und Ändern sperren die Felder also vor dem Ticket. Die Migration
+sperrt nach dem Feld die Zählerzeilen aller Projekte mit Werten; sonst verklemmt sie sich mit Umhängen und Stufe setzen.
+
+
 ### 7.2 HTTP
 
 - `GET/POST/PATCH/DELETE /admin/fields…`, `GET/POST/PATCH/DELETE /projects/{key}/fields…`, darunter `options`
@@ -127,6 +132,9 @@ Alles andere ist nicht vorgesehen und wird abgelehnt.
   erwartete Zahl nicht umwandelbarer Werte aus dem Probelauf; weicht sie ab, bricht er ab.
 - Er läuft in einer Transaktion mit gesperrter Felddefinition, in Blöcken zu 1 000 Tickets. Er schreibt je geändertem
   Ticket Historie mit dem neuen Auslöser `field_migration` und erhöht dessen Revision.
+- Die Zahlen des Probelaufs zählen auch unsichtbare Tickets. Das ist gewollt wie `inUse` bei Typen (S1-2a Abschnitt 10):
+  Wer migrieren darf, muss wissen, wie viele Werte betroffen sind; Nummer, Titel, Stufe und Wert bleiben verborgen. Aufrufer
+  ohne dieses Recht erfahren nie, ob ein Feld benutzt ist (`inUse` ist dann `null`).
 - Grenze: 100 000 Tickets mit Wert. Darüber lehnt der Dienst ab, bis es einen Hintergrundauftrag gibt.
 - Standardwerte werden mitgewandelt; ist einer nicht umwandelbar, wird er geleert und im Bericht genannt. Die
   Prüfung des Felds wird beim Wechsel zurückgesetzt.
