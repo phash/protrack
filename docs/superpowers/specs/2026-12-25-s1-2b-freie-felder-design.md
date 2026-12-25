@@ -124,6 +124,10 @@ je Typ mit Pflicht, Standardwert und Position. Dialog „Datentyp ändern“ zei
 
 Alles andere ist nicht vorgesehen und wird abgelehnt.
 
+„Name stimmt genau“ unterscheidet Groß- und Kleinschreibung, Leerraum und Unicode-Form: „rot“ und „Rot“ sind zwei
+Auswahlwerte. Namen sind je Feld eindeutig, auch gegenüber archivierten Auswahlwerten; stimmt der
+Name mit einer archivierten Auswahl überein, gilt diese.
+
 ### 7.5 Migration
 
 - Der Probelauf ändert nichts. Er meldet: Zahl der Tickets mit Wert, umwandelbar, nicht umwandelbar, dazu bis zu 20
