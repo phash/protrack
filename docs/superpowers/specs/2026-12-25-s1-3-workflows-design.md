@@ -196,6 +196,8 @@ Historie das Konto.
 - `GET …/workflow-bindings`, `PUT/DELETE …/workflow-bindings/{typeId}`
 - `GET /projects/{key}/workflow-statuses`: `id`, `definitionId`, `key`, `name`, `category`, `isEnd`, `current` für alle im Projekt nutzbaren
   Definitionen und die seiner sichtbaren Tickets; Grundlage für Filter, Board und Anzeige (S1-5, S1-6a, S1-6b)
+- `GET /admin/workflow-statuses`: dasselbe für alle globalen Definitionen; der Editor meidet damit Schlüssel früherer Status
+- `GET /projects/{key}/workflow-roles`: Schlüssel und Name aller globalen Rollen, die eine Bedingung nennen darf
 - `GET /projects/{key}/work-items/{number}/workflow`: Status, Revision (`ETag`), Übergänge mit `available`, `canReopen`, `reopenTargets`
 - `POST …/workflow/transitions` mit `{transition}`, `POST …/workflow/reopen` mit `{targetStatus?}`, beide mit `If-Match`
 
@@ -206,7 +208,8 @@ Historie das Konto.
 Verwaltung → Workflows und Projekteinstellungen → Workflows: Liste, Anlegen aus Vorlage oder Kopie, Editor mit einer Liste der
 Status (Name, Kategorie, Start, Ende, Reihenfolge) und einer Liste der Übergänge je Status (Name, Ziel, Bedingung). Regelverstöße
 stehen am betroffenen Eintrag. Dazu die Zuordnung je Typ. Wer das Projekt nicht ansehen darf
-(Administrator ohne „ansehen“), sieht den Reiter nicht. Schlüssel entstehen aus dem Namen und sind danach fest.
+(Administrator ohne „ansehen“), sieht den Reiter nicht. Wer nur „Workflow ausrollen“ hat, erreicht in den Projekteinstellungen nur diesen
+Reiter; das Projekt nennt dafür `canDeployWorkflows`. Der Editor fragt nach, bevor er ungespeicherte Änderungen verwirft. Schlüssel entstehen aus dem Namen und sind danach fest.
 
 ### 7.6 Vorlagen
 
