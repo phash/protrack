@@ -3,12 +3,18 @@ package org.protrack.web
 import org.protrack.identity.IdentityException
 import org.protrack.project.ProjectException
 import org.protrack.workitem.WorkItemException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
+import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.core.AuthenticationException
+import org.springframework.web.ErrorResponse
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -44,14 +50,31 @@ class ProblemHandler {
         @Suppress("UNUSED_PARAMETER") e: Exception,
     ): ResponseEntity<ProblemDetail> = problem(HttpStatus.BAD_REQUEST, Problems.REQUEST_INVALID)
 
+    /** 405, 406 und 415: Status und Kopfzeilen (`Allow`, `Accept`) von Spring, sonst käme die Antwort ohne Körper. */
+    @ExceptionHandler(
+        HttpRequestMethodNotSupportedException::class,
+        HttpMediaTypeNotAcceptableException::class,
+        HttpMediaTypeNotSupportedException::class,
+    )
+    fun unsupported(e: Exception): ResponseEntity<ProblemDetail> {
+        val response = e as ErrorResponse
+        return problem(response.statusCode, Problems.REQUEST_INVALID, response.headers)
+    }
+
+    /** Der Inhaltstyp steht fest, damit ein Fehler auch dann einen Körper hat, wenn `Accept` kein JSON nennt. */
     private fun problem(
         status: HttpStatusCode,
         key: String,
+        headers: HttpHeaders = HttpHeaders.EMPTY,
     ): ResponseEntity<ProblemDetail> {
         val detail = ProblemDetail.forStatus(status)
         detail.type = ABOUT_BLANK
         detail.setProperty("key", key)
-        return ResponseEntity.status(status).body(detail)
+        return ResponseEntity
+            .status(status)
+            .headers(headers)
+            .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+            .body(detail)
     }
 
     private companion object {

@@ -7,6 +7,10 @@ spring:
     password: ${PROTRACK_DB_PASSWORD:protrack}
   flyway:
     locations: classpath:db/migration
+  jackson:
+    deserialization:
+      # Gilt nur für Körper, die als JsonNode gelesen werden (workitem.http): Ein doppeltes Feld ist ungültig.
+      fail-on-reading-dup-tree-key: true
   session:
     timeout: 8h
     jdbc:

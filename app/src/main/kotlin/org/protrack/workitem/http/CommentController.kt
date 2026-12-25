@@ -62,37 +62,38 @@ class CommentController(
     @GetMapping
     fun list(
         @PathVariable key: String,
-        @PathVariable number: Long,
-    ): List<CommentResponse> = scope.tickets(key) { actor, projectId -> comments.list(actor, projectId, number).map(CommentResponse::of) }
+        @PathVariable number: PlainNumber,
+    ): List<CommentResponse> =
+        scope.tickets(key) { actor, projectId -> comments.list(actor, projectId, number.value).map(CommentResponse::of) }
 
     @PostMapping
     fun add(
         @PathVariable key: String,
-        @PathVariable number: Long,
+        @PathVariable number: PlainNumber,
         @RequestBody node: JsonNode,
     ): ResponseEntity<CommentResponse> =
-        scope.tickets(key) { actor, projectId -> answer(comments.add(actor, projectId, number, text(node)), HttpStatus.CREATED) }
+        scope.tickets(key) { actor, projectId -> answer(comments.add(actor, projectId, number.value, text(node)), HttpStatus.CREATED) }
 
     @PatchMapping("/{id}")
     fun edit(
         @PathVariable key: String,
-        @PathVariable number: Long,
-        @PathVariable id: UUID,
+        @PathVariable number: PlainNumber,
+        @PathVariable id: PlainId,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestBody node: JsonNode,
     ): ResponseEntity<CommentResponse> =
         scope.tickets(key) { actor, projectId ->
-            answer(comments.edit(actor, projectId, number, id, expectedRevision(ifMatch), text(node)))
+            answer(comments.edit(actor, projectId, number.value, id.value, expectedRevision(ifMatch), text(node)))
         }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable key: String,
-        @PathVariable number: Long,
-        @PathVariable id: UUID,
+        @PathVariable number: PlainNumber,
+        @PathVariable id: PlainId,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-    ) = scope.tickets(key) { actor, projectId -> comments.delete(actor, projectId, number, id, expectedRevision(ifMatch)) }
+    ) = scope.tickets(key) { actor, projectId -> comments.delete(actor, projectId, number.value, id.value, expectedRevision(ifMatch)) }
 
     private fun text(node: JsonNode) = JsonBody(node, setOf("body")).text("body")
 

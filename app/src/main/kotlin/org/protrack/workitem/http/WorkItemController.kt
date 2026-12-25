@@ -124,10 +124,10 @@ class WorkItemController(
     @GetMapping
     fun roots(
         @PathVariable key: String,
-        @RequestParam(required = false) afterNumber: Long?,
-        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: Int,
+        @RequestParam(required = false) afterNumber: PlainNumber?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
     ): List<WorkItemResponse> =
-        scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber, limit)) }
+        scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
 
     @PostMapping
     fun create(
@@ -151,14 +151,14 @@ class WorkItemController(
     @GetMapping("/{number}")
     fun get(
         @PathVariable key: String,
-        @PathVariable number: Long,
-    ): ResponseEntity<WorkItemResponse> = scope.tickets(key) { actor, projectId -> answer(items.find(actor, projectId, number)) }
+        @PathVariable number: PlainNumber,
+    ): ResponseEntity<WorkItemResponse> = scope.tickets(key) { actor, projectId -> answer(items.find(actor, projectId, number.value)) }
 
     /** Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. */
     @PatchMapping("/{number}")
     fun update(
         @PathVariable key: String,
-        @PathVariable number: Long,
+        @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestBody node: JsonNode,
     ): ResponseEntity<WorkItemResponse> =
@@ -172,53 +172,54 @@ class WorkItemController(
                     ownerId = body.change("ownerId", body::optionalUuid),
                     priority = body.change("priority", body::optionalInt),
                 )
-            answer(items.update(actor, projectId, number, revision, change))
+            answer(items.update(actor, projectId, number.value, revision, change))
         }
 
     @GetMapping("/{number}/children")
     fun children(
         @PathVariable key: String,
-        @PathVariable number: Long,
-    ): List<WorkItemResponse> = scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number)) }
+        @PathVariable number: PlainNumber,
+    ): List<WorkItemResponse> =
+        scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number.value)) }
 
     /** `{"parentNumber": 12}` hängt unter Ticket 12, `{"parentNumber": null}` nach oben. */
     @PutMapping("/{number}/parent")
     fun move(
         @PathVariable key: String,
-        @PathVariable number: Long,
+        @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestBody node: JsonNode,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
             val body = JsonBody(node, setOf("parentNumber"))
-            answer(items.move(actor, projectId, number, revision, body.present("parentNumber", body::optionalLong)))
+            answer(items.move(actor, projectId, number.value, revision, body.present("parentNumber", body::optionalLong)))
         }
 
     /** `{"levelId": …}` nennt eine Stufe des Sichtbarkeitsschemas des Projekts. */
     @PutMapping("/{number}/security-level")
     fun setSecurityLevel(
         @PathVariable key: String,
-        @PathVariable number: Long,
+        @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestBody node: JsonNode,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
             val levelId = JsonBody(node, setOf("levelId")).uuid("levelId")
-            answer(items.setSecurityLevel(actor, projectId, number, revision, levelId))
+            answer(items.setSecurityLevel(actor, projectId, number.value, revision, levelId))
         }
 
     /** Historie, neueste zuerst; [before] ist die ID des letzten Eintrags der vorigen Seite. */
     @GetMapping("/{number}/activity")
     fun activity(
         @PathVariable key: String,
-        @PathVariable number: Long,
-        @RequestParam(required = false) before: UUID?,
-        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: Int,
+        @PathVariable number: PlainNumber,
+        @RequestParam(required = false) before: PlainId?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
     ): List<ActivityResponse> =
         scope.tickets(key) { actor, projectId ->
-            val entries = items.activity(actor, projectId, number, before, limit)
+            val entries = items.activity(actor, projectId, number.value, before?.value, limit.value)
             val levels = projects.schemeLevelIds(projectId)
             entries.map { ActivityResponse.of(it, levels) }
         }

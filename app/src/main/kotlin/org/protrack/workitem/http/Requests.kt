@@ -9,15 +9,43 @@ import org.protrack.workitem.WorkItemType
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
-private const val UUID_LENGTH = 36
 private const val MAX_PARENT_TYPES = 100
 private val TYPE_FIELDS = setOf("name", "icon", "capabilities", "parentTypeIds", "mayBeRoot")
-private val REVISION = Regex("\"(\\d+)\"")
+private val NUMBER = Regex("0|[1-9]\\d*")
+private val ID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+private fun numberOf(raw: String): Long? = raw.takeIf(NUMBER::matches)?.toLongOrNull()
+
+private fun idOf(raw: String): UUID? = raw.takeIf(ID::matches)?.let(UUID::fromString)
+
+/**
+ * Zahl aus Pfad oder Abfrage, nur Ziffern ohne führende Null. Spring läse als `Long` auch `0x1`, `+1` und `01`; dasselbe Ticket
+ * hätte dann viele Pfade. Spring ruft den Konstruktor auf; scheitert er, ist die Antwort 400 `request.invalid`.
+ */
+class PlainNumber(
+    raw: String,
+) {
+    val value: Long = requireNotNull(numberOf(raw)) { "not a plain number" }
+}
+
+/** Seitengröße aus der Abfrage, geschrieben wie [PlainNumber]; den erlaubten Bereich prüft der Dienst. */
+class PageLimit(
+    raw: String,
+) {
+    val value: Int = Math.toIntExact(PlainNumber(raw).value)
+}
+
+/** ID aus Pfad oder Abfrage in der Form 8-4-4-4-12; `UUID.fromString` nähme auch `1-1-1-1-1`. Sonst wie [PlainNumber]. */
+class PlainId(
+    raw: String,
+) {
+    val value: UUID = requireNotNull(idOf(raw)) { "not a plain id" }
+}
 
 /**
  * Körper einer Anfrage als JSON-Objekt, das nur die Felder [fields] kennt. Anders als ein gebundenes Objekt unterscheidet er
  * ein fehlendes Feld von `null` und wandelt keine Werte um (`"5"` ist keine Zahl). Jede Abweichung, auch ein unbekanntes
- * Feld, ist 400 `request.invalid`.
+ * Feld, ist 400 `request.invalid`. Doppelte Felder weist schon das Lesen ab (`fail-on-reading-dup-tree-key`).
  */
 internal class JsonBody(
     private val node: JsonNode,
@@ -87,17 +115,14 @@ internal class JsonBody(
         return text
     }
 
-    private fun uuidOf(value: JsonNode): UUID {
-        val text = textOf(value)
-        if (text.length != UUID_LENGTH) throw invalidRequest()
-        return runCatching { UUID.fromString(text) }.getOrElse { throw invalidRequest() }
-    }
+    private fun uuidOf(value: JsonNode): UUID = idOf(textOf(value)) ?: throw invalidRequest()
 }
 
 /** Revision aus `If-Match: "<revision>"`. Fehlt die Kopfzeile: 428; `*`, schwache oder mehrere Werte: 400. */
 internal fun expectedRevision(ifMatch: String?): Long {
     if (ifMatch == null) throw WorkItemException("request.ifMatchMissing", 428)
-    return REVISION.matchEntire(ifMatch)?.let { it.groupValues[1].toLongOrNull() } ?: throw invalidRequest()
+    val quoted = ifMatch.length > 2 && ifMatch.startsWith('"') && ifMatch.endsWith('"')
+    return ifMatch.takeIf { quoted }?.let { numberOf(it.substring(1, it.length - 1)) } ?: throw invalidRequest()
 }
 
 internal fun etag(revision: Long) = "\"$revision\""

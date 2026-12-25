@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
-import java.util.UUID
 
 /** Globale Typen verwalten (nur Administratoren, Modul `web`). `PATCH` setzt den vollständigen neuen Stand. */
 @RestController
@@ -31,13 +30,13 @@ class AdminWorkItemTypeController(
 
     @PatchMapping("/{id}")
     fun update(
-        @PathVariable id: UUID,
+        @PathVariable id: PlainId,
         @RequestBody node: JsonNode,
-    ): WorkItemTypeResponse = WorkItemTypeResponse.of(types.update(null, id, typeChange(node)))
+    ): WorkItemTypeResponse = WorkItemTypeResponse.of(types.update(null, id.value, typeChange(node)))
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
-        @PathVariable id: UUID,
-    ) = types.delete(null, id)
+        @PathVariable id: PlainId,
+    ) = types.delete(null, id.value)
 }

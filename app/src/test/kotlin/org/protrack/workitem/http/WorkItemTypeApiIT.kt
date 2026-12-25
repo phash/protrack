@@ -145,6 +145,8 @@ class WorkItemTypeApiIT : WorkItemApiTestBase() {
                 body(mayBeRoot = "null"),
                 body(mayBeRoot = "\"true\""),
                 body().replace("}", ",\"x\":1}"),
+                body().replace("}", ",\"name\":\"b\"}"),
+                body(parents = "[\"000000001-000-7000-8000-000000000301\"]"),
             ) + listOf("name", "icon", "capabilities", "parentTypeIds", "mayBeRoot").map { body().replace("\"$it\"", "\"x\"") }
         val nameInvalid = listOf("", " \\t", "a".repeat(101)).map { body(name = it) }
 
@@ -168,7 +170,7 @@ class WorkItemTypeApiIT : WorkItemApiTestBase() {
             assertThat(call(POST, path, cookie, body(key = "No")).key).isEqualTo("type.keyInvalid")
             assertThat(call(POST, path, cookie, body(icon = "rocket")).key).isEqualTo("type.iconUnknown")
             assertThat(call(PATCH, "$path/x", cookie, body(key = null)).status).isEqualTo(400)
-            assertThat(call(DELETE, "$path/x", cookie).status).isEqualTo(400)
+            listOf("x", "1-1-1-1-1").forEach { assertThat(call(DELETE, "$path/$it", cookie).status).`as`(it).isEqualTo(400) }
             assertThat(call(PATCH, "$path/$id", cookie, body(key = null, name = "ä".repeat(100))).status).isEqualTo(200)
             assertThat(call(DELETE, "$path/$id", cookie).status).isEqualTo(204)
         }

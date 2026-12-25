@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
-import java.util.UUID
 
 /**
  * Typen eines Projekts (Spec S1-2a 7.5): lesen mit „ansehen“, einschließlich der globalen Typen; ändern mit „verwalten“ und nur
@@ -42,17 +41,17 @@ class ProjectWorkItemTypeController(
     @PatchMapping("/{id}")
     fun update(
         @PathVariable key: String,
-        @PathVariable id: UUID,
+        @PathVariable id: PlainId,
         @RequestBody node: JsonNode,
     ): WorkItemTypeResponse {
         val projectId = scope.manageableTypes(key)
-        return WorkItemTypeResponse.of(types.update(projectId, id, typeChange(node)))
+        return WorkItemTypeResponse.of(types.update(projectId, id.value, typeChange(node)))
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable key: String,
-        @PathVariable id: UUID,
-    ) = types.delete(scope.manageableTypes(key), id)
+        @PathVariable id: PlainId,
+    ) = types.delete(scope.manageableTypes(key), id.value)
 }

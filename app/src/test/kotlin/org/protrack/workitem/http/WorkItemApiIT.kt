@@ -3,14 +3,19 @@ package org.protrack.workitem.http
 import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.protrack.identity.http.xsrf
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpMethod.DELETE
 import org.springframework.http.HttpMethod.GET
 import org.springframework.http.HttpMethod.PATCH
 import org.springframework.http.HttpMethod.POST
 import org.springframework.http.HttpMethod.PUT
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MvcResult
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import tools.jackson.databind.JsonNode
+import java.net.URI
 import java.util.UUID
 
 private const val REV1 = "\"1\""
@@ -421,6 +426,108 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         // Ein halbes Ersatzpaar ist kein speicherbares Zeichen.
         listOf("""{"title":"a\ud800"}""", """{"description":"a\ud800"}""").forEach {
             assertThat(call(PATCH, "$ITEMS/$number", s.lea, it, ifMatch = REV1).status).`as`(it).isEqualTo(400)
+        }
+    }
+
+    @Test
+    fun `numbers and ids count only in their canonical form, whether the ticket is visible, invisible or missing`() {
+        val s = Setup()
+        val hidden = s.hiddenTicket()
+        val open = s.ticket()
+        call(POST, "$ITEMS/$open/comments", s.lea, """{"body":"Text"}""")
+        val before = rows()
+
+        listOf(open, hidden, 999L).forEach { number ->
+            listOf("0x${number.toString(16)}", "+$number", "0$number", "-$number", "%20$number", "%23$number").forEach {
+                ticketProbes(s, "${UUID.randomUUID()}").forEach { probe ->
+                    // URI statt Zeichenkette: Der Pfad ist schon kodiert.
+                    val builder = request(probe.method, URI.create("$ITEMS/$it${probe.path}")).cookie(s.mia).with(mvc.xsrf())
+                    probe.ifMatch?.let { value -> builder.header("If-Match", value) }
+                    probe.body?.let { body -> builder.contentType(MediaType.APPLICATION_JSON).content(body) }
+                    val result = mvc.perform(builder).andReturn()
+                    assertThat(result.status to result.key).`as`("$it $probe").isEqualTo(400 to "request.invalid")
+                }
+            }
+        }
+        val short = "1-1-1-1-1"
+        // 36 Zeichen, aber falsch gruppiert.
+        val shifted = "000000001-000-7000-8000-000000000301"
+        val type = "\"typeId\":\"${s.epic}\",\"title\":\"x\""
+        val probes =
+            listOf(
+                "?afterNumber=01",
+                "?afterNumber=0x1",
+                "?afterNumber=-1",
+                "?limit=0x10",
+                "?limit=010",
+                "?limit=-1",
+            ).map { Probe(GET, it) } +
+                listOf(short, shifted).flatMap {
+                    listOf(
+                        Probe(GET, "/$open/activity?before=$it"),
+                        Probe(DELETE, "/$open/comments/$it", ifMatch = REV1),
+                        Probe(PATCH, "/$open/comments/$it", body = """{"body":"x"}""", ifMatch = REV1),
+                        Probe(POST, "", body = """{$type,"ownerId":"$it"}"""),
+                    )
+                } +
+                listOf("\"01\"", "\"+1\"").map { Probe(PATCH, "/$open", body = """{"title":"x"}""", ifMatch = it) }
+        probes.forEach { probe ->
+            val result = send(ITEMS, probe, s.lea)
+            assertThat(result.status to result.key).`as`("$probe").isEqualTo(400 to "request.invalid")
+        }
+        val upper = "${s.leaId}".uppercase()
+        assertThat(call(POST, ITEMS, s.lea, """{$type,"ownerId":"$upper"}""").status).isEqualTo(201)
+        assertThat(rows().filter { it["title"] != "x" }).isEqualTo(before)
+    }
+
+    @Test
+    fun `a field given twice is refused`() {
+        val s = Setup()
+        val number = s.ticket()
+        val levelId = s.security.levelIds[1]
+        val probes =
+            listOf(
+                Probe(POST, "", body = """{"typeId":"${s.epic}","title":"a","title":"b"}"""),
+                Probe(PATCH, "/$number", body = """{"title":"a","title":"a"}""", ifMatch = REV1),
+                Probe(PUT, "/$number/parent", body = """{"parentNumber":7,"parentNumber":null}""", ifMatch = REV1),
+                Probe(PUT, "/$number/security-level", body = """{"levelId":"$levelId","levelId":"$levelId"}""", ifMatch = REV1),
+                Probe(POST, "/$number/comments", body = """{"body":"a","body":"b"}"""),
+            )
+        val before = rows()
+
+        probes.forEach { probe ->
+            val result = send(ITEMS, probe, s.lea)
+            assertThat(result.status to result.key).`as`("$probe").isEqualTo(400 to "request.invalid")
+        }
+        assertThat(rows()).isEqualTo(before)
+    }
+
+    @Test
+    fun `wrong media type and method answer as problem json, in every module`() {
+        Setup()
+        val root = loggedIn("root")
+
+        fun answer(
+            method: HttpMethod,
+            path: String,
+            change: MockHttpServletRequestBuilder.() -> Unit = {},
+        ): MvcResult {
+            val result = mvc.perform(request(method, path).cookie(root).with(mvc.xsrf()).apply(change)).andReturn()
+            assertThat(result.response.contentType).`as`("$method $path").isEqualTo("application/problem+json")
+            assertThat(result.key).`as`("$method $path").isEqualTo("request.invalid")
+            assertThat(result.tree["status"].intValue()).isEqualTo(result.status)
+            return result
+        }
+
+        listOf(ITEMS, "/api/v1/admin/work-item-types", "/api/v1/admin/groups").forEach { path ->
+            assertThat(answer(POST, path) { content("{}") }.status).isEqualTo(415)
+            assertThat(answer(POST, path) { content("{}").contentType(MediaType.TEXT_PLAIN) }.status).isEqualTo(415)
+            val wrongMethod = answer(PUT, path)
+            assertThat(wrongMethod.status).isEqualTo(405)
+            assertThat(wrongMethod.response.getHeader("Allow")).contains("GET", "POST")
+        }
+        listOf("/api/v1/projects", "/api/v1/admin/work-item-types", "/api/v1/admin/groups").forEach { path ->
+            assertThat(answer(GET, path) { accept(MediaType.TEXT_HTML) }.status).isEqualTo(406)
         }
     }
 }
