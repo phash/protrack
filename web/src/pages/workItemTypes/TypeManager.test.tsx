@@ -86,37 +86,40 @@ test('legt einen freien Typ an und lädt die Liste neu', async () => {
 test.each([
   { inUse: false, state: 'ungenutzt' },
   { inUse: true, state: 'genutzt' },
-])('fester Typ ($state): nur Name und Icon änderbar, Rest gesperrt mit Grund', async ({ inUse }) => {
-  const { calls } = api([{ ...PHASE, inUse }]);
-  await renderWithI18n(<TypeManager scope="global" />);
-  const user = userEvent.setup();
-  const dialog = await openEdit('Phase');
-  expect(screen.queryByRole('button', { name: 'Löschen: Phase' })).toBeNull();
-  const reason = 'Fester Typ: Nur Name und Icon lassen sich ändern.';
-  for (const name of [...CAPABILITIES, 'Phase (phase)', 'Darf oben stehen (ohne Elternteil)']) {
-    expect(box(dialog, name)).toBeDisabled();
-    expect(box(dialog, name)).toHaveAccessibleDescription(reason);
-  }
-  expect(within(dialog).getByLabelText('Schlüssel')).toBeDisabled();
-  expect(within(dialog).getByLabelText('Schlüssel')).toHaveAccessibleDescription(
-    'Der Schlüssel lässt sich nach dem Anlegen nicht ändern.',
-  );
-  const name = within(dialog).getByLabelText('Name');
-  await user.clear(name);
-  await user.type(name, 'Abschnitt');
-  await user.click(within(dialog).getByRole('radio', { name: 'Fahne' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-  expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
-    path: `${GLOBAL}/t-phase`,
-    body: {
-      name: 'Abschnitt',
-      icon: 'flag',
-      capabilities: ['schedulable', 'container'],
-      parentTypeIds: ['t-phase'],
-      mayBeRoot: true,
-    },
-  });
-});
+])(
+  'fester Typ ($state): nur Name und Icon änderbar, Rest gesperrt mit Grund',
+  async ({ inUse }) => {
+    const { calls } = api([{ ...PHASE, inUse }]);
+    await renderWithI18n(<TypeManager scope="global" />);
+    const user = userEvent.setup();
+    const dialog = await openEdit('Phase');
+    expect(screen.queryByRole('button', { name: 'Löschen: Phase' })).toBeNull();
+    const reason = 'Fester Typ: Nur Name und Icon lassen sich ändern.';
+    for (const name of [...CAPABILITIES, 'Phase (phase)', 'Darf oben stehen (ohne Elternteil)']) {
+      expect(box(dialog, name)).toBeDisabled();
+      expect(box(dialog, name)).toHaveAccessibleDescription(reason);
+    }
+    expect(within(dialog).getByLabelText('Schlüssel')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Schlüssel')).toHaveAccessibleDescription(
+      'Der Schlüssel lässt sich nach dem Anlegen nicht ändern.',
+    );
+    const name = within(dialog).getByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Abschnitt');
+    await user.click(within(dialog).getByRole('radio', { name: 'Fahne' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({
+      path: `${GLOBAL}/t-phase`,
+      body: {
+        name: 'Abschnitt',
+        icon: 'flag',
+        capabilities: ['schedulable', 'container'],
+        parentTypeIds: ['t-phase'],
+        mayBeRoot: true,
+      },
+    });
+  },
+);
 
 test('genutzter freier Typ: Fähigkeiten und Löschen gesperrt mit Grund, Eltern änderbar', async () => {
   api([PHASE, { ...CHANGE, inUse: true }]);
