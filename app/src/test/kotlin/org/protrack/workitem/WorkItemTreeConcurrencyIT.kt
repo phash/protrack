@@ -1,0 +1,275 @@
+package org.protrack.workitem
+
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
+import org.protrack.project.SecuritySchemes
+import org.protrack.testsupport.whileOpen
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.PlatformTransactionManager
+import java.util.SplittableRandom
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Gleichzeitige Änderungen am Baum (Review Focus 1 und 2): erst Paare mit erzwungenem Warten auf die Sperre, dann je
+ * [ROUNDS] Runden mit zwei Threads.
+ */
+class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
+    @Autowired lateinit var transactions: PlatformTransactionManager
+
+    @Autowired lateinit var types: WorkItemTypes
+
+    @Autowired lateinit var securitySchemes: SecuritySchemes
+
+    @AfterEach
+    fun treeIsValid() = assertTreeValid()
+
+    private fun <T> whileOpen(
+        first: () -> Unit,
+        second: () -> T,
+    ): T = whileOpen(transactions, jdbc, first, second)
+
+    private fun setOwner(
+        item: WorkItem,
+        owner: Actor,
+        revision: Long = item.revision,
+    ) = items.update(lead, project.id, item.number, revision, WorkItemChange(ownerId = Change.Set(owner.id)))
+
+    @Test
+    fun `a level change waits for another one`() {
+        val root = item(phase)
+        val child = item(epic, root)
+
+        val stale = whileOpen({ setLevel(root, 2) }) { failure { setLevel(root, 1) } }
+        assertThat(stale).isEqualTo("workItem.revisionConflict" to 412)
+
+        val result = whileOpen({ setLevel(root, 0, revision = 2) }) { setLevel(root, 1, revision = 3) }
+        assertThat(result.revision).isEqualTo(4)
+        assertThat(reload(child).securityLevelId).isEqualTo(level(1))
+        assertThat(reload(child).revision).isEqualTo(4)
+    }
+
+    @Test
+    fun `a move waits for a level change and takes the new level`() {
+        val target = item(phase)
+        val moved = item(epic)
+        val child = item(story, moved, owner = guest)
+
+        val result = whileOpen({ setLevel(target, 2) }) { move(moved, target) }
+
+        assertThat(result.securityLevelId).isEqualTo(level(2))
+        assertThat(reload(child).ownerId).isNull()
+    }
+
+    @Test
+    fun `a level change waits for a move into and out of the tree`() {
+        val root = item(phase)
+        val leaving = item(epic, root)
+        val left = item(story, leaving)
+        val coming = item(epic)
+        val came = item(story, coming)
+
+        whileOpen({ move(leaving, null) }) { setLevel(root, 1) }
+        assertThat(reload(left).securityLevelId).isEqualTo(level(0))
+
+        whileOpen({ move(coming, root) }) { setLevel(root, 2, revision = 2) }
+        assertThat(reload(came).securityLevelId).isEqualTo(level(2))
+    }
+
+    @Test
+    fun `of two crossing moves the second is refused`() {
+        val a = item(phase)
+        val b = item(phase)
+
+        val result = whileOpen({ move(a, b) }) { failure { move(b, a) } }
+
+        assertThat(result).isEqualTo("workItem.moveIntoSubtree" to 409)
+    }
+
+    @Test
+    fun `a cascade clears an owner set while it waited`() {
+        val root = item(phase)
+        val child = item(epic, root)
+
+        whileOpen({ setOwner(child, guest) }) { setLevel(root, 1) }
+
+        assertThat(reload(child)).isEqualTo(child.copy(securityLevelId = level(1), revision = 3))
+        assertThat(history(child).map { Triple(it.field, it.old, it.new) }).containsExactly(
+            Triple("owner", null, "${guest.id}"),
+            Triple("security_level", "${level(0)}", "${level(1)}"),
+            Triple("owner", "${guest.id}", null),
+        )
+    }
+
+    @Test
+    fun `an owner is checked against the level of a cascade it waited for`() {
+        val root = item(phase)
+        val child = item(epic, root)
+
+        val result = whileOpen({ setLevel(root, 1) }) { failure { setOwner(child, guest, revision = 2) } }
+
+        assertThat(result).isEqualTo("workItem.ownerCannotSee" to 409)
+        assertThat(reload(child).ownerId).isNull()
+    }
+
+    @Test
+    fun `creating a child waits for a level change`() {
+        val root = item(phase)
+
+        val child =
+            whileOpen({ setLevel(root, 1) }) {
+                items.create(member, project.id, NewWorkItem(epic, "Kind", parentNumber = root.number))
+            }
+
+        assertThat(child.securityLevelId).isEqualTo(level(1))
+    }
+
+    @Test
+    fun `a level change waits for a child being created`() {
+        val root = item(phase)
+        var number = 0L
+
+        whileOpen({ number = items.create(member, project.id, NewWorkItem(epic, "Kind", parentNumber = root.number)).number }) {
+            setLevel(root, 1)
+        }
+
+        assertThat(items.find(lead, project.id, number).securityLevelId).isEqualTo(level(1))
+    }
+
+    @Test
+    fun `a move waits for a change of its type and follows the new parent types`() {
+        val target = item(phase)
+        val moved = item(epic)
+        val type = types.global().single { it.id == epic }
+        val change = TypeChange(type.name, type.icon, type.capabilities, emptySet(), type.mayBeRoot)
+
+        val result = whileOpen({ types.update(null, epic, change) }) { failure { move(moved, target) } }
+
+        assertThat(result).isEqualTo("workItem.typeNotAllowedHere" to 409)
+        assertThat(reload(moved)).isEqualTo(moved)
+    }
+
+    @Test
+    fun `a level deleted meanwhile is unknown`() {
+        val root = item(phase)
+        // Ohne Freigabe und Arbeitspaket, damit sie sich löschen lässt.
+        val levels = securitySchemes.addLevel(schemeId, "free", "Frei", schemeLevels[0]).levels
+        val free = levels.single { it.key == "free" }.id
+
+        val result =
+            whileOpen({ securitySchemes.deleteLevel(schemeId, free) }) {
+                failure { items.setSecurityLevel(lead, project.id, root.number, root.revision, free) }
+            }
+
+        assertThat(result).isEqualTo("workItem.levelUnknown" to 400)
+    }
+
+    @Test
+    fun `random level changes in the same tree`() =
+        rounds { r ->
+            val root = item(phase)
+            grow(root)
+            listOf(1, 2).map { { retrying(root) { setLevel(root, r.nextInt(3), revision = it) } } }
+        }
+
+    @Test
+    fun `random level changes against moves`() =
+        rounds { r ->
+            val root = item(phase)
+            val other = item(phase, rank = r.nextInt(3))
+            val branch = grow(root)
+            val targets = listOf(root, other, null)
+            listOf(
+                { retrying(root) { setLevel(root, r.nextInt(3), revision = it) } },
+                { retrying(branch) { move(branch, targets[r.nextInt(3)], revision = it) } },
+            )
+        }
+
+    @Test
+    fun `random crossing moves`() =
+        rounds { r ->
+            val a = item(phase, rank = r.nextInt(3))
+            val b = item(phase, rank = r.nextInt(3))
+            grow(a)
+            grow(b)
+            listOf(
+                { retrying(a) { move(a, b.takeIf { r.nextInt(3) > 0 }, revision = it) } },
+                { retrying(b) { move(b, a.takeIf { r.nextInt(3) > 0 }, revision = it) } },
+            )
+        }
+
+    @Test
+    fun `random cascades against new owners`() =
+        rounds { r ->
+            val root = item(phase)
+            val branch = grow(root)
+            val owners = listOf(guest, member, editor)
+            listOf(
+                { retrying(root) { setLevel(root, r.nextInt(3), revision = it) } },
+                { retrying(branch) { setOwner(branch, owners[r.nextInt(3)], revision = it) } },
+            )
+        }
+
+    @Test
+    fun `random children against level changes`() =
+        rounds { r ->
+            val root = item(phase)
+            val branch = grow(root)
+            listOf(
+                { retrying(root) { setLevel(root, r.nextInt(3), revision = it) } },
+                { retrying(branch) { items.create(lead, project.id, NewWorkItem(story, "Kind", parentNumber = branch.number)) } },
+            )
+        }
+
+    /** Hängt einen Ast mit Verantwortlichen unter [root]; liefert seinen obersten Knoten. */
+    private fun grow(root: WorkItem): WorkItem {
+        val branch = item(epic, root, owner = member.takeIf { root.securityLevelId != level(2) })
+        item(subtask, item(story, branch), owner = editor)
+        item(story, branch, owner = guest.takeIf { root.securityLevelId == level(0) })
+        return branch
+    }
+
+    /** Wiederholt [call] mit der aktuellen Revision, solange die andere Seite dazwischenkommt. */
+    private fun retrying(
+        item: WorkItem,
+        call: (Long) -> Unit,
+    ) {
+        repeat(5) {
+            if (failure { call(reload(item).revision) } != "workItem.revisionConflict" to 412) return
+        }
+    }
+
+    /**
+     * Je Runde ein neuer Baum aus [setup] und zwei Threads, die ihren Aufruf je [CALLS]-mal wiederholen. Erlaubt sind Erfolg
+     * und [WorkItemException]; alles andere, auch eine Verklemmung, lässt den Test scheitern.
+     */
+    private fun rounds(setup: (SplittableRandom) -> List<() -> Unit>) {
+        Executors.newFixedThreadPool(2).use { pool ->
+            repeat(ROUNDS) { round ->
+                // Beide Threads ziehen aus derselben Quelle; dass sie dabei gleiche Werte bekommen können, schadet nicht.
+                val calls = setup(SplittableRandom(round.toLong()))
+                assertTreeValid()
+                val barrier = CyclicBarrier(calls.size)
+                calls
+                    .map { call ->
+                        pool.submit(
+                            Callable {
+                                barrier.await(10, TimeUnit.SECONDS)
+                                repeat(CALLS) { call() }
+                            },
+                        )
+                    }.forEach { it.get(30, TimeUnit.SECONDS) }
+                assertTreeValid()
+            }
+        }
+    }
+
+    private companion object {
+        const val ROUNDS = 20
+        const val CALLS = 10
+    }
+}

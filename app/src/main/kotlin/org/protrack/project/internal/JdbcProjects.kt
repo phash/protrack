@@ -219,6 +219,19 @@ class JdbcProjects(
             .single()
     }
 
+    override fun projectLevel(
+        id: UUID,
+        schemeLevelId: UUID,
+    ): UUID? =
+        jdbc
+            // Dieselbe Sperre, die ein Arbeitspaket mit dieser Stufe über seinen Fremdschlüssel nimmt.
+            .sql("SELECT id FROM security_level WHERE project_id = :id AND scheme_level_id = :levelId FOR KEY SHARE")
+            .param("id", id)
+            .param("levelId", schemeLevelId)
+            .query(UUID::class.java)
+            .optional()
+            .orElse(null)
+
     @Transactional(readOnly = true)
     override fun members(id: UUID): List<Membership> {
         requireProject(id)

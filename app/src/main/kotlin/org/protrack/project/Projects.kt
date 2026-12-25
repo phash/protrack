@@ -84,6 +84,15 @@ interface Projects {
      */
     fun defaultProjectLevel(id: UUID): UUID
 
+    /**
+     * Projektstufe (`v_project_security_level_v1.id`) zur Stufe [schemeLevelId] ([SchemeLevel.id]) oder null, wenn sie nicht
+     * im Sichtbarkeitsschema des Projekts liegt. Sperrt die Projektstufe bis zum Ende der Transaktion gegen Löschen.
+     */
+    fun projectLevel(
+        id: UUID,
+        schemeLevelId: UUID,
+    ): UUID?
+
     fun members(id: UUID): List<Membership>
 
     /**

@@ -70,7 +70,10 @@
   },
   "workItem": {
     "descriptionTooLong": "Die Beschreibung ist zu lang (höchstens 100.000 Zeichen).",
+    "levelNotRootContainer": "Eine Stufe lässt sich nur an einem obersten Container setzen.",
     "levelNotVisible": "Diese Stufe dürfen Sie nicht sehen.",
+    "levelUnknown": "Die Stufe gehört nicht zum Sichtbarkeitsschema des Projekts.",
+    "moveIntoSubtree": "Ein Ticket lässt sich nicht unter sich selbst oder einen seiner Nachfahren hängen.",
     "notFound": "Das Ticket wurde nicht gefunden.",
     "ownerCannotSee": "Der Verantwortliche darf dieses Ticket nicht sehen.",
     "priorityInvalid": "Die Priorität ist ungültig (1 bis 5 oder leer).",

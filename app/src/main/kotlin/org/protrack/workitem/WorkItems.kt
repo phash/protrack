@@ -108,4 +108,35 @@ interface WorkItems {
         expectedRevision: Long,
         change: WorkItemChange,
     ): WorkItem
+
+    /**
+     * Hängt das Ticket mit seinem Teilbaum unter [newParentNumber], bei null nach oben. Der Teilbaum bekommt die Stufe des neuen
+     * Elternteils, oben behält er seine. Braucht „bearbeiten“ am Ticket und am neuen Elternteil, bei anderer Stufe zusätzlich
+     * „verwalten“. Ein neues Elternteil, das der Auftraggeber nicht sieht, antwortet wie ein fehlendes (`workItem.notFound`
+     * 404). `workItem.revisionConflict` 412, `workItem.moveIntoSubtree` 409, `workItem.typeNotRoot` und
+     * `workItem.typeNotAllowedHere` 409. Verantwortliche, die die neue Stufe nicht sehen, werden geleert. Die Revision jedes
+     * Tickets im Teilbaum steigt um 1; unter das bisherige Elternteil gehängt ändert sich nichts.
+     */
+    fun move(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        expectedRevision: Long,
+        newParentNumber: Long?,
+    ): WorkItem
+
+    /**
+     * Setzt die Stufe eines obersten Containers und aller Nachfahren auf die Projektstufe zu [schemeLevelId]
+     * (`SchemeLevel.id`). Braucht „verwalten“ im Projekt. `workItem.revisionConflict` 412, `workItem.levelNotRootContainer` 409
+     * (hat ein Elternteil oder der Typ ist kein Container), `workItem.levelUnknown` 400 (nicht im Sichtbarkeitsschema des
+     * Projekts), `workItem.levelNotVisible` 409. Verantwortliche und Revisionen wie bei [move]; die bisherige Stufe ändert
+     * nichts.
+     */
+    fun setSecurityLevel(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        expectedRevision: Long,
+        schemeLevelId: UUID,
+    ): WorkItem
 }

@@ -183,6 +183,19 @@ class ProjectAccessIT : PostgresTestBase() {
         assertThat(missing.key to missing.status).isEqualTo("project.notFound" to 404)
     }
 
+    @Test
+    fun `project level maps the levels of the own scheme only`() {
+        val s = Scenario()
+        s.securityScheme.levelIds.forEachIndexed { rank, id ->
+            assertThat(projects.projectLevel(s.pt.id, id)).isEqualTo(s.project.securityLevelIds[rank])
+        }
+        val other = data.securityScheme("other", listOf("x")).levelIds.single()
+        listOf(other, s.project.securityLevelIds[0], UUID.randomUUID()).forEach { id ->
+            assertThat(projects.projectLevel(s.pt.id, id)).isNull()
+        }
+        assertThat(projects.projectLevel(UUID.randomUUID(), s.securityScheme.levelIds[0])).isNull()
+    }
+
     /** Zufällige Rollen, Freigaben, Gruppen und Projekte; je Projekt und Stufe ein Arbeitspaket. Liefert Benutzer und Projekte. */
     private fun randomWorld(seed: Long): Pair<List<UUID>, List<UUID>> {
         cleanDatabase()

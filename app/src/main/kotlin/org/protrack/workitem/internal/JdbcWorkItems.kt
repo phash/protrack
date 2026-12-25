@@ -21,8 +21,9 @@ import java.util.UUID
 /**
  * Tickets (Spec S1-2a 7.4, 7.5). Sperren:
  *
- * - Wer den Baum ändert (anlegen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq` ([lockTree]). Solange sie
- *   gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen.
+ * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq`
+ *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen. Umhängen
+ *   und Stufe setzen sperren danach die Zeilen des Teilbaums ([SubtreeWriter.lock]).
  * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
  *
  * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein
@@ -39,6 +40,7 @@ class JdbcWorkItems(
     private val numbers: WorkItemNumbers,
     private val richText: RichText,
     private val activity: ActivityLog,
+    private val subtrees: SubtreeWriter,
 ) : WorkItems {
     override fun create(
         actor: Actor,
@@ -161,7 +163,7 @@ class JdbcWorkItems(
             .query(UUID::class.java)
             .single()
         val current = editableItem(actor, projectId, number)
-        if (current.revision != expectedRevision) throw WorkItemException("workItem.revisionConflict", 412)
+        checkRevision(current, expectedRevision)
 
         val title = newTitle ?: current.title
         val description = change.description.or(current.description)
@@ -195,6 +197,69 @@ class JdbcWorkItems(
         return find(actor, projectId, number)
     }
 
+    override fun move(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        expectedRevision: Long,
+        newParentNumber: Long?,
+    ): WorkItem {
+        editableItem(actor, projectId, number)
+        newParentNumber?.let { editableItem(actor, projectId, it) }
+
+        lockTree(projectId)
+        // Erst hier gelesen, steht der Pfad fest, der den Teilbaum bestimmt.
+        subtrees.lock(editableItem(actor, projectId, number))
+        val current = editableItem(actor, projectId, number)
+        val parent = newParentNumber?.let { editableItem(actor, projectId, it) }
+        checkRevision(current, expectedRevision)
+        if (parent?.id == current.parentId) return current
+        if (parent != null && "${parent.path}.".startsWith("${current.path}.")) throw WorkItemException("workItem.moveIntoSubtree", 409)
+        checkPlacement(projectId, current.typeId, parent)
+        val levelId = parent?.securityLevelId ?: current.securityLevelId
+        // Sonst wäre Umhängen ein Umweg um das Setzen der Stufe (Spec 7.5).
+        if (levelId != current.securityLevelId) requireAdminister(actor, projectId)
+
+        subtrees.move(actor, current, parent, levelId)
+        return find(actor, projectId, number)
+    }
+
+    override fun setSecurityLevel(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        expectedRevision: Long,
+        schemeLevelId: UUID,
+    ): WorkItem {
+        administeredItem(actor, projectId, number)
+
+        lockTree(projectId)
+        subtrees.lock(administeredItem(actor, projectId, number))
+        val current = administeredItem(actor, projectId, number)
+        checkRevision(current, expectedRevision)
+        if (current.parentId != null || !isContainer(current.typeId)) throw WorkItemException("workItem.levelNotRootContainer", 409)
+        val levelId = projects.projectLevel(projectId, schemeLevelId) ?: throw WorkItemException("workItem.levelUnknown", 400)
+        if (levelId !in visibleLevels(actor, projectId)) throw WorkItemException("workItem.levelNotVisible", 409)
+        if (levelId == current.securityLevelId) return current
+
+        subtrees.setLevel(actor, current, levelId)
+        return find(actor, projectId, number)
+    }
+
+    private fun checkRevision(
+        current: WorkItem,
+        expectedRevision: Long,
+    ) {
+        if (current.revision != expectedRevision) throw WorkItemException("workItem.revisionConflict", 412)
+    }
+
+    private fun isContainer(typeId: UUID): Boolean =
+        jdbc
+            .sql("SELECT 'container' = ANY (capabilities) FROM work_item_type WHERE id = :typeId")
+            .param("typeId", typeId)
+            .query(Boolean::class.java)
+            .single()
+
     private fun writeDescription(
         id: UUID,
         description: String?,
@@ -225,7 +290,9 @@ class JdbcWorkItems(
 
     /**
      * Typregeln für ein Ticket unter [parent], ohne Elternteil oben. `FOR SHARE` wartet auf eine Änderung des Typs und hält
-     * die nächste auf, bis das Ticket festgeschrieben ist (Gegenstück in [JdbcWorkItemTypes]).
+     * die nächste auf, bis das Ticket festgeschrieben ist (Gegenstück in [JdbcWorkItemTypes]). Die erlaubten Eltern-Typen
+     * liest erst die nächste Anweisung: Die sperrende sähe nach dem Warten zwar die neue Typzeile, die Eltern-Typen aber im
+     * alten Stand.
      */
     private fun checkPlacement(
         projectId: UUID,
@@ -294,6 +361,24 @@ class JdbcWorkItems(
         val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
         if (item.securityLevelId !in clearedLevels(actor, projectId, PermissionAction.EDIT)) throw forbidden()
         return item
+    }
+
+    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
+    private fun administeredItem(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+    ): WorkItem {
+        val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
+        requireAdminister(actor, projectId)
+        return item
+    }
+
+    private fun requireAdminister(
+        actor: Actor,
+        projectId: UUID,
+    ) {
+        if (actor.principalId?.let { access.can(it, projectId, PermissionAction.ADMINISTER) } != true) throw forbidden()
     }
 
     /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
