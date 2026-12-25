@@ -220,13 +220,28 @@ class JdbcProjects(
     }
 
     override fun lockSecurityScheme(id: UUID) {
+        val expected = securitySchemeOf(id)
+        shareSecurityScheme(expected)
+        val current =
+            jdbc
+                .sql("SELECT security_scheme_id FROM project WHERE id = :id FOR SHARE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+                .orElseThrow { projectNotFound() }
+        // Ein gleichzeitiger Wechsel kam dazwischen. Jetzt steht das Schema fest; hier erst nach dem Projekt zu sperren,
+        // verklemmt nicht: Wer ein Schema exklusiv hält, braucht Projektzeilen höchstens `FOR KEY SHARE`.
+        if (current != expected) shareSecurityScheme(current)
+    }
+
+    /** Sperrt die Schemazeile `FOR SHARE`; false, wenn es das Schema nicht gibt. */
+    private fun shareSecurityScheme(schemeId: UUID): Boolean =
         jdbc
-            .sql("SELECT id FROM project WHERE id = :id FOR SHARE")
-            .param("id", id)
+            .sql("SELECT id FROM security_scheme WHERE id = :id FOR SHARE")
+            .param("id", schemeId)
             .query(UUID::class.java)
             .optional()
-            .orElseThrow { projectNotFound() }
-    }
+            .isPresent
 
     override fun projectLevel(
         id: UUID,
@@ -333,12 +348,7 @@ class JdbcProjects(
 
     /** Sperrt die Schemazeile `FOR SHARE` und liefert die Stufen nach Rang; `scheme.notFound`, wenn es fehlt. */
     private fun lockSecuritySchemeLevels(schemeId: UUID): List<UUID> {
-        jdbc
-            .sql("SELECT id FROM security_scheme WHERE id = :id FOR SHARE")
-            .param("id", schemeId)
-            .query(UUID::class.java)
-            .optional()
-            .orElseThrow { schemeNotFound() }
+        if (!shareSecurityScheme(schemeId)) throw schemeNotFound()
         return jdbc
             .sql("SELECT id FROM security_scheme_level WHERE scheme_id = :id ORDER BY rank")
             .param("id", schemeId)

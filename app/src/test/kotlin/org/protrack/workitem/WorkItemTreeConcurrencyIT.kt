@@ -10,6 +10,7 @@ import org.protrack.project.SecuritySchemes
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.SplittableRandom
 import java.util.UUID
@@ -217,6 +218,75 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
         assertRefused(deletion, "level.inUse")
     }
 
+    /**
+     * Ein laufendes PATCH hält das Elternteil: Der Trigger hat den Rang des Kindes schon gelesen und wartet, bevor er den des
+     * Elternteils liest. Rückten die Ränge dazwischen auf, hielte er das Kind für restriktiver.
+     */
+    @Test
+    fun `creating a child holds the ranks against the deletion of a level`() {
+        val free = addFreeLevel()
+        val parent = item(phase, rank = 1)
+
+        val (created, deletion) =
+            bothWaiting(
+                parent,
+                { items.create(member, project.id, NewWorkItem(epic, "Kind", parentNumber = parent.number)) },
+                { securitySchemes.deleteLevel(schemeId, free) },
+                adminMayFinish = true,
+            )
+
+        assertThat(created.getOrThrow().securityLevelId).isEqualTo(level(1))
+        assertThat(deletion.getOrThrow().levels.map { it.id }).isEqualTo(schemeLevels)
+    }
+
+    @Test
+    fun `a move holds the ranks against the deletion of a level`() {
+        val free = addFreeLevel()
+        val target = item(phase, rank = 1)
+        val moved = item(epic)
+
+        val (move, deletion) =
+            bothWaiting(target, { move(moved, target) }, { securitySchemes.deleteLevel(schemeId, free) }, adminMayFinish = true)
+
+        assertThat(move.getOrThrow().securityLevelId).isEqualTo(level(1))
+        assertThat(deletion.getOrThrow().levels.map { it.id }).isEqualTo(schemeLevels)
+    }
+
+    @Test
+    fun `creating a ticket locks the scheme that a change left behind`() {
+        otherScheme
+        // Mit Zähler wartet das Anlegen erst an der Projektzeile, also mit dem alten Schema in der Hand.
+        jdbc.sql("INSERT INTO work_item_number_seq (project_id) VALUES (:id)").param("id", project.id).update()
+
+        val (item, free) =
+            whileOpen({ changeScheme() }) {
+                TransactionTemplate(transactions).execute {
+                    items.create(lead, project.id, NewWorkItem(phase, "Oben")) to unlockedSchemes()
+                }
+            }
+
+        val expected =
+            jdbc
+                .sql("SELECT id FROM security_level WHERE project_id = :id AND scheme_level_id = :level")
+                .param("id", project.id)
+                .param("level", otherScheme.levelIds[0])
+                .query(UUID::class.java)
+                .single()
+        assertThat(item.securityLevelId).isEqualTo(expected)
+        assertThat(free).doesNotContain(otherScheme.id)
+    }
+
+    /** Schemata, die eine andere Transaktion jetzt ohne Warten ändern könnte. */
+    private fun unlockedSchemes(): List<UUID> =
+        TransactionTemplate(transactions)
+            .apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
+            .execute {
+                jdbc
+                    .sql("SELECT id FROM security_scheme FOR UPDATE SKIP LOCKED")
+                    .query { rs, _ -> rs.getObject("id", UUID::class.java) }
+                    .list()
+            }
+
     /** Stufe ohne Freigabe, damit sie sich ohne Arbeitspaket löschen lässt. */
     private fun addFreeLevel(): UUID {
         val levels = securitySchemes.addLevel(schemeId, "free", "Frei", schemeLevels[0]).levels
@@ -236,12 +306,14 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
 
     /**
      * Hält die Zeile von [child], bis erst [tree] und dann auch [admin] auf eine Sperre warten: [tree] hat dann alle Sperren,
-     * die es vor dieser Zeile nimmt, und [admin] trifft auf sie. Danach läuft beides zu Ende.
+     * die es vor dieser Zeile nimmt, und [admin] trifft auf sie. Danach läuft beides zu Ende. Mit [adminMayFinish] darf [admin] auch schon fertig sein, statt zu
+     * warten; ob das schadet, zeigt dann das Ergebnis von [tree].
      */
     private fun <A, B> bothWaiting(
         child: WorkItem,
         tree: () -> A,
         admin: () -> B,
+        adminMayFinish: Boolean = false,
     ): Pair<Result<A>, Result<B>> {
         otherScheme
         return Executors.newFixedThreadPool(2).use { pool ->
@@ -255,15 +327,18 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
                     val first = pool.submit(Callable { runCatching(tree) })
                     awaitWaiting(1)
                     val second = pool.submit(Callable { runCatching(admin) })
-                    awaitWaiting(2)
+                    awaitWaiting(2) { adminMayFinish && second.isDone }
                     first to second
                 }!!
             first.get(30, TimeUnit.SECONDS) to second.get(30, TimeUnit.SECONDS)
         }
     }
 
-    /** Wartet, bis [backends] andere Transaktionen unmittelbar oder über eine andere auf diese hier warten. */
-    private fun awaitWaiting(backends: Int) {
+    /** Wartet, bis [backends] andere Transaktionen unmittelbar oder über eine andere auf diese hier warten oder [done] gilt. */
+    private fun awaitWaiting(
+        backends: Int,
+        done: () -> Boolean = { false },
+    ) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
         while (true) {
             val waiting =
@@ -279,7 +354,7 @@ class WorkItemTreeConcurrencyIT : WorkItemTreeTestBase() {
                         """.trimIndent(),
                     ).query(Int::class.java)
                     .single()
-            if (waiting >= backends) return
+            if (waiting >= backends || done()) return
             assertThat(System.nanoTime()).`as`("$backends Transaktionen warten auf eine Sperre").isLessThan(deadline)
             Thread.sleep(20)
         }

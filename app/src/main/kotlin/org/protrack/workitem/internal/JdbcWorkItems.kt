@@ -22,11 +22,12 @@ import java.util.UUID
  * Tickets (Spec S1-2a 7.4, 7.5). Sperren:
  *
  * - Wer den Baum ändert (anlegen, umhängen, Stufe setzen), sperrt zuerst die Zeile des Projekts in `work_item_number_seq`
- *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen. Umhängen
- *   und Stufe setzen sperren danach das Projekt gegen einen Wechsel des Sichtbarkeitsschemas, die Zielstufe und erst dann
- *   die Zeilen des Teilbaums ([SubtreeWriter.lock]). `project` geht in derselben Reihenfolge vor: Der Wechsel des
- *   Schemas sperrt Projekt und Projektstufen, das Löschen einer Stufe Schema und Projektstufen; beide warten zuletzt auf
- *   Tickets.
+ *   ([lockTree]). Solange sie gehalten wird, bleiben Elternteil, Pfad und Stufe aller Tickets des Projekts stehen.
+ * - Danach `FOR SHARE` das Sichtbarkeitsschema und das Projekt ([Projects.lockSecurityScheme]), damit der Trigger
+ *   `work_item_security_inheritance` nicht Ränge von vor und nach einer Änderung des Schemas vergleicht, dann beim Setzen der
+ *   Stufe die Zielstufe und erst zuletzt Tickets, beim Umhängen und Setzen den ganzen Teilbaum ([SubtreeWriter.lock]).
+ * - `project` geht in derselben Reihenfolge vor: Der Wechsel des Schemas sperrt Schemata, Projekt und Projektstufen, das
+ *   Löschen einer Stufe Schema und Projektstufen; beide warten zuletzt auf Tickets.
  * - Wer nur Felder ändert, sperrt allein die eigene Ticketzeile.
  *
  * Rechte werden zweimal geprüft: vor der Sperre, damit ein Unberechtigter weder sperrt noch an der Wartezeit ein
@@ -59,6 +60,7 @@ class JdbcWorkItems(
         val html = new.description?.let(richText::render)
 
         lockTree(projectId)
+        projects.lockSecurityScheme(projectId)
         val defaultLevelId = if (new.parentNumber == null) projects.defaultProjectLevel(projectId) else null
         val visible = tickets.visibleLevels(actor, projectId)
         val creatable = creatableLevels(actor, projectId)

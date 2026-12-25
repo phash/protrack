@@ -85,9 +85,10 @@ interface Projects {
     fun defaultProjectLevel(id: UUID): UUID
 
     /**
-     * Sperrt die Projektzeile bis zum Ende der Transaktion gegen einen Wechsel von Vorgabestufe und Sichtbarkeitsschema. Wer
-     * Arbeitspakete sperrt und danach ihre Stufe ändert, ruft das vorher auf: Der Wechsel sperrt erst das Projekt, dann die
-     * Projektstufen und wartet zuletzt auf Arbeitspakete.
+     * Sperrt das Sichtbarkeitsschema des Projekts, dann die Projektzeile, beide bis zum Ende der Transaktion: Weder Stufen,
+     * Ränge und Freigaben des Schemas noch Vorgabestufe und Schema des Projekts ändern sich, andere Leser laufen weiter. Wer
+     * Arbeitspakete anlegt oder ihre Stufe ändert, ruft das vor der ersten Sperre auf Arbeitspaketen auf; Änderungen am
+     * Schema sperren in derselben Reihenfolge und warten zuletzt auf Arbeitspakete.
      */
     fun lockSecurityScheme(id: UUID)
 
