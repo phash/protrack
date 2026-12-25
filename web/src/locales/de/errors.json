@@ -122,6 +122,7 @@
     "typeNotRoot": "Dieser Typ braucht ein Elternteil."
   },
   "workflow": {
+    "conditionNotMet": "Die Bedingung dieses Übergangs ist nicht erfüllt.",
     "endStatusChanged": "Ob ein Status ein End-Status ist, lässt sich nachträglich nicht ändern. Das gilt auch für früher entfernte Status mit demselben Schlüssel.",
     "fixed": "Der vorgegebene Workflow lässt sich nicht löschen.",
     "inUse": "Dieser Workflow ist einem Typ zugeordnet oder wird von Tickets benutzt und lässt sich deshalb nicht löschen.",
@@ -129,8 +130,14 @@
     "keyTaken": "Dieser Workflow-Schlüssel ist schon vergeben.",
     "modelInvalid": "Status, Übergänge oder Bedingungen des Workflows verstoßen gegen die Regeln.",
     "nameInvalid": "Der Name des Workflows ist ungültig (1 bis 100 Zeichen).",
+    "notClosed": "Nur ein abgeschlossenes Ticket lässt sich wiedereröffnen.",
     "notFound": "Der Workflow oder seine Zuordnung wurde nicht gefunden.",
     "revisionConflict": "Der Workflow wurde inzwischen geändert. Bitte laden Sie ihn neu.",
-    "scopeInvalid": "Ein Workflow eines Projekts lässt sich nicht global zuordnen."
+    "scopeInvalid": "Ein Workflow eines Projekts lässt sich nicht global zuordnen.",
+    "stateConflict": "Der Status des Tickets wurde inzwischen geändert. Bitte laden Sie es neu.",
+    "targetStatusInvalid": "Der gewählte Status gehört nicht zum heutigen Workflow oder schließt das Ticket ab.",
+    "targetStatusRequired": "Bitte wählen Sie einen Status zum Wiedereröffnen. Den letzten Status vor dem Abschluss gibt es im heutigen Workflow nicht.",
+    "transitionNotFromStatus": "Dieser Übergang ist aus dem aktuellen Status nicht möglich.",
+    "transitionUnknown": "Diesen Übergang gibt es im Workflow des Tickets nicht."
   }
 }

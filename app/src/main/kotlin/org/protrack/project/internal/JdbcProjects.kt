@@ -51,6 +51,12 @@ class JdbcProjects(
             .optional()
             .orElse(null)
 
+    @Transactional(readOnly = true)
+    override fun find(id: UUID): Project {
+        requireProject(id)
+        return reload(id)
+    }
+
     override fun create(p: NewProject): Project {
         if (!PROJECT_KEY.matches(p.key)) throw ProjectException("project.keyInvalid", 400)
         checkTimeZone(p.timeZone)

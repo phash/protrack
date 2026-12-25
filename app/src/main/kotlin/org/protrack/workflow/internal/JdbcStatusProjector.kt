@@ -37,7 +37,7 @@ class JdbcStatusProjector(
             if (expectedRevision == null) {
                 create(workItemId, status.id, definitionVersionId, processInstanceId)
             } else {
-                update(workItemId, status.id, definitionVersionId, processInstanceId, expectedRevision)
+                update(workItemId, status, definitionVersionId, processInstanceId, expectedRevision)
             }
         events.publishEvent(StatusProjected(workItemId, status.key))
         return revision
@@ -95,9 +95,10 @@ class JdbcStatusProjector(
             .query(Long::class.java)
             .single() == 1L
 
+    /** Rechts vom Gleichheitszeichen steht überall die alte Zeile; `status_id` ist dort also der bisherige Status. */
     private fun update(
         workItemId: UUID,
-        statusId: UUID,
+        status: StatusDef,
         definitionVersionId: UUID,
         processInstanceId: String?,
         expectedRevision: Long,
@@ -107,11 +108,17 @@ class JdbcStatusProjector(
                 """
                 UPDATE work_item_workflow
                 SET status_id = :statusId, definition_version_id = :versionId,
-                    process_instance_id = :processInstanceId, revision = revision + 1
+                    process_instance_id = :processInstanceId, revision = revision + 1,
+                    last_open_status_id =
+                        CASE WHEN NOT :isEnd THEN NULL
+                             WHEN (SELECT s.is_end FROM workflow_status s WHERE s.id = work_item_workflow.status_id)
+                             THEN last_open_status_id
+                             ELSE status_id END
                 WHERE work_item_id = :workItemId AND revision = :expected
                 RETURNING revision
                 """.trimIndent(),
-            ).param("statusId", statusId)
+            ).param("statusId", status.id)
+            .param("isEnd", status.isEnd)
             .param("versionId", definitionVersionId)
             .param("processInstanceId", processInstanceId)
             .param("workItemId", workItemId)

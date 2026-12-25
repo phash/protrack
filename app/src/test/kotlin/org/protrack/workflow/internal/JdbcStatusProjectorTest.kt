@@ -7,6 +7,8 @@ import org.junit.jupiter.api.assertThrows
 import org.protrack.common.RevisionConflictException
 import org.protrack.common.UuidV7
 import org.protrack.testsupport.PostgresTestBase
+import org.protrack.workflow.StatusCategory
+import org.protrack.workflow.StatusDef
 import org.protrack.workflow.StatusKey
 import org.protrack.workflow.StatusProjected
 import org.protrack.workflow.StatusProjector
@@ -106,6 +108,44 @@ class JdbcStatusProjectorTest : PostgresTestBase() {
             }
         assertThat(e.expected).isEqualTo(0L)
     }
+
+    /** Zwei End-Status, damit auch der Wechsel von Ende nach Ende vorkommt. */
+    @Test fun `the last open status lives as long as the ticket is closed`() {
+        val rejected = StatusDef(UUID.randomUUID(), StatusKey("rejected"), StatusCategory.DONE, isEnd = true)
+        model = WorkflowTestModels.simple().let { it.copy(statuses = it.statuses + rejected) }
+        registry.register(model, "<definitions/>")
+        var revision: Long? = null
+
+        fun lastOpenAfter(key: String): UUID? {
+            revision = tx.execute { projector.project(id, st(key), model.definitionVersionId, null, revision) }
+            return lastOpen()
+        }
+
+        assertThat(lastOpenAfter("open")).isNull()
+        assertThat(lastOpenAfter("in_progress")).isNull()
+        assertThat(lastOpenAfter("done")).isEqualTo(st("in_progress").id)
+        assertThat(lastOpenAfter("rejected")).isEqualTo(st("in_progress").id)
+        assertThat(lastOpenAfter("review")).isNull()
+        assertThat(lastOpenAfter("rejected")).isEqualTo(st("review").id)
+        assertThat(lastOpenAfter("open")).isNull()
+    }
+
+    /** Messdaten: geschlossen, ohne dass je ein offener Status festgehalten wurde. */
+    @Test fun `an end status never becomes the last open one`() {
+        data.workflowRow(id, st("done").id, model.definitionVersionId)
+
+        tx.execute { projector.project(id, st("done"), model.definitionVersionId, null, 1) }
+
+        assertThat(lastOpen()).isNull()
+    }
+
+    private fun lastOpen(): UUID? =
+        jdbc
+            .sql("SELECT last_open_status_id FROM work_item_workflow WHERE work_item_id = :id AND last_open_status_id IS NOT NULL")
+            .param("id", id)
+            .query(UUID::class.java)
+            .optional()
+            .orElse(null)
 
     @Test fun `projection outside a transaction is refused`() {
         assertThrows<IllegalStateException> { projector.project(id, st("open"), model.definitionVersionId, null, null) }

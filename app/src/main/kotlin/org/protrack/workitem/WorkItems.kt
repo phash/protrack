@@ -64,7 +64,8 @@ data class WorkItemChange(
 
 /**
  * Eintrag der Historie (Spec S1-2a 7.7): ein geändertes Feld oder eine Änderung an einem Kommentar. [oldValue] und [newValue]
- * sind Text, Zahl (Kommazahlen als `BigDecimal`), Wahrheitswert, Liste oder eine ID als Text. Ein freies Feld heißt in [field]
+ * sind Text, Zahl (Kommazahlen als `BigDecimal`), Wahrheitswert, Liste oder eine ID als Text, beim Feld `status` ein
+ * Objekt mit `id` und `name` ([HistoryStatus]). Ein freies Feld heißt in [field]
  * `custom:<Feld-ID>`. [causeKind] ist `direct`, `container_level`, `move` oder `field_migration` (Wechsel des Datentyps eines
  * freien Felds, [FieldMigrations]); bei `container_level` und `move` nennt [causeWorkItemId] das Ticket, an dem die Änderung
  * ansetzte.
@@ -108,7 +109,8 @@ interface WorkItems {
      * `workItem.typeNotAllowedHere` 409 (der Typ erlaubt den Typ des Elternteils nicht), `workItem.levelNotVisible` 409 (die
      * Vorgabestufe sieht der Anlegende nicht), `workItem.ownerCannotSee` 409, `workItem.tooDeep` 409 (tiefer als 50 Ebenen,
      * das oberste Ticket ist Ebene 1). Fehler an freien Feldern kommen zuletzt. Ein Standardwert, der nicht mehr gültig ist
-     * (engere Prüfung, archivierte Auswahl, Konto ohne Sicht auf das Ticket), füllt nicht.
+     * (engere Prüfung, archivierte Auswahl, Konto ohne Sicht auf das Ticket), füllt nicht. Andere Module legen ihre Teile auf
+     * [WorkItemCreated] hin in derselben Transaktion an.
      */
     fun create(
         actor: Actor,

@@ -26,6 +26,9 @@ enum class ActivityField(
     SECURITY_LEVEL("security_level"),
     PARENT("parent"),
 
+    /** Schreibt `workflow` über [org.protrack.workitem.WorkItemHistory]. */
+    STATUS("status"),
+
     /** Lage eines Tickets, dessen Vorfahr umgehängt wurde; ohne Werte, den Ort nennt der Eintrag `parent` des Auslösers. */
     PATH("path"),
     COMMENT_ADDED("comment_added"),
@@ -51,7 +54,7 @@ class ActivityLog(
     private val jdbc: JdbcClient,
     private val json: JsonMapper,
 ) {
-    /** Eintrag für eine direkte Änderung. [old] und [new] sind Text, Zahl oder ID; null bleibt SQL-NULL. */
+    /** Eintrag für eine direkte Änderung. [old] und [new] sind Text, Zahl, ID oder ein Objekt; null bleibt SQL-NULL. */
     fun record(
         actor: Actor,
         workItemId: UUID,

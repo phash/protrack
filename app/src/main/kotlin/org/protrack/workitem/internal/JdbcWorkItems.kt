@@ -10,9 +10,11 @@ import org.protrack.workitem.Change
 import org.protrack.workitem.NewWorkItem
 import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemChange
+import org.protrack.workitem.WorkItemCreated
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.WorkItemNumbers
 import org.protrack.workitem.WorkItems
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
@@ -51,6 +53,7 @@ class JdbcWorkItems(
     private val subtrees: SubtreeWriter,
     private val tickets: TicketAccess,
     private val customValues: CustomValues,
+    private val events: ApplicationEventPublisher,
 ) : WorkItems {
     override fun create(
         actor: Actor,
@@ -108,6 +111,7 @@ class JdbcWorkItems(
             .param("custom", customValues.toJson(fields))
             .update()
         activity.record(actor, id, ActivityField.CREATED)
+        events.publishEvent(WorkItemCreated(id, projectId, new.typeId))
         return tickets.visibleItem(projectId, number, visible)
     }
 

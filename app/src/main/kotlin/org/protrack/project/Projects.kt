@@ -42,6 +42,8 @@ interface Projects {
 
     fun findByKey(key: String): Project?
 
+    fun find(id: UUID): Project
+
     /**
      * Legt das Projekt mit einer Projektstufe je Stufe des Sichtbarkeitsschemas an; Vorgabestufe ist Rang 0, die Agentengrenze
      * ist der Vorgabewert des Rechteschemas ohne Aktionsliste. `project.keyInvalid` 400, `project.keyTaken` 409,

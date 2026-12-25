@@ -235,11 +235,16 @@ WHERE s.id = $1 AND s.key = $2 AND v.id = $3;
 PREPARE op_work_item_exists(uuid) AS
 SELECT count(*) FROM v_workitem_item_v1 WHERE id = $1;
 
-PREPARE op_project_update(uuid, uuid, varchar, uuid, bigint) AS
+PREPARE op_project_update(uuid, uuid, varchar, boolean, uuid, bigint) AS
 UPDATE work_item_workflow
 SET status_id = $1, definition_version_id = $2,
-    process_instance_id = $3, revision = revision + 1
-WHERE work_item_id = $4 AND revision = $5
+    process_instance_id = $3, revision = revision + 1,
+    last_open_status_id =
+        CASE WHEN NOT $4 THEN NULL
+             WHEN (SELECT s.is_end FROM workflow_status s WHERE s.id = work_item_workflow.status_id)
+             THEN last_open_status_id
+             ELSE status_id END
+WHERE work_item_id = $5 AND revision = $6
 RETURNING revision;
 
 PREPARE op_project_insert(uuid, uuid, uuid, varchar, uuid) AS
@@ -321,7 +326,7 @@ ROLLBACK;
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'hot_tr_item');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'hot_tr_item', :hot_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, false, :'hot_tr_item', :hot_tr_revision);
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'hot_tr_item', 'in_progress');
 ROLLBACK;
 
@@ -396,7 +401,7 @@ ROLLBACK;
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'cold_tr_item');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'cold_tr_item', :cold_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, false, :'cold_tr_item', :cold_tr_revision);
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'cold_tr_item', 'in_progress');
 ROLLBACK;
 
@@ -488,7 +493,7 @@ ROLLBACK;
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'hot_tr_item');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'hot_tr_item', :hot_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, false, :'hot_tr_item', :hot_tr_revision);
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'hot_tr_item', 'in_progress');
 ROLLBACK;
 
@@ -563,7 +568,7 @@ ROLLBACK;
 BEGIN;
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_state_for_update(:'cold_tr_item');
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_status_belongs_to_version(:'simple_in_progress', 'in_progress', :'simple_version');
-EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, :'cold_tr_item', :cold_tr_revision);
+EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_project_update(:'simple_in_progress', :'simple_version', NULL, false, :'cold_tr_item', :cold_tr_revision);
 EXPLAIN (ANALYZE, BUFFERS, SETTINGS) EXECUTE op_agile_status_key('in_progress', :'cold_tr_item', 'in_progress');
 ROLLBACK;
 

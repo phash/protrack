@@ -6,6 +6,7 @@ import org.protrack.workflow.expression.DateFn
 import org.protrack.workflow.expression.Expr
 import org.protrack.workflow.expression.Op
 import org.protrack.workflow.expression.Operand
+import org.protrack.workitem.Field
 import org.protrack.workitem.FieldType
 import org.protrack.workitem.Fields
 import org.springframework.stereotype.Component
@@ -37,9 +38,13 @@ class ConditionRules(
     ) {
         // Global über ein Projekt, das es nicht gibt: `Fields.global` ermittelte auch die Nutzung und läse dafür alle Tickets.
         private val customFields by lazy {
-            fields.usableIn(projectId ?: NO_PROJECT, withUsage = false).associate { it.key to it.dataType }
+            fields.usableIn(projectId ?: NO_PROJECT, withUsage = false).associateBy { it.key }
         }
         private val roleKeys by lazy { roles.list().map { it.key }.toSet() }
+
+        /** Freies Feld zum Namen `cf_<schlüssel>` oder null. Feldschlüssel enthalten nie `_`, der Name ist also umkehrbar. */
+        fun customField(name: String): Field? =
+            name.takeIf { it.startsWith(CUSTOM) }?.let { customFields[it.removePrefix(CUSTOM).replace('_', '-')] }
 
         fun check(expr: Expr): ConditionProblem? =
             when (expr) {
@@ -113,13 +118,8 @@ class ConditionRules(
                 is Operand.Literal -> false
             }
 
-        /** null, wenn es das Feld im Geltungsbereich nicht gibt. Feldschlüssel enthalten nie `_`, der Name ist also umkehrbar. */
-        private fun kindOf(name: String): Kind? =
-            BUILT_IN[name]
-                ?: name
-                    .takeIf { it.startsWith(CUSTOM) }
-                    ?.let { customFields[it.removePrefix(CUSTOM).replace('_', '-')] }
-                    ?.let(::kindOf)
+        /** null, wenn es das Feld im Geltungsbereich nicht gibt. */
+        private fun kindOf(name: String): Kind? = BUILT_IN[name] ?: customField(name)?.let { kindOf(it.dataType) }
 
         private fun kindOf(type: FieldType): Kind =
             when (type) {

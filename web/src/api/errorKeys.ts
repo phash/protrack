@@ -91,6 +91,7 @@ export const API_ERROR_KEYS = [
   'workItem.tooDeep',
   'workItem.typeNotAllowedHere',
   'workItem.typeNotRoot',
+  'workflow.conditionNotMet',
   'workflow.endStatusChanged',
   'workflow.fixed',
   'workflow.inUse',
@@ -98,9 +99,15 @@ export const API_ERROR_KEYS = [
   'workflow.keyTaken',
   'workflow.modelInvalid',
   'workflow.nameInvalid',
+  'workflow.notClosed',
   'workflow.notFound',
   'workflow.revisionConflict',
   'workflow.scopeInvalid',
+  'workflow.stateConflict',
+  'workflow.targetStatusInvalid',
+  'workflow.targetStatusRequired',
+  'workflow.transitionNotFromStatus',
+  'workflow.transitionUnknown',
 ] as const;
 
 /** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */
