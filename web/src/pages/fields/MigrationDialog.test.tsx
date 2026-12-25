@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { mockFetch, problem, type MockCall, type MockReply } from '../../test/mockFetch';
 import { renderWithI18n } from '../../test/renderWithI18n';
-import { COLOR, CUSTOMER, EFFORT, NOTE } from '../../test/fields';
+import { binding, COLOR, CUSTOMER, EFFORT, NOTE } from '../../test/fields';
+import { CHANGE } from '../../test/workItemTypes';
 import { FieldManager } from './FieldManager';
 
 const RUN = '/api/v1/admin/fields/f-note/migration';
@@ -108,7 +109,7 @@ test('leeren: Lauf mit Revision und erwarteter Zahl, danach das Ergebnis auf der
   const dialog = await openDialog('Notiz');
   await dryRun(dialog, 'Zahl');
   await userEvent.click(
-    within(dialog).getByRole('radio', { name: 'Die 3 Werte endgültig löschen und umwandeln' }),
+    within(dialog).getByRole('radio', { name: '3 Werte endgültig löschen, die übrigen umwandeln' }),
   );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -151,6 +152,7 @@ test('alles umwandelbar: keine Wahl, der Lauf bricht bei neuen Verlusten ab; Fol
   expect(report).toHaveTextContent('Die Liste der Auswahlwerte wird gelöscht');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
   await waitFor(() => expect(posts(calls)).toHaveLength(2));
+  expect(await screen.findByText(/Entfallene Standardwerte: 2/)).toBeInTheDocument();
   expect(posts(calls)[1]?.body).toMatchObject({
     onImpossible: 'abort',
     expectedImpossible: 0,
@@ -177,6 +179,7 @@ test('Text zu Auswahl: fehlende Namen genannt, Anlegen verlangt einen neuen Prob
   const second = await dryRun(dialog);
   expect(posts(calls)[1]?.body).toEqual({ target: 'select', createMissingOptions: true });
   expect(second).toHaveTextContent('Neue Auswahlwerte: bald, offen');
+  expect(second).toHaveTextContent('Neue Auswahlwerte sehen alle, die das Feld sehen dürfen');
   // Namen nur aus unsichtbaren Tickets legt der Server nicht an.
   expect(second).toHaveTextContent(
     'Namen nur aus Tickets, die Sie nicht sehen dürfen: 1. Dafür entsteht kein Auswahlwert',
@@ -195,7 +198,7 @@ test('veralteter Bericht: neuer Probelauf von selbst, die Wahl beginnt von vorn'
   await renderWithI18n(<FieldManager scope="global" />);
   const dialog = await openDialog('Notiz');
   await dryRun(dialog, 'Zahl');
-  await userEvent.click(within(dialog).getByRole('radio', { name: /^Die 3 Werte/ }));
+  await userEvent.click(within(dialog).getByRole('radio', { name: /^3 Werte/ }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Es wurde nichts geändert');
   expect(posts(calls).map((c) => c.path)).toEqual([DRY, RUN, DRY]);
@@ -205,10 +208,20 @@ test('veralteter Bericht: neuer Probelauf von selbst, die Wahl beginnt von vorn'
   for (const radio of within(dialog).getAllByRole('radio')) expect(radio).not.toBeChecked();
 });
 
-test('412: Angaben bleiben, „Neu laden“ beginnt mit dem aktuellen Feld', async () => {
-  const { calls } = api({ ...NOTE, revision: 7 }, (call) =>
-    call.path === RUN ? problem(412, 'field.revisionConflict') : { json: CLEAN },
-  );
+test('412: Angaben bleiben, „Neu laden“ beginnt mit dem aktuellen Feld und seiner Revision', async () => {
+  const newer = { ...NOTE, dataType: 'date', validation: {}, revision: 7 };
+  let conflict = false;
+  const { calls } = mockFetch((call) => {
+    if (call.path === RUN) {
+      if (call.headers['If-Match'] === '"7"') return { json: CLEAN };
+      conflict = true;
+      return problem(412, 'field.revisionConflict');
+    }
+    if (call.method === 'POST') return { json: CLEAN };
+    if (call.path.endsWith('/work-item-types')) return { json: [] };
+    const field = conflict ? newer : NOTE;
+    return { json: call.path.endsWith('/fields') ? [field] : field };
+  });
   await renderWithI18n(<FieldManager scope="global" />);
   const dialog = await openDialog('Notiz');
   await dryRun(dialog, 'Zahl');
@@ -216,9 +229,136 @@ test('412: Angaben bleiben, „Neu laden“ beginnt mit dem aktuellen Feld', asy
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('inzwischen geändert');
   expect(within(dialog).getByLabelText('Neuer Datentyp')).toHaveValue('number');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Neu laden' }));
+  await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent('Bisher: Datum.'));
+  const reloaded = screen.getByRole('dialog');
+  expect(within(reloaded).queryByRole('region')).toBeNull();
+  await dryRun(reloaded);
+  await userEvent.click(within(reloaded).getByRole('button', { name: 'Datentyp ändern' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(calls.filter((c) => c.path === RUN).map((c) => c.headers['If-Match'])).toEqual([
+    '"1"',
+    '"7"',
+  ]);
+});
+
+test('nach dem Lauf gilt sofort die neue Revision, auch wenn die Liste noch lädt', async () => {
+  const newer = { ...NOTE, dataType: 'number', validation: {}, revision: 2 };
+  let done = false;
+  const { calls } = mockFetch((call) => {
+    if (call.path === RUN) done = true;
+    if (call.method === 'POST') return { json: CLEAN };
+    if (call.method === 'PATCH') return { json: { ...newer, revision: 3 } };
+    if (call.path.endsWith('/work-item-types')) return { json: [] };
+    if (!call.path.endsWith('/fields')) return { json: newer };
+    return done ? new Promise<MockReply>(() => undefined) : { json: [NOTE] };
+  });
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten: Notiz' }));
+  const edit = await screen.findByRole('dialog');
+  expect(within(edit).getByLabelText('Kleinster Wert')).toBeInTheDocument();
+  await userEvent.click(within(edit).getByRole('button', { name: 'Speichern' }));
   await waitFor(() =>
-    expect(calls.some((c) => c.path === '/api/v1/admin/fields/f-note')).toBe(true),
+    expect(calls.find((c) => c.method === 'PATCH')?.headers['If-Match']).toBe('"2"'),
   );
+});
+
+const TAGS = { ...COLOR, dataType: 'multi_select' };
+test.each([
+  { name: 'Auswahl zu Text', from: COLOR, target: 'Text', to: 'text', old: 'o-red', value: 'Rot' },
+  {
+    name: 'Mehrfachauswahl zu Auswahl',
+    from: TAGS,
+    target: 'Auswahl',
+    to: 'select',
+    old: ['o-red'],
+    value: 'o-red',
+  },
+])(
+  '$name: die offene Bindung zeigt und speichert den umgewandelten Standardwert',
+  async ({ from, target, to, old, value }) => {
+    let done = false;
+    let answerBindings: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => (answerBindings = resolve));
+    const { calls } = mockFetch(async (call) => {
+      if (call.path.endsWith('/migration')) done = true;
+      if (call.method === 'POST') return { json: CLEAN };
+      if (call.method === 'PUT') return { json: {} };
+      if (call.path.endsWith('/t-change/fields')) {
+        if (!done) return { json: [binding('t-change', 'f-color', { defaultValue: old })] };
+        await released;
+        return { json: [binding('t-change', 'f-color', { defaultValue: value })] };
+      }
+      if (call.path.endsWith('/work-item-types')) return { json: [CHANGE] };
+      const options = to === 'text' ? [] : from.options;
+      const field = done ? { ...from, dataType: to, options, revision: 4 } : from;
+      return { json: call.path.endsWith('/fields') ? [field] : field };
+    });
+    await renderWithI18n(<FieldManager scope="global" />);
+    await screen.findByRole('option', { name: 'Änderung (change)' });
+    await userEvent.selectOptions(screen.getByLabelText('Typ'), 'Änderung (change)');
+    await screen.findByRole('table', { name: 'Felder am Typ Änderung' });
+    const dialog = await openDialog('Farbe');
+    await dryRun(dialog, target);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Bis zur neuen Antwort steht kein alter Wert da, den jemand speichern könnte.
+    expect(screen.queryByRole('table', { name: 'Felder am Typ Änderung' })).toBeNull();
+    answerBindings();
+    const table = await screen.findByRole('table', { name: 'Felder am Typ Änderung' });
+    await userEvent.click(within(table).getByRole('button', { name: 'Bearbeiten: Farbe' }));
+    const edit = await screen.findByRole('dialog');
+    await userEvent.click(within(edit).getByRole('checkbox', { name: 'Pflichtfeld' }));
+    await userEvent.click(within(edit).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+        required: true,
+        defaultValue: value,
+        position: 0,
+      }),
+    );
+  },
+);
+
+test('Dialog während des Laufs geschlossen: Die Seite zeigt den Lauf und sein Scheitern', async () => {
+  let answer: (reply: MockReply) => void = () => undefined;
+  const { calls } = api(NOTE, (call) =>
+    call.path === RUN ? new Promise<MockReply>((resolve) => (answer = resolve)) : { json: CLEAN },
+  );
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  const abort = within(dialog).getByRole('button', { name: 'Abbrechen' });
+  await userEvent.click(abort);
+  expect(screen.getByRole('status')).toHaveTextContent('Der Datentyp von „Notiz“ wird geändert');
+  answer(problem(409, 'fieldMigration.reportOutdated'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('seit dem Probelauf geändert');
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  expect(posts(calls).map((c) => c.path)).toEqual([DRY, RUN]);
+});
+
+test('die Erfolgsmeldung steht in einem Bereich, den es schon vorher gab', async () => {
+  api(NOTE, () => ({ json: CLEAN }));
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  const status = screen.getAllByRole('status').find((s) => !dialog.contains(s));
+  expect(status).toBeEmptyDOMElement();
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  await waitFor(() => expect(status).toHaveTextContent('hat jetzt den Datentyp Zahl'));
+  expect(status).not.toHaveTextContent('Standardwerte');
+});
+
+test('200 fehlende Namen: Die Liste sagt, dass sie gekürzt sein kann', async () => {
+  const missingOptions = Array.from({ length: 200 }, (_, i) => `n${i}`);
+  api(NOTE, () => ({ json: { ...REPORT, missingOptions } }));
+  await renderWithI18n(<FieldManager scope="global" />);
+  const report = await dryRun(await openDialog('Notiz'), 'Auswahl');
+  expect(report).toHaveTextContent('Genannt sind höchstens 200 Namen');
 });
 
 test('während des Laufs eine Wartemeldung, doppeltes Absenden startet einen Lauf', async () => {
@@ -268,13 +408,14 @@ test('vor der Wahl steht der ganze Verlust, auch ohne sichtbares Beispiel', asyn
   );
   const choice = within(dialog).getByRole('group', { name: /^Was soll/ });
   const loss =
-    'Beim Löschen gehen verloren: Werte in Tickets: 3, Standardwerte: 2. Das zählt auch Tickets mit, die Sie nicht sehen dürfen.';
+    'Verlorene Werte in Tickets: 3 (auch aus Tickets, die Sie nicht sehen dürfen) Verlorene Standardwerte: 2';
   expect(choice).toHaveTextContent(loss);
   const clear = within(choice).getByRole('radio', { name: /endgültig löschen/ });
   expect(clear).toHaveAccessibleDescription(loss);
   expect(
-    within(choice).getByText(loss).compareDocumentPosition(clear) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
+    within(choice)
+      .getByText(/Verlorene Standardwerte/)
+      .compareDocumentPosition(clear) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   await userEvent.click(clear);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
@@ -284,4 +425,18 @@ test('vor der Wahl steht der ganze Verlust, auch ohne sichtbares Beispiel', asyn
     expectedImpossible: 3,
     expectedClearedDefaults: 2,
   });
+});
+
+test('die Wahl ist während des Laufs erkennbar gesperrt', async () => {
+  api(NOTE, (call) =>
+    call.path === RUN ? new Promise<MockReply>(() => undefined) : { json: REPORT },
+  );
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Notiz');
+  await dryRun(dialog, 'Zahl');
+  await userEvent.click(within(dialog).getByRole('radio', { name: /^3 Werte/ }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Datentyp ändern' }));
+  for (const radio of within(dialog).getAllByRole('radio')) {
+    expect(radio).toHaveAttribute('aria-disabled', 'true');
+  }
 });

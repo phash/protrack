@@ -22,7 +22,7 @@ interface Field {
 
 interface Binding {
   required: boolean;
-  defaultValue: string | null;
+  defaultValue: string | string[] | null;
   position: number;
 }
 
@@ -95,6 +95,10 @@ async function mockApi(page: Page): Promise<{ migrations: unknown[] }> {
         }
         const body = request.postDataJSON() as { target: string };
         migrations.push(body);
+        // Wie der echte Server: Der Standardwert wird mitgewandelt.
+        if (binding !== null && Array.isArray(binding.defaultValue)) {
+          binding = { ...binding, defaultValue: binding.defaultValue[0] ?? null };
+        }
         field = { ...field, dataType: body.target, revision: field.revision + 1 };
       }
       return route.fulfill({ json: report });
@@ -186,7 +190,9 @@ test('Auswahlfeld anlegen, ordnen, binden und den Datentyp mit Probelauf wechsel
   await migrate.getByRole('radio', { name: /endgültig löschen/ }).check();
   await migrate.getByRole('button', { name: 'Datentyp ändern' }).press('Enter');
   await expect(migrate).toBeHidden();
-  await expect(page.getByRole('status')).toContainText('Umgewandelt: 1, gelöscht: 2.');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Umgewandelt: 1, gelöscht: 2.' }),
+  ).toBeVisible();
   expect(migrations).toEqual([
     {
       target: 'select',
@@ -199,4 +205,9 @@ test('Auswahlfeld anlegen, ordnen, binden und den Datentyp mit Probelauf wechsel
   await expect(
     page.getByRole('table', { name: 'Globale Felder' }).getByRole('row', { name: /Farbe/ }),
   ).toContainText('Auswahl');
+
+  // Die offene Zuordnung zeigt den umgewandelten Standardwert, nicht den alten.
+  await bound.getByRole('button', { name: 'Bearbeiten: Farbe' }).click();
+  const rebind = page.getByRole('dialog', { name: 'Zuordnung bearbeiten: Farbe' });
+  await expect(rebind.getByRole('combobox', { name: 'Standardwert' })).toHaveValue('o-Blau');
 });

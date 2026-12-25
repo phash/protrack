@@ -48,10 +48,13 @@ function DefaultValueInput(props: {
   invalid: boolean;
   /** null: Dieser Bereich darf keine Konten auflisten. */
   accounts: Account[] | null;
+  /** ID des Hinweises zum Standardwert. */
+  hintId: string;
   onChange(draft: Draft): void;
 }): JSX.Element {
   const { t } = useTranslation(['workitem']);
-  const { field, stored, draft, accounts, onChange } = props;
+  const id = useId();
+  const { field, stored, draft, accounts, hintId, onChange } = props;
   const valueText = useValueText(accounts ?? []);
   const label = t('workitem:bindings.defaultValue');
   // Archivierte Werte sind nur noch wählbar, wenn sie schon der Standardwert sind.
@@ -61,7 +64,7 @@ function DefaultValueInput(props: {
 
   if (Array.isArray(draft)) {
     return (
-      <fieldset>
+      <fieldset aria-describedby={hintId}>
         <legend>{label}</legend>
         {options.length === 0 && <p>{t('workitem:options.empty')}</p>}
         {options.map((option) => (
@@ -86,14 +89,26 @@ function DefaultValueInput(props: {
     );
   }
   if (field.dataType === 'number') {
-    return <DecimalInput label={label} value={draft} invalid={props.invalid} onChange={onChange} />;
+    return (
+      <DecimalInput
+        label={label}
+        value={draft}
+        invalid={props.invalid}
+        describedBy={hintId}
+        onChange={onChange}
+      />
+    );
   }
   if (field.dataType === 'text') {
     return (
       <p>
         <label>
           {label}
-          <textarea value={draft} onChange={(e) => onChange(e.target.value)} />
+          <textarea
+            aria-describedby={hintId}
+            value={draft}
+            onChange={(e) => onChange(e.target.value)}
+          />
         </label>
       </p>
     );
@@ -103,7 +118,12 @@ function DefaultValueInput(props: {
       <p>
         <label>
           {label}
-          <input type="date" value={draft} onChange={(e) => onChange(e.target.value)} />
+          <input
+            type="date"
+            aria-describedby={hintId}
+            value={draft}
+            onChange={(e) => onChange(e.target.value)}
+          />
         </label>
       </p>
     );
@@ -123,11 +143,16 @@ function DefaultValueInput(props: {
   if (typeof stored === 'string' && !choices.some((choice) => choice.value === stored)) {
     choices.push({ value: stored, text: valueText(field, stored) });
   }
+  const noAccounts = field.dataType === 'user' && accounts === null;
   return (
     <p>
       <label>
         {label}
-        <select value={draft} onChange={(e) => onChange(e.target.value)}>
+        <select
+          aria-describedby={noAccounts ? `${id}-accounts ${hintId}` : hintId}
+          value={draft}
+          onChange={(e) => onChange(e.target.value)}
+        >
           <option value="">{t('workitem:bindings.noDefault')}</option>
           {choices.map((choice) => (
             <option key={choice.value} value={choice.value}>
@@ -136,8 +161,8 @@ function DefaultValueInput(props: {
           ))}
         </select>
       </label>{' '}
-      {field.dataType === 'user' && accounts === null && (
-        <small>{t('workitem:bindings.accountUnavailable')}</small>
+      {noAccounts && (
+        <small id={`${id}-accounts`}>{t('workitem:bindings.accountUnavailable')}</small>
       )}
     </p>
   );
@@ -241,12 +266,13 @@ function BindingDialog(props: {
             draft={draft}
             invalid={invalid}
             accounts={props.accounts}
+            hintId={`${id}-default`}
             onChange={(next) => {
               setDraft(next);
               setInvalid(false);
             }}
           />
-          <small>{t('workitem:bindings.defaultHint')}</small>
+          <small id={`${id}-default`}>{t('workitem:bindings.defaultHint')}</small>
         </div>
       )}
       <p>
@@ -419,6 +445,7 @@ export function BindingEditor(props: {
   const { scope, fields, typesVersion } = props;
   const api = fieldApi(scope);
   const { typesPath } = api;
+  const headingId = useId();
   const [types, setTypes] = useState<WorkItemType[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -452,11 +479,15 @@ export function BindingEditor(props: {
   }, [needsAccounts, errorText]);
 
   const type = types.find((candidate) => candidate.id === typeId);
+  // Mit dem Datentyp eines Felds ändern sich seine Standardwerte. Der Schlüssel verwirft dann die alten Bindungen sofort; sonst
+  // schriebe das nächste Speichern einen alten Wert über den umgewandelten.
+  const dataTypes = fields.map((field) => `${field.id}:${field.dataType}`).join();
+  const Heading = scope === 'global' ? 'h3' : 'h4';
   return (
-    <section aria-label={t('workitem:bindings.title')}>
+    <section aria-labelledby={headingId}>
+      <Heading id={headingId}>{t('workitem:bindings.title')}</Heading>
       {error !== null && <p role="alert">{error}</p>}
       <p>
-        {t('workitem:bindings.title')}{' '}
         <label>
           {t('workitem:bindings.type')}
           <select value={type?.id ?? ''} onChange={(e) => setTypeId(e.target.value)}>
@@ -471,7 +502,7 @@ export function BindingEditor(props: {
       </p>
       {type !== undefined && (
         <BindingList
-          key={type.id}
+          key={`${type.id} ${dataTypes}`}
           api={api}
           type={type}
           fields={fields}

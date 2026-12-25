@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { mockFetch } from '../../test/mockFetch';
 import { renderApp } from '../../test/renderApp';
@@ -13,8 +13,10 @@ test('Seite „Felder“ verwaltet die globalen Felder', async () => {
   expect(screen.getByRole('heading', { name: 'Felder' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Zurück zum Konto' })).toHaveAttribute('href', '/konto');
   expect(await screen.findByRole('rowheader', { name: /Notiz/ })).toBeInTheDocument();
-  expect(calls.map((c) => c.path).sort()).toEqual([
-    '/api/v1/admin/fields',
-    '/api/v1/admin/work-item-types',
-  ]);
+  await waitFor(() =>
+    expect(calls.map((c) => c.path).sort()).toEqual([
+      '/api/v1/admin/fields',
+      '/api/v1/admin/work-item-types',
+    ]),
+  );
 });

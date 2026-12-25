@@ -4,3 +4,9 @@
   color: GrayText;
   cursor: not-allowed;
 }
+
+/* Kästchen und Optionsfelder zeigen selbst weder Rahmen noch Farbe, ihre Beschriftung schon. */
+label:has([aria-disabled='true']) {
+  color: GrayText;
+  cursor: not-allowed;
+}

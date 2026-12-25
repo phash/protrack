@@ -226,6 +226,9 @@ test('im Projekt: Konto als Standardwert bleibt erhalten, ohne Verwaltungspfad',
   await userEvent.click(within(table).getByRole('button', { name: /^Bearbeiten/ }));
   const dialog = await screen.findByRole('dialog');
   expect(within(dialog).getByLabelText('Standardwert')).toHaveValue('u9');
+  expect(within(dialog).getByLabelText('Standardwert')).toHaveAccessibleDescription(
+    /wählt ein Administrator.*Füllt das Feld beim Anlegen/,
+  );
   await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
   await waitFor(() => expect(puts(calls)[0]?.body).toMatchObject({ defaultValue: 'u9' }));
   expect(calls.every((c) => c.path.startsWith(PROJECT))).toBe(true);
@@ -264,4 +267,23 @@ test('Fehler beim Zuordnen steht im Dialog, die Eingaben bleiben', async () => {
   await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Höchstzahl');
   expect(within(dialog).getByLabelText('Standardwert')).toHaveValue('offen');
+});
+
+test.each([NOTE, EFFORT, COLOR, { ...NOTE, dataType: 'date' }])(
+  'der Hinweis zum Standardwert hängt an der Eingabe (%#)',
+  async (field) => {
+    api({ fields: [field], bindings: [binding('t-change', field.id)] });
+    await renderWithI18n(<FieldManager scope="global" />);
+    const table = await chooseType('Änderung (change)');
+    await userEvent.click(within(table).getByRole('button', { name: /^Bearbeiten/ }));
+    expect(screen.getByLabelText('Standardwert')).toHaveAccessibleDescription(/Füllt das Feld/);
+  },
+);
+
+test('„Felder je Typ“ ist eine Überschrift', async () => {
+  api({ fields: [] });
+  await renderWithI18n(<FieldManager scope="global" />);
+  expect(
+    await screen.findByRole('heading', { name: 'Felder je Typ', level: 3 }),
+  ).toBeInTheDocument();
 });

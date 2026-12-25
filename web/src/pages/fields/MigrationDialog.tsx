@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { FormDialog } from '../../components/FormDialog';
@@ -11,6 +11,9 @@ import {
   type MigrationRequest,
 } from './fieldApi';
 import { useValueText } from './fieldText';
+
+/** So viele Namen nennt der Bericht höchstens. */
+const MAX_NAMES = 200;
 
 /** Vorgesehene Wechsel (Spec S1-2b 7.4). */
 const TARGETS: Record<DataType, readonly DataType[]> = {
@@ -89,8 +92,12 @@ function ReportView(props: {
         <p>
           {request.createMissingOptions
             ? t('workitem:migration.newOptions', { names: namesText() })
-            : t('workitem:migration.missingOptions', { names: namesText() })}
+            : t('workitem:migration.missingOptions', { names: namesText() })}{' '}
+          {report.missingOptions.length >= MAX_NAMES && t('workitem:migration.namesCapped')}
         </p>
+      )}
+      {request.createMissingOptions && report.missingOptions.length > 0 && (
+        <p>{t('workitem:migration.newOptionsVisible')}</p>
       )}
       {request.createMissingOptions && report.otherMissingOptions > 0 && (
         <p>{t('workitem:migration.hiddenOptions', { number: report.otherMissingOptions })}</p>
@@ -120,6 +127,8 @@ export function MigrationDialog(props: {
   onReload?: (() => void) | undefined;
   /** Führt Anfragen mit Fehleranzeige und Sperre aus; der Dialog schließt, wenn `action` true liefert. */
   onAction(action: () => Promise<boolean>): void;
+  /** Meldet Beginn und Ende des echten Laufs, auch wenn der Dialog inzwischen zu ist. */
+  onRunning(running: boolean): void;
   onDone(target: DataType, report: MigrationReport): void;
   onClose(): void;
 }): JSX.Element {
@@ -141,6 +150,15 @@ export function MigrationDialog(props: {
   const typeName = (type: DataType): string => t(`workitem:dataTypes.${DATA_TYPES[type]}`);
   const lossy = result !== null && result.report.impossible > 0;
 
+  // Ein Lauf überlebt den Dialog; danach gehört sein Fehler auf die Seite.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   async function dryRun(request: MigrationRequest, outdated: boolean): Promise<void> {
     const report = await api.dryRunMigration(field.id, request);
     setResult({ request, report, outdated });
@@ -151,6 +169,7 @@ export function MigrationDialog(props: {
     request: MigrationRequest,
     { impossible, clearedDefaults }: MigrationReport,
   ): Promise<boolean> {
+    props.onRunning(true);
     try {
       const report = await api.runMigration(field, {
         ...request,
@@ -162,9 +181,13 @@ export function MigrationDialog(props: {
       props.onDone(request.target, report);
       return true;
     } catch (e) {
-      if (!(e instanceof ApiError && e.key === 'fieldMigration.reportOutdated')) throw e;
+      const outdated = e instanceof ApiError && e.key === 'fieldMigration.reportOutdated';
+      if (!outdated || !mounted.current) throw e;
       await dryRun(request, true);
+      if (!mounted.current) throw e;
       return false;
+    } finally {
+      props.onRunning(false);
     }
   }
 
@@ -206,6 +229,7 @@ export function MigrationDialog(props: {
           type="radio"
           name={`${id}-choice`}
           required
+          aria-disabled={busy}
           aria-describedby={value === 'clear' ? `${id}-loss` : undefined}
           checked={choice === value}
           onChange={() => {
@@ -267,10 +291,14 @@ export function MigrationDialog(props: {
         <fieldset>
           <legend>{t('workitem:migration.choice')}</legend>
           <p id={`${id}-loss`}>
-            {t('workitem:migration.loss', {
-              values: result.report.impossible,
-              defaults: result.report.clearedDefaults,
-            })}
+            {t('workitem:migration.lossValues', { number: result.report.impossible })}
+            {result.report.clearedDefaults > 0 && (
+              <>
+                {' '}
+                <br />
+                {t('workitem:migration.lossDefaults', { number: result.report.clearedDefaults })}
+              </>
+            )}
           </p>
           {choiceInput('abort', t('workitem:migration.abort', { type: typeName(field.dataType) }))}
           {choiceInput(

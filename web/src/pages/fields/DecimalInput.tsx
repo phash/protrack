@@ -6,12 +6,15 @@ export function DecimalInput({
   label,
   value,
   invalid,
+  describedBy = '',
   ref,
   onChange,
 }: {
   label: string;
   value: string;
   invalid: boolean;
+  /** ID eines weiteren Hinweises zur Eingabe. */
+  describedBy?: string;
   ref?: Ref<HTMLInputElement>;
   onChange(value: string): void;
 }): JSX.Element {
@@ -26,7 +29,7 @@ export function DecimalInput({
           inputMode="decimal"
           autoComplete="off"
           aria-invalid={invalid}
-          aria-describedby={invalid ? `${id}-error ${id}-hint` : `${id}-hint`}
+          aria-describedby={`${invalid ? `${id}-error ` : ''}${id}-hint ${describedBy}`.trim()}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -36,7 +39,9 @@ export function DecimalInput({
         <>
           {' '}
           <strong id={`${id}-error`} role="alert">
-            {t('workitem:fieldForm.numberInvalid')}
+            {value.includes('.')
+              ? t('workitem:fieldForm.numberPoint')
+              : t('workitem:fieldForm.numberInvalid')}
           </strong>
         </>
       )}

@@ -3,7 +3,6 @@ import { Decimal, formatDecimal, parseDecimal } from './decimal';
 
 test.each([
   ['0,1', '0.1'],
-  ['0.1', '0.1'],
   ['123456789012345', '123456789012345'],
   ['100000000000000,01', '100000000000000.01'],
   [' -007,50 ', '-7.50'],
@@ -12,7 +11,7 @@ test.each([
   expect(parseDecimal(input)).toEqual(new Decimal(text));
 });
 
-test.each(['', 'abc', '1.000,5', '1e2', '1,', ',5', '--1', '1 000'])(
+test.each(['', 'abc', '1.000,5', '1.000', '0.1', '1e2', '1,', ',5', '--1', '1 000'])(
   '„%s“ ist keine Zahl',
   (input) => {
     expect(parseDecimal(input)).toBeNull();

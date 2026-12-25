@@ -10,9 +10,12 @@ export class Decimal {
   }
 }
 
-/** Liest eine Eingabe mit Komma oder Punkt als Dezimalzeichen; null, wenn sie keine Zahl ist. */
+/**
+ * Liest eine Eingabe mit Komma als Dezimalzeichen; null, wenn sie keine Zahl ist. Ein Punkt gilt nie: `1.000` hieße je nach
+ * Schreibweise tausend oder eins.
+ */
 export function parseDecimal(input: string): Decimal | null {
-  const match = /^(-?)0*(\d+)(?:[.,](\d+))?$/.exec(input.trim());
+  const match = /^(-?)0*(\d+)(?:,(\d+))?$/.exec(input.trim());
   if (match === null) return null;
   const [, sign = '', whole = '', fraction] = match;
   return new Decimal(sign + whole + (fraction === undefined ? '' : `.${fraction}`));

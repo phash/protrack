@@ -132,6 +132,8 @@ export function FieldManager(props: {
   const list = useManagedList<Field, OpenDialog>(api.fieldsPath);
   const { items: fields, loadError, dialog, busy } = list;
   const [notice, setNotice] = useState<string | null>(null);
+  /** Name des Felds, dessen Datentyp gerade wechselt; der Lauf geht auch ohne den Dialog weiter. */
+  const [migrating, setMigrating] = useState<string | null>(null);
 
   const all = fields ?? [];
   // Ein inzwischen gelöschtes Feld lässt sich nicht mehr bearbeiten; der Fehler steht dann auf der Seite.
@@ -224,28 +226,39 @@ export function FieldManager(props: {
                 return null;
               })
             }
-            onDone={(target, report) =>
+            onRunning={(running) => setMigrating(running ? field.name : null)}
+            onDone={(target, report) => {
+              const done = t('workitem:migration.done', {
+                name: field.name,
+                type: t(`workitem:dataTypes.${DATA_TYPES[target]}`),
+                converted: report.convertible,
+                cleared: report.impossible,
+              });
+              const number = report.clearedDefaults;
               setNotice(
-                t('workitem:migration.done', {
-                  name: field.name,
-                  type: t(`workitem:dataTypes.${DATA_TYPES[target]}`),
-                  converted: report.convertible,
-                  cleared: report.impossible,
-                }),
-              )
-            }
+                number === 0 ? done : `${done} ${t('workitem:migration.doneDefaults', { number })}`,
+              );
+            }}
           />
         );
     }
   }
 
+  function statusText(): string | null {
+    if (fields === null) return loadError === null ? t('project:common.loading') : null;
+    // Im offenen Dialog steht der Hinweis dort.
+    if (migrating !== null && dialog?.kind !== 'migrate') {
+      return t('workitem:migration.running', { name: migrating });
+    }
+    return notice;
+  }
+
   return (
     <>
       {pageError !== null && <p role="alert">{pageError}</p>}
-      {notice !== null && <p role="status">{notice}</p>}
-      {fields === null ? (
-        loadError === null && <p role="status">{t('project:common.loading')}</p>
-      ) : (
+      {/* Immer da: Manche Screenreader sagen einen Bereich nicht an, der erst mit seinem Text entsteht. */}
+      <p role="status">{statusText()}</p>
+      {fields !== null && (
         <>
           <p>
             <button ref={createButton} type="button" onClick={() => open({ kind: 'create' })}>

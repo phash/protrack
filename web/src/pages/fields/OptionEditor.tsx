@@ -40,8 +40,7 @@ export function OptionEditor(props: {
   const [added, setAdded] = useState(0);
   const [announcement, setAnnouncement] = useState('');
 
-  // Neue und entfernte Zeilen brauchen ein Ziel für den Fokus. Beim Verschieben setzt ihn React nur zurück, wenn der Knopf ihn
-  // hatte; Safari gibt ihn einem Knopf beim Klicken nicht.
+  // Neue und entfernte Zeilen brauchen ein Ziel für den Fokus. Beim Verschieben behält ihn der Knopf von selbst.
   const focusTarget = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (focusTarget.current === null) return;
@@ -50,7 +49,10 @@ export function OptionEditor(props: {
   }, [rows]);
 
   const kept = rows.filter((row) => !row.removed);
-  const nameOf = (row: Row): string => row.name.trim() || t('workitem:options.unnamed');
+  /** Umbenennen und Archivieren zugleich lehnt der Server ab; die Eingabe bleibt in der Zeile, falls es zurückgenommen wird. */
+  const effectiveName = ({ stored, archived, name }: Row): string =>
+    archived && stored !== undefined ? stored.name : name;
+  const nameOf = (row: Row): string => effectiveName(row).trim() || t('workitem:options.unnamed');
   const label = (action: string, row: Row): string =>
     t('project:common.forName', { action, name: nameOf(row) });
 
@@ -58,7 +60,7 @@ export function OptionEditor(props: {
     setRows(rows.map((row) => (row.key === key ? { ...row, ...values } : row)));
   }
 
-  function move(row: Row, step: -1 | 1, button: string): void {
+  function move(row: Row, step: -1 | 1): void {
     const position = kept.indexOf(row) + step;
     const neighbour = kept[position];
     if (neighbour === undefined) return;
@@ -72,7 +74,6 @@ export function OptionEditor(props: {
         total: kept.length,
       }),
     );
-    focusTarget.current = button;
   }
 
   function usage(option: FieldOption): { inUse: boolean | null; text: string } {
@@ -83,14 +84,12 @@ export function OptionEditor(props: {
 
   function moveButton(row: Row, step: -1 | 1): JSX.Element {
     const text = step === -1 ? t('workitem:options.up') : t('workitem:options.down');
-    const button = `${id}-${row.key}-${step === -1 ? 'up' : 'down'}`;
     return (
       <button
-        id={button}
         type="button"
         aria-disabled={kept[kept.indexOf(row) + step] === undefined}
         aria-label={label(text, row)}
-        onClick={() => move(row, step, button)}
+        onClick={() => move(row, step)}
       >
         {text}
       </button>
@@ -127,7 +126,7 @@ export function OptionEditor(props: {
                 autoComplete="off"
                 readOnly={nameReason !== null}
                 aria-describedby={nameReason === null ? undefined : nameId}
-                value={row.name}
+                value={effectiveName(row)}
                 onChange={(e) => change(row.key, { name: e.target.value })}
               />
             </label>{' '}
@@ -139,10 +138,7 @@ export function OptionEditor(props: {
                   type="checkbox"
                   aria-label={label(t('workitem:options.archived'), row)}
                   checked={row.archived}
-                  onChange={() => {
-                    // Umbenennen und Archivieren zugleich lehnt der Server ab.
-                    change(row.key, { archived: !row.archived, name: stored.name });
-                  }}
+                  onChange={() => change(row.key, { archived: !row.archived })}
                 />
                 {t('workitem:options.archived')}
               </label>
@@ -176,9 +172,10 @@ export function OptionEditor(props: {
       onReload={props.onReload}
       onSubmit={() =>
         props.onSave(
-          kept.map(({ stored, name, archived }) =>
-            stored === undefined ? { name, archived } : { id: stored.id, name, archived },
-          ),
+          kept.map((row) => {
+            const value = { name: effectiveName(row), archived: row.archived };
+            return row.stored === undefined ? value : { id: row.stored.id, ...value };
+          }),
         )
       }
       onClose={props.onClose}

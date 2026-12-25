@@ -129,3 +129,15 @@ test('wird die Nutzung erst beim Speichern bekannt, nennt der gelöschte Wert de
   expect(within(screen.getByRole('dialog')).getByRole('alert')).toBeInTheDocument();
   expect(button('Löschen: Grün')).toBeDisabled();
 });
+
+test('Archivieren und zurücknehmen behält den getippten Namen', async () => {
+  const onSave = await renderEditor();
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('Auswahlwert 1'), 'er');
+  await user.click(screen.getByRole('checkbox', { name: 'Archiviert: Roter' }));
+  expect(screen.getByLabelText('Auswahlwert 1')).toHaveValue('Rot');
+  await user.click(screen.getByRole('checkbox', { name: 'Archiviert: Rot' }));
+  expect(screen.getByLabelText('Auswahlwert 1')).toHaveValue('Roter');
+  await user.click(button('Speichern'));
+  expect(onSave.mock.calls[0]?.[0]).toContainEqual({ id: 'o-red', name: 'Roter', archived: false });
+});

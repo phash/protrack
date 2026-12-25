@@ -273,3 +273,15 @@ test('Ladefehler erscheint als Katalogtext', async () => {
     'Dafür fehlt die Berechtigung.',
   );
 });
+
+test('ein Punkt wird mit Begründung abgelehnt, denn 1.000 ist mehrdeutig', async () => {
+  const { calls } = api([EFFORT]);
+  await renderWithI18n(<FieldManager scope="global" />);
+  const dialog = await openDialog('Bearbeiten: Aufwand');
+  const max = within(dialog).getByLabelText('Größter Wert');
+  await userEvent.clear(max);
+  await userEvent.type(max, '1.000{Enter}');
+  expect(within(dialog).getByRole('alert')).toHaveTextContent('Bitte ohne Punkt');
+  expect(max).toHaveFocus();
+  expect(sent(calls, 'PATCH')).toHaveLength(0);
+});

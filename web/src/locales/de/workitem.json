@@ -100,8 +100,9 @@
     "max": "Größter Wert",
     "earliest": "Frühestes Datum",
     "latest": "Spätestes Datum",
-    "numberHint": "Dezimalzeichen ist Komma oder Punkt, ohne Tausenderzeichen.",
-    "numberInvalid": "Das ist keine Zahl. Beispiel: 1234,5"
+    "numberHint": "Dezimalzeichen ist das Komma, ohne Tausenderzeichen.",
+    "numberInvalid": "Das ist keine Zahl. Beispiel: 1234,5",
+    "numberPoint": "Bitte ohne Punkt: 1.000 kann tausend oder eins heißen. Schreiben Sie 1000 oder 1,5."
   },
   "dataTypes": {
     "text": "Text",
@@ -180,7 +181,7 @@
     "moreExamples": "Nicht einzeln genannt: {{number}}. Die Liste zeigt höchstens 20 Werte und nur aus Tickets, die Sie sehen dürfen.",
     "missingOptions": "Ohne passenden Auswahlwert: {{names}}",
     "newOptions": "Neue Auswahlwerte: {{names}}",
-    "andMore": "{{names}} und {{number}} weitere",
+    "andMore": "{{names}} und {{number}} weitere aus Tickets, die Sie nicht sehen dürfen",
     "onlyMore": "{{number}}, aus Tickets, die Sie nicht sehen dürfen",
     "clearedDefaults": "Standardwerte, die sich nicht umwandeln lassen und entfallen: {{number}}",
     "validationReset": "Die Prüfung des Felds entfällt und lässt sich danach neu festlegen.",
@@ -188,12 +189,17 @@
     "irreversible": "Der Wechsel lässt sich nicht rückgängig machen.",
     "choice": "Was soll mit den nicht umwandelbaren Werten geschehen?",
     "abort": "Nichts ändern, der Datentyp bleibt {{type}}",
-    "clear": "Die {{number}} Werte endgültig löschen und umwandeln",
-    "clearOne": "Den einen Wert endgültig löschen und umwandeln",
+    "clear": "{{number}} Werte endgültig löschen, die übrigen umwandeln",
+    "clearOne": "1 Wert endgültig löschen, die übrigen umwandeln",
     "done": "Das Feld „{{name}}“ hat jetzt den Datentyp {{type}}. Umgewandelt: {{converted}}, gelöscht: {{cleared}}.",
     "hiddenOptions": "Namen nur aus Tickets, die Sie nicht sehen dürfen: {{number}}. Dafür entsteht kein Auswahlwert; diese Werte zählen als nicht umwandelbar.",
     "noExamples": "Es sind Werte betroffen, obwohl hier kein Beispiel steht: Sie stehen in Tickets, die Sie nicht sehen dürfen.",
-    "loss": "Beim Löschen gehen verloren: Werte in Tickets: {{values}}, Standardwerte: {{defaults}}. Das zählt auch Tickets mit, die Sie nicht sehen dürfen.",
-    "forbidden": "Ihnen fehlt in diesem Projekt die Berechtigung „Migration starten“. „Verwalten“ oder ein Administratorkonto ersetzen sie nicht. Es wurde nichts geändert."
+    "forbidden": "Ihnen fehlt in diesem Projekt die Berechtigung „Migration starten“. „Verwalten“ oder ein Administratorkonto ersetzen sie nicht. Es wurde nichts geändert.",
+    "running": "Der Datentyp von „{{name}}“ wird geändert … Das kann einige Sekunden dauern.",
+    "namesCapped": "Genannt sind höchstens 200 Namen, es können mehr fehlen.",
+    "newOptionsVisible": "Neue Auswahlwerte sehen alle, die das Feld sehen dürfen, auch ohne Zugriff auf die Tickets, aus denen die Namen stammen.",
+    "lossValues": "Verlorene Werte in Tickets: {{number}} (auch aus Tickets, die Sie nicht sehen dürfen)",
+    "lossDefaults": "Verlorene Standardwerte: {{number}}",
+    "doneDefaults": "Entfallene Standardwerte: {{number}}."
   }
 }
