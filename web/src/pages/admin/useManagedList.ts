@@ -8,7 +8,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from 'react';
-import { apiFetch } from '../../api/client';
+import { ApiError, apiFetch } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
 import { useAdminAction } from './adminShared';
 
@@ -17,6 +17,8 @@ export interface ManagedList<T, D> {
   items: T[] | null;
   setItems: Dispatch<SetStateAction<T[] | null>>;
   loadError: string | null;
+  /** Schlüssel zu [loadError], wenn der Fehler vom Server kommt. */
+  loadErrorKey: string | null;
   /** Lädt neu, weil sich an anderer Stelle der Seite etwas geändert hat. */
   reload(): void;
   /** Wie oft die Liste nach einer eigenen Änderung neu geladen ist; Auslöser für [useRescuedFocus]. */
@@ -41,7 +43,7 @@ export interface ManagedList<T, D> {
 export function useManagedList<T, D extends object>(path: string): ManagedList<T, D> {
   const errorText = useErrorText();
   const [items, setItems] = useState<T[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ text: string; key: string | null } | null>(null);
   const [dialog, setDialog] = useState<D | null>(null);
   const [savedFrom, setSavedFrom] = useState<D | null>(null);
   const { error, errorKey, busy, run, clear } = useAdminAction();
@@ -57,7 +59,9 @@ export function useManagedList<T, D extends object>(path: string): ManagedList<T
         setLoadError(null);
         if (request.afterChange) setReloads((n) => n + 1);
       })
-      .catch((e: unknown) => active && setLoadError(errorText(e)));
+      .catch((e: unknown) => {
+        if (active) setLoadError({ text: errorText(e), key: e instanceof ApiError ? e.key : null });
+      });
     return () => {
       active = false;
     };
@@ -74,7 +78,8 @@ export function useManagedList<T, D extends object>(path: string): ManagedList<T
   return {
     items,
     setItems,
-    loadError,
+    loadError: loadError?.text ?? null,
+    loadErrorKey: loadError?.key ?? null,
     reload,
     reloads,
     dialog,

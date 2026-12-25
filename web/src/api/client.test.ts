@@ -131,3 +131,10 @@ test('If-Match und Dezimalzahlen gehen unverändert hinaus', async () => {
   expect(init.headers).toMatchObject({ 'If-Match': '"3"' });
   expect(init.body).toBe('{"min":0.30000000000000001,"list":[-7]}');
 });
+
+test('apiFetch gibt mit dem Fehler alle Angaben aus problem json weiter', async () => {
+  const violations = [{ rule: 'no_end_status' }];
+  mockFetch(() => ({ status: 400, json: { key: 'workflow.modelInvalid', violations } }));
+  const error = await apiFetch('GET', '/api/v1/x').catch((e: unknown) => e);
+  expect(error).toMatchObject({ key: 'workflow.modelInvalid', problem: { violations } });
+});

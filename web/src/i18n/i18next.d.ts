@@ -5,6 +5,7 @@ import type common from '../locales/de/common.json';
 import type errors from '../locales/de/errors.json';
 import type gantt from '../locales/de/gantt.json';
 import type project from '../locales/de/project.json';
+import type workflow from '../locales/de/workflow.json';
 import type workitem from '../locales/de/workitem.json';
 
 declare module 'i18next' {
@@ -18,6 +19,7 @@ declare module 'i18next' {
       admin: typeof admin;
       project: typeof project;
       workitem: typeof workitem;
+      workflow: typeof workflow;
     };
   }
 }

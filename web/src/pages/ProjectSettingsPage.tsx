@@ -5,6 +5,7 @@ import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useAdminAction } from './admin/adminShared';
 import { FieldManager } from './fields/FieldManager';
+import { WorkflowManager } from './workflows/WorkflowManager';
 import { TypeManager } from './workItemTypes/TypeManager';
 import { AGENT_LIMIT_MODES, AGENT_SELECTABLE_ACTIONS, type AgentLimitMode } from './agentLimit';
 
@@ -362,6 +363,7 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
             <h3>{t('workitem:fields.title')}</h3>
             <FieldManager scope={{ projectKey: key }} typesVersion={typesVersion} />
           </section>
+          <WorkflowManager scope={{ projectKey: key }} typesVersion={typesVersion} />
         </>
       )}
     </section>

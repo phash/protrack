@@ -87,6 +87,10 @@ test('account page verlinkt die Typen nur für Administratoren', async () => {
 test('account page verlinkt die Felder nur für Administratoren', async () => {
   mockFetch(() => ({ json: { ...ADA, isAdmin: true } }));
   const { unmount } = await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Workflows verwalten' })).toHaveAttribute(
+    'href',
+    '/verwaltung/workflows',
+  );
   expect(await screen.findByRole('link', { name: 'Felder verwalten' })).toHaveAttribute(
     'href',
     '/verwaltung/felder',

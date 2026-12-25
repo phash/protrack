@@ -6,6 +6,7 @@ import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockF
 import { renderApp } from '../test/renderApp';
 import { COLOR, CUSTOMER } from '../test/fields';
 import { CHANGE, RISK } from '../test/workItemTypes';
+import { DEFAULT, OWN, workflowBinding } from '../test/workflows';
 import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
 import { ProjectSettingsPage } from './ProjectSettingsPage';
 
@@ -65,6 +66,10 @@ function api(
         return { json: [CHANGE, RISK] };
       case '/api/v1/projects/PT/fields':
         return { json: [COLOR, CUSTOMER] };
+      case '/api/v1/projects/PT/workflows':
+        return { json: [DEFAULT, OWN] };
+      case '/api/v1/projects/PT/workflow-bindings':
+        return { json: [workflowBinding('t-change', { otherTickets: 0 })] };
       default:
         return { status: 404 };
     }
@@ -315,4 +320,24 @@ test('nach dem Löschen eines Typs ist ein nur dort zugeordnetes Feld löschbar'
   await userEvent.click(await screen.findByRole('button', { name: 'Löschen: Risiko' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Endgültig löschen' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Löschen: Kunde' })).toBeEnabled());
+});
+
+test('Abschnitt „Workflows“ zeigt eigene Workflows änderbar und die Zuordnung je Typ', async () => {
+  const { calls } = api();
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('heading', { name: 'Workflows' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Eigener' })).toBeInTheDocument();
+  expect(await screen.findByRole('table', { name: 'Workflow je Typ' })).toBeInTheDocument();
+  expect(calls.some((c) => c.path.startsWith('/api/v1/admin'))).toBe(false);
+});
+
+test('Administrator ohne „Ansehen“ sieht den Abschnitt „Workflows“ nicht', async () => {
+  const { calls } = api({}, (call) =>
+    call.path.includes('/workflow') ? problem(404, 'project.notFound') : undefined,
+  );
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByRole('button', { name: 'Bearbeiten: Kunde' })).toBeInTheDocument();
+  await waitFor(() => expect(calls.some((c) => c.path.includes('/workflow'))).toBe(true));
+  expect(screen.queryByRole('heading', { name: /Workflow/ })).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
