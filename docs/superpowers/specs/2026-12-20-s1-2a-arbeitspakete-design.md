@@ -333,3 +333,38 @@ jetzt als Parameter entgegen.
 - Genaue Versionen von commonmark-java und OWASP Java HTML Sanitizer (aktuelle stabile Fassung).
 - Der Satz der Icons (rund 20, aus einer bereits genutzten oder freien Icon-Sammlung).
 - Anpassung bestehender Testdaten, die Typen mit Schlüsseln wie `epic` anlegen.
+
+## 10. Nachträge aus dem Bau (2026-12-25)
+
+- **Höchstens 50 Ebenen je Baum.** `phase` und `work_package` dürfen in sich selbst liegen. Ohne Grenze wuchs
+  PostgreSQL 18.7 beim Einfügen in den GiST-Index über `path` ab rund 254 Ebenen auf etwa 6 GB und wurde beendet,
+  der ganze Server ging in die Wiederherstellung. Anlegen und Umhängen antworten darüber mit 409
+  `workItem.tooDeep`; ein CHECK auf `work_item.path` sichert dasselbe in der Datenbank.
+- **Sperrreihenfolge** beim Umhängen und beim Setzen der Stufe: Zählerzeile des Projekts, Zeile des
+  Sichtbarkeitsschemas und Projektzeile (beide `FOR SHARE`), beim Setzen der Stufe die Zielstufe, dann die Tickets.
+  Sonst verklemmen sich beide Vorgänge mit einem Schemawechsel oder dem Löschen einer Stufe. Die Schemazeile sperrt
+  auch das Anlegen, damit sich Ränge nicht mitten in der Prüfung des Triggers verschieben.
+- **`inUse` eines Typs** ist im Projektpfad nur für projekteigene Typen und nur für Verwaltende gesetzt, sonst
+  `null`. Sonst ließe sich daran erkennen, dass es unsichtbare Tickets dieses Typs gibt. Bewusste Ausnahme von
+  Abschnitt 5: Verwaltende ohne Freigabe für eine Stufe erfahren bei eigenen Typen, Administratoren bei globalen, dass
+  irgendein Ticket den Typ nutzt, aber weder Nummer noch Titel noch Stufe. Sonst wäre die Sperre nicht erklärbar.
+- **Historie:** Beim Umhängen bekommt jeder Nachfahre einen Eintrag `path` ohne alten und neuen Wert, weil alte Pfade
+  Nummern unsichtbarer Tickets verraten könnten. Frühere Fassungen eines gelöschten Kommentars bleiben in `activity`
+  gespeichert und werden beim Lesen ausgeblendet; aus der Kommentarzeile selbst ist der Text entfernt.
+- **HTTP:** Fehlt `If-Match`, ist die Antwort 428 `request.ifMatchMissing`.
+- **Offen: Verantwortliche ohne Sicht.** Geleert wird nur beim Umhängen und beim Ändern der Stufe (7.4). Verliert jemand
+  die Sicht durch geänderte Gruppen, Rollen, Freigaben oder Mitgliedschaften, bleibt der Eintrag stehen.
+- **Offen: Verklemmung zweier Schemawechsel.** Wechseln zwei Administratoren gleichzeitig das Sichtbarkeitsschema
+  desselben Projekts, während ein dritter Vorgang dessen Stufen ändert, kann der zweite Wechsel beim Wiederholen
+  verklemmen (`JdbcProjects.assignSecurityScheme`, älter als S1-2a, durch Lesen gefunden, nicht nachgestellt).
+- **Für die Messung (E-G3-16):** Jedes Anlegen, Umhängen und Setzen der Stufe sperrt die Schemazeile `FOR SHARE`, die sich
+  viele Projekte teilen können.
+- **Offen bis S1-7:**
+  - Die Listen der Kindtickets und der Kommentare haben keine Seiten und liefern Beschreibung und Text mit. Eine Seite der
+    Historie kann alte und neue Beschreibungen in voller Länge enthalten. Vor der OpenAPI-Beschreibung ist zu entscheiden,
+    ob die Listen Seiten bekommen und lange Texte weglassen.
+  - Bearbeitet ein Agent im Auftrag den Kommentar eines Menschen, nennt die Historie den Agenten, der Kommentar selbst
+    aber weiter den Menschen. Vor den Tokens im Auftrag ist zu entscheiden, ob der letzte Bearbeiter am Kommentar steht
+    oder Agenten menschliche Kommentare nicht bearbeiten dürfen.
+  - In `identity.http` und `project.http` wird bei unpassendem `Accept` vermutlich erst geschrieben und dann 406
+    gemeldet (im Quelltext gesehen, nicht getestet); `workitem.http` lehnt vorher ab.

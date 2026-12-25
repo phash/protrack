@@ -77,6 +77,20 @@ class CopyDataGeneratorTest {
     }
 
     @Test
+    fun `items use the seeded types in a fixed distribution`() {
+        val perType =
+            jdbc
+                .sql("SELECT t.key, count(*) AS n FROM work_item w JOIN work_item_type t ON t.id = w.type_id GROUP BY t.key")
+                .query { rs, _ -> rs.getString("key") to rs.getLong("n") }
+                .list()
+                .toMap()
+        // feste Werte für den festen Seed (CI_SMALL)
+        assertThat(perType).isEqualTo(mapOf("epic" to 552L, "story" to 5_030L, "task" to 5_073L, "milestone" to 345L))
+        assertThat(count("SELECT count(*) FROM work_item_type")).isEqualTo(8)
+        assertThat(count("SELECT count(*) FROM work_item_type WHERE NOT is_fixed")).isEqualTo(0)
+    }
+
+    @Test
     fun `effective rights per group equal the role definition`() {
         val p = jdbc.sql("SELECT id FROM project WHERE key = 'P000'").query(UUID::class.java).single()
         val expected =

@@ -10,6 +10,9 @@ export default defineConfig({
     globals: false,
   },
   server: {
+    // Der Icon-Test liest die Liste des Servers. Ohne ausdrückliche Freigabe hinge das daran, ob oberhalb von `web/` zufällig
+    // eine Datei wie `pnpm-workspace.yaml` liegt.
+    fs: { allow: ['.', '../app/src/main/kotlin/org/protrack/workitem/WorkItemTypes.kt'] },
     proxy: { '/api': 'http://localhost:8080' },
   },
   preview: {

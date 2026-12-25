@@ -6,6 +6,9 @@ spring-modulith = "2.2.0"
 flowable = "8.0.0"
 archunit = "1.5.1"
 kotest = "6.2.7"
+commonmark = "0.33.0"
+owasp-html-sanitizer = "20261223.1"
+jsoup = "1.24.1"
 ktlint-plugin = "14.2.0"
 ktlint = "1.8.0"
 postgres-image = "18.7"
@@ -27,6 +30,10 @@ spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-a
 flowable-starter-process = { module = "org.flowable:flowable-spring-boot-starter-process" }
 spring-security-crypto = { module = "org.springframework.security:spring-security-crypto" }
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
+commonmark = { module = "org.commonmark:commonmark", version.ref = "commonmark" }
+commonmark-gfm-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version.ref = "commonmark" }
+commonmark-gfm-strikethrough = { module = "org.commonmark:commonmark-ext-gfm-strikethrough", version.ref = "commonmark" }
+owasp-html-sanitizer = { module = "com.googlecode.owasp-java-html-sanitizer:owasp-java-html-sanitizer", version.ref = "owasp-html-sanitizer" }
 jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
 
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
@@ -41,6 +48,7 @@ testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-jun
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
 
 [plugins]

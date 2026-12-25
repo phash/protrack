@@ -146,15 +146,34 @@ class TestData(
             .update()
     }
 
+    /** Freier Typ, ohne [projectId] global; [parents] sind die erlaubten Eltern-Typen, `icon` ist `task`. */
     fun type(
         key: String,
         capabilities: Set<String> = emptySet(),
-    ): UUID =
-        insert(
-            "INSERT INTO work_item_type (id, key, capabilities) VALUES (:id, :key, string_to_array(:capabilities, ','))",
-            "key" to key,
-            "capabilities" to capabilities.joinToString(","),
-        )
+        parents: Set<UUID> = emptySet(),
+        mayBeRoot: Boolean = "subitem" !in capabilities,
+        projectId: UUID? = null,
+    ): UUID {
+        val id =
+            insert(
+                """
+                INSERT INTO work_item_type (id, key, name, icon, capabilities, may_be_root, project_id)
+                VALUES (:id, :key, :key, 'task', string_to_array(:capabilities, ','), :mayBeRoot, CAST(:projectId AS uuid))
+                """.trimIndent(),
+                "key" to key,
+                "capabilities" to capabilities.joinToString(","),
+                "mayBeRoot" to mayBeRoot,
+                "projectId" to projectId,
+            )
+        parents.forEach { parentId ->
+            jdbc
+                .sql("INSERT INTO work_item_type_parent (type_id, parent_type_id) VALUES (:id, :parentId)")
+                .param("id", id)
+                .param("parentId", parentId)
+                .update()
+        }
+        return id
+    }
 
     /** Legt nur die Zeile in work_item an. number aus work_item_number_seq, path aus dem Pfad des Elternteils plus number. */
     fun workItem(

@@ -78,6 +78,33 @@ interface Projects {
         levelId: UUID,
     ): Project
 
+    /**
+     * Projektstufe (`v_project_security_level_v1.id`) zur Vorgabestufe [Project.defaultLevelId]. Sperrt die Projektzeile bis
+     * zum Ende der Transaktion gegen einen Wechsel von Vorgabestufe und Sichtbarkeitsschema.
+     */
+    fun defaultProjectLevel(id: UUID): UUID
+
+    /**
+     * Sperrt das Sichtbarkeitsschema des Projekts, dann die Projektzeile, beide bis zum Ende der Transaktion: Weder Stufen,
+     * Ränge und Freigaben des Schemas noch Vorgabestufe und Schema des Projekts ändern sich, andere Leser laufen weiter. Wer
+     * Arbeitspakete anlegt oder ihre Stufe ändert, ruft das vor der ersten Sperre auf Arbeitspaketen auf; Änderungen am
+     * Schema sperren in derselben Reihenfolge und warten zuletzt auf Arbeitspakete.
+     */
+    fun lockSecurityScheme(id: UUID)
+
+    /**
+     * Projektstufe (`v_project_security_level_v1.id`) zur Stufe [schemeLevelId] ([SchemeLevel.id]) oder null, wenn sie nicht
+     * im Sichtbarkeitsschema des Projekts liegt. Sperrt die Projektstufe bis zum Ende der Transaktion gegen Löschen;
+     * wie [lockSecurityScheme] vor der ersten Sperre auf Arbeitspaketen aufrufen.
+     */
+    fun projectLevel(
+        id: UUID,
+        schemeLevelId: UUID,
+    ): UUID?
+
+    /** Umkehrung von [projectLevel] für alle Stufen des Projekts: Projektstufe -> [SchemeLevel.id]. */
+    fun schemeLevelIds(id: UUID): Map<UUID, UUID>
+
     fun members(id: UUID): List<Membership>
 
     /**

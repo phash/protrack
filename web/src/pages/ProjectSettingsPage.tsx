@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useAdminAction } from './admin/adminShared';
+import { TypeManager } from './workItemTypes/TypeManager';
 import { AGENT_LIMIT_MODES, AGENT_SELECTABLE_ACTIONS, type AgentLimitMode } from './agentLimit';
 
 interface Named {
@@ -253,7 +254,7 @@ export function ProjectSettingsPage(): JSX.Element {
 }
 
 function ProjectSettings(props: { projectKey: string }): JSX.Element {
-  const { t } = useTranslation(['project', 'errors']);
+  const { t } = useTranslation(['project', 'errors', 'workitem']);
   const errorText = useErrorText();
   const key = props.projectKey;
   const base = `/api/v1/projects/${encodeURIComponent(key)}`;
@@ -348,6 +349,10 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
               })
             }
           />
+          <section>
+            <h3>{t('workitem:types.title')}</h3>
+            <TypeManager scope={{ projectKey: key }} />
+          </section>
         </>
       )}
     </section>

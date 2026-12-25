@@ -71,6 +71,7 @@ export function AccountPage(): JSX.Element | null {
           <Link to="/verwaltung/sichtbarkeitsschemata">
             {t('auth:account.manageSecuritySchemes')}
           </Link>{' '}
+          <Link to="/verwaltung/typen">{t('auth:account.manageTypes')}</Link>{' '}
           <Link to="/verwaltung/projekte">{t('auth:account.manageProjects')}</Link>
         </nav>
       )}

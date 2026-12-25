@@ -55,4 +55,24 @@ class JdbcProjectAccess(
             .param("projectId", projectId)
             .query(Boolean::class.java)
             .single()
+
+    override fun clearedLevels(
+        userId: UUID,
+        projectId: UUID,
+        action: PermissionAction,
+    ): Set<UUID> =
+        jdbc
+            .sql(
+                """
+                SELECT DISTINCT sl.id
+                  FROM v_identity_group_member_v1 gm
+                  JOIN v_project_role_grant_v1 rg ON rg.group_id = gm.group_id
+                  JOIN v_project_security_level_v1 sl ON sl.rank <= rg.clearance_rank
+                 WHERE gm.user_id = :userId AND rg.action = :action AND rg.project_id = :projectId AND sl.project_id = :projectId
+                """.trimIndent(),
+            ).param("userId", userId)
+            .param("action", action.key)
+            .param("projectId", projectId)
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) }
+            .set()
 }

@@ -1,6 +1,7 @@
 /**
  * Alle Fehlerschlüssel, die der Server in `problem+json` liefert: jede `IdentityException("…")` unter
- * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
+ * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
+ * `org.protrack.workitem` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [
@@ -10,6 +11,10 @@ export const API_ERROR_KEYS = [
   'auth.forbidden',
   'auth.invalid',
   'auth.required',
+  'comment.empty',
+  'comment.notFound',
+  'comment.revisionConflict',
+  'comment.tooLong',
   'group.keyInvalid',
   'group.keyTaken',
   'group.notFound',
@@ -30,6 +35,7 @@ export const API_ERROR_KEYS = [
   'project.levelNotInScheme',
   'project.notFound',
   'project.timeZoneInvalid',
+  'request.ifMatchMissing',
   'request.invalid',
   'role.inUse',
   'role.keyInvalid',
@@ -39,10 +45,33 @@ export const API_ERROR_KEYS = [
   'scheme.keyInvalid',
   'scheme.keyTaken',
   'scheme.notFound',
+  'type.capabilitiesConflict',
+  'type.fixed',
+  'type.iconUnknown',
+  'type.inUse',
+  'type.keyInvalid',
+  'type.keyTaken',
+  'type.nameInvalid',
+  'type.notFound',
+  'type.parentInvalid',
+  'type.usedAsParent',
   'user.invalidTransition',
   'user.lastAdmin',
   'user.loginTaken',
   'user.notFound',
+  'workItem.descriptionTooLong',
+  'workItem.levelNotRootContainer',
+  'workItem.levelNotVisible',
+  'workItem.levelUnknown',
+  'workItem.moveIntoSubtree',
+  'workItem.notFound',
+  'workItem.ownerCannotSee',
+  'workItem.priorityInvalid',
+  'workItem.revisionConflict',
+  'workItem.titleInvalid',
+  'workItem.tooDeep',
+  'workItem.typeNotAllowedHere',
+  'workItem.typeNotRoot',
 ] as const;
 
 /** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */

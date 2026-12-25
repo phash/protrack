@@ -47,16 +47,18 @@ abstract class ApiTestBase : PostgresTestBase() {
         return result.sessionCookie()!!
     }
 
-    /** Anfrage mit Sitzung, CSRF-Token (außer [csrf] false) und optionalem JSON-Körper. */
+    /** Anfrage mit Sitzung, CSRF-Token (außer [csrf] false), optionalem JSON-Körper und optionaler Kopfzeile `If-Match`. */
     protected fun call(
         method: HttpMethod,
         path: String,
         cookie: Cookie,
         body: String? = null,
         csrf: Boolean = true,
+        ifMatch: String? = null,
     ): MvcResult {
         val builder = request(method, path).cookie(cookie)
         if (csrf) builder.with(mvc.xsrf())
+        ifMatch?.let { builder.header("If-Match", it) }
         body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
         return mvc.perform(builder).andReturn()
     }

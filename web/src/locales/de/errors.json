@@ -5,6 +5,7 @@
     "forbidden": "Dafür fehlt die Berechtigung."
   },
   "request": {
+    "ifMatchMissing": "Der Anfrage fehlt der Bearbeitungsstand (If-Match). Bitte laden Sie die Seite neu.",
     "invalid": "Die Eingabe ist ungültig."
   },
   "link": {
@@ -44,6 +45,12 @@
   "member": {
     "roleNotInScheme": "Die Rolle hat im Rechteschema des Projekts keine Rechte."
   },
+  "comment": {
+    "empty": "Der Kommentar ist leer.",
+    "notFound": "Der Kommentar wurde nicht gefunden.",
+    "revisionConflict": "Der Kommentar wurde inzwischen geändert. Bitte laden Sie ihn neu.",
+    "tooLong": "Der Kommentar ist zu lang (höchstens 50.000 Zeichen)."
+  },
   "project": {
     "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",
     "keyInvalid": "Der Projektschlüssel ist ungültig (2 bis 10 Zeichen: Großbuchstaben und Ziffern, mit einem Buchstaben am Anfang).",
@@ -64,5 +71,32 @@
     "keyInvalid": "Der Schemaschlüssel ist ungültig.",
     "keyTaken": "Dieser Schemaschlüssel ist schon vergeben.",
     "notFound": "Das Schema wurde nicht gefunden."
+  },
+  "type": {
+    "capabilitiesConflict": "Diese Angaben passen nicht zusammen: Meilenstein und Container schließen sich aus, ein Unterpunkt darf nicht oben stehen.",
+    "fixed": "Bei einem festen Typ lassen sich nur Name und Icon ändern; er lässt sich nicht löschen.",
+    "iconUnknown": "Dieses Icon gibt es nicht.",
+    "inUse": "Tickets nutzen diesen Typ: Er lässt sich nicht löschen, und seine Fähigkeiten lassen sich nicht ändern.",
+    "keyInvalid": "Der Typschlüssel ist ungültig (2 bis 32 Zeichen: Kleinbuchstaben, Ziffern und Bindestriche, mit einem Buchstaben am Anfang).",
+    "keyTaken": "Dieser Typschlüssel ist schon vergeben.",
+    "nameInvalid": "Der Name des Typs ist ungültig (1 bis 100 Zeichen).",
+    "notFound": "Der Typ wurde nicht gefunden.",
+    "parentInvalid": "Ein gewählter Eltern-Typ ist hier nicht erlaubt oder wurde inzwischen gelöscht.",
+    "usedAsParent": "Ein anderer Typ nennt diesen Typ als erlaubtes Elternteil."
+  },
+  "workItem": {
+    "descriptionTooLong": "Die Beschreibung ist zu lang (höchstens 100.000 Zeichen).",
+    "levelNotRootContainer": "Eine Stufe lässt sich nur an einem obersten Container setzen.",
+    "levelNotVisible": "Diese Stufe dürfen Sie nicht sehen.",
+    "levelUnknown": "Die Stufe gehört nicht zum Sichtbarkeitsschema des Projekts.",
+    "moveIntoSubtree": "Ein Ticket lässt sich nicht unter sich selbst oder einen seiner Nachfahren hängen.",
+    "notFound": "Das Ticket wurde nicht gefunden.",
+    "ownerCannotSee": "Der Verantwortliche darf dieses Ticket nicht sehen.",
+    "priorityInvalid": "Die Priorität ist ungültig (1 bis 5 oder leer).",
+    "revisionConflict": "Das Ticket wurde inzwischen geändert. Bitte laden Sie es neu.",
+    "titleInvalid": "Der Titel ist ungültig (1 bis 255 Zeichen).",
+    "tooDeep": "Der Baum wäre zu tief (höchstens 50 Ebenen).",
+    "typeNotAllowedHere": "Dieser Typ ist unter dem gewählten Elternteil nicht erlaubt.",
+    "typeNotRoot": "Dieser Typ braucht ein Elternteil."
   }
 }

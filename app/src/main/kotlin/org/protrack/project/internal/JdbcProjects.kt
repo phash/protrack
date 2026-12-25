@@ -26,7 +26,8 @@ import java.util.UUID
  * Sperren: Wer die Stufen eines Sichtbarkeitsschemas liest, um Projektstufen anzulegen oder eine Vorgabestufe zu wählen,
  * sperrt zuerst die Schemazeile `FOR SHARE`. `SecuritySchemes.addLevel` und `deleteLevel` sperren sie `FOR UPDATE`; so legt
  * keine gleichzeitige Stufenänderung ein Projekt ohne Projektstufe an oder scheitert am Fremdschlüssel. Projektzeilen
- * sperren erst danach, damit die Reihenfolge Schema vor Projekt überall gleich ist.
+ * sperren erst danach, damit die Reihenfolge Schema vor Projekt gleich ist. Einzige Ausnahme beim Lesen ist
+ * [lockSecurityScheme], wenn ein Schemawechsel dazwischenkam; die Begründung steht dort.
  */
 @Repository
 @Transactional
@@ -202,6 +203,69 @@ class JdbcProjects(
         return reload(id)
     }
 
+    override fun defaultProjectLevel(id: UUID): UUID {
+        val levelId =
+            jdbc
+                .sql("SELECT default_level_id FROM project WHERE id = :id FOR SHARE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+                .orElseThrow { projectNotFound() }
+        // Eigene Anweisung: Nur sie sieht die Projektstufen eines Wechsels, auf den die Sperre gewartet hat.
+        return jdbc
+            .sql("SELECT id FROM security_level WHERE project_id = :id AND scheme_level_id = :levelId")
+            .param("id", id)
+            .param("levelId", levelId)
+            .query(UUID::class.java)
+            .single()
+    }
+
+    override fun lockSecurityScheme(id: UUID) {
+        val expected = securitySchemeOf(id)
+        shareSecurityScheme(expected)
+        val current =
+            jdbc
+                .sql("SELECT security_scheme_id FROM project WHERE id = :id FOR SHARE")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+                .orElseThrow { projectNotFound() }
+        // Ein gleichzeitiger Wechsel kam dazwischen. Jetzt steht das Schema fest; hier erst nach dem Projekt zu sperren,
+        // verklemmt nicht: Wer ein Schema exklusiv hält, braucht Projektzeilen höchstens `FOR KEY SHARE`.
+        if (current != expected) shareSecurityScheme(current)
+    }
+
+    /** Sperrt die Schemazeile `FOR SHARE`; false, wenn es das Schema nicht gibt. */
+    private fun shareSecurityScheme(schemeId: UUID): Boolean =
+        jdbc
+            .sql("SELECT id FROM security_scheme WHERE id = :id FOR SHARE")
+            .param("id", schemeId)
+            .query(UUID::class.java)
+            .optional()
+            .isPresent
+
+    override fun projectLevel(
+        id: UUID,
+        schemeLevelId: UUID,
+    ): UUID? =
+        jdbc
+            // Dieselbe Sperre, die ein Arbeitspaket mit dieser Stufe über seinen Fremdschlüssel nimmt.
+            .sql("SELECT id FROM security_level WHERE project_id = :id AND scheme_level_id = :levelId FOR KEY SHARE")
+            .param("id", id)
+            .param("levelId", schemeLevelId)
+            .query(UUID::class.java)
+            .optional()
+            .orElse(null)
+
+    @Transactional(readOnly = true)
+    override fun schemeLevelIds(id: UUID): Map<UUID, UUID> =
+        jdbc
+            .sql("SELECT id, scheme_level_id FROM security_level WHERE project_id = :id")
+            .param("id", id)
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getObject("scheme_level_id", UUID::class.java) }
+            .list()
+            .toMap()
+
     @Transactional(readOnly = true)
     override fun members(id: UUID): List<Membership> {
         requireProject(id)
@@ -285,12 +349,7 @@ class JdbcProjects(
 
     /** Sperrt die Schemazeile `FOR SHARE` und liefert die Stufen nach Rang; `scheme.notFound`, wenn es fehlt. */
     private fun lockSecuritySchemeLevels(schemeId: UUID): List<UUID> {
-        jdbc
-            .sql("SELECT id FROM security_scheme WHERE id = :id FOR SHARE")
-            .param("id", schemeId)
-            .query(UUID::class.java)
-            .optional()
-            .orElseThrow { schemeNotFound() }
+        if (!shareSecurityScheme(schemeId)) throw schemeNotFound()
         return jdbc
             .sql("SELECT id FROM security_scheme_level WHERE scheme_id = :id ORDER BY rank")
             .param("id", schemeId)

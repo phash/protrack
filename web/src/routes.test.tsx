@@ -138,3 +138,13 @@ test('Projekteinstellungen sind für Angemeldete erreichbar', async () => {
   await renderAt('/projekte/PT/einstellungen');
   expect(await screen.findByRole('alert')).toHaveTextContent('Das Projekt wurde nicht gefunden.');
 });
+
+test('Typen: für Administratoren erreichbar, sonst Kein Zugriff', async () => {
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ROOT : [] }));
+  const { unmount } = await renderAt('/verwaltung/typen');
+  expect(await screen.findByRole('heading', { name: 'Typen' })).toBeInTheDocument();
+  unmount();
+  mockFetch(() => ({ json: ADA }));
+  await renderAt('/verwaltung/typen');
+  expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});
