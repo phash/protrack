@@ -252,7 +252,9 @@ erDiagram
   erzwingt sie aber nicht.
 
 **Datenbank-Invarianten:** `(project_id, number)` eindeutig mit atomarem Zähler je Projekt. Eltern und
-Sprint im selben Projekt. Genau eine globale Workflow-Bindung je Typ. Abhängigkeit je Paar eindeutig.
+Sprint im selben Projekt. Ein Baum hat höchstens 50 Ebenen, das oberste Ticket zählt als erste; ohne diese
+Grenze bringt der Index über `path` bei rund 250 Ebenen den Datenbankserver zum Absturz (gemessen in S1-2a).
+Genau eine globale Workflow-Bindung je Typ. Abhängigkeit je Paar eindeutig.
 `security_level` eines Kindes ist nie restriktiver als die des Elternteils (9).
 
 ### 4.2 Ticket-Typen: fest und frei

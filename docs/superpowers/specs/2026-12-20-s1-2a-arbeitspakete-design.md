@@ -333,3 +333,15 @@ jetzt als Parameter entgegen.
 - Genaue Versionen von commonmark-java und OWASP Java HTML Sanitizer (aktuelle stabile Fassung).
 - Der Satz der Icons (rund 20, aus einer bereits genutzten oder freien Icon-Sammlung).
 - Anpassung bestehender Testdaten, die Typen mit Schlüsseln wie `epic` anlegen.
+
+## 10. Nachträge aus dem Bau (2026-12-25)
+
+- **Höchstens 50 Ebenen je Baum.** `phase` und `work_package` dürfen in sich selbst liegen. Ohne Grenze wuchs
+  PostgreSQL 18.7 beim Einfügen in den GiST-Index über `path` ab rund 254 Ebenen auf etwa 6 GB und wurde beendet,
+  der ganze Server ging in die Wiederherstellung. Anlegen und Umhängen antworten darüber mit 409
+  `workItem.tooDeep`; ein CHECK auf `work_item.path` sichert dasselbe in der Datenbank.
+- **Sperrreihenfolge** beim Umhängen und beim Setzen der Stufe: Zählerzeile des Projekts, Projektzeile
+  (`FOR SHARE`), beim Setzen der Stufe die Zielstufe, dann die Tickets. Sonst verklemmen sich beide Vorgänge mit
+  einem Schemawechsel oder dem Löschen einer Stufe.
+- **Offen bis S1-7:** Die Listen der Kindtickets und der Kommentare haben keine Seiten und liefern Beschreibung
+  und Text mit. Vor der OpenAPI-Beschreibung ist zu entscheiden, ob sie Seiten bekommen und den Rohtext weglassen.
