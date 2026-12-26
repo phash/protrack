@@ -94,7 +94,7 @@ Baum umhängt, hat alle Tickets darin geändert.
 - Ein Ausschluss gilt je Quelle: `fehler -login` trifft ein Ticket mit „login“ im Titel, wenn ein Kommentar nur „fehler“ enthält. Das Suchfeld
   erklärt es. Gesucht wird im Markdown-Text; ein Dateipfad ist ein Wort.
 - Eine Eingabe der Form `KEY-12` trifft zusätzlich genau dieses Ticket, wenn es sichtbar ist.
-- Ein Suchtext ohne Wort oder nur aus Ausschlüssen ergibt 400 `query.textEmpty`.
+- Ein Suchtext ohne Wort oder nur aus Ausschlüssen ergibt 400 `query.textEmpty`; bei `or` braucht jede Seite ein gesuchtes Wort.
 
 ### 5.5 Sortierung und Seiten
 
@@ -129,6 +129,8 @@ Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen
   dasselbe Vorgehen.
 - Eigene Suchkonfiguration `protrack_german`: deutscher Wortstamm ohne Füllwortliste.
 - Überschreitet ein Text die Grenze eines `tsvector` (1 MB), nimmt der Trigger Titel und die ersten 20 000 Zeichen.
+- Der Textzerleger von PostgreSQL braucht für manche Texte quadratische Zeit (100 000 Zeichen `a_a_a…`: 69 s). Der Trigger teilt deshalb Folgen
+  ab 200 Zeichen ohne Leerraum und liest `<!--` als Leerraum; Text in HTML-Kommentaren ist dadurch auffindbar.
 - Je ein GIN-Index, dazu ein Teilindex auf `activity` für Einträge von Agenten. `V0027` füllt vorhandene Tickets nach.
 - Titel wiegt mehr als Beschreibung, diese mehr als Kommentare. `relevance` ist `ts_rank`, auf 6 Stellen gerundet.
 
@@ -152,7 +154,7 @@ Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen
 - `GET …/query-fields` je Projekt und projektübergreifend: Felder mit Datentyp, Vergleichen und Auswahl; Grundlage des Baukastens. Projektübergreifend
   nur feste und globale Felder, aber Status und Typen aus allen sichtbaren Projekten, mit Name von Workflow und Projekt.
 - `GET …/query-people?text=` je Projekt und projektübergreifend: ID und Anzeigename der Konten, die das Projekt ansehen dürfen, höchstens 50; Grundlage
-  für Konten im Baukasten.
+  für Konten im Baukasten. Gesperrte Konten erscheinen mit, denn Tickets tragen sie weiter.
 - Fehler im Baum: 400 `query.invalid` mit dem Pfad des Knotens (`where.and[2].value`) und der Art. Alle Fehler einer Bedingung nennen ihren Pfad.
 
 ### 6.5 Oberfläche
