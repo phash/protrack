@@ -77,6 +77,7 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'scheme.keyInvalid',
       'scheme.keyTaken',
       'scheme.notFound',
+      'server.error',
       'token.actionBlocked',
       'token.forbidden',
       'token.invalid',

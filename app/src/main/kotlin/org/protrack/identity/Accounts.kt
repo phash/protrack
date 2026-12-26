@@ -12,6 +12,12 @@ data class Account(
     val isAdmin: Boolean,
 )
 
+/** Konto und Stand seiner Anmeldedaten ([Credentials.version]) aus einer Anweisung. */
+class VersionedAccount(
+    val account: Account,
+    val credentialVersion: Long,
+)
+
 /** [version] steigt mit jedem Sperren, eingelösten Link und eigenen Passwortwechsel und sinkt nie. */
 class Credentials(
     val status: AccountStatus,
@@ -34,6 +40,12 @@ interface Accounts {
     ): Account
 
     fun find(id: UUID): Account?
+
+    /** Wie [find], mit dem Stand der Anmeldedaten. */
+    fun findVersioned(id: UUID): VersionedAccount?
+
+    /** Angezeigte Namen dieser Konten; unbekannte fehlen. */
+    fun displayNames(ids: Set<UUID>): Map<UUID, String>
 
     /** Ohne Rücksicht auf Groß-/Kleinschreibung. */
     fun findByLogin(login: String): Account?

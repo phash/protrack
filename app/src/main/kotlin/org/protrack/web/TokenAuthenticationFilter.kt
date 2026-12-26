@@ -40,6 +40,11 @@ internal class TokenAuthenticationFilter(
     ) {
         val holder = SecurityContextHolder.getContextHolderStrategy()
         if (holder.context.authentication?.principal !is TokenPrincipal) {
+            // Scheiterte schon die Prüfung selbst, etwa an der Datenbank, scheiterte sie hier wieder und die Antwort käme von Tomcat.
+            if (isServerError(request)) {
+                failToken(response)
+                return
+            }
             val principal = secret(request)?.let(tokens::authenticate)
             if (principal == null) {
                 refuseToken(response)

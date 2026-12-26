@@ -14,16 +14,26 @@ import org.protrack.project.CurrentActor
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
+import org.springframework.web.HttpRequestHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.function.RouterFunction
+import org.springframework.web.servlet.function.RouterFunctions
+import org.springframework.web.servlet.function.ServerResponse
+import org.springframework.web.servlet.handler.SimpleUrlHandlerMapping
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import tools.jackson.databind.JsonNode
 import java.net.Socket
@@ -41,7 +51,7 @@ import java.util.concurrent.TimeUnit
  */
 @ExtendWith(OutputCaptureExtension::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TokenGateIT.Probe::class, TokenGateIT.MarkedAdministration::class)
+@Import(TokenGateIT.Probe::class, TokenGateIT.MarkedAdministration::class, TokenGateIT.OtherMappings::class)
 class TokenGateIT : AccessTokensTestBase() {
     @RestController
     @RequestMapping("/api/v1/probe")
@@ -92,6 +102,24 @@ class TokenGateIT : AccessTokensTestBase() {
         fun fails(): String = error("broken on purpose")
 
         @TokenAccess("view")
+        @GetMapping("/needs-header")
+        fun needsHeader(
+            @RequestHeader("X-Needed") value: String,
+        ) = value
+
+        @TokenAccess("view")
+        @GetMapping("/needs-parameter", params = ["a"])
+        fun needsParameter() = "reached"
+
+        @TokenAccess("view")
+        @GetMapping("/conflict")
+        fun conflict(): String = throw ResponseStatusException(HttpStatus.CONFLICT, "broken on purpose")
+
+        @TokenAccess("view")
+        @GetMapping("/unavailable")
+        fun unavailable(): String = throw ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "broken on purpose")
+
+        @TokenAccess("view")
         @GetMapping("/later")
         fun later() = Callable { "later" }
 
@@ -113,6 +141,18 @@ class TokenGateIT : AccessTokensTestBase() {
         @TokenAccess("view")
         @GetMapping("/api/v1/admin/probe")
         fun marked() = "reached"
+    }
+
+    /** Handler, die nicht über die Konfiguration von Spring MVC entstehen. */
+    @TestConfiguration(proxyBeanMethods = false)
+    class OtherMappings {
+        @Bean
+        fun extraMapping() =
+            SimpleUrlHandlerMapping(mapOf("/extra" to HttpRequestHandler { _, response -> response.writer.write("reached") }), 0)
+
+        @Bean
+        fun extraFunction(): RouterFunction<ServerResponse> =
+            RouterFunctions.route().GET("/extra-function") { ServerResponse.ok().body("reached") }.build()
     }
 
     @LocalServerPort private var port = 0
@@ -355,7 +395,12 @@ class TokenGateIT : AccessTokensTestBase() {
     fun `a new endpoint shows up in the list, marked or not`() {
         val new = endpoints(mappings).map { it.line } - checkedInEndpoints().toSet()
 
-        assertThat(new).contains("GET /api/v1/probe/open view", "PUT /api/v1/probe/open closed", "GET /api/v1/admin/probe view")
+        assertThat(new).contains(
+            "GET /api/v1/probe/open view Probe.open produces=application/json",
+            "PUT /api/v1/probe/open closed Probe.unmarked consumes=application/json produces=application/json",
+            "GET /api/v1/probe/needs-parameter view Probe.needsParameter params=a",
+            "GET /api/v1/admin/probe view MarkedAdministration.marked",
+        )
         assertThat(new).allMatch { "/probe" in it }
     }
 
@@ -376,6 +421,8 @@ class TokenGateIT : AccessTokensTestBase() {
                 "GET" to "/index.html",
                 "GET" to "/favicon.ico",
                 "GET" to "/error",
+                "GET" to "/extra",
+                "GET" to "/extra-function",
                 // Methode, die es am Pfad nicht gibt.
                 "DELETE" to "/api/v1/probe/open",
                 "PATCH" to "/api/v1/projects",
@@ -419,16 +466,59 @@ class TokenGateIT : AccessTokensTestBase() {
         }
     }
 
-    /** Der Fehlerpfad ist kein gekennzeichneter Endpunkt; was dort sonst stünde, erfährt ein Token nicht. */
+    private val serverError = Triple(500, "server.error", null)
+
+    /** Ein Agent soll einen Fehler des Servers oder seiner Anfrage nicht für ein fehlendes Recht halten. */
     @Test
-    fun `the error dispatch is closed as well`() {
-        val answer = send("GET", "/api/v1/probe/fails", bearer)
-        assertThat(answer.outcome).isEqualTo(forbidden)
-        assertThat(answer.body).doesNotContain("purpose").doesNotContain("timestamp")
-        // Von der Firewall abgelehnt, also ohne Filterkette: Der Token wird erst im Fehlerpfad geprüft.
+    fun `an error at an open endpoint keeps its meaning and tells no details`() {
+        val expected =
+            mapOf(
+                "/fails" to serverError,
+                "/unavailable" to serverError,
+                "/needs-header" to Triple(400, "request.invalid", null),
+                "/needs-parameter" to Triple(400, "request.invalid", null),
+                "/conflict" to Triple(409, "request.invalid", null),
+            )
+        for ((path, outcome) in expected) {
+            val answer = send("GET", "/api/v1/probe$path", bearer)
+            assertThat(answer.outcome).describedAs(path).isEqualTo(outcome)
+            assertThat(answer.header("Content-Type")).describedAs(path).allMatch { it.startsWith("application/problem+json") }
+            assertThat(answer.body)
+                .describedAs(path)
+                .doesNotContain("purpose")
+                .doesNotContain("timestamp")
+                .doesNotContain("/probe")
+        }
+        assertThat(send("GET", "/api/v1/probe/fails", login("anna")).status).isEqualTo(500)
+    }
+
+    /** Von der Firewall abgelehnt, also ohne Filterkette: Der Token wird erst im Fehlerpfad geprüft. */
+    @Test
+    fun `an error before any open endpoint stays closed`() {
         assertThat(send("GET", "/api//v1/probe/open", bearer).outcome).isEqualTo(forbidden)
         assertThat(send("GET", "/api//v1/probe/open", "Authorization: Bearer x").key).isEqualTo("token.invalid")
-        assertThat(send("GET", "/api/v1/probe/fails", login("anna")).status).isEqualTo(500)
+    }
+
+    /** Auch wenn die Datenbank noch im Fehlerpfad fehlt, wo der Token ein zweites Mal geprüft würde. */
+    @Test
+    fun `a failing database is a server error and not an invalid token`() {
+        val header = bearer
+        jdbc.sql("ALTER TABLE access_token RENAME TO access_token_away").update()
+        try {
+            for (path in listOf("/api/v1/probe/open", "/api/v1/projects")) {
+                assertThat(send("GET", path, header).outcome).describedAs(path).isEqualTo(serverError)
+            }
+        } finally {
+            jdbc.sql("ALTER TABLE access_token_away RENAME TO access_token").update()
+        }
+        assertThat(send("GET", "/api/v1/probe/open", header).status).isEqualTo(200)
+    }
+
+    /** Solche Bytes weist die Firewall von Spring Security ab, auch noch im Fehlerpfad; darum hat die Antwort keinen Körper. */
+    @Test
+    fun `a control byte in the header is refused by the firewall without a body`() {
+        val answer = send("GET", "/api/v1/probe/open", "Authorization: Bearer \u0081")
+        assertThat(answer.status to answer.body).isEqualTo(400 to "")
     }
 
     @Test

@@ -41,7 +41,7 @@ server:
 logging:
   level:
     # Eine unlesbare Kopfzeile (`Authorization : Bearer …`) schriebe Tomcat auf INFO samt Inhalt ins Protokoll, also auch einen Token.
-    org.apache.coyote.http11: warn
+    org.apache.coyote.http11.Http11Processor: warn
 
 protrack:
   cookie-secure: true

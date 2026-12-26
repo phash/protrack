@@ -8,6 +8,7 @@ import org.protrack.identity.Accounts
 import org.protrack.identity.Credentials
 import org.protrack.identity.IdentityException
 import org.protrack.identity.SessionsRevoked
+import org.protrack.identity.VersionedAccount
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -53,6 +54,24 @@ class JdbcAccounts(
             .query(::map)
             .optional()
             .orElse(null)
+
+    @Transactional(readOnly = true)
+    override fun findVersioned(id: UUID): VersionedAccount? =
+        jdbc
+            .sql("$SELECT WHERE id = :id")
+            .param("id", id)
+            .query { rs, row -> VersionedAccount(map(rs, row), rs.getLong("credential_version")) }
+            .optional()
+            .orElse(null)
+
+    @Transactional(readOnly = true)
+    override fun displayNames(ids: Set<UUID>): Map<UUID, String> =
+        jdbc
+            .sql("SELECT id, display_name FROM app_user WHERE id = ANY(CAST(string_to_array(:ids, ',') AS uuid[]))")
+            .param("ids", ids.joinToString(","))
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getString("display_name") }
+            .list()
+            .toMap()
 
     @Transactional(readOnly = true)
     override fun findByLogin(login: String): Account? =
@@ -226,6 +245,6 @@ class JdbcAccounts(
         /** Schließt andere Änderungen am Konto aus, wartet aber nicht auf Fremdschlüssel (Historie, Tickets). */
         const val FOR_UPDATE = "FOR NO KEY UPDATE"
 
-        const val SELECT = "SELECT id, login, display_name, status, is_admin FROM app_user"
+        const val SELECT = "SELECT id, login, display_name, status, is_admin, credential_version FROM app_user"
     }
 }

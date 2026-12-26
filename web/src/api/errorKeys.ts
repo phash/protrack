@@ -3,7 +3,7 @@
  * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
  * `org.protrack.workitem`, jede `WorkflowException("…")` unter `org.protrack.workflow`, jede `QueryException("…")` unter
  * `org.protrack.query`, jede `RequestException("…")` unter `org.protrack.common.http` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`,
- * `token.forbidden`, `token.invalid`).
+ * `server.error`, `token.forbidden`, `token.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [
@@ -71,6 +71,7 @@ export const API_ERROR_KEYS = [
   'scheme.keyInvalid',
   'scheme.keyTaken',
   'scheme.notFound',
+  'server.error',
   'token.actionBlocked',
   'token.forbidden',
   'token.invalid',

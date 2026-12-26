@@ -102,6 +102,9 @@
     "keyTaken": "Dieser Schemaschlüssel ist schon vergeben.",
     "notFound": "Das Schema wurde nicht gefunden."
   },
+  "server": {
+    "error": "Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut."
+  },
   "token": {
     "actionBlocked": "Diese Aktion ist für Tokens gesperrt.",
     "forbidden": "Mit diesem Token ist das nicht erlaubt.",

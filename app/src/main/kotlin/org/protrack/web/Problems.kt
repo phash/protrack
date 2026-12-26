@@ -10,6 +10,7 @@ internal object Problems {
     const val AUTH_FORBIDDEN = "auth.forbidden"
     const val AUTH_INVALID = "auth.invalid"
     const val REQUEST_INVALID = "request.invalid"
+    const val SERVER_ERROR = "server.error"
     const val TOKEN_FORBIDDEN = "token.forbidden"
     const val TOKEN_INVALID = "token.invalid"
 

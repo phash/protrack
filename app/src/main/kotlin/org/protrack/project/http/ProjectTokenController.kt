@@ -48,9 +48,8 @@ class ProjectTokenController(
         @PathVariable key: String,
     ): List<UsedTokenResponse> {
         val used = tokens.usedIn(guard.administrable(key).id)
-        if (used.isEmpty()) return emptyList()
         // Konten werden nie gelöscht, jeder Token hat eines.
-        val names = accounts.list().associate { it.id to it.displayName }
+        val names = accounts.displayNames(used.map { it.userId }.toSet())
         return used.map {
             UsedTokenResponse(it.tokenId, it.name, TokenUserResponse(it.userId, names.getValue(it.userId)), it.lastUsedAt, it.isBlocked)
         }

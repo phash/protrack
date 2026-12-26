@@ -10,7 +10,6 @@ import org.protrack.identity.Accounts
 import org.protrack.identity.Credentials
 import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.AnonymousAuthenticationToken
-import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.AuthorityUtils
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.util.matcher.RequestMatcher
@@ -44,9 +43,10 @@ internal class ActiveAccountFilter(
             chain.doFilter(request, response)
             return
         }
-        val account = runCatching { UUID.fromString(authentication.name) }.getOrNull()?.let(accounts::find)
-        val isActive = account?.status == AccountStatus.ACTIVE
-        if (!isActive || isSuperseded(account.id, authentication)) {
+        val found = runCatching { UUID.fromString(authentication.name) }.getOrNull()?.let(accounts::findVersioned)
+        val isActive = found?.account?.status == AccountStatus.ACTIVE
+        val loginVersion = (authentication.principal as? AccountPrincipal)?.credentialVersion
+        if (found == null || !isActive || (loginVersion != null && loginVersion != found.credentialVersion)) {
             val goesOn = withoutLogin.matches(request)
             val session = request.getSession(false)
             // `invalidate()` löscht auch das Cookie. Neben dem eigenen Passwortwechsel träfe das dessen neue Sitzung.
@@ -64,16 +64,8 @@ internal class ActiveAccountFilter(
             chain.doFilter(request, response)
             return
         }
-        request.setAttribute(ACCOUNT_ATTRIBUTE, account)
+        request.setAttribute(ACCOUNT_ATTRIBUTE, found.account)
         chain.doFilter(request, response)
-    }
-
-    private fun isSuperseded(
-        accountId: UUID,
-        authentication: Authentication,
-    ): Boolean {
-        val version = (authentication.principal as? AccountPrincipal)?.credentialVersion ?: return false
-        return accounts.credentials(accountId)?.version != version
     }
 
     companion object {

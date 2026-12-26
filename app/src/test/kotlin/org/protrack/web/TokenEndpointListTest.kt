@@ -6,6 +6,8 @@ import org.protrack.common.http.TokenAccess
 import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.web.servlet.HandlerMapping
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 /**
@@ -13,6 +15,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * Token ihn aufrufen darf (Spec S1-7 4.3).
  */
 class TokenEndpointListTest : PostgresTestBase() {
+    @Autowired lateinit var handlerMappings: Map<String, HandlerMapping>
+
     @Autowired lateinit var mappings: List<RequestMappingHandlerMapping>
 
     @Test
@@ -20,6 +24,19 @@ class TokenEndpointListTest : PostgresTestBase() {
         assertThat(endpoints(mappings).map { it.line })
             .describedAs("token-endpoints.txt")
             .containsExactlyElementsOf(checkedInEndpoints())
+    }
+
+    /** Jede Art, Endpunkte anzumelden, muss bekannt sein: Diese Liste und die der Endpunkte sehen nur, was über eine von ihnen läuft. */
+    @Test
+    fun `every way to register a handler is known`() {
+        assertThat(handlerMappings.keys).containsExactlyInAnyOrder(
+            "requestMappingHandlerMapping",
+            "beanNameHandlerMapping",
+            "routerFunctionMapping",
+            "resourceHandlerMapping",
+            "welcomePageHandlerMapping",
+            "welcomePageNotAcceptableHandlerMapping",
+        )
     }
 
     @Test
@@ -35,11 +52,13 @@ internal data class Endpoint(
     val method: String,
     val path: String,
     val action: String?,
+    val handler: String,
+    val conditions: List<String>,
 ) {
-    val line = "$method $path ${action ?: "closed"}"
+    val line = (listOf(method, path, action ?: "closed", handler) + conditions).joinToString(" ")
 }
 
-/** Ein Eintrag je Methode und Pfad; zwei Handler mit gleichem Pfad (etwa nach `Accept`) ergeben zwei gleiche Zeilen. */
+/** Ein Eintrag je Methode und Pfad; Handler mit gleichem Pfad unterscheiden sich im Namen und in den Bedingungen. */
 internal fun endpoints(mappings: List<RequestMappingHandlerMapping>): List<Endpoint> =
     mappings
         .flatMap { it.handlerMethods.entries }
@@ -50,10 +69,24 @@ internal fun endpoints(mappings: List<RequestMappingHandlerMapping>): List<Endpo
                     .ifEmpty { listOf("ANY") }
             methods.flatMap { method ->
                 info.pathPatternsCondition!!.patternValues.map {
-                    Endpoint(method, it, handler.getMethodAnnotation(TokenAccess::class.java)?.action)
+                    Endpoint(
+                        method,
+                        it,
+                        handler.getMethodAnnotation(TokenAccess::class.java)?.action,
+                        "${handler.beanType.simpleName}.${handler.method.name}",
+                        conditions(info),
+                    )
                 }
             }
-        }.sortedWith(compareBy({ it.path }, { it.method }, { it.action }))
+        }.sortedWith(compareBy({ it.path }, { it.method }, { it.line }))
+
+private fun conditions(info: RequestMappingInfo): List<String> =
+    listOf(
+        "consumes" to info.consumesCondition.expressions,
+        "produces" to info.producesCondition.expressions,
+        "params" to info.paramsCondition.expressions,
+    ).filter { (_, values) -> values.isNotEmpty() }
+        .map { (name, values) -> "$name=" + values.map { "$it" }.sorted().joinToString(",") }
 
 internal fun checkedInEndpoints(): List<String> =
     TokenAccess::class.java
