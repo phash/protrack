@@ -7,6 +7,7 @@ import { RequireSession } from '../../auth/RequireSession';
 import { mockFetch, problem, type MockCall, type MockReply } from '../../test/mockFetch';
 import { renderApp } from '../../test/renderApp';
 import { ADA, EXPIRED, PROJECTS, REVOKED, token, VALID } from '../../test/tokens';
+import { AccountPage } from '../AccountPage';
 import { TokensPage } from './TokensPage';
 
 /** Erfunden und an der Form als Testwert zu erkennen. */
@@ -39,6 +40,7 @@ function page() {
         <Route path="/anmelden" element={<p>Anmeldeseite</p>} />
         <Route element={<RequireSession />}>
           <Route path="/vorher" element={<p>Vorige Seite</p>} />
+          <Route path="/konto" element={<AccountPage />} />
           <Route path="/konto/tokens" element={<TokensPage />} />
         </Route>
       </Routes>
@@ -91,7 +93,7 @@ async function showSecret(user: User) {
   return screen.findByRole('alertdialog', { name: /Bericht-Skript/ });
 }
 
-/** Alles, was die Seite sichtbar oder dauerhaft hält. */
+/** Was in der Seite und im Web-Speicher steht. Adresse und Verlauf prüft `tokens.spec.ts`, denn `MemoryRouter` lässt beide unberührt. */
 function traces(): string {
   return [
     document.documentElement.outerHTML,
@@ -99,12 +101,10 @@ function traces(): string {
     JSON.stringify({ ...localStorage }),
     JSON.stringify({ ...sessionStorage }),
     document.cookie,
-    window.location.href,
-    JSON.stringify(window.history.state),
   ].join('\n');
 }
 
-test('Liste zeigt Umfang und Ablauf, abgelaufene und widerrufene getrennt und ohne Widerruf', async () => {
+test('Liste zeigt Umfang und Ablauf, abgelaufene und widerrufene getrennt', async () => {
   await open();
   const valid = await screen.findByRole('list', { name: 'Gültig' });
   const item = within(valid).getByRole('listitem');
@@ -112,11 +112,27 @@ test('Liste zeigt Umfang und Ablauf, abgelaufene und widerrufene getrennt und oh
   await waitFor(() => expect(item).toHaveTextContent('Pilot (PT)'));
   expect(item).toHaveTextContent('Ansehen, Bearbeiten');
   expect(item).toHaveTextContent('nicht sichtbar: 1');
+  expect(item).toHaveTextContent('Zuletzt benutzt25.12.2026');
   expect(within(item).getByRole('button', { name: 'Widerrufen: Nachtlauf' })).toBeInTheDocument();
   const ended = screen.getByRole('list', { name: 'Abgelaufen oder widerrufen' });
   expect(ended).toHaveTextContent('abgelaufen am');
   expect(ended).toHaveTextContent('widerrufen am');
-  expect(within(ended).queryByRole('button')).toBeNull();
+  expect(ended).toHaveTextContent('noch nie in einem Projekt');
+  // Auch ein abgelaufener lässt sich widerrufen, ein widerrufener nicht noch einmal.
+  expect(
+    within(ended)
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('aria-label')),
+  ).toEqual(['Widerrufen: Alt']);
+});
+
+test('ob ein Token gilt, sagt der Server, auch wenn die Uhr des Geräts falsch geht', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2031-01-01T00:00:00Z'));
+  await open(undefined, [VALID]);
+  const valid = await screen.findByRole('list', { name: 'Gültig' });
+  expect(valid).toHaveTextContent('Nachtlauf');
+  expect(valid).toHaveTextContent('gültig bis');
+  expect(within(valid).getByRole('button', { name: 'Widerrufen: Nachtlauf' })).toBeEnabled();
 });
 
 test('leer, Fehler mit neuem Versuch und Hinweis an der Grenze von 100', async () => {
@@ -343,8 +359,10 @@ test.each(LOST)(
       return undefined;
     });
     await submit(user);
-    const dialog = await screen.findByRole('alertdialog', { name: 'Keine Antwort vom Server' });
-    expect(dialog).toHaveAccessibleDescription(/„Bericht-Skript“.*vielleicht trotzdem/);
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Unklar, ob der Token entstanden ist',
+    });
+    expect(dialog).toHaveAccessibleDescription(/„Bericht-Skript“.*trotzdem entstanden/);
     expect(dialog).toHaveTextContent('widerrufen');
     expect(within(dialog).queryByRole('button', { name: 'Anlegen' })).toBeNull();
     const before = calls.length;
@@ -421,7 +439,7 @@ test('Widerruf fragt mit dem Namen nach, sendet erst dann und meldet es', async 
   const { user, calls } = await open((call) => {
     if (call.method === 'DELETE') isRevoked = true;
     return call.path === TOKENS && isRevoked
-      ? { json: [{ ...VALID, revokedAt: '2026-12-26T10:00:00Z' }] }
+      ? { json: [{ ...VALID, revokedAt: '2026-12-26T10:00:00Z', valid: false }] }
       : undefined;
   });
   const deletes = () => calls.filter((c) => c.method === 'DELETE').map((c) => c.path);
@@ -448,4 +466,68 @@ test('ein gescheiterter Widerruf bleibt im Dialog stehen und behauptet keinen Er
   const question = screen.getByRole('alertdialog', { name: 'Zugangstoken widerrufen?' });
   expect(await within(question).findByRole('alert')).toHaveTextContent('Fehler');
   expect(screen.queryByText('„Nachtlauf“ ist widerrufen.')).toBeNull();
+});
+
+test('nach verlorener Antwort lädt der Dialog die Liste neu und sagt, ob der Token darin steht', async () => {
+  let reads = 0;
+  const { user } = await open((call) => {
+    if (call.method === 'POST') return { status: 504 };
+    if (call.path !== TOKENS) return undefined;
+    reads += 1;
+    // Beim ersten Neuladen fehlt er noch, dann scheitert eines, dann steht er da.
+    if (reads === 3) return problem(500, 'server.error');
+    return { json: reads === 4 ? [CREATED, VALID] : [VALID] };
+  });
+  await submit(user);
+  const dialog = await screen.findByRole('alertdialog', { name: /^Unklar/ });
+  expect(dialog).toHaveTextContent('Warten Sie einen Moment');
+  await press(user, 'Liste neu laden');
+  expect(
+    await within(dialog).findByText(/„Bericht-Skript“ steht nicht in der Liste/),
+  ).toBeVisible();
+  await press(user, 'Liste neu laden');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Fehler');
+  await press(user, 'Liste neu laden');
+  expect(await within(dialog).findByText(/„Bericht-Skript“ steht in der Liste/)).toBeVisible();
+  expect(within(dialog).queryByRole('alert')).toBeNull();
+});
+
+test('ein Widerruf gilt auch, wenn das Neuladen danach scheitert, ohne ein Datum zu erfinden', async () => {
+  let isRevoked = false;
+  const { user } = await open((call) => {
+    if (call.method === 'DELETE') isRevoked = true;
+    return call.path === TOKENS && isRevoked ? problem(500, 'server.error') : undefined;
+  });
+  await user.click(await screen.findByRole('button', { name: 'Widerrufen: Nachtlauf' }));
+  await press(user, 'Endgültig widerrufen');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Fehler');
+  const ended = screen.getByRole('list', { name: 'Abgelaufen oder widerrufen' });
+  expect(within(ended).getByText('Nachtlauf').closest('li')).toHaveTextContent(
+    /Standwiderrufen(?! am)/,
+  );
+});
+
+test('nach dem Widerruf steht der Token ohne neues Laden unter den beendeten, und das Konto zählt ihn nicht mehr', async () => {
+  let isRevoked = false;
+  let answer: (reply: MockReply) => void = () => undefined;
+  const { user } = await open(
+    (call) => {
+      if (call.method === 'DELETE') isRevoked = true;
+      // Das Neuladen nach dem Widerruf bleibt offen.
+      return call.path === TOKENS && isRevoked
+        ? new Promise((resolve) => (answer = resolve))
+        : undefined;
+    },
+    [VALID],
+  );
+  await user.click(await screen.findByRole('button', { name: 'Widerrufen: Nachtlauf' }));
+  await press(user, 'Endgültig widerrufen');
+  const ended = await screen.findByRole('list', { name: 'Abgelaufen oder widerrufen' });
+  expect(ended).toHaveTextContent('Nachtlauf');
+  expect(screen.queryByRole('list', { name: 'Gültig' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Widerrufen: Nachtlauf' })).toBeNull();
+  act(() => void navigate('/konto'));
+  await screen.findByRole('heading', { name: 'Mein Konto' });
+  answer({ json: [{ ...VALID, valid: false, revokedAt: '2026-12-26T10:00:00Z' }] });
+  expect(await screen.findByText(/beim Laden der Seite gültig: 0/i)).toBeInTheDocument();
 });

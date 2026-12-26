@@ -57,8 +57,10 @@ export function useLeaveGuard(onAttempt: () => void): LeaveGuard {
   const release = useCallback(() => {
     if (armed.current === null) return;
     armed.current = null;
-    if (isThere.current) void goBack.current(-1);
     isThere.current = false;
+    // `navigate` legt den Eintrag sofort an; ob der Effekt oben ihn schon gesehen hat, zählt nicht. Nach „Zurück“ steht der Schritt vor
+    // schon aus, und dieser folgt ihm.
+    void goBack.current(-1);
   }, []);
 
   return { arm, release };

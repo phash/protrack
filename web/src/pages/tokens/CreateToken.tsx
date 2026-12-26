@@ -6,7 +6,7 @@ import { Dialog } from '../../components/Dialog';
 import { FormDialog } from '../../components/FormDialog';
 import { AGENT_SELECTABLE_ACTIONS } from '../agentLimit';
 import { SecretDialog } from './SecretDialog';
-import { createToken, type AccessToken } from './tokenApi';
+import { createToken, formatCreated, type AccessToken } from './tokenApi';
 import { useLeaveGuard } from './useLeaveGuard';
 import type { ProjectList } from './useProjects';
 
@@ -15,6 +15,13 @@ const MAX_PROJECTS = 100;
 
 /** Wie das Anlegen ausging: mit Token, mit verlorener Antwort oder gar nicht. */
 export type CreateOutcome = { token: AccessToken } | 'lost' | null;
+
+interface TokenListState {
+  /** null, solange die Liste lädt oder ihr Laden gescheitert ist. */
+  tokens: AccessToken[] | null;
+  error: string | null;
+  reload(): void;
+}
 
 type Phase =
   { kind: 'form' } | { kind: 'secret'; token: AccessToken; secret: string } | { kind: 'lost' };
@@ -25,12 +32,59 @@ function toggled(set: ReadonlySet<string>, key: string): Set<string> {
   return next;
 }
 
+/** Nach einer verlorenen Antwort: Ob der Token entstanden ist, weiß nur die Liste, und auch die erst nach einem Moment. */
+function LostDialog(props: { name: string; list: TokenListState; onClose(): void }): JSX.Element {
+  const { t } = useTranslation(['token']);
+  const { list } = props;
+  const name = props.name.trim();
+  const [hasReloaded, setHasReloaded] = useState(false);
+
+  function found(): string | null {
+    if (!hasReloaded || (list.tokens === null && list.error !== null)) return null;
+    if (list.tokens === null) return t('token:list.loading');
+    const newest = list.tokens
+      .filter((token) => token.name === name && token.revokedAt === null)
+      .map((token) => token.createdAt)
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    return newest === undefined
+      ? t('token:lost.missing', { name })
+      : t('token:lost.found', { name, date: formatCreated(newest) });
+  }
+
+  return (
+    <Dialog
+      title={t('token:lost.title')}
+      alert={t('token:lost.text', { name })}
+      onClose={props.onClose}
+      onClickOutside={() => undefined}
+    >
+      <p>{t('token:lost.advice')}</p>
+      <p role="status">{found()}</p>
+      {hasReloaded && list.error !== null && <p role="alert">{list.error}</p>}
+      <button
+        type="button"
+        onClick={() => {
+          setHasReloaded(true);
+          list.reload();
+        }}
+      >
+        {t('token:lost.reload')}
+      </button>{' '}
+      <button type="button" onClick={props.onClose}>
+        {t('token:lost.toList')}
+      </button>
+    </Dialog>
+  );
+}
+
 /**
  * Anlegen eines Tokens vom Formular bis zum Klartext. Ab dem Absenden hält die Seite „Zurück“ und Neuladen auf, denn der Klartext kommt
  * nur in dieser einen Antwort. Solange er dasteht, ruft hier nichts den Server: Ein 401 führte zur Anmeldung und verlöre ihn.
  */
 export function CreateToken(props: {
   projects: ProjectList;
+  /** Die Liste der Seite, zum Nachsehen nach einer verlorenen Antwort. */
+  list: TokenListState;
   onClose(outcome: CreateOutcome): void;
 }): JSX.Element {
   const { t } = useTranslation(['token', 'project', 'errors']);
@@ -118,20 +172,7 @@ export function CreateToken(props: {
   }
 
   if (phase.kind === 'lost') {
-    const toList = (): void => props.onClose('lost');
-    return (
-      <Dialog
-        title={t('token:lost.title')}
-        alert={t('token:lost.text', { name })}
-        onClose={toList}
-        onClickOutside={() => undefined}
-      >
-        <p>{t('token:lost.advice')}</p>
-        <button type="button" onClick={toList}>
-          {t('token:lost.toList')}
-        </button>
-      </Dialog>
-    );
+    return <LostDialog name={name} list={props.list} onClose={() => props.onClose('lost')} />;
   }
 
   const hasChanges =

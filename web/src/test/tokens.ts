@@ -20,6 +20,8 @@ export function token(values: Partial<AccessToken>): AccessToken {
     createdAt: inDays(-10),
     expiresAt: inDays(20),
     revokedAt: null,
+    lastUsedAt: null,
+    valid: true,
     ...values,
   };
 }
@@ -30,6 +32,7 @@ export const VALID = token({
   name: 'Nachtlauf',
   projectIds: ['p1', 'weg'],
   actions: ['view', 'edit'],
+  lastUsedAt: '2026-12-25T09:30:00Z',
 });
 export const EXPIRED = token({
   id: 'k2',
@@ -37,16 +40,19 @@ export const EXPIRED = token({
   allProjects: true,
   projectIds: null,
   expiresAt: inDays(-1),
+  valid: false,
 });
-export const REVOKED = token({ id: 'k3', name: 'Verloren', revokedAt: inDays(-2) });
+export const REVOKED = token({ id: 'k3', name: 'Verloren', revokedAt: inDays(-2), valid: false });
 
 export function usedToken(values: Partial<UsedToken>): UsedToken {
   return {
     id: 'k1',
     name: 'Nachtlauf',
     user: { id: 'u1', displayName: 'Ada Lovelace' },
+    createdAt: '2026-12-20T09:30:15Z',
     lastUsedAt: inDays(0),
     isBlocked: false,
+    valid: true,
     ...values,
   };
 }

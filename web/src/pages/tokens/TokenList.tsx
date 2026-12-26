@@ -1,17 +1,14 @@
-import { useEffect, useId, useState, type JSX } from 'react';
+import { useId, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_SELECTABLE_ACTIONS } from '../agentLimit';
-import { formatDate, MAX_LISTED, splitTokens, type AccessToken, type ProjectRef } from './tokenApi';
-
-/** Uhrzeit, jede Minute neu: Ein Token kann ablaufen, während die Seite offen steht. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
+import {
+  formatCreated,
+  formatDate,
+  MAX_LISTED,
+  REVOKED_JUST_NOW,
+  type AccessToken,
+  type ProjectRef,
+} from './tokenApi';
 
 /** Tokens eines Kontos, gültige getrennt von abgelaufenen und widerrufenen. Zeigt nie einen Klartext; den kennt der Server nicht. */
 export function TokenList(props: {
@@ -24,7 +21,8 @@ export function TokenList(props: {
   const { t } = useTranslation(['token', 'project']);
   const id = useId();
   const { tokens, projects } = props;
-  const { valid, ended } = splitTokens(tokens, useNow());
+  const valid = tokens.filter((token) => token.valid);
+  const ended = tokens.filter((token) => !token.valid);
 
   function projectText(token: AccessToken): string {
     if (token.allProjects) return props.isOwn ? t('token:list.allOwn') : t('token:list.allOf');
@@ -46,16 +44,15 @@ export function TokenList(props: {
   }
 
   function statusText(token: AccessToken): string {
+    if (token.revokedAt === REVOKED_JUST_NOW) return t('token:list.revoked');
     if (token.revokedAt !== null) {
       return t('token:list.revokedAt', { date: formatDate(token.revokedAt) });
     }
     const date = formatDate(token.expiresAt);
-    return valid.includes(token)
-      ? t('token:list.validUntil', { date })
-      : t('token:list.expiredAt', { date });
+    return token.valid ? t('token:list.validUntil', { date }) : t('token:list.expiredAt', { date });
   }
 
-  const item = (token: AccessToken, isValid: boolean): JSX.Element => (
+  const item = (token: AccessToken): JSX.Element => (
     <li key={token.id}>
       <strong>{token.name}</strong>
       <dl>
@@ -66,9 +63,13 @@ export function TokenList(props: {
         <dt>{t('token:list.actions')}</dt>
         <dd>{actionText(token)}</dd>
         <dt>{t('token:list.createdAt')}</dt>
-        <dd>{formatDate(token.createdAt)}</dd>
+        <dd>{formatCreated(token.createdAt)}</dd>
+        <dt>{t('token:list.lastUsedAt')}</dt>
+        <dd>
+          {token.lastUsedAt === null ? t('token:list.neverUsed') : formatDate(token.lastUsedAt)}
+        </dd>
       </dl>
-      {isValid && (
+      {token.revokedAt === null && (
         <button
           type="button"
           aria-label={t('project:common.forName', {
@@ -93,14 +94,14 @@ export function TokenList(props: {
         <p>{t('token:list.noValid')}</p>
       ) : (
         <ul role="list" aria-labelledby={`${id}-valid`}>
-          {valid.map((token) => item(token, true))}
+          {valid.map((token) => item(token))}
         </ul>
       )}
       {ended.length > 0 && (
         <>
           <h3 id={`${id}-ended`}>{t('token:list.ended')}</h3>
           <ul role="list" aria-labelledby={`${id}-ended`}>
-            {ended.map((token) => item(token, false))}
+            {ended.map((token) => item(token))}
           </ul>
         </>
       )}

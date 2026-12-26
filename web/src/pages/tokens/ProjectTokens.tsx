@@ -1,13 +1,14 @@
-import { useId, useState, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiFetch } from '../../api/client';
 import { useManagedList } from '../admin/useManagedList';
-import { formatDate, MAX_LISTED, type UsedToken } from './tokenApi';
+import { formatCreated, formatDate, MAX_LISTED, type UsedToken } from './tokenApi';
 
 /** Tokens, die im Projekt gewirkt haben, für dieses Projekt sperren und freigeben. */
 export function ProjectTokens(props: { projectKey: string }): JSX.Element {
   const { t } = useTranslation(['token', 'project']);
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const path = `/api/v1/projects/${encodeURIComponent(props.projectKey)}/tokens`;
   const list = useManagedList<UsedToken, never>(path);
   const { items: tokens, loadError, busy } = list;
@@ -35,7 +36,9 @@ export function ProjectTokens(props: { projectKey: string }): JSX.Element {
 
   return (
     <section className="tokens" aria-labelledby={headingId}>
-      <h3 id={headingId}>{t('token:project.title')}</h3>
+      <h3 id={headingId} ref={heading} tabIndex={-1}>
+        {t('token:project.title')}
+      </h3>
       <p>{t('token:project.intro')}</p>
       <p>{t('token:project.blockHint')}</p>
       {/* Immer da: Manche Screenreader sagen einen Bereich nicht an, der erst mit seinem Text entsteht. */}
@@ -43,7 +46,14 @@ export function ProjectTokens(props: { projectKey: string }): JSX.Element {
       {error !== null && <p role="alert">{error}</p>}
       {loadError !== null && (
         <p>
-          <button type="button" onClick={list.reload}>
+          <button
+            type="button"
+            onClick={() => {
+              // Der Knopf verschwindet mit dem Fehler.
+              heading.current?.focus();
+              list.reload();
+            }}
+          >
             {t('project:common.reload')}
           </button>
         </p>
@@ -56,9 +66,10 @@ export function ProjectTokens(props: { projectKey: string }): JSX.Element {
         <ul role="list" aria-labelledby={headingId}>
           {tokens.map((token) => {
             const action = token.isBlocked ? t('token:project.unblock') : t('token:project.block');
-            const name = t('token:project.nameAndUser', {
+            const name = t('token:project.distinctName', {
               name: token.name,
               user: token.user.displayName,
+              date: formatCreated(token.createdAt),
             });
             return (
               <li key={token.id}>
@@ -66,11 +77,18 @@ export function ProjectTokens(props: { projectKey: string }): JSX.Element {
                 <dl>
                   <dt>{t('token:project.user')}</dt>
                   <dd>{token.user.displayName}</dd>
-                  <dt>{t('token:project.lastUsed')}</dt>
+                  <dt>{t('token:list.createdAt')}</dt>
+                  <dd>{formatCreated(token.createdAt)}</dd>
+                  <dt>{t('token:list.lastUsedAt')}</dt>
                   <dd>{formatDate(token.lastUsedAt)}</dd>
-                  <dt>{t('token:project.status')}</dt>
+                  <dt>{t('token:list.status')}</dt>
                   <dd>
-                    {token.isBlocked ? t('token:project.blocked') : t('token:project.allowed')}
+                    {t('token:project.state', {
+                      validity: token.valid ? t('token:project.valid') : t('token:project.ended'),
+                      block: token.isBlocked
+                        ? t('token:project.blocked')
+                        : t('token:project.allowed'),
+                    })}
                   </dd>
                 </dl>
                 {/* `disabled` nähme dem Knopf in Chromium den Fokus. */}

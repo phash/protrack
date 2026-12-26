@@ -6,25 +6,27 @@ import { Dialog } from '../../components/Dialog';
 import { useManagedList, useRescuedFocus } from '../admin/useManagedList';
 import { CreateToken, type CreateOutcome } from './CreateToken';
 import { TokenList } from './TokenList';
-import { formatDate, type AccessToken } from './tokenApi';
+import { formatCreated, REVOKED_JUST_NOW, type AccessToken } from './tokenApi';
 import { useProjects } from './useProjects';
 
 type OpenDialog = { kind: 'create' } | { kind: 'revoke'; token: AccessToken };
 
 function RevokeDialog(props: {
   token: AccessToken;
+  account: string | undefined;
   busy: boolean;
   error: string | null;
   onConfirm(): void;
   onClose(): void;
 }): JSX.Element {
   const { t } = useTranslation(['token', 'project']);
-  const { token, busy } = props;
+  const { token, account, busy } = props;
+  // Namen sind nicht eindeutig; das Datum unterscheidet zwei gleiche.
+  const text = t('token:revoke.text', { name: token.name, date: formatCreated(token.createdAt) });
   return (
     <Dialog
       title={t('token:revoke.title')}
-      // Namen sind nicht eindeutig; das Datum unterscheidet zwei gleiche.
-      alert={t('token:revoke.text', { name: token.name, date: formatDate(token.createdAt) })}
+      alert={account === undefined ? text : `${account}: ${text}`}
       onClose={props.onClose}
       onClickOutside={props.onClose}
     >
@@ -50,6 +52,8 @@ export function TokenManager(props: {
   title: string;
   back: { to: string; label: string };
   isOwn: boolean;
+  /** Wem die Tokens gehören, für die Rückfrage beim Widerruf; fehlt bei den eigenen. */
+  account?: string;
   listPath: string;
   /** Pfad zum Widerrufen ohne die ID des Tokens. */
   revokePath: string;
@@ -78,12 +82,17 @@ export function TokenManager(props: {
     open(null);
     if (outcome === null) return;
     if (outcome === 'lost') {
-      // Der alte Stand täuschte vor, der Token sei nicht entstanden.
-      list.setItems(null);
+      reloadBlank();
       setLostAnswers((n) => n + 1);
     } else {
       list.setItems((old) => [outcome.token, ...(old ?? [])]);
+      list.reload();
     }
+  }
+
+  /** Lädt neu und zeigt bis dahin nichts: Nach einer verlorenen Antwort täuschte der alte Stand vor, der Token sei nicht entstanden. */
+  function reloadBlank(): void {
+    list.setItems(null);
     list.reload();
   }
 
@@ -91,9 +100,9 @@ export function TokenManager(props: {
     void list.save(async () => {
       await apiFetch('DELETE', `${props.revokePath}/${token.id}`);
       // Gilt auch, wenn das Neuladen danach scheitert.
-      const revokedAt = new Date().toISOString();
+      const now = { valid: false, revokedAt: REVOKED_JUST_NOW };
       list.setItems(
-        (old) => old?.map((item) => (item.id === token.id ? { ...item, revokedAt } : item)) ?? null,
+        (old) => old?.map((item) => (item.id === token.id ? { ...item, ...now } : item)) ?? null,
       );
       setRevoked(token.name);
     });
@@ -136,10 +145,17 @@ export function TokenManager(props: {
         </p>
       )}
       {/* Über der Liste: Unter hundert Einträgen lägen die Knöpfe außerhalb des Fensters. */}
-      {dialog?.kind === 'create' && <CreateToken projects={projects} onClose={closeCreate} />}
+      {dialog?.kind === 'create' && (
+        <CreateToken
+          projects={projects}
+          list={{ tokens, error: loadError, reload: reloadBlank }}
+          onClose={closeCreate}
+        />
+      )}
       {dialog?.kind === 'revoke' && (
         <RevokeDialog
           token={dialog.token}
+          account={props.account}
           busy={list.busy}
           error={revokeError}
           onConfirm={() => revoke(dialog.token)}

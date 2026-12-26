@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { mockFetch, problem, type MockCall, type MockReply } from '../../test/mockFetch';
 import { renderApp } from '../../test/renderApp';
 import { ADA, EXPIRED, PROJECTS, VALID } from '../../test/tokens';
@@ -12,7 +12,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function open(extra: (call: MockCall) => MockReply | undefined = () => undefined) {
+async function open(
+  extra: (call: MockCall) => MockReply | Promise<MockReply> | undefined = () => undefined,
+) {
   const { calls } = mockFetch((call) => {
     const custom = extra(call);
     if (custom !== undefined) return custom;
@@ -23,9 +25,12 @@ async function open(extra: (call: MockCall) => MockReply | undefined = () => und
     return { status: 204 };
   });
   await renderApp(
-    <Routes>
-      <Route path="/verwaltung/konten/:id/tokens" element={<UserTokensPage />} />
-    </Routes>,
+    <>
+      <Link to="/verwaltung/konten/u2/tokens">Zu Bob</Link>
+      <Routes>
+        <Route path="/verwaltung/konten/:id/tokens" element={<UserTokensPage />} />
+      </Routes>
+    </>,
     '/verwaltung/konten/u1/tokens',
   );
   return { calls, user: userEvent.setup() };
@@ -41,7 +46,7 @@ test('zeigt die Tokens des Kontos ohne Anlegen und widerruft über den Pfad der 
   );
   expect(screen.queryByRole('button', { name: 'Token anlegen' })).toBeNull();
   await user.click(within(valid).getByRole('button', { name: 'Widerrufen: Nachtlauf' }));
-  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/„Nachtlauf“/);
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/Konto ada.*„Nachtlauf“/);
   await user.click(screen.getByRole('button', { name: 'Endgültig widerrufen' }));
   expect(await screen.findByText('„Nachtlauf“ ist widerrufen.')).toBeInTheDocument();
   expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([
@@ -53,4 +58,27 @@ test('zeigt die Tokens des Kontos ohne Anlegen und widerruft über den Pfad der 
 test('unbekanntes Konto zeigt den Fehler', async () => {
   await open((call) => (call.path.endsWith('/tokens') ? problem(404, 'user.notFound') : undefined));
   expect(await screen.findByRole('alert')).toHaveTextContent('Das Konto wurde nicht gefunden.');
+});
+
+test('beim Wechsel zum nächsten Konto steht nie der Name des vorigen da', async () => {
+  const BOB = { ...ADA, id: 'u2', login: 'bob' };
+  let isSlow = false;
+  let answer: (reply: MockReply) => void = () => undefined;
+  const { user } = await open((call) => {
+    if (call.path === '/api/v1/admin/users' && isSlow) {
+      return new Promise((resolve) => (answer = resolve));
+    }
+    return call.path === '/api/v1/admin/users/u2/tokens' ? { json: [VALID] } : undefined;
+  });
+  expect(await screen.findByRole('heading', { name: 'Zugangstokens von ada' })).toBeInTheDocument();
+  isSlow = true;
+  await user.click(screen.getByRole('link', { name: 'Zu Bob' }));
+  expect(
+    screen.getByRole('heading', { name: 'Zugangstokens: Konto unbekannt' }),
+  ).toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: 'Widerrufen: Nachtlauf' }));
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/Konto unbekannt/);
+  await act(async () => answer({ json: [ADA, BOB] }));
+  expect(await screen.findByRole('heading', { name: 'Zugangstokens von bob' })).toBeInTheDocument();
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/Konto bob/);
 });

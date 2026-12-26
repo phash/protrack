@@ -10,7 +10,12 @@ export interface AccessToken {
   actions: string[];
   createdAt: string;
   expiresAt: string;
+  /** [REVOKED_JUST_NOW], bis die Liste nach einem Widerruf neu geladen ist. */
   revokedAt: string | null;
+  /** Späteste Nutzung in einem Projekt. */
+  lastUsedAt: string | null;
+  /** Nach der Uhr des Servers; die des Geräts kann falsch gehen. */
+  valid: boolean;
 }
 
 /** Ein Token, der in einem Projekt gelesen oder geschrieben hat, aus der Sicht des Projekts. */
@@ -18,8 +23,11 @@ export interface UsedToken {
   id: string;
   name: string;
   user: { id: string; displayName: string };
+  createdAt: string;
   lastUsedAt: string;
   isBlocked: boolean;
+  /** Weder abgelaufen noch widerrufen, nach der Uhr des Servers. */
+  valid: boolean;
 }
 
 export interface NewToken {
@@ -38,21 +46,11 @@ export interface ProjectRef {
 
 export const OWN_TOKENS = '/api/v1/tokens';
 
+/** Widerrufen, der Zeitpunkt steht erst nach dem Neuladen fest. */
+export const REVOKED_JUST_NOW = '';
+
 /** So viele Tokens liefert der Server je Liste höchstens; weitere Seiten gibt es nicht. */
 export const MAX_LISTED = 100;
-
-export function splitTokens(
-  tokens: AccessToken[],
-  now: number,
-): { valid: AccessToken[]; ended: AccessToken[] } {
-  const isValid = (token: AccessToken): boolean =>
-    token.revokedAt === null && Date.parse(token.expiresAt) > now;
-  return { valid: tokens.filter(isValid), ended: tokens.filter((token) => !isValid(token)) };
-}
-
-export async function loadTokens(path: string): Promise<ReturnType<typeof splitTokens>> {
-  return splitTokens(await apiFetch<AccessToken[]>('GET', path), Date.now());
-}
 
 export type CreateResult =
   | { kind: 'created'; token: AccessToken; secret: string }
@@ -86,3 +84,7 @@ export async function createToken(values: NewToken): Promise<CreateResult> {
 
 export const formatDate = (iso: string): string =>
   new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Mit Sekunden: Unterscheidet gleichnamige Tokens, die kurz nacheinander entstanden sind. */
+export const formatCreated = (iso: string): string =>
+  new Date(iso).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'medium' });

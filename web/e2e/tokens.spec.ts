@@ -17,6 +17,8 @@ const token = (id: string, name: string, values: object = {}) => ({
   createdAt: inDays(-3),
   expiresAt: inDays(27),
   revokedAt: null as string | null,
+  lastUsedAt: null,
+  valid: true,
   ...values,
 });
 
@@ -25,7 +27,12 @@ async function mockApi(page: Page): Promise<{ writes: string[] }> {
   const writes: string[] = [];
   let tokens = [
     token('k1', 'Nachtlauf', { actions: ['view', 'edit'] }),
-    token('k2', 'Alter Export', { allProjects: true, projectIds: null, expiresAt: inDays(-2) }),
+    token('k2', 'Alter Export', {
+      allProjects: true,
+      projectIds: null,
+      expiresAt: inDays(-2),
+      valid: false,
+    }),
   ];
   await page
     .context()
@@ -48,7 +55,9 @@ async function mockApi(page: Page): Promise<{ writes: string[] }> {
     }
     if (path === '/tokens') return route.fulfill({ json: tokens });
     if (request.method() === 'DELETE') {
-      tokens = tokens.map((t) => (path.endsWith(t.id) ? { ...t, revokedAt: inDays(0) } : t));
+      tokens = tokens.map((t) =>
+        path.endsWith(t.id) ? { ...t, revokedAt: inDays(0), valid: false } : t,
+      );
       return route.fulfill({ status: 204 });
     }
     return route.fulfill({ status: 404 });
@@ -70,6 +79,19 @@ async function createToken(page: Page): Promise<void> {
 
 const question = (page: Page) =>
   page.getByRole('alertdialog', { name: 'Haben Sie den Token gespeichert?' });
+
+/** Alles, was die Seite außerhalb ihres Inhalts hinterlässt. */
+const kept = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    JSON.stringify([
+      { ...localStorage },
+      { ...sessionStorage },
+      history.state,
+      location.href,
+      document.title,
+      document.cookie,
+    ]),
+  );
 
 /** Sucht im Speicher der Seite nach dem Klartext, nach einer vollständigen Bereinigung. */
 async function isInHeap(page: Page, text: string): Promise<boolean> {
@@ -96,6 +118,7 @@ test('anlegen, Zurück und Escape abfangen, kopieren; danach ist der Klartext ni
   await createToken(page);
   const field = page.getByLabel('Token', { exact: true });
   await expect(field).toBeFocused();
+  expect(await kept(page)).not.toContain('ptk_');
   // Gegenprobe zur Suche unten: Solange er dasteht, findet sie ihn.
   expect(await isInHeap(page, SECRET)).toBe(true);
 
@@ -111,6 +134,7 @@ test('anlegen, Zurück und Escape abfangen, kopieren; danach ist der Klartext ni
   await expect(question(page)).toBeVisible();
   await page.getByRole('button', { name: 'Zurück zum Token' }).press('Enter');
 
+  expect(await kept(page)).not.toContain('ptk_');
   await page.getByRole('button', { name: 'Kopieren' }).press('Enter');
   await expect(page.getByText('Kopiert.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SECRET);
@@ -118,17 +142,8 @@ test('anlegen, Zurück und Escape abfangen, kopieren; danach ist der Klartext ni
   await expect(page.getByRole('list', { name: 'Gültig' })).toContainText('Bericht-Skript');
   await expect(page.getByRole('button', { name: 'Token anlegen' })).toBeFocused();
 
-  const stored = await page.evaluate(() =>
-    JSON.stringify([
-      document.documentElement.outerHTML,
-      { ...localStorage },
-      { ...sessionStorage },
-      history.state,
-      location.href,
-      document.cookie,
-    ]),
-  );
-  expect(stored).not.toContain('ptk_');
+  expect(await kept(page)).not.toContain('ptk_');
+  expect(await page.content()).not.toContain('ptk_');
   expect(await page.evaluate(async () => (await caches.keys()).length)).toBe(0);
   expect(await isInHeap(page, SECRET)).toBe(false);
   expect(logs).toEqual([]);
@@ -186,4 +201,25 @@ test('schmal rollt nichts quer: Liste, Formular und Klartext', async ({ page }) 
     .getByLabel('Token', { exact: true })
     .evaluate((e) => e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth);
   expect(isCut).toBe(false);
+});
+
+test('eine sofortige Ablehnung lässt keinen Eintrag im Verlauf zurück', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/konto');
+  await page.getByRole('link', { name: 'Zugangstokens' }).click();
+  // Antwort ohne Netz: Die Ablehnung kommt so früh wie möglich.
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.fetch = (input, init) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ key: 'token.limitReached' }, { status: 409 }))
+        : original(input, init);
+  });
+  await page.getByRole('button', { name: 'Token anlegen' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('X');
+  await page.getByRole('checkbox', { name: 'Umzug (UM)' }).check();
+  await page.getByLabel('Name', { exact: true }).press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Mehr als 50');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Mein Konto' })).toBeVisible();
 });

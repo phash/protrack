@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useSession } from '../auth/SessionContext';
-import { loadTokens, OWN_TOKENS } from './tokens/tokenApi';
+import { OWN_TOKENS, type AccessToken } from './tokens/tokenApi';
 
 export function AccountPage(): JSX.Element | null {
   const { t } = useTranslation(['auth', 'search', 'token']);
@@ -17,30 +17,21 @@ export function AccountPage(): JSX.Element | null {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Was nach dem Wechsel mit den Zugangstokens gilt; null: nichts geändert. */
-  const [changed, setChanged] = useState<'plain' | 'revoked' | 'kept' | null>(null);
-  /** null, solange die Zahl der gültigen Tokens unbekannt ist. */
+  const [changed, setChanged] = useState<'revoked' | 'kept' | null>(null);
+  /** Beim Laden der Seite gültige Tokens, nur ein Hinweis; null: unbekannt oder überholt. */
   const [validTokens, setValidTokens] = useState<number | null>(null);
   const [isCountFailed, setIsCountFailed] = useState(false);
   const [revokeTokens, setRevokeTokens] = useState(false);
-  const [countRequest, setCountRequest] = useState(0);
 
   useEffect(() => {
     let active = true;
-    loadTokens(OWN_TOKENS)
-      .then(({ valid }) => {
-        if (!active) return;
-        setValidTokens(valid.length);
-        setIsCountFailed(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setValidTokens(null);
-        setIsCountFailed(true);
-      });
+    apiFetch<AccessToken[]>('GET', OWN_TOKENS)
+      .then((tokens) => active && setValidTokens(tokens.filter((token) => token.valid).length))
+      .catch(() => active && setIsCountFailed(true));
     return () => {
       active = false;
     };
-  }, [countRequest]);
+  }, []);
 
   if (account === null) return null;
 
@@ -54,20 +45,19 @@ export function AccountPage(): JSX.Element | null {
     }
     setSubmitting(true);
     try {
-      // Ohne gültige Tokens steht kein Kästchen da; ein früherer Haken gilt dann nicht.
-      const isRevoking = revokeTokens && validTokens !== 0;
       await apiFetch<void>('PUT', '/api/v1/session/password', {
         oldPassword,
         newPassword,
-        revokeTokens: isRevoking,
+        // Genau die Wahl des Menschen: Die Zahl kann überholt sein, etwa weil gerade jemand anderes einen Token anlegt.
+        revokeTokens,
       });
       setOldPassword('');
       setNewPassword('');
       setConfirmation('');
       setRevokeTokens(false);
-      setChanged(isRevoking ? 'revoked' : (validTokens ?? 0) > 0 ? 'kept' : 'plain');
-      if (isRevoking) setValidTokens(0);
-      setCountRequest((n) => n + 1);
+      setChanged(revokeTokens ? 'revoked' : 'kept');
+      setValidTokens(null);
+      setIsCountFailed(false);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -154,34 +144,26 @@ export function AccountPage(): JSX.Element | null {
             />
           </label>
         </p>
-        {validTokens === 0 ? (
-          <p>{t('token:password.none')}</p>
-        ) : (
-          <>
-            <p>
-              <label>
-                <input
-                  type="checkbox"
-                  aria-describedby="revoke-tokens-hint"
-                  checked={revokeTokens}
-                  onChange={(e) => setRevokeTokens(e.target.checked)}
-                />
-                {validTokens === null
-                  ? t('token:password.revoke')
-                  : t('token:password.revokeCount', { count: validTokens })}
-              </label>
-            </p>
-            <p id="revoke-tokens-hint">
-              {t('token:password.hint')}
-              {isCountFailed && <> {t('token:password.countFailed')}</>}
-            </p>
-          </>
-        )}
+        <p>
+          <label>
+            <input
+              type="checkbox"
+              aria-describedby="revoke-tokens-hint"
+              checked={revokeTokens}
+              onChange={(e) => setRevokeTokens(e.target.checked)}
+            />
+            {t('token:password.revoke')}
+          </label>
+        </p>
+        <p id="revoke-tokens-hint">
+          {t('token:password.hint')}
+          {validTokens !== null && <> {t('token:password.count', { count: validTokens })}</>}
+          {isCountFailed && <> {t('token:password.countFailed')}</>}
+        </p>
         {error !== null && <p role="alert">{error}</p>}
         {changed !== null && (
           <p role="status">
-            {t('auth:account.changed')}
-            {changed !== 'plain' && <> {t(`token:password.${changed}`)}</>}
+            {t('auth:account.changed')} {t(`token:password.${changed}`)}
           </p>
         )}
         <button type="submit" disabled={submitting}>

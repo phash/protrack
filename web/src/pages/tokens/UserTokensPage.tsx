@@ -8,14 +8,16 @@ import { TokenManager } from './TokenManager';
 export function UserTokensPage(): JSX.Element {
   const { t } = useTranslation(['token']);
   const { id = '' } = useParams();
-  const [login, setLogin] = useState<string | null>(null);
+  const [users, setUsers] = useState<{ id: string; login: string }[]>([]);
+  // Erst hier zugeordnet: Beim Wechsel des Kontos liegt noch die vorige Liste vor, und ein Name gehört immer zur ID der Seite.
+  const login = users.find((user) => user.id === id)?.login;
 
   useEffect(() => {
     let active = true;
     apiFetch<{ id: string; login: string }[]>('GET', '/api/v1/admin/users')
-      .then((users) => active && setLogin(users.find((user) => user.id === id)?.login ?? null))
-      // Ohne den Namen bleibt die Überschrift allgemein; ob das Konto fehlt, sagt die Liste der Tokens.
-      .catch(() => active && setLogin(null));
+      .then((loaded) => active && setUsers(loaded))
+      // Dann heißt das Konto „unbekannt“; ob es fehlt, sagt die Liste der Tokens.
+      .catch(() => undefined);
     return () => {
       active = false;
     };
@@ -24,7 +26,12 @@ export function UserTokensPage(): JSX.Element {
   return (
     <TokenManager
       key={id}
-      title={login === null ? t('token:page.title') : t('token:page.titleFor', { login })}
+      title={
+        login === undefined ? t('token:page.titleUnknown') : t('token:page.titleFor', { login })
+      }
+      account={
+        login === undefined ? t('token:page.accountUnknown') : t('token:page.account', { login })
+      }
       back={{ to: '/verwaltung/konten', label: t('token:page.backToUsers') }}
       isOwn={false}
       listPath={`/api/v1/admin/users/${encodeURIComponent(id)}/tokens`}

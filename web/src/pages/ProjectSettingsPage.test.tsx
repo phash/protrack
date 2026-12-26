@@ -421,12 +421,12 @@ test('Tokens im Projekt: sperren und freigeben, mit Hinweis auf Suchen und Reich
   expect(section).toHaveTextContent('Auch reine Suchen zählen');
   expect(section).toHaveTextContent('nur für dieses Projekt');
   const block = await within(section).findByRole('button', {
-    name: 'Sperren: Nachtlauf (Ada Lovelace)',
+    name: 'Sperren: Nachtlauf (Ada Lovelace), angelegt am 20.12.2026, 10:30:15',
   });
   await user.click(block);
   expect(await within(section).findByText('„Nachtlauf“ ist hier gesperrt.')).toBeInTheDocument();
   const allow = await within(section).findByRole('button', {
-    name: 'Freigeben: Nachtlauf (Ada Lovelace)',
+    name: 'Freigeben: Nachtlauf (Ada Lovelace), angelegt am 20.12.2026, 10:30:15',
   });
   expect(allow).toHaveFocus();
   await user.click(allow);
@@ -462,4 +462,33 @@ test('Tokens im Projekt: scheitert das Sperren, bleibt der Stand und der Fehler 
   await userEvent.setup().click(await within(section).findByRole('button', { name: /^Sperren/ }));
   expect(await within(section).findByRole('alert')).toHaveTextContent('nicht gefunden');
   expect(within(section).queryByText(/ist hier gesperrt/)).toBeNull();
+});
+
+test('Tokens im Projekt: Stand und Anlagedatum; gleichnamige haben verschiedene Knöpfe', async () => {
+  const twin = usedToken({ id: 'k2', createdAt: '2026-12-20T09:30:40Z', valid: false });
+  api({}, (call) => (call.path === TOKENS ? { json: [usedToken({}), twin] } : undefined));
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const section = await screen.findByRole('region', { name: 'Zugangstokens in diesem Projekt' });
+  const [first, second] = await within(section).findAllByRole('listitem');
+  expect(first).toHaveTextContent('Angelegt20.12.2026, 10:30:15');
+  expect(first).toHaveTextContent('Standgültig, nicht gesperrt');
+  expect(second).toHaveTextContent('Standabgelaufen oder widerrufen, nicht gesperrt');
+  const names = within(section)
+    .getAllByRole('button')
+    .map((b) => b.getAttribute('aria-label'));
+  expect(new Set(names).size).toBe(2);
+  expect(section).not.toHaveTextContent('Darunter können');
+});
+
+test('Tokens im Projekt: „Neu laden“ gibt den Fokus an die Überschrift', async () => {
+  let fails = true;
+  api({}, (call) => (call.path === TOKENS && fails ? problem(500, 'server.error') : undefined));
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const section = await screen.findByRole('region', { name: 'Zugangstokens in diesem Projekt' });
+  fails = false;
+  await userEvent.setup().click(await within(section).findByRole('button', { name: 'Neu laden' }));
+  expect(await within(section).findByText(/hat noch kein Zugangstoken/)).toBeInTheDocument();
+  expect(
+    within(section).getByRole('heading', { name: 'Zugangstokens in diesem Projekt' }),
+  ).toHaveFocus();
 });

@@ -129,6 +129,8 @@ label:has([aria-disabled='true']) {
   box-sizing: border-box;
   width: min(100%, 40rem);
   font-family: monospace;
+  /* Sonst verdeckt die nächste Zeile oder die Markierung Unterstriche. */
+  line-height: 1.6;
 }
 
 .tokens [role$='dialog'] {
