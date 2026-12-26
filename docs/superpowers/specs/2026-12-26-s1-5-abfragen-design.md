@@ -38,6 +38,8 @@ GANTT und Agenten nutzen später dieselbe Abfrage.
 
 - Knoten: `{"and": […]}`, `{"or": […]}`, `{"not": …}`, `{"field": …, "op": …, "value": …}`. Eine leere Abfrage liefert alle sichtbaren Tickets.
 - Höchstens 5 Ebenen, 50 Bedingungen, 100 Werte je Liste, höchstens 5 Bedingungen `text` und `changed` zusammen. Ein Text hat höchstens 200 Zeichen.
+- Eine Bedingung zählt als Ebene. Leere Gruppen, leere Listen und leere Texte sind Fehler. Eine Sortierung ist `{"field": …, "direction": "asc"}`,
+  Vorgabe `asc`. Ein Cursor hat höchstens 4 000 Zeichen.
 - E10 (kein `and`, `or`, `not`) betrifft nur Bedingungen an Übergängen, nicht Filter.
 - Ein leeres Feld erfüllt `empty`, `ne`, `notIn` und `hasNone`, sonst nichts, denn „nicht Rot“ meint auch „keine Farbe“. Der Baukasten
   sagt das („ist nicht (oder leer)“). `not` ist
