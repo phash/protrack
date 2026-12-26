@@ -22,6 +22,9 @@ internal class LocalToday(
 /** Ab hier zählt niemand weiter; die Antwort heißt dann „mehr als“. */
 internal const val COUNT_LIMIT = 10_000
 
+/** Bis zu so vielen Treffern steht eine Bedingung `text` als Liste von IDs in der Anweisung, siehe [QuerySql]. */
+internal const val FEW_HITS = 5_000
+
 /** Spalte, nach der eine Trefferliste sortiert. Jeder Wert steht so auch im Cursor. */
 internal enum class SortColumn(
     val sql: String,
@@ -32,7 +35,7 @@ internal enum class SortColumn(
     TITLE("lower(w.title)", SortValue.TEXT),
     PRIORITY("w.priority", SortValue.INTEGER, canBeEmpty = true),
     STATUS_CATEGORY("CASE wf.status_category WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END", SortValue.INTEGER),
-    RELEVANCE("hit.rank", SortValue.RANK),
+    RELEVANCE("w.rank", SortValue.RANK),
     PROJECT_KEY("pr.key", SortValue.TEXT),
 }
 
@@ -41,6 +44,10 @@ internal enum class SortColumn(
  * sichtbaren Projekte; nur dann, und dann immer, nennt [visibleProjects] sie. Feld, Vergleich und Sortierung wählen feste Stücke
  * aus; jeder Wert und jede Feld-ID ist ein Parameter.
  *
+ * [fewHits] liest zu einer Bedingung `text`, genannt mit ihrem Pfad, die IDs ihrer Treffer; null = mehr als [FEW_HITS]. PostgreSQL kennt
+ * ein neues oder importiertes Projekt erst nach dem nächsten ANALYZE und erwartet darin bis dahin eine Zeile. Darum steht eine Suche nur so
+ * in der Anweisung, dass kein Plan sie je Ticket wiederholt: wenige Treffer als fertige Liste, viele als Unterabfrage, die einmal läuft.
+ *
  * Alle Stücke meinen `w` = `v_workitem_item_v1` und `wf` = `v_workflow_item_v2` desselben Tickets.
  */
 internal class QuerySql(
@@ -48,6 +55,7 @@ internal class QuerySql(
     private val projectId: UUID?,
     private val visibleProjects: List<UUID>?,
     private val today: () -> List<LocalToday>,
+    private val fewHits: (path: String, hits: SqlFragment) -> List<UUID>?,
 ) {
     init {
         require((projectId == null) == (visibleProjects != null)) { "Visible projects belong to queries across projects, and only there" }
@@ -72,16 +80,14 @@ internal class QuerySql(
         val after = SearchCursor.decode(query, projectId, order.map { it.first })
         val ranked = order.any { it.first == SortColumn.RELEVANCE }
         return Statement(ranked).run {
-            val hits = if (ranked) "CROSS JOIN (${ranks(query.where!!)}) hit" else ""
+            val tickets = if (ranked) rankedTickets(query.where!!) else TICKETS
             fragment(
                 """
                 WITH page AS MATERIALIZED (
                     SELECT w.id, w.number, w.title, w.type_id, w.parent_id, w.priority, w.owner_id, wf.status_id, wf.status_category,
                            pr.key AS project_key, ${order.withIndex().joinToString { (i, by) -> "${by.first.sql} AS s$i" }}
-                      FROM v_workitem_item_v1 w
-                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+                      FROM $tickets
                       JOIN v_project_project_v1 pr ON pr.id = w.project_id
-                      $hits
                      WHERE ${where(query)}
                        ${if (after == null) "" else "AND (${keyset(order, after)})"}
                      ORDER BY ${orderBy(order) { _, column -> column.sql }}
@@ -109,8 +115,7 @@ internal class QuerySql(
                 """
                 SELECT count(*) FROM (
                     SELECT 1
-                      FROM v_workitem_item_v1 w
-                      JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id
+                      FROM $TICKETS
                      WHERE ${where(query)}
                      LIMIT ${COUNT_LIMIT + 1}
                 ) hits
@@ -166,8 +171,8 @@ internal class QuerySql(
         }
 
     /**
-     * Eine Anweisung mit ihren Parametern. [ranked] heißt: Die Trefferliste der einzigen Bedingung `text` steht als `hit` in FROM, und
-     * die Bedingung nutzt sie, statt den Volltext ein zweites Mal zu lesen.
+     * Eine Anweisung mit ihren Parametern. [ranked] heißt: FROM nennt nur die Treffer der einzigen Bedingung `text` mit ihrem Rang, und
+     * die Bedingung selbst ist damit erfüllt.
      */
     private inner class Statement(
         private val ranked: Boolean = false,
@@ -191,7 +196,6 @@ internal class QuerySql(
         fun where(query: CheckedQuery): String =
             listOfNotNull(
                 inScope("w.project_id"),
-                if (projectId == null) null else "wf.project_id = w.project_id",
                 query.where?.let { "(${node(it)})" },
                 access.sql,
             ).joinToString("\n   AND ")
@@ -219,7 +223,7 @@ internal class QuerySql(
                 Fixed.PRIORITY -> compare("w.priority", c)
                 Fixed.TITLE -> matchText("w.title", c)
                 Fixed.PARENT -> parent(c)
-                Fixed.TEXT -> if (ranked) "hit.work_item_id = w.id" else "w.id IN (${hits(c, ranked = false)})"
+                Fixed.TEXT -> if (ranked) "w.id IS NOT NULL" else inHits(c)
                 Fixed.CHANGED -> changed((c.value as CheckedValue.Change).change)
                 is QueryField.Custom -> custom(field, c)
             }
@@ -340,13 +344,39 @@ internal class QuerySql(
         }
 
         /**
-         * Treffer der einzigen Bedingung `text` mit ihrem Rang, je Ticket einmal. MATERIALIZED, weil PostgreSQL bei mehreren Wörtern zu
-         * wenige Treffer erwartet und den Rang sonst je Zeile neu rechnen könnte.
+         * Tickets der Treffer. ARRAY liest die Treffer genau einmal, und wegen der Umhüllung durch unnest erwartet PostgreSQL immer wenige:
+         * Es sucht dann in einer Hash-Tabelle statt in der ganzen Liste. IS TRUE verhindert den Umbau in einen Join.
          */
-        fun ranks(where: CheckedNode): String {
+        private fun inHits(c: CheckedNode.Condition): String {
+            val few = fewHits(c.path, Statement().run { fewHitsSql(c) })
+            return if (few == null) {
+                "(w.id IN (SELECT unnest(ARRAY(${hits(c, ranked = false)})))) IS TRUE"
+            } else {
+                "w.id = ANY(${bind(SqlArray("uuid", few))})"
+            }
+        }
+
+        /** MATERIALIZED, damit PostgreSQL trotz LIMIT mit allen Treffern plant und nicht den ganzen Volltext absucht. */
+        private fun fewHitsSql(c: CheckedNode.Condition) =
+            SqlFragment(
+                "WITH hits AS MATERIALIZED (${hits(c, ranked = false)}) SELECT work_item_id FROM hits LIMIT ${FEW_HITS + 1}",
+                params,
+            )
+
+        /**
+         * Wie [TICKETS], aber nur die Treffer der einzigen Bedingung `text`, je Ticket einmal und mit Rang. LEFT JOIN und OFFSET 0 legen
+         * die Richtung fest: von den Treffern über die ID zum Ticket. Sonst könnte PostgreSQL die Treffer je Ticket durchsuchen.
+         */
+        fun rankedTickets(where: CheckedNode): String {
             val hits = hits(texts(where).single(), ranked = true)
-            return "WITH found AS MATERIALIZED (SELECT h.work_item_id, max(h.rank) AS rank FROM ($hits) h GROUP BY h.work_item_id) " +
-                "SELECT work_item_id, rank FROM found"
+            return """
+                (SELECT i.*, s.status_id, s.status_category, hit.rank
+                   FROM (SELECT h.work_item_id, max(h.rank) AS rank FROM ($hits) h GROUP BY h.work_item_id) hit
+                   LEFT JOIN v_workitem_item_v1 i ON i.id = hit.work_item_id
+                   LEFT JOIN v_workflow_item_v2 s ON s.work_item_id = i.id
+                 OFFSET 0) w
+                CROSS JOIN LATERAL (SELECT w.status_id, w.status_category) wf
+                """.trimIndent()
         }
 
         private fun changed(change: QueryValue.Change): String {
@@ -503,6 +533,8 @@ internal class QuerySql(
     }
 
     private companion object {
+        /** Ohne Bedingung auf das Projekt von `wf`: Mit ihr könnte PostgreSQL je Ticket das ganze Projekt lesen statt einer Zeile. */
+        const val TICKETS = "v_workitem_item_v1 w JOIN v_workflow_item_v2 wf ON wf.work_item_id = w.id"
         val RANGES = setOf(QueryOp.LT, QueryOp.LE, QueryOp.GT, QueryOp.GE)
 
         /** Eingabe wie `KEY-12`; längere Nummern gibt es nicht. */

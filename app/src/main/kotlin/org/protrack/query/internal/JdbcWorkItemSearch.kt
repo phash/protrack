@@ -65,7 +65,7 @@ class JdbcWorkItemSearch(
             val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
             val scope by lazy { scope(userId, projectId, time) }
             val visible = if (projectId == null) scope.map { it.id } else null
-            val sql = QuerySql(userId, projectId, visible, today(projectId) { scope })
+            val sql = QuerySql(userId, projectId, visible, today(projectId) { scope }, fewHits(time))
             refuseEmptyTexts(sql, checked, time)
             val columns = sql.columns(checked)
             val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
@@ -193,8 +193,21 @@ class JdbcWorkItemSearch(
         projectId: UUID?,
         time: Time,
     ): List<Project> {
-        time.limit()
-        return if (projectId == null) access.visibleProjects(userId) else listOf(projects.find(projectId))
+        if (projectId == null) {
+            time.limit()
+            return access.visibleProjects(userId)
+        }
+        // Eine Anweisung prüft, ob es das Projekt gibt, eine liest es.
+        time.limit(statements = 2)
+        return listOf(projects.find(projectId))
+    }
+
+    /** Je Bedingung einmal gelesen, für Zeilen und Zahl. */
+    private fun fewHits(time: Time): (String, SqlFragment) -> List<UUID>? {
+        val known = mutableMapOf<String, List<UUID>>()
+        return { path, sql ->
+            known.getOrPut(path) { time.read(sql) { it.getObject(1, UUID::class.java) } }.takeIf { it.size <= FEW_HITS }
+        }
     }
 
     /** Erst gelesen, wenn eine Bedingung `today` nennt, und für Zeilen und Zahl derselbe Zeitpunkt. */

@@ -35,6 +35,7 @@ abstract class SearchTestBase : PostgresTestBase() {
         limits: SearchLimits = SearchLimits((dataSource as HikariDataSource).maximumPoolSize / 2),
         fields: Fields = this.fields,
         access: ProjectAccess = this.access,
+        projects: Projects = this.projects,
     ): WorkItemSearch =
         JdbcWorkItemSearch(
             JdbcTemplate(dataSource),

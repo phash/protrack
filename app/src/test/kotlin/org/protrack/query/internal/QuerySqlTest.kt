@@ -86,10 +86,16 @@ class QuerySqlTest {
         ) = QueryRules.check(WorkItemQuery(where, sort), infos)
     }
 
-    private fun sql(projectId: UUID? = UUID.randomUUID()) =
-        QuerySql(caller, projectId, if (projectId == null) visible else null) {
-            listOf(LocalToday(today, if (projectId == null) listOf(UUID.randomUUID()) else null))
-        }
+    private fun sql(
+        projectId: UUID? = UUID.randomUUID(),
+        fewHits: (String, SqlFragment) -> List<UUID>? = { _, _ -> null },
+    ) = QuerySql(
+        caller,
+        projectId,
+        if (projectId == null) visible else null,
+        { listOf(LocalToday(today, if (projectId == null) listOf(UUID.randomUUID()) else null)) },
+        fewHits,
+    )
 
     @Test
     fun `across projects the visible ones stand once as a parameter, and the access condition stays outside`() {
@@ -135,35 +141,69 @@ class QuerySqlTest {
                     assertThat(sources).allSatisfy { assertThat(it.substringBefore("UNION ALL")).contains(limit) }
                 }
                 val page = statements.first().sql
-                assertThat(page).contains("found AS MATERIALIZED")
-                assertThat(page.substringAfter("hit.work_item_id = w.id")).contains("\n   AND $access")
+                assertThat(page.substringAfter("w.id IS NOT NULL")).contains("\n   AND $access")
             }
         }
     }
 
     @Test
+    fun `few hits stand as a parameter, and the statement that reads them is limited to the projects of the query`() {
+        val values = Values(1)
+
+        fun text(word: String) = QueryNode.Condition(Fixed.TEXT, QueryOp.MATCHES, QueryValue.Text(word))
+        val query = values.check(QueryNode.And(listOf(text("eins"), QueryNode.Not(text("zwei")))))
+        for (scope in listOf(UUID.randomUUID(), null)) {
+            val asked = mutableMapOf<String, SqlFragment>()
+            val hits = listOf(UUID.randomUUID())
+            val translated = sql(scope) { path, sql -> hits.takeIf { path == "where.and[0]" }.also { asked[path] = sql } }
+            for (statement in listOf(translated.page(query), translated.count(query))) {
+                assertThat(statement.sql.split("work_item_id FROM v_workitem_search_v1")).hasSize(2)
+                assertThat(statement.sql).containsPattern("w\\.id = ANY\\(:p\\d+\\)").contains("(w.id IN (SELECT unnest(ARRAY(")
+                assertThat(statement.params.values).doesNotContain("eins").contains("zwei")
+            }
+            assertThat(asked.keys).containsExactlyInAnyOrder("where.and[0]", "where.and[1].not")
+            for (read in asked.values) {
+                val sources = read.sql.split(Regex("(?=SELECT s\\.work_item_id)")).drop(1)
+                val limit = if (scope == null) "s.project_id = ANY(:" else "s.project_id = :"
+                assertThat(sources).hasSize(2).allSatisfy { assertThat(it.substringBefore("UNION ALL")).contains(limit) }
+                assertThat(read.sql).endsWith("LIMIT ${FEW_HITS + 1}")
+            }
+            assertThat(asked.getValue("where.and[0]").params.values).contains("eins").doesNotContain("zwei")
+        }
+    }
+
+    @Test
     fun `a statement across projects cannot forget the visible ones`() {
-        assertThatThrownBy { QuerySql(caller, null, null) { emptyList() } }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { QuerySql(caller, null, null, { emptyList() }) { _, _ -> null } }
+            .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy {
             QuerySql(
                 caller,
                 UUID.randomUUID(),
                 visible,
-            ) { emptyList() }
+                { emptyList() },
+            ) { _, _ -> null }
         }.isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test
     fun `the text of the statement does not depend on any value of the request`() {
         val (one, two) = List(2) { Values(it) }
+        val inside = sql()
+
+        fun few(
+            inProject: Boolean,
+            hits: Int,
+        ) = sql(if (inProject) UUID.randomUUID() else null) { _, _ -> List(hits) { UUID.randomUUID() } }
         assertThat(one.conditions).hasSizeGreaterThan(50)
         one.conditions.zip(two.conditions).forEach { (a, b) ->
-            listOf(sql(), sql(null)).forEach { target ->
+            listOf(inside, sql(null)).forEach { target ->
                 val texts: List<Pair<SqlFragment, SqlFragment>> =
                     listOf(
                         target.condition(one.check(a)) to target.condition(two.check(b)),
                         target.page(one.check(a)) to target.page(two.check(b)),
                         target.count(one.check(a)) to target.count(two.check(b)),
+                        few(target === inside, 1).condition(one.check(a)) to few(target === inside, 2).condition(two.check(b)),
                     )
                 texts.forEach { (x, y) ->
                     assertThat(x.sql).describedAs("$a").isEqualTo(y.sql)
@@ -185,7 +225,11 @@ class QuerySqlTest {
             val condition = sql().condition(values.check(where))
             assertThat(condition.sql).endsWith("\n   AND " + access.sql)
             assertThat(condition.params).containsAllEntriesOf(access.params)
-            val tree = condition.sql.removeSuffix("\n   AND " + access.sql).substringAfter("wf.project_id = w.project_id")
+            val tree =
+                condition.sql
+                    .removeSuffix(
+                        "\n   AND " + access.sql,
+                    ).substringAfter(Regex("^w\\.project_id = :p\\d+").find(condition.sql)!!.value)
             if (where == null) {
                 assertThat(tree).isEmpty()
             } else {

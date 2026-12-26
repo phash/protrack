@@ -1,5 +1,6 @@
 package org.protrack.web
 
+import org.apache.tomcat.util.http.InvalidParameterException
 import org.protrack.common.http.RequestException
 import org.protrack.identity.IdentityException
 import org.protrack.project.ProjectException
@@ -92,6 +93,8 @@ class ProblemHandler {
         MethodArgumentNotValidException::class,
         MethodArgumentTypeMismatchException::class,
         MissingServletRequestParameterException::class,
+        // Von Tomcat, etwa bei `?text=%zz`. Unbehandelt stünde der Wert samt Stapelspur im Protokoll.
+        InvalidParameterException::class,
     )
     fun invalidRequest(
         @Suppress("UNUSED_PARAMETER") e: Exception,

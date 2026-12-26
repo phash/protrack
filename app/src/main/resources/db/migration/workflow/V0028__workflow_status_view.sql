@@ -4,3 +4,6 @@ CREATE VIEW v_workflow_status_v1 AS
 SELECT s.id, s.definition_id, d.name AS definition_name, d.project_id, s.name, s.category
   FROM workflow_status s
   JOIN workflow_definition d ON d.id = s.definition_id;
+
+-- Neue Statistik schon nach 500 geänderten Zeilen, wie für die Tabellen der Suche in V0027.
+ALTER TABLE work_item_workflow SET (autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 500);

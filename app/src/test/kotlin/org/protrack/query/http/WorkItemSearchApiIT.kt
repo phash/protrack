@@ -250,6 +250,28 @@ class WorkItemSearchApiIT : WorkItemApiTestBase() {
                     if (unreadable) listOf(400, "request.invalid") else listOf(404, "project.notFound"),
                 )
             }
+            // 406 und 415 entstehen vor dem Controller.
+            for (probe in paths) {
+                fun answer(
+                    base: String,
+                    accept: MediaType,
+                    type: MediaType,
+                ): MvcResult {
+                    val builder = request(probe.method, base + probe.pattern).cookie(cookie).with(mvc.xsrf()).accept(accept)
+                    probe.body?.let { builder.contentType(type).content(it) }
+                    return mvc.perform(builder).andReturn()
+                }
+                val kinds =
+                    listOfNotNull(
+                        Triple(406, MediaType.TEXT_HTML, MediaType.APPLICATION_JSON),
+                        probe.body?.let { Triple(415, MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN) },
+                    )
+                for ((status, accept, type) in kinds) {
+                    val answers = listOf(ITEMS, unknown).map { answer(it, accept, type).visible }
+                    assertThat(answers[0]).isEqualTo(answers[1])
+                    assertThat(answers[0].first).isEqualTo(status)
+                }
+            }
             // Auch ein ausgelastetes Konto unterscheidet die beiden nicht.
             withoutPlaces(user) {
                 for (probe in paths) {

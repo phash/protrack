@@ -44,6 +44,8 @@ $$;
 -- Nur die Trigger unten schreiben sie. project_id grenzt eine Suche auf ihre Projekte ein, ohne zu jedem Treffer fremder Projekte
 -- das Ticket zu lesen. Es veraltet nicht: Der Fremdschlüssel von work_item_workflow hält ein Ticket in seinem Projekt. Ein eigener
 -- Fremdschlüssel (project_id, work_item_id) fehlt mit Absicht: Seine Prüfung kann bei Massenimporten je Zeile das ganze Projekt lesen.
+-- Wer Tickets später zwischen Projekten verschieben will, muss project_id in beiden Tabellen selbst nachführen: Die Trigger setzen es
+-- nur beim Anlegen.
 CREATE TABLE work_item_search (
     work_item_id uuid PRIMARY KEY REFERENCES work_item (id) ON DELETE CASCADE,
     project_id   uuid NOT NULL,
@@ -114,6 +116,12 @@ CREATE INDEX work_item_comment_search_document_gin ON work_item_comment_search U
 -- Für Suchen in kleinen Projekten: Sie lesen den Volltext ihrer Tickets statt aller Treffer.
 CREATE INDEX work_item_search_project_idx ON work_item_search (project_id);
 CREATE INDEX work_item_comment_search_project_idx ON work_item_comment_search (project_id);
+
+-- Neue Statistik schon nach 500 geänderten Zeilen statt nach 10 % der Tabelle: Sonst kennt PostgreSQL ein neues oder importiertes
+-- Projekt lange nicht und plant Suchen darin mit einer Zeile. work_item_workflow folgt in V0028.
+ALTER TABLE work_item SET (autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 500);
+ALTER TABLE work_item_search SET (autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 500);
+ALTER TABLE work_item_comment_search SET (autovacuum_analyze_scale_factor = 0, autovacuum_analyze_threshold = 500);
 
 -- „Durch Agenten geändert“, ohne die ganze Historie zu lesen. Ein Filter nach Konto (principal_id) hat keinen Index.
 CREATE INDEX activity_agent_idx ON activity (work_item_id) WHERE actor_kind = 'agent';

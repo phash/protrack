@@ -9,7 +9,9 @@ import org.protrack.common.SqlFragment
 import org.protrack.project.PermissionAction
 import org.protrack.query.QueryField.Custom
 import org.protrack.query.QueryField.Fixed
+import org.protrack.query.internal.CheckedQuery
 import org.protrack.query.internal.CheckedQuery.QueryRules
+import org.protrack.query.internal.FEW_HITS
 import org.protrack.query.internal.QuerySql
 import org.protrack.query.internal.queryUnprepared
 import org.protrack.testsupport.TestData
@@ -30,7 +32,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
     fun tickets() {
         val role = data.role("r")
         val permissions = data.permissionScheme("s", mapOf(role to setOf(PermissionAction.VIEW)))
-        val security = data.securityScheme("s", listOf("public")).id
+        val security = data.securityScheme("s", listOf("public", "secret")).id
         user = data.user("anna")
         val group = data.group("g")
         data.groupMember(group, user)
@@ -83,17 +85,22 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         projectId: UUID? = null,
         sort: List<QuerySort> = emptyList(),
     ): String {
-        val sql =
-            QuerySql(
-                user,
-                projectId,
-                both.takeIf {
-                    projectId == null
-                },
-            ) { emptyList() }.page(QueryRules.check(WorkItemQuery(where, sort), infos))
-        return JdbcTemplate(
-            dataSource,
-        ).queryUnprepared(SqlFragment("EXPLAIN ${sql.sql}", sql.params)) { rs, _ -> rs.getString(1) }.joinToString("\n")
+        val plans = mutableListOf<String>()
+        val sql = translator(user, projectId, both, plans)
+        plans += explain(sql.page(QueryRules.check(WorkItemQuery(where, sort), infos)))
+        return plans.joinToString("\n")
+    }
+
+    /** Übersetzer, der die Treffer eines Texts liest wie im Betrieb und den Plan davon in [plans] legt. */
+    private fun translator(
+        userId: UUID,
+        projectId: UUID?,
+        visible: List<UUID>,
+        plans: MutableList<String>,
+        options: String = "COSTS ON",
+    ) = QuerySql(userId, projectId, visible.takeIf { projectId == null }, { emptyList() }) { _, sql ->
+        plans += explain(sql, options)
+        JdbcTemplate(dataSource).queryUnprepared(sql) { rs, _ -> rs.getObject(1, UUID::class.java) }.takeIf { it.size <= FEW_HITS }
     }
 
     private fun hits(where: QueryNode) = searchAt().run(user, null, where).rows.size
@@ -108,7 +115,10 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
     }
 
     /** Projekt `SMALL` mit [tickets] Tickets und ein Nutzer, der nur dieses sieht. */
-    private fun smallProject(tickets: Int): Pair<UUID, UUID> {
+    private fun smallProject(
+        tickets: Int,
+        analyzed: Boolean = true,
+    ): Pair<UUID, UUID> {
         val (permissions, security) =
             jdbc
                 .sql("SELECT permission_scheme_id, security_scheme_id FROM project WHERE id = :id")
@@ -120,14 +130,14 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         val group = data.group("ben")
         data.groupMember(group, ben)
         data.member(small.id, jdbc.sql("SELECT id FROM role").query(UUID::class.java).single(), group)
-        listOf(
-            "INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id) " +
-                "SELECT gen_random_uuid(), '${small.id}', number, type_id, title, CAST(number::text AS ltree), " +
+        listOfNotNull(
+            "INSERT INTO work_item (id, project_id, number, type_id, title, description, path, security_level_id) " +
+                "SELECT gen_random_uuid(), '${small.id}', number, type_id, title, description, CAST(number::text AS ltree), " +
                 "'${small.securityLevelIds[0]}' FROM work_item WHERE project_id = '${project.id}' AND number <= $tickets",
             "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
                 "SELECT i.id, i.project_id, w.status_id, w.definition_version_id FROM work_item i " +
                 "CROSS JOIN (SELECT status_id, definition_version_id FROM work_item_workflow LIMIT 1) w WHERE i.project_id = '${small.id}'",
-            "ANALYZE",
+            "ANALYZE".takeIf { analyzed },
         ).forEach { jdbc.sql(it).update() }
         return small.id to ben
     }
@@ -137,7 +147,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
     fun `a member of a small project reads only its tickets across projects`() {
         val (small, ben) = smallProject(300)
         val query = QueryRules.check(WorkItemQuery(), infos)
-        val sql = QuerySql(ben, null, listOf(small)) { emptyList() }
+        val sql = translator(ben, null, listOf(small), mutableListOf())
 
         for (statement in listOf(sql.page(query), sql.count(query))) {
             assertThat(explain(statement)).containsPattern("Index Cond: \\(+project_id = ANY").doesNotContain("Seq Scan on work_item ")
@@ -177,29 +187,93 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 for (sort in listOf(emptyList(), listOf(QuerySort(QuerySortField.RELEVANCE)))) {
                     for (scope in listOf(small, null)) {
                         val query = QueryRules.check(WorkItemQuery(matching(text), sort), infos)
-                        val sql = QuerySql(ben, scope, listOf(small).takeIf { scope == null }) { emptyList() }
-                        for (statement in listOf(sql.page(query), sql.count(query))) {
-                            val plan = explain(statement, "ANALYZE, COSTS OFF, TIMING OFF, BUFFERS OFF")
-                            // Zeilen aller Durchläufe eines Knotens und was er wegfiltert. Ein Bitmap Index Scan liest nur Einträge
-                            // des Index, keine Tickets und keinen Volltext.
-                            val lines = plan.lines().filterNot { "Bitmap Index Scan" in it }
-                            val read =
-                                lines.mapNotNull { ROWS.find(it)?.destructured }.map { (rows, loops) ->
-                                    rows.toDouble() *
-                                        loops.toLong()
-                                }
-                            val rows = read + lines.mapNotNull { REMOVED.find(it) }.map { it.groupValues[1].toDouble() }
-                            assertThat(rows).describedAs("$text $sort $scope\n$plan").hasSizeGreaterThan(5).allMatch { it <= 5_000 }
-                            listOf("work_item_search", "work_item_comment_search").forEach { table ->
-                                assertThat(Regex(" on $table( |$)").findAll(lines.joinToString("\n")).count())
-                                    .describedAs("$table\n$plan")
-                                    .isEqualTo(1)
-                            }
-                        }
+                        assertReadsAtMost(5_000, ben, small, scope, query)
                     }
                 }
             }
             jdbc.sql("ANALYZE").update()
+        }
+    }
+
+    private fun commonSearches(): List<CheckedQuery> {
+        val texts = listOf("drucker", "drucker fehler", "drucker fehler der", "\"drucker fehler\"").map(::matching)
+        val ranked = listOf(QuerySort(QuerySortField.RELEVANCE))
+        return (texts.map { WorkItemQuery(it) } + texts.map { WorkItemQuery(it, ranked) }).map { QueryRules.check(it, infos) }
+    }
+
+    /** Die Statistik kennt das kleine Projekt nicht, PostgreSQL erwartet darin eine Zeile; ein quadratischer Plan läse Millionen. */
+    @Test
+    fun `a project unknown to the statistics is read once, not once per ticket`() {
+        jdbc.sql("UPDATE work_item SET description = ${words("number")}").update()
+        jdbc.sql("VACUUM (ANALYZE)").update()
+        val (small, ben) = smallProject(2_000, analyzed = false)
+        for (query in commonSearches() + QueryRules.check(WorkItemQuery(), infos)) {
+            for (scope in listOf(small, null)) assertReadsAtMost(50_000, ben, small, scope, query)
+        }
+    }
+
+    /**
+     * 500 sichtbare neben 9 500 Tickets zu hoher Stufe im selben Projekt: Die Suche liest auch die verborgenen, denn die Eingrenzung kennt nur
+     * Projekte, aber jedes nur einmal. Die Dauer wächst also mit ihrer Zahl, nicht mit dem Quadrat.
+     */
+    @Test
+    fun `tickets hidden by their level are read once, not once per visible ticket`() {
+        jdbc.sql("UPDATE work_item SET description = ${words("number")}").update()
+        jdbc
+            .sql("UPDATE work_item SET security_level_id = :secret WHERE project_id = :project AND number > 500")
+            .param("secret", project.securityLevelIds[1])
+            .param("project", project.id)
+            .update()
+        jdbc.sql("VACUUM (ANALYZE)").update()
+        for (query in commonSearches()) {
+            for (scope in listOf(project.id, null)) assertReadsAtMost(50_000, user, project.id, scope, query)
+        }
+        assertThat(searchAt().run(user, project.id, matching("drucker")).count).isEqualTo(SearchCount(250, false))
+    }
+
+    /**
+     * Kein Knoten eines Plans liest oder verwirft in allen Durchläufen zusammen mehr als [rows] Zeilen, und jede Anweisung liest jede Quelle
+     * des Volltexts höchstens einmal: Seite, Zahl und das Lesen weniger Treffer. [query] hat keine oder genau eine Bedingung `text`. Ein Bitmap Index Scan liest nur Einträge des Index,
+     * keine Tickets und keinen Volltext.
+     */
+    private fun assertReadsAtMost(
+        rows: Int,
+        userId: UUID,
+        project: UUID,
+        scope: UUID?,
+        query: CheckedQuery,
+    ) {
+        val options = "ANALYZE, COSTS OFF, TIMING OFF, BUFFERS OFF"
+        val reads = mutableListOf<String>()
+        val sql = translator(userId, scope, listOf(project), reads, options)
+        // Die zweite Fassung liest viele Treffer in der Anweisung selbst.
+        val many = QuerySql(userId, scope, listOf(project).takeIf { scope == null }, { emptyList() }) { _, _ -> null }
+        val ranked = query.sort.any { it.field == QuerySortField.RELEVANCE }
+        val texts = if (query.where == null) 0 else 1
+        val plans =
+            listOf(many.page(query), many.count(query)).map { explain(it, options) to texts } +
+                (explain(sql.page(query), options) to if (ranked) texts else 0) + (explain(sql.count(query), options) to 0) +
+                reads.map { it to 1 }
+        assertThat(reads).hasSize(
+            if (texts == 0) {
+                0
+            } else if (ranked) {
+                1
+            } else {
+                2
+            },
+        )
+        for ((plan, readsOfText) in plans) {
+            val lines = plan.lines().filterNot { "Bitmap Index Scan" in it }
+            val read = lines.mapNotNull { ROWS.find(it)?.destructured }.map { (rows, loops) -> rows.toDouble() * loops.toLong() }
+            val removed = lines.mapNotNull { REMOVED.find(it) }.map { it.groupValues[1].toDouble() }
+            assertThat(read).hasSizeGreaterThan(3)
+            assertThat(read + removed).describedAs("${query.where} ${query.sort} $scope\n$plan").allMatch { it <= rows }
+            listOf("work_item_search", "work_item_comment_search").forEach { table ->
+                assertThat(Regex(" on $table( |$)").findAll(lines.joinToString("\n")).count())
+                    .describedAs("$table\n$plan")
+                    .isEqualTo(readsOfText)
+            }
         }
     }
 

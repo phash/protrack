@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
+import org.protrack.project.Projects
 import org.protrack.query.QueryField.Custom
 import org.protrack.query.QueryField.Fixed
 import org.protrack.query.internal.SearchLimits
@@ -715,8 +716,8 @@ class WorkItemSearchIT : SearchTestBase() {
 
         fun note(name: String) {
             val time = jdbc.sql("SELECT setting FROM pg_settings WHERE name = 'statement_timeout'").query(Int::class.java).single()
-            // Felder und ihre Auswahl sind zwei Anweisungen; jede bekommt die Hälfte.
-            given += name to if (name == "fields") 2 * time else time
+            // Felder und ihre Auswahl sind zwei Anweisungen, ebenso ein Projekt; jede bekommt die Hälfte.
+            given += name to if (name == "fields" || name == "project") 2 * time else time
         }
         val watchedAccess =
             object : ProjectAccess by access {
@@ -735,15 +736,19 @@ class WorkItemSearchIT : SearchTestBase() {
                     withUsage: Boolean,
                 ) = note("fields").let { fields.usableIn(projectId, withUsage) }
             }
+        val watchedProjects =
+            object : Projects by projects {
+                override fun find(id: UUID) = note("project").let { projects.find(id) }
+            }
         var now = 0L
         val limits = SearchLimits(perServer = 1, nanoTime = { (now + 10_000_000).also { now = it } })
-        val watched = searchAt(limits = limits, fields = watchedFields, access = watchedAccess)
+        val watched = searchAt(limits = limits, fields = watchedFields, access = watchedAccess, projects = watchedProjects)
         val actor = Actor.human(anna)
         val calls: List<Pair<List<String>, () -> Any>> =
             listOf(
                 listOf("can", "fields") to { watched.search(actor, pt.id, WorkItemQuery(matching("item"))) },
                 listOf("fields", "visible") to { watched.search(actor, null, WorkItemQuery()) },
-                listOf("can", "fields") to { watched.fields(actor, pt.id) },
+                listOf("can", "project", "fields") to { watched.fields(actor, pt.id) },
                 listOf("visible", "fields") to { watched.fields(actor, null) },
             )
         for ((names, call) in calls) {

@@ -292,6 +292,23 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
         assertThat(left).isEqualTo(1)
     }
 
+    /** Eine Suche plant mit der Statistik dieser vier; nach der Vorgabe käme sie bei 100 000 Zeilen erst nach 10 000 Änderungen. */
+    @Test
+    fun `statistics are renewed after 500 changes, whatever the size of the table`() {
+        val tables = listOf("work_item", "work_item_workflow", "work_item_search", "work_item_comment_search")
+        for (table in tables) {
+            val options =
+                jdbc
+                    .sql("SELECT unnest(reloptions) FROM pg_class WHERE oid = CAST(:table AS regclass)")
+                    .param("table", table)
+                    .query(String::class.java)
+                    .list()
+            assertThat(options)
+                .describedAs(table)
+                .contains("autovacuum_analyze_scale_factor=0", "autovacuum_analyze_threshold=500")
+        }
+    }
+
     /** Darum darf project_id im Volltext stehen, ohne dass etwas es nachführt. */
     @Test
     fun `the full text names the project of its ticket, and a ticket cannot leave its project`() {
