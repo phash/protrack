@@ -72,6 +72,7 @@ object QueryParser {
 /** Zählt beim Gang durch einen Baum Ebenen und Bedingungen; je Baum eine neue Instanz. */
 internal class TreeBounds {
     private var conditions = 0
+    private var costly = 0
 
     fun checkDepth(
         depth: Int,
@@ -82,6 +83,15 @@ internal class TreeBounds {
 
     fun countCondition(path: String) {
         if (++conditions > QueryLimits.CONDITIONS) throw invalid(path, QueryProblem.TOO_MANY)
+    }
+
+    /** Zusätzlich zu [countCondition], sobald das Feld bekannt ist. */
+    fun countCostly(
+        field: QueryField,
+        path: String,
+    ) {
+        val isCostly = field == QueryField.Fixed.TEXT || field == QueryField.Fixed.CHANGED
+        if (isCostly && ++costly > QueryLimits.COSTLY_CONDITIONS) throw invalid(path, QueryProblem.TOO_MANY)
     }
 }
 
@@ -124,6 +134,7 @@ private class TreeReader {
         checkObject(json, CONDITION, path)
         val name = string(json.given("field") ?: throw invalid("$path.field", QueryProblem.MISSING), "$path.field")
         val field = QueryField.fromKey(name) ?: throw fieldUnknown("$path.field")
+        bounds.countCostly(field, path)
         val opName = string(json.given("op") ?: throw invalid("$path.op", QueryProblem.MISSING), "$path.op")
         val op = QueryOp.fromKey(opName) ?: throw invalid("$path.op", QueryProblem.UNKNOWN_OPERATOR)
         val value = json.given("value") ?: return QueryNode.Condition(field, op)

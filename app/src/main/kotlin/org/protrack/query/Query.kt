@@ -13,6 +13,9 @@ object QueryLimits {
     /** Knoten auf dem längsten Weg, die Bedingung am Ende mitgezählt. */
     const val DEPTH = 5
     const val CONDITIONS = 50
+
+    /** Bedingungen `text` und `changed` zusammen; jede kostet die Datenbank eigenen Speicher. */
+    const val COSTLY_CONDITIONS = 5
     const val LIST = 100
 
     /** In Zeichen wie `char_length` in PostgreSQL. */
@@ -177,18 +180,29 @@ class QueryFieldInfo private constructor(
     companion object {
         private val EMPTINESS = setOf(QueryOp.EMPTY, QueryOp.NOT_EMPTY)
 
+        /** Diese Vergleiche freier Felder nutzen keinen Index und brauchen eine auf ein Projekt eingeschränkte Menge (Konzept 4.3). */
+        private val ONLY_IN_PROJECT = setOf(QueryOp.LT, QueryOp.LE, QueryOp.GT, QueryOp.GE, QueryOp.CONTAINS)
+
         /** [options] dienen bei Projekt, Typ und Status nur der Auswahl; geprüft wird nicht gegen sie, eine fremde ID trifft nichts. */
         fun fixed(
             field: QueryField.Fixed,
             options: List<OptionRef> = emptyList(),
         ) = QueryFieldInfo(field, field.dataType, field.dataType.ops + if (field.canBeEmpty) EMPTINESS else emptySet(), options)
 
-        /** Freies Feld; bei Auswahlfeldern gelten nur Werte aus [options], auch archivierte, denn Tickets tragen sie noch. */
+        /**
+         * Freies Feld. [inProject] heißt: Die Abfrage ist auf ein Projekt eingeschränkt; sonst fehlen Bereichsvergleiche und `contains`.
+         * Bei Auswahlfeldern gelten nur Werte aus [options], auch archivierte, denn Tickets tragen sie noch.
+         */
         fun custom(
             id: UUID,
             type: FieldType,
+            inProject: Boolean,
             options: List<OptionRef> = emptyList(),
-        ) = QueryDataType.of(type).let { QueryFieldInfo(QueryField.Custom(id), it, it.ops + EMPTINESS, options) }
+        ): QueryFieldInfo {
+            val dataType = QueryDataType.of(type)
+            val ops = if (inProject) dataType.ops else dataType.ops - ONLY_IN_PROJECT
+            return QueryFieldInfo(QueryField.Custom(id), dataType, ops + EMPTINESS, options)
+        }
     }
 }
 
@@ -218,7 +232,10 @@ sealed interface QueryValue {
         val items: List<QueryValue>,
     ) : QueryValue
 
-    /** Angaben zu `changed` (Spec S1-5 5.3); alle genannten gelten für denselben Eintrag der Historie. */
+    /**
+     * Angaben zu `changed` (Spec S1-5 5.3); alle genannten gelten für denselben Eintrag der Historie. [from] gehört zum Zeitraum, [to]
+     * nicht.
+     */
     data class Change(
         val by: ActorKind? = null,
         val principal: QueryPerson? = null,
@@ -250,7 +267,7 @@ enum class QuerySortField(
     PRIORITY("priority"),
     STATUS_CATEGORY("statusCategory"),
 
-    /** Beste Treffer zuerst; nur absteigend, nur mit `text` und nur allein. */
+    /** Beste Treffer zuerst; nur absteigend, nur allein und nur mit genau einer Bedingung `text`, die nur unter `and` steht. */
     RELEVANCE("relevance"),
     ;
 

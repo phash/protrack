@@ -50,7 +50,7 @@ class QueryRulesTest {
         Fixed.entries.map { QueryFieldInfo.fixed(it) } +
             custom.map { (type, id) ->
                 val hasOptions = type == FieldType.SELECT || type == FieldType.MULTI_SELECT
-                QueryFieldInfo.custom(id, type, if (hasOptions) listOf(red, old) else emptyList())
+                QueryFieldInfo.custom(id, type, inProject = true, if (hasOptions) listOf(red, old) else emptyList())
             }
 
     // Tabelle aus Spec 5.2 als Text, unabhängig von den Mengen im Programm.
@@ -87,6 +87,21 @@ class QueryRulesTest {
     @ParameterizedTest
     @EnumSource
     fun `a custom field takes exactly the operators of its type`(type: FieldType) = takesExactly(field(type), opsByType.getValue(type))
+
+    @ParameterizedTest
+    @EnumSource
+    fun `across projects a custom field has neither ranges nor contains`(type: FieldType) {
+        val inProject = opsByType.getValue(type).split(' ')
+        val across = inProject - setOf("lt", "le", "gt", "ge", "contains")
+        val info = QueryFieldInfo.custom(custom.getValue(type), type, inProject = false)
+        assertThat(info.ops.map { it.key }).containsExactlyInAnyOrderElementsOf(across)
+        (inProject - across.toSet()).forEach { op ->
+            val query = WorkItemQuery(Condition(info.field, QueryOp.fromKey(op)!!, text("a")))
+            val e = catchThrowableOfType(QueryException::class.java) { QueryRules.check(query, listOf(info)) }
+            assertThat(listOf(e.key, e.status, e.path, e.problem?.key))
+                .containsExactly("query.invalid", 400, "where.op", "operatorNotAllowed")
+        }
+    }
 
     @Test
     fun `ids are read for project, type, status and parent`() {
@@ -278,12 +293,12 @@ class QueryRulesTest {
                 QueryValue.Change(token = id),
                 QueryValue.Change(from = early),
                 QueryValue.Change(to = early),
-                QueryValue.Change(from = early, to = early),
+                QueryValue.Change(from = early, to = early.plusNanos(1)),
             )
         parts.forEach { assertThat(value(Fixed.CHANGED, QueryOp.MATCHES, it)).isEqualTo(CheckedValue.Change(it)) }
         invalid(Fixed.CHANGED, QueryOp.MATCHES, QueryValue.Change(), "where.value", "empty")
         invalid(Fixed.CHANGED, QueryOp.MATCHES, text("agent"), "where.value", "invalidValue")
-        invalid(Fixed.CHANGED, QueryOp.MATCHES, QueryValue.Change(from = early, to = early.minusNanos(1)), "where.value.to", "outOfRange")
+        invalid(Fixed.CHANGED, QueryOp.MATCHES, QueryValue.Change(from = early, to = early), "where.value.to", "outOfRange")
     }
 
     @Test
@@ -317,17 +332,13 @@ class QueryRulesTest {
     fun `the tree keeps its shape and its type information`() {
         val query = WorkItemQuery(And(listOf(leaf, Or(listOf(Not(leaf), Condition(field(FieldType.DATE), QueryOp.EMPTY))))), count = true)
         val checked = QueryRules.check(query, fields)
-        val number =
-            CheckedNode.Condition(Fixed.NUMBER, Fixed.NUMBER.dataType, QueryOp.EQ, CheckedValue.Integers(listOf(1)))
+
+        fun number(path: String) =
+            CheckedNode.Condition(Fixed.NUMBER, Fixed.NUMBER.dataType, QueryOp.EQ, CheckedValue.Integers(listOf(1)), path)
         val empty =
-            CheckedNode.Condition(
-                field(FieldType.DATE),
-                QueryDataType.DATE,
-                QueryOp.EMPTY,
-                CheckedValue.None,
-            )
-        assertThat(checked.where)
-            .isEqualTo(CheckedNode.And(listOf(number, CheckedNode.Or(listOf(CheckedNode.Not(number), empty)))))
+            CheckedNode.Condition(field(FieldType.DATE), QueryDataType.DATE, QueryOp.EMPTY, CheckedValue.None, "where.and[1].or[1]")
+        val or = CheckedNode.Or(listOf(CheckedNode.Not(number("where.and[1].or[0].not")), empty))
+        assertThat(checked.where).isEqualTo(CheckedNode.And(listOf(number("where.and[0]"), or)))
         assertThat(checked.count).isTrue()
         assertThat(QueryRules.check(WorkItemQuery(), emptyList()).where).isNull()
     }
@@ -342,6 +353,31 @@ class QueryRulesTest {
         invalid(WorkItemQuery(Or(listOf(And(List(25) { leaf }), And(List(26) { leaf })))), "where.or[1].and[25]", "tooMany")
         invalid(WorkItemQuery(And(emptyList())), "where.and", "empty")
         invalid(WorkItemQuery(Not(Or(emptyList()))), "where.not.or", "empty")
+    }
+
+    @Test
+    fun `text and changed together are allowed five times`() {
+        val text = Condition(Fixed.TEXT, QueryOp.MATCHES, text("a"))
+        val changed = Condition(Fixed.CHANGED, QueryOp.MATCHES, QueryValue.Change(by = ActorKind.AGENT))
+        check(WorkItemQuery(And(listOf(leaf, text, changed, text, changed, text))))
+        invalid(WorkItemQuery(And(listOf(leaf, text, changed, text, changed, text, changed))), "where.and[6]", "tooMany")
+        invalid(WorkItemQuery(And(listOf(Or(List(5) { changed }), Not(text)))), "where.and[1].not", "tooMany")
+    }
+
+    @Test
+    fun `every checked condition knows its place`() {
+        val tree = And(listOf(leaf, Or(listOf(Not(leaf), Condition(Fixed.OWNER, QueryOp.EMPTY)))))
+
+        fun paths(node: CheckedNode): List<String> =
+            when (node) {
+                is CheckedNode.And -> node.children.flatMap(::paths)
+                is CheckedNode.Or -> node.children.flatMap(::paths)
+                is CheckedNode.Not -> paths(node.child)
+                is CheckedNode.Condition -> listOf(node.path)
+            }
+        val checked = check(WorkItemQuery(tree)).where!!
+        assertThat(paths(checked)).containsExactly("where.and[0]", "where.and[1].or[0].not", "where.and[1].or[1]")
+        assertThat(checked(leaf).path).isEqualTo("where")
     }
 
     @Test
@@ -368,13 +404,23 @@ class QueryRulesTest {
     }
 
     @Test
-    fun `relevance needs a text that must match, stands alone and descends`() {
+    fun `relevance needs exactly one text that must match, stands alone and descends`() {
         val text = Condition(Fixed.TEXT, QueryOp.MATCHES, text("Fehler"))
         val relevance = QuerySort(QuerySortField.RELEVANCE)
-        listOf(text, And(listOf(leaf, text)), Or(listOf(leaf, text))).forEach {
+        listOf(text, And(listOf(leaf, text)), And(listOf(Or(listOf(leaf, leaf)), And(listOf(text))))).forEach {
             assertThat(check(WorkItemQuery(it, listOf(relevance))).sort).containsExactly(relevance)
         }
-        listOf(null, leaf, Not(text), And(listOf(leaf, Not(text)))).forEach {
+        listOf(
+            null,
+            leaf,
+            Not(text),
+            And(listOf(leaf, Not(text))),
+            Or(listOf(text)),
+            And(listOf(leaf, Or(listOf(leaf, text)))),
+            And(listOf(text, text)),
+            And(listOf(text, Not(text))),
+            And(listOf(text, Or(listOf(leaf, text)))),
+        ).forEach {
             invalid(WorkItemQuery(it, listOf(relevance)), "sort[0].field", "relevanceNotAllowed")
         }
         invalid(WorkItemQuery(text, listOf(relevance, QuerySort(QuerySortField.NUMBER))), "sort[0].field", "relevanceNotAllowed")

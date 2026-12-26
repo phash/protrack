@@ -45,6 +45,6 @@ enum class QueryProblem(
     UNKNOWN_SORT("unknownSort"),
     DUPLICATE_SORT("duplicateSort"),
 
-    /** `relevance` steht nicht allein, ist aufsteigend oder hat keine Bedingung `text`, die Treffer verlangt. */
+    /** `relevance` ist aufsteigend, steht nicht allein oder es gibt nicht genau eine Bedingung `text`, die nur unter `and` steht. */
     RELEVANCE_NOT_ALLOWED("relevanceNotAllowed"),
 }

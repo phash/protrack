@@ -297,6 +297,17 @@ class QueryParserTest {
     }
 
     @Test
+    fun `text and changed together are read five times, the sixth is not`() {
+        val text = """{"field":"text","op":"matches","value":"a"}"""
+        val changed = """{"field":"changed","op":"matches","value":{"by":"agent"}}"""
+
+        fun body(vararg conditions: String) = """{"where":{"and":[$LEAF,{"or":[${conditions.joinToString()}]}]}}"""
+        parse(body(text, changed, text, changed, text))
+        invalid(body(text, changed, text, changed, text, changed), "where.and[1].or[5]", "tooMany")
+        invalid(body(changed, changed, changed, changed, changed, text), "where.and[1].or[5]", "tooMany")
+    }
+
+    @Test
     fun `a list takes a hundred values and a sort three fields`() {
         fun list(size: Int) = """{"where":{"field":"number","op":"in","value":${(1..size).toList()}}}"""
         assertThat(((parse(list(100)).where as Condition).value as QueryValue.Many).items).hasSize(100)

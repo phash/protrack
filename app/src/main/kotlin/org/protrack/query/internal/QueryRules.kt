@@ -75,11 +75,13 @@ sealed interface CheckedNode {
         val child: CheckedNode,
     ) : CheckedNode
 
+    /** [path] ist die Stelle der Bedingung in der Anfrage (`where.and[2]`), für Fehler, die erst die Datenbank findet. */
     data class Condition(
         val field: QueryField,
         val dataType: QueryDataType,
         val op: QueryOp,
         val value: CheckedValue,
+        val path: String,
     ) : CheckedNode
 }
 
@@ -176,9 +178,10 @@ private class TreeChecker(
     ): CheckedNode {
         bounds.countCondition(path)
         val info = fields[condition.field] ?: throw fieldUnknown("$path.field")
+        bounds.countCostly(info.field, path)
         if (condition.op !in info.ops) throw invalid("$path.op", QueryProblem.OPERATOR_NOT_ALLOWED)
         val value = checkedValue(info, condition.op, condition.value, "$path.value")
-        return CheckedNode.Condition(info.field, info.dataType, condition.op, value)
+        return CheckedNode.Condition(info.field, info.dataType, condition.op, value, path)
     }
 }
 
@@ -324,7 +327,7 @@ private fun checkChange(
 ) {
     if (change == QueryValue.Change()) throw invalid(path, QueryProblem.EMPTY)
     if (change.from != null && !isStorable(change.from)) throw invalid("$path.from", QueryProblem.OUT_OF_RANGE)
-    if (change.to != null && (!isStorable(change.to) || (change.from != null && change.to < change.from))) {
+    if (change.to != null && (!isStorable(change.to) || (change.from != null && change.to <= change.from))) {
         throw invalid("$path.to", QueryProblem.OUT_OF_RANGE)
     }
 }
@@ -346,11 +349,20 @@ private fun checkedSort(
     return sort.toList()
 }
 
-/** Ob der Baum außerhalb von `not` nach Text sucht; ein ausgeschlossener Text ergibt keine Reihenfolge. */
-private fun ranks(node: CheckedNode): Boolean =
+/** Ob genau eine Bedingung `text` vorkommt und sie nur unter `and` steht; sonst gäbe es Treffer ohne oder mit mehreren Rängen. */
+private fun ranks(where: CheckedNode): Boolean = countTexts(where) == 1 && isTextRequired(where)
+
+private fun countTexts(node: CheckedNode): Int =
     when (node) {
-        is CheckedNode.And -> node.children.any(::ranks)
-        is CheckedNode.Or -> node.children.any(::ranks)
-        is CheckedNode.Not -> false
+        is CheckedNode.And -> node.children.sumOf(::countTexts)
+        is CheckedNode.Or -> node.children.sumOf(::countTexts)
+        is CheckedNode.Not -> countTexts(node.child)
+        is CheckedNode.Condition -> if (node.dataType == QueryDataType.SEARCH) 1 else 0
+    }
+
+private fun isTextRequired(node: CheckedNode): Boolean =
+    when (node) {
+        is CheckedNode.And -> node.children.any(::isTextRequired)
+        is CheckedNode.Or, is CheckedNode.Not -> false
         is CheckedNode.Condition -> node.dataType == QueryDataType.SEARCH
     }
