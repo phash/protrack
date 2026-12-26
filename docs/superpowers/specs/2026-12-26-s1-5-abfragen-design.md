@@ -191,5 +191,5 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - S1-7: Abfragen durch Tokens mit Zuschnitt und Agentengrenze, Plätze je Token; `POST …/query` schreibt nicht und braucht keinen
   Idempotenzschlüssel. „Durch Agent X“ braucht den Namen des Tokens. Vorher trifft „Durch Agenten geändert“ nichts.
 - Betrieb: Nach einem Wechsel der Hauptversion von PostgreSQL ist der Volltext neu zu füllen.
-- S1-7: Kein Endpunkt begrenzt die Größe eines JSON-Körpers. Mit den Grenzen für Tokens festzulegen.
+- S1-12: Kein Endpunkt begrenzt die Größe eines JSON-Körpers. Mit der Ratenbegrenzung festzulegen.
 - Betrieb: Während V0027 warten Schreibzugriffe auf Tickets und Kommentare (3,5 bis 8,8 s bei 100 000 Tickets).
