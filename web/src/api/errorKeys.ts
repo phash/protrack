@@ -1,8 +1,8 @@
 /**
  * Alle Fehlerschlüssel, die der Server in `problem+json` liefert: jede `IdentityException("…")` unter
  * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
- * `org.protrack.workitem`, jede `WorkflowException("…")` unter `org.protrack.workflow`, jede `RequestException("…")` unter
- * `org.protrack.common.http` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
+ * `org.protrack.workitem`, jede `WorkflowException("…")` unter `org.protrack.workflow`, jede `QueryException("…")` unter
+ * `org.protrack.query`, jede `RequestException("…")` unter `org.protrack.common.http` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [
@@ -54,6 +54,12 @@ export const API_ERROR_KEYS = [
   'project.levelNotInScheme',
   'project.notFound',
   'project.timeZoneInvalid',
+  'query.cursorInvalid',
+  'query.fieldUnknown',
+  'query.invalid',
+  'query.textEmpty',
+  'query.tooMany',
+  'query.tooSlow',
   'request.ifMatchMissing',
   'request.invalid',
   'role.inUse',

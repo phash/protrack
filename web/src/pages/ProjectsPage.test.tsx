@@ -63,3 +63,19 @@ test('zeigt einen Hinweis, wenn es keine Projekte gibt', async () => {
   );
   expect(await screen.findByText('Es gibt noch keine Projekte.')).toBeInTheDocument();
 });
+
+test('jedes sichtbare Projekt hat eine Suche', async () => {
+  mockFetch((call) =>
+    call.path === '/api/v1/session' ? { json: ADA } : { json: [project('BB', 'Beta', false)] },
+  );
+  await renderApp(
+    <Routes>
+      <Route path="/projekte" element={<ProjectsPage />} />
+    </Routes>,
+    '/projekte',
+  );
+  expect(await screen.findByRole('link', { name: 'Suche: Beta' })).toHaveAttribute(
+    'href',
+    '/projekte/BB/suche',
+  );
+});

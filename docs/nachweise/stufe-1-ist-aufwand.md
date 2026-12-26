@@ -12,6 +12,8 @@
 | Prüfzeit des Auftraggebers für S1-2b | Prüfung | offen | offen |
 | 1 bis 6 (Plan, Bau, Prüfungen, Gesamtlauf, Rauchtest und Nachweise; Plan `docs/superpowers/plans/2026-12-25-s1-3-workflows.md`) | S1-3 | 0.44 | 2026-12-26 |
 | Prüfzeit des Auftraggebers für S1-3 | Prüfung | offen | offen |
+| 1 bis 6 (Entwurf, Plan, Bau, Prüfungen, Gesamtlauf, Rauchtest und Nachweise; Plan `docs/superpowers/plans/2026-12-26-s1-5-abfragen.md`) | S1-5 | 0.75 | 2026-12-26 |
+| Prüfzeit des Auftraggebers für S1-5 | Prüfung | offen | offen |
 
 Personentage sind die Laufzeit des KI-Agenten in Stunden geteilt durch 8; die Prüfzeit des Auftraggebers steht nach G5 in einer eigenen Zeile mit dem Paket „Prüfung“ und wird nach seiner Prüfung eingetragen, nicht geschätzt.
 
@@ -24,3 +26,5 @@ Die KI-Laufzeit von S1-2a ist aus Zeitstempeln am 2026-12-25 gerechnet: von 01:5
 Die KI-Laufzeit von S1-2b ist ebenso gerechnet: vom Commit des Plans (`64efe21`, 2026-12-25 17:10) bis zum Abschluss der Nachweise um 21:05, also 3 Stunden 55 Minuten (3,92 ÷ 8 ≈ 0,49). Der Entwurf und die letzten Prüfläufe vor dem Merge sind nicht enthalten. Auch hier arbeiteten mehrere Agenten gleichzeitig; gezählt ist die Uhrzeit, einschließlich Wartezeit auf der testbox.
 
 Die KI-Laufzeit von S1-3 ist ebenso gerechnet: vom Commit des Plans (`d0f6a6d`, 2026-12-25 21:18) bis zum Abschluss der Nachweise am 2026-12-26 um 00:50, also 3 Stunden 32 Minuten (3,53 ÷ 8 ≈ 0,44). Der Entwurf und die letzten Prüfläufe vor dem Merge sind nicht enthalten. Auch hier arbeiteten mehrere Agenten gleichzeitig; gezählt ist die Uhrzeit, einschließlich Wartezeit auf der testbox.
+
+Die KI-Laufzeit von S1-5 ist ebenso gerechnet: vom Commit des Plans (`a00e6eb`, 2026-12-26 00:59) bis zum Abschluss der Nachweise um 06:58, also 5 Stunden 59 Minuten (5,98 ÷ 8 ≈ 0,75). Der Entwurf und die letzten Prüfläufe vor dem Merge sind nicht enthalten. Auch hier arbeiteten mehrere Agenten gleichzeitig; gezählt ist die Uhrzeit, einschließlich Wartezeit auf der testbox. S1-5 ist nach S1-1a und S1-1b das dritte Paket, an dem die Wirkung der KI auf Routinearbeit gemessen wird (Roadmap Abschnitt 2); die Auswertung folgt mit der zweiten Kalibrierung nach Stufe 1 und braucht die Prüfzeit.

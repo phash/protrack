@@ -13,6 +13,7 @@ test('initI18n liefert eine deutsche Instanz mit allen Namensräumen', async () 
     'project',
     'workitem',
     'workflow',
+    'search',
   ]);
   expect(i18n.t('common:app.title')).toBe('ProTrack');
   expect(i18n.t('gantt:chart.label')).toBe('Projektplan');

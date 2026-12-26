@@ -196,7 +196,10 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         val probes =
             ticketProbes(s, commentId).map { it.copy(pattern = "/{number}" + it.pattern, path = "/$number" + it.path) } +
                 Probe(GET, "") +
-                Probe(POST, "", body = """{"typeId":"${s.epic}","title":"neu"}""")
+                Probe(POST, "", body = """{"typeId":"${s.epic}","title":"neu"}""") +
+                Probe(POST, "/query", body = "{}") +
+                Probe(GET, "/query-fields") +
+                Probe(GET, "/query-people")
         assertThat(probes.map { it.method to it.pattern }.toSet()).isEqualTo(mappedPaths("/api/v1/projects/{key}/work-items"))
         val before = rows()
         val unknown = "/api/v1/projects/XX/work-items"

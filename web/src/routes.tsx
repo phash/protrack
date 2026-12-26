@@ -17,6 +17,7 @@ import { WorkItemTypesPage } from './pages/admin/WorkItemTypesPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
+import { SearchPage } from './pages/search/SearchPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
 
 /** Rahmen der Seiten mit Sitzung; die Gantt-Spike-Seite unter `/` kommt ohne ihn und ohne API-Aufruf aus. */
@@ -47,6 +48,8 @@ export function AppRoutes(): JSX.Element {
         <Route element={<RequireSession />}>
           <Route path="/konto" element={<AccountPage />} />
           <Route path="/projekte" element={<ProjectsPage />} />
+          <Route path="/projekte/:key/suche" element={<SearchPage />} />
+          <Route path="/suche" element={<SearchPage />} />
           <Route path="/projekte/:key/einstellungen" element={<ProjectSettingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/verwaltung/konten" element={<UsersPage />} />

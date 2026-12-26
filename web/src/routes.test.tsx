@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter, useLocation } from 'react-router';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { initI18n } from './i18n';
 import { AppRoutes } from './routes';
 import { mockFetch, problem } from './test/mockFetch';
+import { FIELDS } from './test/query';
 
 vi.mock('./gantt/GanttSpikePage', () => ({
   GanttSpikePage: () => <p>Gantt-Spike</p>,
@@ -18,7 +19,7 @@ function Probe() {
   return <span data-testid="location">{pathname + search}</span>;
 }
 
-async function renderAt(path: string) {
+async function renderAt(path: string | { pathname: string; state: unknown }) {
   const i18n = await initI18n('de');
   return render(
     <I18nextProvider i18n={i18n}>
@@ -167,4 +168,54 @@ test('Workflows: für Administratoren erreichbar, sonst Kein Zugriff', async () 
   mockFetch(() => ({ json: ADA }));
   await renderAt('/verwaltung/workflows');
   expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});
+
+test('Suche: ohne Sitzung bleibt der Filter hinter # bis nach der Anmeldung erhalten, nie in der Anfrage', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const filter = { where: { field: 'text', op: 'matches', value: 'geheim' } };
+  const hash = `#q=${encodeURIComponent(JSON.stringify(filter))}`;
+  const { calls } = mockFetch((call) => {
+    if (call.path === '/api/v1/session') {
+      return call.method === 'POST' ? { json: ADA } : problem(401, 'auth.required');
+    }
+    if (call.path.endsWith('/query')) return { json: { rows: [], next: null, count: null } };
+    return { json: [] };
+  });
+  await renderAt(`/projekte/PT/suche${hash}`);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Anmeldename'), 'ada');
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/anmelden?weiter=%2Fprojekte%2FPT%2Fsuche',
+  );
+  expect(screen.getByTestId('location')).not.toHaveTextContent('geheim');
+  await user.type(screen.getByLabelText('Passwort'), 'passwort-123456');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+  expect(await screen.findByRole('heading', { name: 'Suche im Projekt PT' })).toBeInTheDocument();
+  await waitFor(() =>
+    expect(calls.find((c) => c.path === '/api/v1/projects/PT/work-items/query')?.body).toEqual({
+      ...filter,
+      sort: [{ field: 'relevance', direction: 'desc' }],
+      count: true,
+    }),
+  );
+});
+
+test('Suche: ein langer Filter aus dem Verlauf übersteht die Anmeldung', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const where = { field: 'title', op: 'eq', value: 'x'.repeat(7000) };
+  const { calls } = mockFetch((call) => {
+    if (call.path === '/api/v1/session') {
+      return call.method === 'POST' ? { json: ADA } : problem(401, 'auth.required');
+    }
+    if (call.path.endsWith('/query')) return { json: { rows: [], next: null, count: null } };
+    return { json: call.path.endsWith('/query-fields') ? FIELDS : [] };
+  });
+  await renderAt({ pathname: '/suche', state: { filter: JSON.stringify({ where }) } });
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Anmeldename'), 'ada');
+  await user.type(screen.getByLabelText('Passwort'), 'passwort-123456');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path === '/api/v1/work-items/query')?.body).toMatchObject({ where }),
+  );
 });

@@ -1,0 +1,6 @@
+id uuid
+definition_id uuid
+definition_name text
+project_id uuid
+name text
+category text

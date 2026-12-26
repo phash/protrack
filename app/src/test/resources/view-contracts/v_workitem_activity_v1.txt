@@ -1,0 +1,5 @@
+work_item_id uuid
+created_at timestamptz
+actor_kind text
+principal_id uuid
+token_id uuid
