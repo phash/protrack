@@ -1,10 +1,14 @@
 package org.protrack.testsupport
 
 import org.protrack.common.UuidV7
+import org.protrack.project.AgentLimitMode
 import org.protrack.project.PermissionAction
 import org.protrack.workflow.WorkflowTemplates
 import org.protrack.workflow.internal.BpmnGenerator
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 /** Legt Testzeilen direkt per SQL an; jede ID ist eine UUIDv7, `display_name` und `name` sind gleich dem Schlüssel. */
@@ -145,6 +149,73 @@ class TestData(
             .param("projectId", projectId)
             .param("roleId", roleId)
             .param("groupId", groupId)
+            .update()
+    }
+
+    /** Setzt die Agentengrenze; [project] legt keine an, und ohne Zeile darf dort kein Agent etwas. */
+    fun agentLimit(
+        projectId: UUID,
+        mode: AgentLimitMode = AgentLimitMode.READ_WRITE,
+        actions: Set<PermissionAction>? = null,
+    ) {
+        jdbc
+            .sql(
+                """
+                INSERT INTO project_agent_limit (project_id, mode, actions) VALUES (:projectId, :mode, string_to_array(:actions, ','))
+                ON CONFLICT (project_id) DO UPDATE SET mode = excluded.mode, actions = excluded.actions
+                """.trimIndent(),
+            ).param("projectId", projectId)
+            .param("mode", mode.key)
+            .param("actions", actions?.joinToString(",") { it.key })
+            .update()
+    }
+
+    /**
+     * Gültiger Token von [userId], dessen Klartext niemand kennt; [projectIds] null heißt alle Projekte, eine leere Menge keines. Wirken
+     * kann er erst mit [agentLimit].
+     */
+    fun token(
+        userId: UUID,
+        projectIds: Set<UUID>? = null,
+        actions: Set<PermissionAction> = PermissionAction.entries.filterNot { it.agentBlocked }.toSet(),
+    ): UUID {
+        val id =
+            insert(
+                """
+                INSERT INTO access_token (id, user_id, name, token_hash, all_projects, expires_at)
+                VALUES (:id, :userId, 'token', sha256(uuid_send(:id)), :allProjects, now() + interval '720 hours')
+                """.trimIndent(),
+                "userId" to userId,
+                "allProjects" to (projectIds == null),
+            )
+        actions.forEach {
+            jdbc
+                .sql("INSERT INTO access_token_action (token_id, action) VALUES (:id, :action)")
+                .param("id", id)
+                .param("action", it.key)
+                .update()
+        }
+        projectIds?.forEach {
+            jdbc
+                .sql("INSERT INTO access_token_project (token_id, project_id) VALUES (:id, :projectId)")
+                .param("id", id)
+                .param("projectId", it)
+                .update()
+        }
+        return id
+    }
+
+    /** Merkt vor, dass der Token im Projekt gewirkt hat. */
+    fun tokenUse(
+        projectId: UUID,
+        tokenId: UUID,
+        at: Instant = Instant.now(),
+    ) {
+        jdbc
+            .sql("INSERT INTO project_token_use (project_id, token_id, last_used_at) VALUES (:projectId, :tokenId, :at)")
+            .param("projectId", projectId)
+            .param("tokenId", tokenId)
+            .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
             .update()
     }
 

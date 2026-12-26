@@ -5,18 +5,14 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
-import org.protrack.common.UuidV7
 import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemQueries
 import org.protrack.query.WorkItemSort
-import org.protrack.testsupport.AgentsActConfig
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import java.util.UUID
 
-@Import(AgentsActConfig::class)
 class WorkItemTreeIT : WorkItemTreeTestBase() {
     @Autowired lateinit var queries: WorkItemQueries
 
@@ -190,21 +186,28 @@ class WorkItemTreeIT : WorkItemTreeTestBase() {
     }
 
     @Test
-    fun `an agent is recorded on every ticket of the tree`() {
+    fun `an agent never sets a level, also not by moving, but moves within one`() {
         val root = item(phase)
-        item(epic, root, owner = guest)
-        val token = UuidV7.generate()
+        val child = item(epic, root, owner = guest)
+        val internal = item(phase, rank = 1)
+        val target = item(phase)
+        val agent = lead.agent()
 
-        items.setSecurityLevel(Actor.agent(lead.id, token), project.id, root.number, 1, schemeLevels[2])
+        assertRefused("auth.forbidden" to 403) { setLevel(root, 2, actor = agent) }
+        assertRefused("auth.forbidden" to 403) { move(child, internal, actor = agent) }
 
+        move(child, target, actor = agent)
         val recorded =
             jdbc
                 .sql("SELECT count(*) FROM activity WHERE actor_kind = 'agent' AND principal_id = :principal AND token_id = :token")
                 .param("principal", lead.id)
-                .param("token", token)
+                .param("token", agent.tokenId)
                 .query(Long::class.java)
                 .single()
-        assertThat(recorded).isEqualTo(3).isEqualTo(historySize())
+        assertThat(recorded).isPositive().isEqualTo(historySize())
+        // Dem Menschen selbst gelingt beides.
+        setLevel(root, 2)
+        move(reload(child), internal)
     }
 
     @Test

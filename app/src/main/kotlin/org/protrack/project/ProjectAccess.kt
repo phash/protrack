@@ -7,8 +7,8 @@ import java.util.UUID
  * Rechteabfragen für Projekte (Spec S1-1b 7.4). Alle lesen `v_project_role_grant_v1` mit `v_identity_group_member_v1`, also
  * dieselbe Quelle wie die Rechteprüfung in SQL; das Admin-Kennzeichen zählt hier nicht.
  *
- * Abfragen über den Aufrufer nehmen den Handelnden, nie eine Konto-ID (Spec S1-7 4.2). Agenten und das System haben noch keine Rechte: Die
- * Antwort ist leer oder `false`.
+ * Abfragen über den Aufrufer nehmen den Handelnden, nie eine Konto-ID (Spec S1-7 4.2). Ein Agent hat ein Recht nur, wenn sein
+ * Auftraggeber es hat und sein gültiger Token es im Projekt nutzen darf; beides prüft dieselbe Anweisung. Das System hat keine Rechte.
  */
 interface ProjectAccess {
     /** Projekte, in denen der Handelnde „ansehen“ hat, sortiert nach Schlüssel. */

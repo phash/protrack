@@ -39,19 +39,36 @@ class AccessPredicateTest {
     }
 
     @Test
-    fun `for agents and the system the condition matches no row and needs no parameter`() {
-        for (actor in listOf(Actor.agent(user, UUID.randomUUID()), Actor.SYSTEM)) {
-            for (action in PermissionAction.entries) {
-                assertThat(AccessPredicate.workItem("w", actor, action)).isEqualTo(SqlFragment("FALSE", emptyMap()))
-            }
-            assertThatThrownBy { AccessPredicate.workItem("w)", actor) }.isInstanceOf(IllegalArgumentException::class.java)
+    fun `for the system the condition matches no row and needs no parameter`() {
+        for (action in PermissionAction.entries) {
+            assertThat(AccessPredicate.workItem("w", Actor.SYSTEM, action)).isEqualTo(SqlFragment("FALSE", emptyMap()))
         }
+    }
+
+    /** Geklammert, damit die zweite Bedingung auch hinter OR oder NOT an der ersten hängt. */
+    @Test
+    fun `for an agent the condition of the person stands unchanged beside that of the token`() {
+        val token = UUID.randomUUID()
+        val human = AccessPredicate.workItem("w2", Actor.human(user), PermissionAction.EDIT)
+        val agent = AccessPredicate.workItem("w2", Actor.agent(user, token), PermissionAction.EDIT)
+
+        assertThat(agent.sql).startsWith("(${human.sql}\nAND ")
+        assertThat(agent.sql.removePrefix("(${human.sql}\nAND ").squash()).isEqualTo(
+            """
+            EXISTS ( SELECT 1 FROM v_project_token_grant_v1 tg
+            WHERE tg.token_id = :tokenId AND tg.user_id = :userId AND tg.action = :action
+            AND tg.project_id = w2.project_id ))
+            """.squash(),
+        )
+        assertThat(agent.params).isEqualTo(human.params + ("tokenId" to token))
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["", "W", "1w", "w w", "w;--", "w)", "w.x", "abcdefghijklmnopq", "wä"])
     fun `alias outside the pattern is rejected`(alias: String) {
-        assertThatThrownBy { AccessPredicate.workItem(alias, Actor.human(user)) }.isInstanceOf(IllegalArgumentException::class.java)
+        for (actor in listOf(Actor.human(user), Actor.agent(user, UUID.randomUUID()), Actor.SYSTEM)) {
+            assertThatThrownBy { AccessPredicate.workItem(alias, actor) }.isInstanceOf(IllegalArgumentException::class.java)
+        }
     }
 
     @Test

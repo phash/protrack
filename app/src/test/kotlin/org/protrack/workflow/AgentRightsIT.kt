@@ -23,8 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 
 /**
- * Solange kein Token geprüft wird, haben Agenten und das System nirgends ein Recht (Spec S1-7 4.2), auch wenn der Auftraggeber alles darf
- * oder Administrator ist. Jeder Dienst mit einem Handelnden antwortet mit seinem eigenen Schlüssel, nie mit einem unerwarteten Fehler.
+ * Ohne gültigen Token haben Agenten nirgends ein Recht und das System nie (Spec S1-7 4.2), auch wenn der Auftraggeber alles darf oder
+ * Administrator ist; Verwaltung und Suche bleiben ihnen auch mit Token verschlossen. Jeder Dienst mit einem Handelnden antwortet mit seinem eigenen Schlüssel, nie mit einem unerwarteten Fehler.
  */
 class AgentRightsIT : TicketWorkflowTestBase() {
     @Autowired lateinit var comments: Comments
@@ -55,7 +55,7 @@ class AgentRightsIT : TicketWorkflowTestBase() {
     }
 
     @Test
-    fun `agents and the system have no rights, whatever the principal may do`() {
+    fun `agents without a valid token and the system have no rights, whatever the principal may do`() {
         mayDoEverything()
         val root = item(phase)
         val ticket = newTicket()
@@ -103,6 +103,8 @@ class AgentRightsIT : TicketWorkflowTestBase() {
                 "fields" to { search.fields(it, null) },
                 "people" to { search.people(it, null, null) },
             )
+        // Das Projekt lässt Agenten zu; es liegt also am Token.
+        val valid = lead.agent()
         val agent = Actor.agent(lead.id, UUID.randomUUID())
 
         for (actor in listOf(agent, Actor.SYSTEM)) {
@@ -112,6 +114,7 @@ class AgentRightsIT : TicketWorkflowTestBase() {
         // Verwaltung ist Agenten verwehrt, gleich was der Auftraggeber sieht; das System sieht das Projekt nicht.
         assertAnswers(closed, agent, forbidden)
         assertAnswers(closed, Actor.SYSTEM, projectNotFound)
+        assertAnswers(closed + global, valid, forbidden)
         assertThat(historySize()).isEqualTo(before)
         // Dieselben Aufrufe gelingen dem Menschen in dieser Reihenfolge; an ihnen selbst liegt es also nicht.
         assertAnswers(tickets - "reopen", lead, "allowed")

@@ -19,4 +19,20 @@ internal object AccessPredicateSql {
             AND sl.id = $itemAlias.security_level_id
         )
         """.trimIndent()
+
+    /**
+     * Zweite Bedingung für Agenten (Spec S1-7 4.2): Der Token darf die Aktion im Projekt des Tickets. Sie steht neben [workItem], nie allein;
+     * was der Mensch darf, prüft nur jene.
+     */
+    fun token(itemAlias: String): String =
+        """
+        EXISTS (
+          SELECT 1
+          FROM v_project_token_grant_v1 tg
+          WHERE tg.token_id = :tokenId
+            AND tg.user_id = :userId
+            AND tg.action = :action
+            AND tg.project_id = $itemAlias.project_id
+        )
+        """.trimIndent()
 }

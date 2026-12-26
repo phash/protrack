@@ -1,0 +1,291 @@
+package org.protrack.project.internal
+
+import org.protrack.common.Actor
+import org.protrack.common.ActorKind
+import org.protrack.common.UuidV7
+import org.protrack.common.isEmptyText
+import org.protrack.common.isStorable
+import org.protrack.identity.AccountStatus
+import org.protrack.identity.Accounts
+import org.protrack.identity.IdentityException
+import org.protrack.project.AccessToken
+import org.protrack.project.AccessTokens
+import org.protrack.project.CreatedToken
+import org.protrack.project.CurrentActor
+import org.protrack.project.NewToken
+import org.protrack.project.PermissionAction
+import org.protrack.project.ProjectAccess
+import org.protrack.project.ProjectException
+import org.protrack.project.TokenPrincipal
+import org.protrack.project.TokenScope
+import org.protrack.project.UsedToken
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.sql.ResultSet
+import java.time.OffsetDateTime
+import java.util.Base64
+import java.util.UUID
+
+/**
+ * Tokens im Auftrag (Spec S1-7 4.1). Der Klartext verlässt [create] nur im Ergebnis; in SQL, Ausnahmen und Protokoll steht höchstens sein
+ * Hash. Gültigkeit misst überall die Uhr der Datenbank, wie in der View, die sagt, was ein Token darf.
+ *
+ * Sperren: Wer einen Token anlegt oder widerruft, sperrt zuerst das Konto ([Accounts.holdActive]), wie `identity` vor
+ * `AccountSecured`. So zählt [create] die gültigen Tokens allein, und keiner entsteht neben einer Sperre des Kontos.
+ */
+@Repository
+@Transactional
+class JdbcAccessTokens(
+    private val jdbc: JdbcClient,
+    private val accounts: Accounts,
+    private val access: ProjectAccess,
+) : AccessTokens {
+    private val random = SecureRandom()
+
+    override fun create(
+        actor: Actor,
+        token: NewToken,
+    ): CreatedToken {
+        val userId = humanId(actor)
+        val name = checkedName(token.name)
+        if (token.validDays !in 1..MAX_DAYS) throw ProjectException("token.validityInvalid", 400)
+        if (token.actions.any { it.agentBlocked }) throw ProjectException("token.actionBlocked", 400)
+        val projectIds = (token.scope as? TokenScope.Only)?.projectIds
+        if (projectIds != null && projectIds.size !in 1..MAX_PROJECTS) throw ProjectException("token.projectsInvalid", 400)
+
+        if (!accounts.holdActive(userId)) throw IdentityException("auth.required", 401)
+        if (projectIds != null && !access.visibleProjects(actor).map { it.id }.containsAll(projectIds)) {
+            throw ProjectException("project.notFound", 404)
+        }
+        if (validTokens(userId) >= MAX_VALID) throw ProjectException("token.limitReached", 409)
+
+        val secret = PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(SECRET_BYTES).also(random::nextBytes))
+        val id = UuidV7.generate()
+        jdbc
+            .sql(
+                """
+                INSERT INTO access_token (id, user_id, name, token_hash, all_projects, expires_at)
+                VALUES (:id, :userId, :name, :hash, :allProjects, now() + make_interval(hours => :hours))
+                """.trimIndent(),
+            ).param("id", id)
+            .param("userId", userId)
+            .param("name", name)
+            .param("hash", sha256(secret))
+            .param("allProjects", projectIds == null)
+            .param("hours", token.validDays * HOURS_PER_DAY)
+            .update()
+        jdbc
+            .sql("INSERT INTO access_token_action (token_id, action) SELECT :id, unnest(string_to_array(:actions, ','))")
+            .param("id", id)
+            .param("actions", (token.actions + PermissionAction.VIEW).joinToString(",") { it.key })
+            .update()
+        if (projectIds != null) {
+            jdbc
+                .sql(
+                    "INSERT INTO access_token_project (token_id, project_id) " +
+                        "SELECT :id, unnest(CAST(string_to_array(:projectIds, ',') AS uuid[]))",
+                ).param("id", id)
+                .param("projectIds", projectIds.joinToString(","))
+                .update()
+        }
+        val created =
+            jdbc
+                .sql("$SELECT WHERE t.id = :id")
+                .param("id", id)
+                .query(::token)
+                .single()
+        return CreatedToken(created, secret)
+    }
+
+    @Transactional(readOnly = true)
+    override fun list(
+        caller: CurrentActor.Caller,
+        userId: UUID,
+    ): List<AccessToken> {
+        val isOwn = humanId(caller.actor) == userId
+        if (!isOwn && !(caller.isAdmin && accounts.find(userId) != null)) throw IdentityException("user.notFound", 404)
+        return jdbc
+            .sql("$SELECT WHERE t.user_id = :userId ORDER BY ($VALID) DESC, t.created_at DESC, t.id DESC LIMIT $MAX_LISTED")
+            .param("userId", userId)
+            .query(::token)
+            .list()
+    }
+
+    override fun revoke(
+        caller: CurrentActor.Caller,
+        id: UUID,
+    ) {
+        val userId = humanId(caller.actor)
+        val owner =
+            jdbc
+                .sql("SELECT user_id FROM access_token WHERE id = :id")
+                .param("id", id)
+                .query(UUID::class.java)
+                .optional()
+                .orElse(null)
+        if (owner == null || (owner != userId && !caller.isAdmin)) throw notFound()
+        // Nur die Sperre zählt: Widerrufen geht auch bei einem Konto, das nicht mehr aktiv ist.
+        accounts.holdActive(owner)
+        jdbc
+            .sql("UPDATE access_token SET revoked_at = clock_timestamp() WHERE id = :id AND revoked_at IS NULL")
+            .param("id", id)
+            .update()
+    }
+
+    @Transactional(readOnly = true)
+    override fun authenticate(secret: String): TokenPrincipal? {
+        if (!FORM.matches(secret)) return null
+        val principal =
+            jdbc
+                .sql("SELECT t.id, t.user_id FROM access_token t WHERE t.token_hash = :hash AND $VALID")
+                .param("hash", sha256(secret))
+                .query { rs, _ -> TokenPrincipal(rs.getObject("id", UUID::class.java), rs.getObject("user_id", UUID::class.java)) }
+                .optional()
+                .orElse(null)
+        return principal?.takeIf { accounts.find(it.userId)?.status == AccountStatus.ACTIVE }
+    }
+
+    @Transactional(readOnly = true)
+    override fun usedIn(projectId: UUID): List<UsedToken> =
+        jdbc
+            .sql(
+                """
+                SELECT t.id, t.name, t.user_id, u.last_used_at, b.token_id IS NOT NULL AS is_blocked
+                  FROM project_token_use u
+                  JOIN access_token t ON t.id = u.token_id
+                  LEFT JOIN project_token_block b ON b.project_id = u.project_id AND b.token_id = u.token_id
+                 WHERE u.project_id = :projectId
+                 ORDER BY (b.token_id IS NOT NULL AND $VALID) DESC, u.last_used_at DESC, t.id
+                 LIMIT $MAX_LISTED
+                """.trimIndent(),
+            ).param("projectId", projectId)
+            .query { rs, _ ->
+                UsedToken(
+                    rs.getObject("id", UUID::class.java),
+                    rs.getString("name"),
+                    rs.getObject("user_id", UUID::class.java),
+                    rs.instant("last_used_at")!!,
+                    rs.getBoolean("is_blocked"),
+                )
+            }.list()
+
+    override fun block(
+        actor: Actor,
+        projectId: UUID,
+        tokenId: UUID,
+    ) = changeBlock(
+        actor,
+        projectId,
+        tokenId,
+        "INSERT INTO project_token_block (project_id, token_id) VALUES (:projectId, :tokenId) ON CONFLICT DO NOTHING",
+    )
+
+    override fun unblock(
+        actor: Actor,
+        projectId: UUID,
+        tokenId: UUID,
+    ) = changeBlock(actor, projectId, tokenId, "DELETE FROM project_token_block WHERE project_id = :projectId AND token_id = :tokenId")
+
+    private fun changeBlock(
+        actor: Actor,
+        projectId: UUID,
+        tokenId: UUID,
+        sql: String,
+    ) {
+        humanId(actor)
+
+        fun JdbcClient.StatementSpec.withIds() = param("projectId", projectId).param("tokenId", tokenId)
+        val hasActed =
+            jdbc
+                .sql("SELECT EXISTS (SELECT 1 FROM project_token_use WHERE project_id = :projectId AND token_id = :tokenId)")
+                .withIds()
+                .query(Boolean::class.java)
+                .single()
+        if (!hasActed) throw notFound()
+        jdbc.sql(sql).withIds().update()
+    }
+
+    private fun validTokens(userId: UUID): Int =
+        jdbc
+            .sql("SELECT count(*) FROM access_token t WHERE t.user_id = :userId AND $VALID")
+            .param("userId", userId)
+            .query(Int::class.java)
+            .single()
+
+    /** Tokens verwaltet nur ein Mensch selbst (Spec S1-7 4.3). */
+    private fun humanId(actor: Actor): UUID =
+        actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN } ?: throw ProjectException("auth.forbidden", 403)
+
+    private fun checkedName(raw: String): String {
+        val name = raw.trim()
+        val isValid =
+            isStorable(name) && !isEmptyText(name) && name.none { it.isISOControl() } && name.codePointCount(0, name.length) <= MAX_NAME
+        if (!isValid) throw ProjectException("token.nameInvalid", 400)
+        return name
+    }
+
+    private fun sha256(secret: String): ByteArray = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray(Charsets.UTF_8))
+
+    private fun notFound() = ProjectException("token.notFound", 404)
+
+    private fun ResultSet.instant(column: String) = getObject(column, OffsetDateTime::class.java)?.toInstant()
+
+    private fun token(
+        rs: ResultSet,
+        @Suppress("UNUSED_PARAMETER") row: Int,
+    ) = AccessToken(
+        id = rs.getObject("id", UUID::class.java),
+        userId = rs.getObject("user_id", UUID::class.java),
+        name = rs.getString("name"),
+        scope =
+            if (rs.getBoolean("all_projects")) {
+                TokenScope.AllProjects
+            } else {
+                TokenScope.Only(
+                    rs
+                        .getString("project_ids")
+                        .orEmpty()
+                        .split(',')
+                        .filter { it.isNotEmpty() }
+                        .map(UUID::fromString)
+                        .toSet(),
+                )
+            },
+        actions =
+            rs
+                .getString("actions")
+                .split(',')
+                .map { PermissionAction.fromKey(it)!! }
+                .toSet(),
+        createdAt = rs.instant("created_at")!!,
+        expiresAt = rs.instant("expires_at")!!,
+        revokedAt = rs.instant("revoked_at"),
+    )
+
+    private companion object {
+        const val PREFIX = "ptk_"
+        const val SECRET_BYTES = 32
+        const val MAX_NAME = 80
+        const val MAX_DAYS = 90
+        const val HOURS_PER_DAY = 24
+        const val MAX_PROJECTS = 100
+        const val MAX_VALID = 50
+
+        /** Größer als [MAX_VALID]: Ein gültiger Token fällt nie aus der Liste seines Kontos. */
+        const val MAX_LISTED = 100
+
+        /** 32 Byte in Base64url sind 43 Zeichen. */
+        val FORM = Regex("$PREFIX[A-Za-z0-9_-]{43}")
+
+        const val VALID = "t.revoked_at IS NULL AND t.expires_at > now()"
+
+        const val SELECT =
+            "SELECT t.id, t.user_id, t.name, t.all_projects, t.created_at, t.expires_at, t.revoked_at, " +
+                "(SELECT string_agg(a.action, ',') FROM access_token_action a WHERE a.token_id = t.id) AS actions, " +
+                "(SELECT string_agg(p.project_id::text, ',') FROM access_token_project p WHERE p.token_id = t.id) AS project_ids " +
+                "FROM access_token t"
+    }
+}

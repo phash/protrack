@@ -97,7 +97,7 @@ class ProjectController(
             ProjectResponse.of(
                 it,
                 canAdminister = guard.administers(caller, it.id),
-                canDeployWorkflows = access.can(caller.actor, it.id, PermissionAction.DEPLOY_WORKFLOW),
+                canDeployWorkflows = guard.deploysWorkflows(caller.actor, it.id),
             )
         }
     }
@@ -191,7 +191,7 @@ class ProjectController(
     ): ProjectResponse {
         val actor = currentActor.require()
         val canDeployWorkflows =
-            listOf(PermissionAction.DEPLOY_WORKFLOW, PermissionAction.VIEW).all { access.can(actor, project.id, it) }
+            guard.deploysWorkflows(actor, project.id) && access.can(actor, project.id, PermissionAction.VIEW)
         return ProjectResponse.of(project, canAdminister, canDeployWorkflows)
     }
 }

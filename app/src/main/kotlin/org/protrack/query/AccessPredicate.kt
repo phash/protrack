@@ -12,7 +12,8 @@ object AccessPredicate {
 
     /**
      * SQL-Bedingung für eine Zeile von v_workitem_item_v1 mit dem Alias [itemAlias]: Der Handelnde hat [action] am Ticket. Parameter:
-     * userId, action. Für Agenten und das System trifft sie noch auf keine Zeile zu (Spec S1-7 4.2).
+     * userId, action, bei einem Agenten auch tokenId. Für ihn muss zusätzlich sein Token die Aktion im Projekt dürfen (Spec S1-7 4.2); für das
+     * System trifft sie auf keine Zeile zu.
      */
     fun workItem(
         itemAlias: String,
@@ -20,7 +21,12 @@ object AccessPredicate {
         action: PermissionAction = PermissionAction.VIEW,
     ): SqlFragment {
         require(ALIAS.matches(itemAlias)) { "Invalid item alias: '$itemAlias'" }
-        if (actor.kind != ActorKind.HUMAN) return SqlFragment("FALSE", emptyMap())
-        return SqlFragment(AccessPredicateSql.workItem(itemAlias), mapOf("userId" to actor.principalId, "action" to action.key))
+        val rights = AccessPredicateSql.workItem(itemAlias)
+        val params = mapOf("userId" to actor.principalId, "action" to action.key)
+        return when (actor.kind) {
+            ActorKind.HUMAN -> SqlFragment(rights, params)
+            ActorKind.AGENT -> SqlFragment("($rights\nAND ${AccessPredicateSql.token(itemAlias)})", params + ("tokenId" to actor.tokenId))
+            ActorKind.SYSTEM -> SqlFragment("FALSE", emptyMap())
+        }
     }
 }

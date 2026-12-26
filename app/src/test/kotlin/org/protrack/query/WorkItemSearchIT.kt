@@ -125,8 +125,10 @@ class WorkItemSearchIT : SearchTestBase() {
                 { actor, project -> search.people(actor, project, null) },
             )
         val nobody = Actor.human(data.user("nobody"))
+        data.agentLimit(pt.id)
+        val agent = Actor.agent(anna, data.token(anna))
         for (call in calls) {
-            listOf(Actor.SYSTEM, Actor.agent(anna, UUID.randomUUID())).forEach { actor ->
+            listOf(Actor.SYSTEM, agent).forEach { actor ->
                 listOf(null, pt.id).forEach { project ->
                     val e = failure { call(actor, project) }
                     assertThat(e.key to e.status).isEqualTo("auth.forbidden" to 403)

@@ -2,6 +2,7 @@ package org.protrack.identity.internal
 
 import org.protrack.common.UuidV7
 import org.protrack.identity.Account
+import org.protrack.identity.AccountSecured
 import org.protrack.identity.Accounts
 import org.protrack.identity.IdentityException
 import org.protrack.identity.IssuedLink
@@ -118,6 +119,7 @@ class JdbcPasswordLinks(
                 .param("id", userId)
                 .update()
         if (updated == 0) throw invalid()
+        events.publishEvent(AccountSecured(userId))
         events.publishEvent(SessionsRevoked(userId))
         return accounts.find(userId)!!
     }

@@ -197,11 +197,12 @@ class ProjectAccessIT : PostgresTestBase() {
     }
 
     @Test
-    fun `agents and the system have no rights yet, whatever the principal may do`() {
+    fun `an unknown token and the system have no rights, whatever the principal may do`() {
         val s = Scenario()
         val (admin, group) = userInGroup("admin")
         projects.addMember(s.pt.id, Membership(s.admin, group))
         assertThat(access.can(Actor.human(admin), s.pt.id, ADMINISTER)).isTrue()
+        data.agentLimit(s.pt.id)
 
         for (actor in listOf(Actor.agent(admin, UUID.randomUUID()), Actor.SYSTEM)) {
             assertThat(access.visibleProjects(actor)).isEmpty()

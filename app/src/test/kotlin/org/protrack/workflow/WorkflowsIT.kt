@@ -538,15 +538,15 @@ class WorkflowsIT : WorkflowsTestBase() {
             editor,
             member,
             guest,
-            Actor.agent(lead.id, UUID.randomUUID()),
-            Actor.agent(admin.id, UUID.randomUUID()),
+            lead.agent(),
+            admin.agent(),
         )) {
             assertThat(calls(actor, project.id)).isEqualTo(forbidden)
         }
         for (actor in listOf(admin, Actor.SYSTEM)) {
             assertThat(calls(actor, project.id)).isEqualTo(hidden)
         }
-        for (actor in listOf(lead, guest, Actor.SYSTEM, Actor.agent(admin.id, UUID.randomUUID()))) {
+        for (actor in listOf(lead, guest, Actor.SYSTEM, admin.agent())) {
             assertThat(calls(actor, null)).isEqualTo(forbidden)
         }
         assertThat(problem { workflows.create(lead, UUID.randomUUID(), draft("own2")) }).isEqualTo("project.notFound" to 404)

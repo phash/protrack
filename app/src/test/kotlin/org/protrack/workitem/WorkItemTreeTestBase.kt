@@ -108,6 +108,12 @@ abstract class WorkItemTreeTestBase : PostgresTestBase() {
 
     protected val Actor.id: UUID get() = principalId!!
 
+    /** Agent im Auftrag dieses Menschen mit eigenem Token für alles, was Tokens dürfen; das Projekt lässt Agenten lesen und schreiben. */
+    protected fun Actor.agent(): Actor {
+        data.agentLimit(project.id)
+        return Actor.agent(id, data.token(id))
+    }
+
     protected fun level(rank: Int) = project.securityLevelIds[rank]
 
     protected fun failure(block: () -> Unit) = catchThrowableOfType(WorkItemException::class.java) { block() }?.let { it.key to it.status }

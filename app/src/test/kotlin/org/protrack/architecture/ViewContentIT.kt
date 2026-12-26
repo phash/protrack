@@ -2,6 +2,7 @@ package org.protrack.architecture
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.protrack.project.AgentLimitMode
 import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.TestData.Companion.DEFAULT_WORKFLOW
@@ -101,6 +102,20 @@ class ViewContentIT : PostgresTestBase() {
         assertThat(row).isEqualTo(Triple(p, "in_review", "in_progress"))
     }
 
+    @Test
+    fun `token grant view carries one row per token, project and allowed action`() {
+        val p = data.projectWithLevels("PT").id
+        data.agentLimit(p, actions = setOf(PermissionAction.EDIT, PermissionAction.PLAN))
+        data.agentLimit(data.projectWithLevels("QQ").id, AgentLimitMode.OFF)
+        val user = data.user("anna")
+        val token = data.token(user, actions = setOf(PermissionAction.VIEW, PermissionAction.EDIT, PermissionAction.CREATE))
+
+        assertThat(rows("v_project_token_grant_v1")).containsExactlyInAnyOrder(
+            mapOf("token_id" to token, "user_id" to user, "project_id" to p, "action" to "view"),
+            mapOf("token_id" to token, "user_id" to user, "project_id" to p, "action" to "edit"),
+        )
+    }
+
     private fun rows(
         view: String,
         columns: String = "*",
@@ -126,7 +141,7 @@ class ViewContentIT : PostgresTestBase() {
         val project = data.projectWithLevels("PT")
         val item = data.workItem(project.id, data.type("task"), project.securityLevelIds[0])
         val user = data.user("anna")
-        val token = UUID.randomUUID()
+        val token = data.token(user)
         data.activity(item, user)
         data.activity(item, user, token)
         data.activity(item, null)

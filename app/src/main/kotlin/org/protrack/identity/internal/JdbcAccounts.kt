@@ -2,6 +2,7 @@ package org.protrack.identity.internal
 
 import org.protrack.common.UuidV7
 import org.protrack.identity.Account
+import org.protrack.identity.AccountSecured
 import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
 import org.protrack.identity.IdentityException
@@ -11,6 +12,7 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
 import java.util.UUID
@@ -66,6 +68,20 @@ class JdbcAccounts(
     @Transactional(readOnly = true)
     override fun passwordHash(id: UUID): String? = hashOf("SELECT password_hash FROM app_user WHERE id = :id", id)
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun holdActive(id: UUID): Boolean {
+        fun credentials(lock: String) =
+            jdbc
+                .sql("SELECT status, password_hash FROM app_user WHERE id = :id $lock")
+                .param("id", id)
+                .query { rs, _ -> toStatus(rs.getString("status")) to rs.getString("password_hash") }
+                .optional()
+                .orElse(null)
+        val before = credentials("")
+        val now = credentials("FOR NO KEY UPDATE")
+        return now?.first == AccountStatus.ACTIVE && now.second == before?.second
+    }
+
     override fun update(
         id: UUID,
         displayName: String?,
@@ -108,6 +124,7 @@ class JdbcAccounts(
             .update()
         if (newStatus == AccountStatus.LOCKED && oldStatus != AccountStatus.LOCKED) {
             invalidateOpenLinks(id)
+            events.publishEvent(AccountSecured(id))
             events.publishEvent(SessionsRevoked(id))
         }
         return find(id)!!

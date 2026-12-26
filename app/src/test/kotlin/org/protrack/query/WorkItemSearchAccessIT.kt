@@ -69,7 +69,7 @@ class WorkItemSearchAccessIT : SearchTestBase() {
                 .param("id", ticket.id)
                 .update()
             data.comment(ticket.id, low, "alpha alpha alpha hotel")
-            data.activity(ticket.id, low, UUID.randomUUID())
+            data.activity(ticket.id, low, data.token(low))
         }
         val version = jdbc.sql("SELECT DISTINCT definition_version_id FROM work_item_workflow").query(UUID::class.java).single()!!
         repeat(30) { world.addTicket(version, rank = 2) }

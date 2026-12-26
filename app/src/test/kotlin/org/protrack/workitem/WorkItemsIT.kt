@@ -6,12 +6,10 @@ import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
-import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction.CREATE
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
 import org.protrack.project.Projects
-import org.protrack.testsupport.AgentsActConfig
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.TestData
 import org.protrack.testsupport.whileOpen
@@ -19,7 +17,6 @@ import org.protrack.workitem.internal.ActivityField
 import org.protrack.workitem.internal.ActivityLog
 import org.protrack.workitem.internal.RichText
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.PlatformTransactionManager
@@ -30,7 +27,6 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-@Import(AgentsActConfig::class)
 class WorkItemsIT : PostgresTestBase() {
     @Autowired lateinit var items: WorkItems
 
@@ -118,6 +114,12 @@ class WorkItemsIT : PostgresTestBase() {
         data.groupMember(group, user)
         roles.forEach { data.member(project.id, it, group) }
         return user
+    }
+
+    /** Agent im Auftrag von `member` mit einem Token für alles, was Tokens dürfen. */
+    private fun agent(): Actor {
+        data.agentLimit(project.id)
+        return Actor.agent(memberId, data.token(memberId))
     }
 
     private fun level(rank: Int) = project.securityLevelIds[rank]
@@ -241,8 +243,8 @@ class WorkItemsIT : PostgresTestBase() {
 
     @Test
     fun `an agent is recorded with its principal and token`() {
-        val token = UuidV7.generate()
-        val agent = Actor.agent(memberId, token)
+        val agent = agent()
+        val token = agent.tokenId
 
         val item = create(actor = agent)
         update(item, WorkItemChange(priority = Change.Set(1)), agent)
@@ -519,7 +521,7 @@ class WorkItemsIT : PostgresTestBase() {
     @Test
     fun `an agent cannot make somebody the owner who does not see the ticket`() {
         val low = userWith("low", jdbc.sql("SELECT id FROM role WHERE key = 'writer'").query(UUID::class.java).single())
-        val agent = Actor.agent(memberId, UuidV7.generate())
+        val agent = agent()
         assertThat(create(ownerId = low, actor = agent).ownerId).isEqualTo(low)
         defaultLevel(1)
 

@@ -1,0 +1,116 @@
+package org.protrack.project
+
+import org.protrack.common.Actor
+import java.time.Instant
+import java.util.UUID
+
+/** Projekte, in denen ein Token wirken kann. Eine leere Liste gibt es nicht; „alle“ ist immer eine eigene Angabe. */
+sealed interface TokenScope {
+    /** Alle Projekte, in denen der Mensch Rechte hat, ausgewertet bei jedem Aufruf. */
+    data object AllProjects : TokenScope
+
+    data class Only(
+        val projectIds: Set<UUID>,
+    ) : TokenScope
+}
+
+/** Daten zum Anlegen (Spec S1-7 4.1). „Ansehen“ ist immer dabei, auch wenn [actions] es nicht nennt. */
+data class NewToken(
+    val name: String,
+    val scope: TokenScope,
+    val actions: Set<PermissionAction> = setOf(PermissionAction.VIEW),
+    val validDays: Int = 30,
+)
+
+/** Token im Auftrag von [userId]; Zuschnitt und Ablauf ändern sich nie. [revokedAt] gesetzt heißt: endgültig widerrufen. */
+data class AccessToken(
+    val id: UUID,
+    val userId: UUID,
+    val name: String,
+    val scope: TokenScope,
+    val actions: Set<PermissionAction>,
+    val createdAt: Instant,
+    val expiresAt: Instant,
+    val revokedAt: Instant?,
+)
+
+/** Der Klartext [secret] existiert nur hier; gespeichert wird sein SHA-256-Hash. Absichtlich keine `data class`: [toString] nennt ihn nie. */
+class CreatedToken(
+    val token: AccessToken,
+    val secret: String,
+) {
+    override fun toString() = "CreatedToken(token=$token)"
+}
+
+/** Ergebnis einer gelungenen Prüfung: der Token und der Mensch, in dessen Auftrag er handelt. */
+data class TokenPrincipal(
+    val tokenId: UUID,
+    val userId: UUID,
+)
+
+/** Token, der im Projekt gewirkt hat. */
+data class UsedToken(
+    val tokenId: UUID,
+    val name: String,
+    val userId: UUID,
+    val lastUsedAt: Instant,
+    val isBlocked: Boolean,
+)
+
+/**
+ * Tokens im Auftrag eines Menschen (Spec S1-7 4.1, 4.2). Tokens verwaltet nur ein Mensch: Agenten und das System bekommen überall, wo ein
+ * Handelnder steht, `auth.forbidden` 403. Was ein Token darf, entscheiden [ProjectAccess] und `query.AccessPredicate`.
+ */
+interface AccessTokens {
+    /**
+     * Legt einen Token für den Handelnden selbst an; für andere geht das nie. `token.nameInvalid` 400 (1 bis 80 Zeichen),
+     * `token.validityInvalid` 400 (1 bis 90 Tage), `token.projectsInvalid` 400 (1 bis 100 Projekte), `token.actionBlocked` 400 (harte
+     * Sperre), `project.notFound` 404 (er sieht ein Projekt nicht), `token.limitReached` 409 (höchstens 50 gültige). `auth.required` 401,
+     * wenn das Konto nicht `ACTIVE` ist oder sein Passwort sich gerade geändert hat.
+     */
+    fun create(
+        actor: Actor,
+        token: NewToken,
+    ): CreatedToken
+
+    /**
+     * Alle gültigen Tokens des Kontos, dann die jüngsten nicht mehr gültigen, zusammen höchstens 100. Für ein fremdes Konto nur mit
+     * Admin-Kennzeichen, sonst wie für ein unbekanntes `user.notFound` 404.
+     */
+    fun list(
+        caller: CurrentActor.Caller,
+        userId: UUID,
+    ): List<AccessToken>
+
+    /**
+     * Widerruft sofort und endgültig; ein schon widerrufener bleibt, wie er ist. Ein fremder Token ist ohne Admin-Kennzeichen
+     * `token.notFound` 404 wie ein unbekannter.
+     */
+    fun revoke(
+        caller: CurrentActor.Caller,
+        id: UUID,
+    )
+
+    /** Prüft den Klartext eines Tokens. Unbekannt, falsch geformt, abgelaufen, widerrufen, Konto nicht `ACTIVE`: immer null. */
+    fun authenticate(secret: String): TokenPrincipal?
+
+    /** Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100. */
+    fun usedIn(projectId: UUID): List<UsedToken>
+
+    /**
+     * Sperrt den Token für dieses Projekt; idempotent. Ob der Handelnde das Projekt verwaltet, prüft der Aufrufer (`ProjectGuard`), wie bei
+     * [Projects.setAgentLimit]. Ein Token, der hier nie gewirkt hat, ist `token.notFound` 404 wie ein unbekannter.
+     */
+    fun block(
+        actor: Actor,
+        projectId: UUID,
+        tokenId: UUID,
+    )
+
+    /** Hebt [block] auf; idempotent, sonst gleiche Regeln. */
+    fun unblock(
+        actor: Actor,
+        projectId: UUID,
+        tokenId: UUID,
+    )
+}

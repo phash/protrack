@@ -102,6 +102,14 @@
     "keyTaken": "Dieser Schemaschlüssel ist schon vergeben.",
     "notFound": "Das Schema wurde nicht gefunden."
   },
+  "token": {
+    "actionBlocked": "Diese Aktion ist für Tokens gesperrt.",
+    "limitReached": "Mehr als 50 gültige Tokens je Konto sind nicht möglich. Bitte widerrufen Sie zuerst einen.",
+    "nameInvalid": "Der Name des Tokens ist ungültig (1 bis 80 Zeichen).",
+    "notFound": "Der Token wurde nicht gefunden.",
+    "projectsInvalid": "Bitte wählen Sie 1 bis 100 Projekte.",
+    "validityInvalid": "Ein Token gilt mindestens 1 und höchstens 90 Tage."
+  },
   "type": {
     "capabilitiesConflict": "Diese Angaben passen nicht zusammen: Meilenstein und Container schließen sich aus, ein Unterpunkt darf nicht oben stehen.",
     "fixed": "Bei einem festen Typ lassen sich nur Name und Icon ändern; er lässt sich nicht löschen.",

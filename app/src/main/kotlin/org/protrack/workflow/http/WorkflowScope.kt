@@ -1,6 +1,7 @@
 package org.protrack.workflow.http
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
@@ -37,7 +38,9 @@ class WorkflowScope(
     /** Projekt, in dem der angemeldete Benutzer Workflows deployen darf; sonst 403 `auth.forbidden`. */
     fun deployable(key: String): InProject = visible(key).also { if (!canDeploy(it)) throw ProjectException("auth.forbidden", 403) }
 
-    fun canDeploy(scope: InProject): Boolean = can(scope.actor, scope.projectId, PermissionAction.DEPLOY_WORKFLOW)
+    /** Agenten deployen nie, gleich was die Rechteabfrage sagt (Spec S1-7 4.3). */
+    fun canDeploy(scope: InProject): Boolean =
+        scope.actor.kind == ActorKind.HUMAN && can(scope.actor, scope.projectId, PermissionAction.DEPLOY_WORKFLOW)
 
     private fun can(
         actor: Actor,

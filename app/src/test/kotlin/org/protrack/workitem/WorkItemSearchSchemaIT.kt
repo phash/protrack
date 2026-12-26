@@ -454,9 +454,10 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
                 INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, cause_kind)
                 SELECT gen_random_uuid(), id, k.kind, :user, k.token, 'title', 'direct'
                   FROM work_item
-                  JOIN (VALUES ('human', NULL), ('agent', gen_random_uuid())) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0
+                  JOIN (VALUES ('human', NULL), ('agent', CAST(:token AS uuid))) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0
                 """.trimIndent(),
             ).param("user", lead.id)
+            .param("token", lead.agent().tokenId)
             .update()
         // VACUUM leert auch die Warteliste der GIN-Indizes.
         jdbc.sql("VACUUM (ANALYZE) work_item, work_item_search, work_item_comment_search, activity").update()

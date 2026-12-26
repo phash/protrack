@@ -62,6 +62,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 .param("red", "$red")
                 .update()
         }
+        val token = data.token(user)
         listOf(
             "UPDATE work_item c SET parent_id = p.id FROM work_item p " +
                 "WHERE nlevel(c.path) = 2 AND p.project_id = c.project_id AND p.number = c.number - c.number % 1000 + 1000",
@@ -71,7 +72,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 "SELECT gen_random_uuid(), id, title, '', 'human', '$user' FROM work_item",
             "INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, cause_kind) " +
                 "SELECT gen_random_uuid(), id, k.kind, '$user', k.token, 'title', 'direct' FROM work_item " +
-                "JOIN (VALUES ('human', NULL), ('agent', gen_random_uuid())) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0",
+                "JOIN (VALUES ('human', NULL), ('agent', CAST('$token' AS uuid))) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0",
             // VACUUM leert auch die Warteliste der GIN-Indizes.
             "VACUUM (ANALYZE)",
         ).forEach { jdbc.sql(it).update() }

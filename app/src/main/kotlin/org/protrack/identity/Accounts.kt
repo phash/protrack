@@ -45,6 +45,13 @@ interface Accounts {
     fun passwordHash(id: UUID): String?
 
     /**
+     * Sperrt die Kontozeile bis zum Ende der laufenden Transaktion, ohne die es nicht geht, und sagt, ob das Konto noch handeln darf: false,
+     * wenn es fehlt, nicht `ACTIVE` ist oder sein Passwort sich änderte, während dieser Aufruf auf die Sperre wartete. Dann stammt er aus
+     * einer Anmeldung, die inzwischen beendet ist. Änderungen an Konten halten dieselbe Sperre, auch bei [AccountSecured].
+     */
+    fun holdActive(id: UUID): Boolean
+
+    /**
      * Veröffentlicht [SessionsRevoked] mit `keepCurrentSession = true`: andere Sitzungen des Kontos enden, die der
      * laufenden Anfrage bleibt, und der Aufrufer erneuert danach ihre ID (`changeSessionId()`).
      *

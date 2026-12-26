@@ -11,7 +11,6 @@ import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.project.Roles
-import org.protrack.testsupport.AgentsActConfig
 import org.protrack.workflow.expression.ExpressionChecker
 import org.protrack.workflow.expression.ExpressionEvaluator
 import org.protrack.workflow.internal.BpmnGenerator
@@ -42,7 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEvent
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.PayloadApplicationEvent
-import org.springframework.context.annotation.Import
 import org.springframework.context.event.SmartApplicationListener
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
@@ -54,7 +52,6 @@ import java.time.ZoneId
 import java.util.UUID
 
 /** Status, Übergänge und Wiedereröffnen am Ticket (Spec S1-3, 6.3 bis 6.6, 7.2). */
-@Import(AgentsActConfig::class)
 class TicketWorkflowIT : TicketWorkflowTestBase() {
     @Autowired lateinit var gate: WorkItemGate
 
@@ -263,14 +260,14 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
 
     @Test
     fun `an agent moves tickets with the rights of its principal`() {
-        val token = UuidV7.generate()
+        val agent = member.agent()
         val item = newTicket()
 
-        fire(item, "start_work", actor = Actor.agent(member.id, token))
+        fire(item, "start_work", actor = agent)
 
         val entry = items.activity(lead, project.id, item.number, null, 1).single()
-        assertThat(listOf(entry.actorKind.key, entry.principalId, entry.tokenId)).containsExactly("agent", member.id, token)
-        assertThat(refusal { fire(item, "finish", actor = Actor.agent(guest.id, token)) }).isEqualTo(forbidden)
+        assertThat(listOf(entry.actorKind.key, entry.principalId, entry.tokenId)).containsExactly("agent", member.id, agent.tokenId)
+        assertThat(refusal { fire(item, "finish", actor = guest.agent()) }).isEqualTo(forbidden)
     }
 
     @Test
@@ -553,7 +550,7 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
         val group = data.group("extra-g").also { data.groupMember(it, member.id) }
         data.member(project.id, role, group)
         assertThat(met(item, *all, actor = member)).containsExactly(*all)
-        assertThat(met(item, *all, actor = Actor.agent(member.id, UuidV7.generate()))).containsExactly(*all)
+        assertThat(met(item, *all, actor = member.agent())).containsExactly(*all)
         assertThat(met(item, *all, actor = lead)).isEmpty()
 
         jdbc.sql("DELETE FROM project_member WHERE role_id = :id").param("id", role).update()

@@ -1,5 +1,6 @@
 package org.protrack.project.http
 
+import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
@@ -37,6 +38,12 @@ class ProjectGuard(
     ): Boolean =
         caller.isAdmin ||
             (caller.actor.kind == ActorKind.HUMAN && access.can(caller.actor, projectId, PermissionAction.ADMINISTER))
+
+    /** Ob der Handelnde Workflows des Projekts deployen darf; Agenten nie, wie bei [administers]. */
+    fun deploysWorkflows(
+        actor: Actor,
+        projectId: UUID,
+    ): Boolean = actor.kind == ActorKind.HUMAN && access.can(actor, projectId, PermissionAction.DEPLOY_WORKFLOW)
 
     /** Projekt, das der angemeldete Benutzer verwalten darf. */
     fun administrable(key: String): Project {

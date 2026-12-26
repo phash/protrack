@@ -6,10 +6,8 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
-import org.protrack.testsupport.AgentsActConfig
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -18,7 +16,6 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-@Import(AgentsActConfig::class)
 class CommentsIT : WorkItemTreeTestBase() {
     @Autowired lateinit var comments: Comments
 
@@ -202,14 +199,14 @@ class CommentsIT : WorkItemTreeTestBase() {
     @Test
     fun `the author is the principal, also through an agent`() {
         val ticket = item(epic)
-        val token = UuidV7.generate()
-        val agent = Actor.agent(member.id, token)
+        val agent = member.agent()
+        val token = agent.tokenId
 
         val comment = add(ticket, "vom Agenten", agent)
         assertThat(Triple(comment.actorKind, comment.principalId, comment.tokenId)).isEqualTo(Triple(ActorKind.AGENT, member.id, token))
         val edited = edit(ticket, comment, "vom Menschen", member)
-        val again = edit(ticket, edited, "anderer Token", Actor.agent(member.id, UuidV7.generate()))
-        assertThat(failure { edit(ticket, again, "x", Actor.agent(lead.id, token)) }).isEqualTo("auth.forbidden" to 403)
+        val again = edit(ticket, edited, "anderer Token", member.agent())
+        assertThat(failure { edit(ticket, again, "x", lead.agent()) }).isEqualTo("auth.forbidden" to 403)
 
         // Der Kommentar behält seinen Urheber, die Historie nennt den Handelnden jeder Änderung.
         assertThat(again.actorKind to again.tokenId).isEqualTo(ActorKind.AGENT to token)
