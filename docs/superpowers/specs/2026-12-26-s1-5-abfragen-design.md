@@ -169,7 +169,9 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - Seite „Suche“, erreichbar über die Navigation und je Projekt: Suchfeld, Filter-Baukasten, Sortierung, Trefferliste mit „Weitere laden“. Treffer
   sind nur zu lesen; die Ticketseite folgt mit S1-6a.
 - Baukasten: Zeilen aus Feld, Vergleich und Wert, verbunden mit „alle“ oder „eine davon“, eine Ebene Gruppen. Ein tieferer Baum aus der Adresse
-  wird als Text gezeigt und unverändert gesendet. Schnellfilter: „Mir zugewiesen“, „Offen“, „Durch Agenten geändert“.
+  wird als Text gezeigt und unverändert gesendet. Schnellfilter: „Mir zugewiesen“, „Nicht erledigt“ (offen und in
+  Arbeit), „Durch Agenten geändert“.
+- Ohne eigene Wahl sortiert die Seite „Automatisch“: nach Relevanz, wo 5.5 das erlaubt, sonst nach Projekt und Nummer.
 - Gleichnamige Status und Typen mehrerer Workflows oder Projekte sind eine Wahl; gesendet werden alle IDs.
 - Der Filter steht in der Adresse hinter `#`, sodass Zurück, Neuladen und Teilen funktionieren und Suchtexte nicht in Protokollen landen. Über
   6 000 Zeichen bleibt er nur im Verlauf des Browsers, mit Hinweis.
