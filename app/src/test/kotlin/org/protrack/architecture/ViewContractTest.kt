@@ -56,7 +56,6 @@ class ViewContractTest : PostgresTestBase() {
             "v_workitem_comment_search_v1",
             "v_workitem_activity_v1",
             "v_workitem_type_v2",
-            "v_workitem_field_v1",
             "v_workitem_field_binding_v1",
             "v_workflow_status_v1",
         )

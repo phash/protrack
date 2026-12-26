@@ -473,9 +473,7 @@ internal class QuerySql(
             field: QueryField.Custom,
             values: List<String>,
         ): String =
-            if (values.size ==
-                1
-            ) {
+            if (values.size == 1) {
                 contains(field, values.single())
             } else {
                 "${filled(field)} AND (${json(field)}) = ANY(${bind(SqlArray("jsonb", values))})"

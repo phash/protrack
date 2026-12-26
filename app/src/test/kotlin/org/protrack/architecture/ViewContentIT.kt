@@ -141,7 +141,7 @@ class ViewContentIT : PostgresTestBase() {
     }
 
     @Test
-    fun `type view v2, field view and binding view carry the project, null for global rows`() {
+    fun `type view v2 and binding view carry the project, null for global rows`() {
         val p = data.projectWithLevels("PT").id
         val global = data.type("task")
         val own = data.type("own", projectId = p)
@@ -154,10 +154,6 @@ class ViewContentIT : PostgresTestBase() {
         assertThat(rows("v_workitem_type_v2")).containsExactlyInAnyOrder(
             mapOf("id" to global, "project_id" to null, "name" to "task"),
             mapOf("id" to own, "project_id" to p, "name" to "own"),
-        )
-        assertThat(rows("v_workitem_field_v1")).containsExactlyInAnyOrder(
-            mapOf("id" to globalField, "project_id" to null, "name" to "customer", "data_type" to "text"),
-            mapOf("id" to ownField, "project_id" to p, "name" to "severity", "data_type" to "select"),
         )
         assertThat(rows("v_workitem_field_binding_v1")).containsExactlyInAnyOrder(
             mapOf("type_id" to global, "field_id" to globalField, "project_id" to null),

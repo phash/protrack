@@ -139,7 +139,5 @@ SELECT work_item_id, created_at, actor_kind, principal_id, token_id FROM activit
 -- Ersetzt v_workitem_type_v1 nicht: key und capabilities stehen nur dort.
 CREATE VIEW v_workitem_type_v2 AS SELECT id, project_id, name FROM work_item_type;
 
-CREATE VIEW v_workitem_field_v1 AS SELECT id, project_id, name, data_type FROM field_definition;
-
 -- project_id NULL = die Bindung gilt in allen Projekten, sonst nur in diesem.
 CREATE VIEW v_workitem_field_binding_v1 AS SELECT type_id, field_id, project_id FROM field_binding;
