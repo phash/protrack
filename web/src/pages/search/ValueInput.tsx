@@ -126,7 +126,11 @@ function OptionInput(props: {
     return choice.archived ? t('workitem:fields.optionArchived', { name }) : name;
   }
 
-  const choices = choicesOf(info, ids);
+  // Anfangs Gewähltes steht vorn, sonst läge es im Rollkasten abgeschnitten; beim Ankreuzen springt nichts.
+  const [initial] = useState(ids);
+  const isInitial = (choice: Choice): boolean => choice.ids.some((id) => initial.includes(id));
+  const all = choicesOf(info, ids);
+  const choices = [...all.filter(isInitial), ...all.filter((choice) => !isInitial(choice))];
   const isOn = (choice: Choice): boolean => choice.ids.every((id) => ids.includes(id));
   const chosen = choices.filter(isOn).length;
   return (

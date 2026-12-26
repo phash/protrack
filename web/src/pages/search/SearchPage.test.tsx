@@ -788,6 +788,20 @@ test('eine Nummer ohne Ticket sperrt die Suche; eine Änderung beim Warten brich
   expect(queries()).toHaveLength(before);
 });
 
+test('was die Adresse wählt, steht in der Liste vorn und bleibt beim Ändern dort', async () => {
+  api();
+  await openWith({ field: 'status', op: 'in', value: ['s-done', 's-gone'] });
+  const row = await condition('Bedingung 1');
+  const names = () =>
+    within(row)
+      .getAllByRole('checkbox')
+      .map((box) => box.closest('label')?.textContent);
+  expect(names()).toEqual(['Erledigt', 'unbekannter Status', 'Offen']);
+  await userEvent.click(within(row).getByRole('checkbox', { name: 'Offen' }));
+  await userEvent.click(within(row).getByRole('checkbox', { name: 'Erledigt' }));
+  expect(names()).toEqual(['Erledigt', 'unbekannter Status', 'Offen']);
+});
+
 test('zu viele Bedingungen und eine getippte Ticketnummer: Die Meldung nennt die Grenze', async () => {
   const { calls } = ticketAnswers();
   const others = Array(49).fill({ field: 'owner', op: 'empty' });
