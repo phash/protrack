@@ -2,6 +2,7 @@ package org.protrack.project.http
 
 import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.PlainId
 import org.protrack.identity.Accounts
 import org.protrack.project.AccessTokens
@@ -23,13 +24,19 @@ data class TokenUserResponse(
     val displayName: String,
 )
 
-/** Token, der im Projekt gewirkt hat, mit dem Menschen, in dessen Auftrag er handelt. */
+/**
+ * Token, der im Projekt gewirkt hat, mit dem Menschen, in dessen Auftrag er handelt. Wann er abläuft und warum er nicht mehr gilt, geht den
+ * Verwalter des Projekts nichts an.
+ */
 data class UsedTokenResponse(
     val id: UUID,
     val name: String,
     val user: TokenUserResponse,
+    val createdAt: Instant,
     val lastUsedAt: Instant,
     val isBlocked: Boolean,
+    @Described("Weder abgelaufen noch widerrufen, gemessen mit der Uhr des Servers.")
+    val valid: Boolean,
 )
 
 /**
@@ -58,7 +65,8 @@ class ProjectTokenController(
         // Konten werden nie gelöscht, jeder Token hat eines.
         val names = accounts.displayNames(used.map { it.userId }.toSet())
         return used.map {
-            UsedTokenResponse(it.tokenId, it.name, TokenUserResponse(it.userId, names.getValue(it.userId)), it.lastUsedAt, it.isBlocked)
+            val user = TokenUserResponse(it.userId, names.getValue(it.userId))
+            UsedTokenResponse(it.tokenId, it.name, user, it.createdAt, it.lastUsedAt, it.isBlocked, it.isValid)
         }
     }
 

@@ -10,6 +10,7 @@ import org.protrack.project.AccessToken
 import org.protrack.project.AccessTokens
 import org.protrack.project.CreatedToken
 import org.protrack.project.CurrentActor
+import org.protrack.project.ListedToken
 import org.protrack.project.NewToken
 import org.protrack.project.TokenScope
 import org.springframework.http.CacheControl
@@ -27,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.time.Instant
 import java.util.UUID
 
-/** Token in der API; [projectIds] ist null, wenn [allProjects] gilt. Gültig ist er bis [expiresAt], solange [revokedAt] null ist. */
+/** Token in der API; [projectIds] ist null, wenn [allProjects] gilt. Ob er gilt, sagt [valid], nicht die Uhr des Aufrufers. */
 data class AccessTokenResponse(
     val id: UUID,
     val name: String,
@@ -38,9 +39,25 @@ data class AccessTokenResponse(
     val createdAt: Instant,
     val expiresAt: Instant,
     val revokedAt: Instant?,
+    @Described(
+        "Späteste Nutzung über alle Projekte, auf eine Minute genau; `null` ohne Nutzung. Aufrufe ohne Projekt (`me`, `openapi.json`) " +
+            "zählen nicht.",
+    )
+    val lastUsedAt: Instant?,
+    @Described("Weder abgelaufen noch widerrufen, gemessen mit der Uhr des Servers.")
+    val valid: Boolean,
 ) {
     companion object {
-        fun of(t: AccessToken): AccessTokenResponse {
+        fun of(listed: ListedToken) = of(listed.token, listed.lastUsedAt, listed.isValid)
+
+        /** Gerade angelegt: gültig und noch nie benutzt. */
+        fun ofNew(token: AccessToken) = of(token, lastUsedAt = null, isValid = true)
+
+        private fun of(
+            t: AccessToken,
+            lastUsedAt: Instant?,
+            isValid: Boolean,
+        ): AccessTokenResponse {
             val projectIds = (t.scope as? TokenScope.Only)?.projectIds?.sorted()
             return AccessTokenResponse(
                 t.id,
@@ -51,6 +68,8 @@ data class AccessTokenResponse(
                 t.createdAt,
                 t.expiresAt,
                 t.revokedAt,
+                lastUsedAt,
+                isValid,
             )
         }
     }
@@ -65,7 +84,7 @@ class CreatedTokenResponse(
     override fun toString() = "CreatedTokenResponse(token=$token)"
 
     companion object {
-        fun of(c: CreatedToken) = CreatedTokenResponse(AccessTokenResponse.of(c.token), c.secret)
+        fun of(c: CreatedToken) = CreatedTokenResponse(AccessTokenResponse.ofNew(c.token), c.secret)
     }
 }
 

@@ -463,8 +463,9 @@ internal class OpenApiDocument(
         **Listen in Seiten.** Vorgabe ${PageLimit.DEFAULT} Einträge (`limit`), höchstens ${PageLimit.MAX}.
         Die Suche höchstens ${QueryLimits.PAGE}, Vorgabe ${QueryLimits.DEFAULT_PAGE}. Lange Texte der Historie sind gekürzt; `truncated` sagt es.
 
-        **Unbekannte Felder.** Körper, deren Schema `additionalProperties: false` nennt, lehnen unbekannte und doppelte Felder mit 400
-        `request.invalid` ab. Alle anderen übergehen unbekannte Felder.
+        **Unbekannte Felder.** Körper, deren Schema `additionalProperties: false` nennt, lehnen unbekannte Felder mit 400 ab, meist als
+        `request.invalid`; die Suche antwortet mit `query.invalid`, Prüfungen an Feldern mit `field.validationInvalid`. Doppelte Felder sind
+        dort überall `request.invalid`. Alle anderen Körper übergehen unbekannte Felder, und von doppelten zählt das letzte.
 
         **Fehler des Servers.** 500 mit dem Schlüssel `server.error` bekommen nur Tokens. Bei Aufrufen mit Sitzung hat ein Fehler 500 keinen
         festen Schlüssel.

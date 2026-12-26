@@ -47,6 +47,9 @@ CREATE TABLE project_token_use (
     PRIMARY KEY (project_id, token_id)
 );
 
+-- Für die späteste Nutzung je Token in der Tokenliste eines Kontos; der Schlüssel beginnt mit dem Projekt.
+CREATE INDEX project_token_use_token_idx ON project_token_use (token_id);
+
 -- Eine Zeile je Token, Projekt und Aktion, die Zuschnitt, Agentengrenze, Projektsperre, Widerruf, Ablauf und harte Sperre erlauben. Was der
 -- Mensch user_id darf, steht hier nicht: Wer diese View liest, prüft es in derselben Anweisung. all_projects ergibt deshalb auch Projekte, die
 -- der Mensch nicht sieht. „Ansehen“ gilt bei „nur lesen“ und „lesen und schreiben“ immer, auch wenn die Aktionsliste es nicht nennt.

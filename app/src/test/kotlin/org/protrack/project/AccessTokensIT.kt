@@ -44,7 +44,7 @@ class AccessTokensIT : AccessTokensTestBase() {
         assertThat(token.revokedAt).isNull()
         val stored = jdbc.sql("SELECT encode(token_hash, 'hex') FROM access_token").query(String::class.java).single()
         assertThat(stored == sha256(created.secret)).isTrue()
-        assertThat(tokens.list(caller(anna), anna.id)).containsExactly(token)
+        assertThat(tokens.list(caller(anna), anna.id).map { it.token }).containsExactly(token)
     }
 
     @Test
@@ -165,7 +165,7 @@ class AccessTokensIT : AccessTokensTestBase() {
         assertThat(failure { tokens.list(caller(admin, isAdmin = true), UUID.randomUUID()) }).isEqualTo("user.notFound" to 404)
         assertThat(own.canView()).isTrue()
 
-        assertThat(tokens.list(caller(admin, isAdmin = true), anna.id)).containsExactly(own)
+        assertThat(tokens.list(caller(admin, isAdmin = true), anna.id).map { it.token }).containsExactly(own)
         tokens.revoke(caller(admin, isAdmin = true), own.id)
         assertThat(own.canView()).isFalse()
     }
@@ -176,11 +176,13 @@ class AccessTokensIT : AccessTokensTestBase() {
         assertThat(first.canView()).isTrue()
 
         tokens.revoke(caller(anna), first.id)
-        val at = tokens.list(caller(anna), anna.id).single { it.id == first.id }.revokedAt
+        val (revoked) = tokens.list(caller(anna), anna.id).single { it.token.id == first.id }
+        val at = revoked.revokedAt
         assertThat(at).isNotNull()
         tokens.revoke(caller(anna), first.id)
 
-        assertThat(tokens.list(caller(anna), anna.id).map { it.id to it.revokedAt }).containsExactly(second.id to null, first.id to at)
+        val revokedAt = tokens.list(caller(anna), anna.id).map { it.token.id to it.token.revokedAt }
+        assertThat(revokedAt).containsExactly(second.id to null, first.id to at)
         assertThat(first.canView()).isFalse()
         assertThat(second.canView()).isTrue()
     }
@@ -194,7 +196,7 @@ class AccessTokensIT : AccessTokensTestBase() {
             .param("ids", old.joinToString(","))
             .update()
 
-        val listed = tokens.list(caller(anna), anna.id).map { it.id }
+        val listed = tokens.list(caller(anna), anna.id).map { it.token.id }
         assertThat(listed).isEqualTo(valid.reversed() + old.reversed().take(97))
     }
 
@@ -225,7 +227,8 @@ class AccessTokensIT : AccessTokensTestBase() {
 
         assertThat(tokens.authenticate(created.secret)).isNull()
         assertThat(created.token.canView()).isFalse()
-        assertThat(tokens.list(caller(anna), anna.id).single().revokedAt).isNotNull()
+        val (listed) = tokens.list(caller(anna), anna.id).single()
+        assertThat(listed.revokedAt).isNotNull()
         assertThat(tokens.authenticate(other.secret)).isNotNull()
     }
 
@@ -273,8 +276,8 @@ class AccessTokensIT : AccessTokensTestBase() {
 
         fun view() = listOf(first, second).map { t -> listOf(project.id, far).map { access.can(t.actor(), it, VIEW) } }
         assertThat(view()).isEqualTo(listOf(listOf(true, true), listOf(true, true)))
-        val usedFirst = UsedToken(first.id, "T0", anna.id, at, isBlocked = false)
-        val usedSecond = UsedToken(second.id, "T1", anna.id, at.plusSeconds(60), isBlocked = false)
+        val usedFirst = UsedToken(first.id, "T0", anna.id, first.createdAt, at, isBlocked = false, isValid = true)
+        val usedSecond = UsedToken(second.id, "T1", anna.id, second.createdAt, at.plusSeconds(60), isBlocked = false, isValid = true)
         assertThat(tokens.usedIn(project.id)).containsExactly(usedSecond, usedFirst)
 
         repeat(2) { tokens.block(bert, project.id, first.id) }
@@ -289,6 +292,47 @@ class AccessTokensIT : AccessTokensTestBase() {
             assertThat(failure { tokens.unblock(bert, project.id, id) }).isEqualTo("token.notFound" to 404)
         }
         assertThat(tokens.usedIn(UUID.randomUUID())).isEmpty()
+    }
+
+    /** Auch die Nutzung in einem Projekt zählt, das der Mensch nicht mehr sieht; welches es war, sagt die Liste nicht. */
+    @Test
+    fun `the list names the latest use over all projects`() {
+        val hidden = data.project("QQ", schemeOf("permission_scheme_id"), schemeOf("security_scheme_id")).id
+        val created = tokens.create(caller(anna), everything).token
+        val never = tokens.create(caller(anna), everything).token
+        val foreign = tokens.create(caller(bert), everything).token
+        val at = Instant.parse("2026-12-26T08:00:00Z")
+        data.tokenUse(project.id, created.id, at)
+        data.tokenUse(hidden, created.id, at.plusSeconds(60))
+        data.tokenUse(project.id, foreign.id, at.plusSeconds(120))
+
+        for (viewer in listOf(caller(anna), caller(admin, isAdmin = true))) {
+            val listed = tokens.list(viewer, anna.id).associate { it.token.id to it.lastUsedAt }
+            assertThat(listed).isEqualTo(mapOf(created.id to at.plusSeconds(60), never.id to null))
+        }
+        val indexes =
+            jdbc
+                .sql("SELECT count(*) FROM pg_indexes WHERE tablename = 'project_token_use' AND indexdef LIKE '%(token_id)'")
+                .query(Int::class.java)
+                .single()
+        assertThat(indexes).describedAs("without it the list searches every project for each token").isEqualTo(1)
+    }
+
+    @Test
+    fun `every list says whether a token is still valid`() {
+        val (valid, expired, revoked, both) = List(4) { tokens.create(caller(anna), everything).token.id }
+        for (id in listOf(valid, expired, revoked, both)) data.tokenUse(project.id, id)
+        expire(expired)
+        expire(both)
+        for (id in listOf(revoked, both)) tokens.revoke(caller(anna), id)
+        val expected = mapOf(valid to true, expired to false, revoked to false, both to false)
+
+        assertThat(tokens.usedIn(project.id).associate { it.tokenId to it.isValid }).isEqualTo(expected)
+        for (viewer in listOf(caller(anna), caller(admin, isAdmin = true))) {
+            assertThat(tokens.list(viewer, anna.id).associate { it.token.id to it.isValid }).isEqualTo(expected)
+        }
+        for (id in expected.keys) tokens.block(bert, project.id, id)
+        assertThat(tokens.usedIn(project.id).associate { it.tokenId to it.isValid }).isEqualTo(expected)
     }
 
     private fun schemeOf(column: String) =

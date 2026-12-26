@@ -175,7 +175,9 @@ class OpenApiTest : AccessTokensTestBase() {
         val repeatable = OpenApiFile.operations.filter { op -> op.parameters.any { it["name"].stringValue() == "Idempotency-Key" } }
         assertThat(repeatable).hasSize(4)
         assertThat(overview).contains(repeatable.map { "`${it.id}`" }).contains("höchstens 100", "Suche höchstens 200", "`server.error`")
-        assertThat(overview).contains("unbekannte Felder")
+        assertThat(overview).contains("`request.invalid`", "`query.invalid`", "`field.validationInvalid`")
+        val used = field("AccessTokenResponse", "lastUsedAt")["description"].stringValue()
+        assertThat(used).contains("eine Minute", "`me`", "`openapi.json`")
     }
 
     /** Das Repository ist öffentlich, und die Datei soll auf jedem Rechner gleich entstehen. */

@@ -2,8 +2,8 @@ package org.protrack.identity.http
 
 import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.identity.Account
-import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
 import org.protrack.identity.CurrentAccount
 import org.protrack.identity.IdentityException
@@ -26,13 +26,6 @@ data class CreateUserRequest(
     val login: String,
     val displayName: String,
     val isAdmin: Boolean,
-)
-
-/** Fehlende Felder bleiben unverändert. */
-data class UpdateUserRequest(
-    val displayName: String? = null,
-    val status: AccountStatus? = null,
-    val isAdmin: Boolean? = null,
 )
 
 /** Die URL mit dem Klartext-Token gibt es nur in dieser Antwort. */
@@ -67,15 +60,17 @@ class AdminUserController(
         return accounts.create(body.login.trim(), body.displayName.trim(), body.isAdmin)
     }
 
-    @ApiDoc("Konto ändern", description = "Ein fehlendes Feld bleibt, wie es ist.")
+    @ApiDoc("Konto ändern", description = "Ein fehlendes Feld und `null` ändern nichts.")
     @ApiErrors("user.notFound", "user.invalidTransition", "user.lastAdmin")
     @PatchMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
-        @RequestBody body: UpdateUserRequest,
+        @RequestBody unread: UnreadBody<UserChangeBody>,
     ): Account {
-        body.displayName?.let(::requireText)
-        return accounts.update(id, body.displayName?.trim(), body.status, body.isAdmin)
+        val body = unread.read(UserChangeBody)
+        val displayName = body[UserChangeBody.displayName]
+        displayName?.let(::requireText)
+        return accounts.update(id, displayName?.trim(), body[UserChangeBody.status], body[UserChangeBody.isAdmin])
     }
 
     @ApiDoc(

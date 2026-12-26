@@ -8,10 +8,12 @@ import jakarta.servlet.http.Cookie
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.identity.http.PASSWORD
 import org.protrack.identity.http.jsonString
 import org.protrack.identity.http.xsrf
 import org.protrack.project.AccessTokens
+import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction.ADMINISTER
 import org.protrack.project.PermissionAction.VIEW
 import org.protrack.testsupport.TestData
@@ -27,6 +29,7 @@ import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
@@ -205,6 +208,12 @@ class AccessTokenApiIT : ApiTestBase() {
         data.tokenUse(project.id, token, Instant.parse("2026-12-24T10:00:00Z"))
         val list = "/api/v1/projects/PT/tokens"
         val block = "$list/$token/block"
+        val createdAt =
+            jdbc
+                .sql("SELECT created_at FROM access_token")
+                .query(OffsetDateTime::class.java)
+                .single()
+                .toInstant()
         val blocked = { jdbc.sql("SELECT count(*) FROM project_token_block").query(Int::class.java).single() }
 
         for ((person, answer) in mapOf("vic" to (403 to "auth.forbidden"), "otto" to (404 to "project.notFound"))) {
@@ -220,7 +229,7 @@ class AccessTokenApiIT : ApiTestBase() {
 
             fun entry(isBlocked: Boolean) =
                 """[{"id":"$token","name":"token","user":{"id":"$vic","displayName":"vic"},""" +
-                    """"lastUsedAt":"2026-12-24T10:00:00Z","isBlocked":$isBlocked}]"""
+                    """"createdAt":"$createdAt","lastUsedAt":"2026-12-24T10:00:00Z","isBlocked":$isBlocked,"valid":true}]"""
             assertThat(call(GET, list, cookie).json).isEqualTo(entry(false))
             repeat(2) { assertThat(call(PUT, block, cookie).status).isEqualTo(204) }
             assertThat(call(GET, list, cookie).json).isEqualTo(entry(true))
@@ -233,6 +242,43 @@ class AccessTokenApiIT : ApiTestBase() {
             }
         }
     }
+
+    /** Kein Ablauf und kein Grund: Das ist Sache des Menschen, dem der Token gehört. */
+    @Test
+    fun `the project learns only that a token is no longer valid`() {
+        val token = data.token(vic)
+        data.tokenUse(project.id, token)
+        tokens.revoke(CurrentActor.Caller(Actor.human(vic), isAdmin = false), token)
+
+        val listed = call(GET, "/api/v1/projects/PT/tokens", loggedIn("mia")).json
+        assertThat(listed).contains("\"valid\":false").doesNotContain("expiresAt", "revokedAt")
+    }
+
+    @Test
+    fun `the lists of an account name the latest use and no project`() {
+        val cookie = loggedIn("vic")
+        val created = create(cookie)
+        assertThat(created.masked).contains("\"lastUsedAt\":null", "\"valid\":true")
+        val lists = listOf("/api/v1/tokens" to cookie, "/api/v1/admin/users/$vic/tokens" to loggedIn("root"))
+        for ((path, viewer) in lists) assertThat(call(GET, path, viewer).json).contains("\"lastUsedAt\":null", "\"valid\":true")
+
+        val hidden = data.project("QQ", data.permissionScheme("other", emptyMap()), project.securitySchemeId()).id
+        data.tokenUse(hidden, UUID.fromString(created.field("id")), Instant.parse("2026-12-24T10:00:00Z"))
+        for ((path, viewer) in lists) {
+            val listed = call(GET, path, viewer).json
+            assertThat(listed).contains("\"lastUsedAt\":\"2026-12-24T10:00:00Z\"").doesNotContain("$hidden", "QQ")
+        }
+
+        jdbc.sql("UPDATE access_token SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour'").update()
+        for ((path, viewer) in lists) assertThat(call(GET, path, viewer).json).contains("\"valid\":false", "\"revokedAt\":null")
+    }
+
+    private fun TestData.ProjectIds.securitySchemeId(): UUID =
+        jdbc
+            .sql("SELECT security_scheme_id FROM project WHERE id = :id")
+            .param("id", id)
+            .query(UUID::class.java)
+            .single()
 
     private fun changePassword(
         cookie: Cookie,

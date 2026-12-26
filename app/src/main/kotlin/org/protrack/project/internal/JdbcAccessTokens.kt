@@ -12,6 +12,7 @@ import org.protrack.project.AccessToken
 import org.protrack.project.AccessTokens
 import org.protrack.project.CreatedToken
 import org.protrack.project.CurrentActor
+import org.protrack.project.ListedToken
 import org.protrack.project.NewToken
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
@@ -118,13 +119,13 @@ class JdbcAccessTokens(
     override fun list(
         caller: CurrentActor.Caller,
         userId: UUID,
-    ): List<AccessToken> {
+    ): List<ListedToken> {
         val isOwn = humanId(caller.actor) == userId
         if (!isOwn && !(caller.isAdmin && accounts.find(userId) != null)) throw IdentityException("user.notFound", 404)
         return jdbc
-            .sql("$SELECT WHERE t.user_id = :userId ORDER BY ($VALID) DESC, t.created_at DESC, t.id DESC LIMIT $MAX_LISTED")
+            .sql("$SELECT_LISTED WHERE t.user_id = :userId ORDER BY ($VALID) DESC, t.created_at DESC, t.id DESC LIMIT $MAX_LISTED")
             .param("userId", userId)
-            .query(::token)
+            .query { rs, row -> ListedToken(token(rs, row), rs.instant("last_used_at"), rs.getBoolean("is_valid")) }
             .list()
     }
 
@@ -250,7 +251,7 @@ class JdbcAccessTokens(
         jdbc
             .sql(
                 """
-                SELECT t.id, t.name, t.user_id, u.last_used_at, b.token_id IS NOT NULL AS is_blocked
+                SELECT t.id, t.name, t.user_id, t.created_at, u.last_used_at, b.token_id IS NOT NULL AS is_blocked, ($VALID) AS is_valid
                   FROM project_token_use u
                   JOIN access_token t ON t.id = u.token_id
                   LEFT JOIN project_token_block b ON b.project_id = u.project_id AND b.token_id = u.token_id
@@ -264,8 +265,10 @@ class JdbcAccessTokens(
                     rs.getObject("id", UUID::class.java),
                     rs.getString("name"),
                     rs.getObject("user_id", UUID::class.java),
+                    rs.instant("created_at")!!,
                     rs.instant("last_used_at")!!,
                     rs.getBoolean("is_blocked"),
+                    rs.getBoolean("is_valid"),
                 )
             }.list()
 
@@ -385,10 +388,15 @@ class JdbcAccessTokens(
         /** Nicht `now()`: Das bliebe in einem laufenden Aufruf beim Beginn seiner Transaktion stehen. */
         const val VALID = "t.revoked_at IS NULL AND t.expires_at > statement_timestamp()"
 
-        const val SELECT =
+        const val COLUMNS =
             "SELECT t.id, t.user_id, t.name, t.all_projects, t.created_at, t.expires_at, t.revoked_at, " +
                 "(SELECT string_agg(a.action, ',') FROM access_token_action a WHERE a.token_id = t.id) AS actions, " +
-                "(SELECT string_agg(p.project_id::text, ',') FROM access_token_project p WHERE p.token_id = t.id) AS project_ids " +
-                "FROM access_token t"
+                "(SELECT string_agg(p.project_id::text, ',') FROM access_token_project p WHERE p.token_id = t.id) AS project_ids"
+
+        const val SELECT = "$COLUMNS FROM access_token t"
+
+        const val SELECT_LISTED =
+            "$COLUMNS, ($VALID) AS is_valid, " +
+                "(SELECT max(u.last_used_at) FROM project_token_use u WHERE u.token_id = t.id) AS last_used_at FROM access_token t"
     }
 }

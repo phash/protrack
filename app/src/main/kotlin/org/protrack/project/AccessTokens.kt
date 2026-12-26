@@ -38,6 +38,17 @@ data class AccessToken(
     val revokedAt: Instant?,
 )
 
+/**
+ * Token in der Liste seines Kontos. [lastUsedAt] ist die späteste Nutzung über alle Projekte (siehe [AccessTokens.recordUse]), auch solche, die
+ * der Mensch nicht mehr sieht. [isValid] heißt weder abgelaufen noch widerrufen, gemessen mit der Uhr der Datenbank. Beides fehlt in
+ * [AccessToken]: Die Aufrufe eines Agenten sollen nicht warten, wenn jemand die Tabelle der Nutzung sperrt.
+ */
+data class ListedToken(
+    val token: AccessToken,
+    val lastUsedAt: Instant?,
+    val isValid: Boolean,
+)
+
 /** Der Klartext [secret] existiert nur hier; gespeichert wird sein SHA-256-Hash. Absichtlich keine `data class`: [toString] nennt ihn nie. */
 class CreatedToken(
     val token: AccessToken,
@@ -70,8 +81,10 @@ data class UsedToken(
     val tokenId: UUID,
     val name: String,
     val userId: UUID,
+    val createdAt: Instant,
     val lastUsedAt: Instant,
     val isBlocked: Boolean,
+    val isValid: Boolean,
 )
 
 /**
@@ -98,7 +111,7 @@ interface AccessTokens {
     fun list(
         caller: CurrentActor.Caller,
         userId: UUID,
-    ): List<AccessToken>
+    ): List<ListedToken>
 
     /**
      * Widerruft sofort und endgültig; ein schon widerrufener bleibt, wie er ist. Ein fremder Token ist ohne Admin-Kennzeichen

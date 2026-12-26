@@ -323,7 +323,8 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
             assertThat(tokens.authenticate(created.secret) != null).isTrue()
             elsewhere { expireNow(created.token.id) }
             assertThat(tokens.authenticate(created.secret) != null).isFalse()
-            assertThat(tokens.list(caller(anna), anna.id).last().id).isEqualTo(created.token.id)
+            val last = tokens.list(caller(anna), anna.id).last()
+            assertThat(last.token.id).isEqualTo(created.token.id)
             assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
         }
     }
@@ -366,7 +367,7 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         val token = tokens.create(caller(anna), everything).token
         val old = CurrentActor.Caller(anna, isAdmin = false)
         assertThat(failure { tokens.create(old, everything) }).isEqualTo("token.loginOutdated" to 409)
-        assertThat(tokens.list(old, anna.id)).containsExactly(token)
+        assertThat(tokens.list(old, anna.id).map { it.token }).containsExactly(token)
         tokens.revoke(old, token.id)
         assertThat(token.canView()).isFalse()
 
