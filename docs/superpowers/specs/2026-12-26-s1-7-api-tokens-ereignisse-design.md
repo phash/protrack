@@ -42,11 +42,14 @@ von Änderungen, ohne ständig nachzufragen. Das Paket entsteht in zwei Teilen m
   Passwort selbst ändert, sieht die Zahl gültiger Tokens und kann alle mit widerrufen. Anlegen sperrt vorher das Konto, damit kein Token
   gleichzeitig entsteht und überlebt.
 - Verlust einer Mitgliedschaft wirkt sofort, ihre Rückkehr ebenso.
+- Die eigene Liste und die des Administrators nennen je Token, ob er gültig ist (Uhr der Datenbank), und seine letzte Nutzung in einem Projekt,
+  ohne das Projekt zu nennen.
 
 ### 4.2 Wirksame Rechte
 
 `wirksam = Rechte des Menschen ∩ Zuschnitt ∩ Agentengrenze ∩ nicht gesperrte Aktionen` (AE 6.1, 6.4). Der Projektverwalter sieht, welche
-Tokens in seinem Projekt zuletzt gewirkt haben (Name, Mensch, Zeitpunkt), und sperrt einzelne für sein Projekt oder gibt sie wieder frei.
+Tokens in seinem Projekt zuletzt gewirkt haben (Name, Mensch, Zeitpunkt, Anlagedatum und ob der Token noch gültig ist, aber weder Ablauf noch
+Grund), und sperrt einzelne für sein Projekt oder gibt sie wieder frei.
 
 - Jede Rechteabfrage über den Aufrufer nimmt den Handelnden (`Actor`), nicht mehr die Konto-ID. Für Menschen bleiben Ergebnis und SQL unverändert, auch der
   Wortlaut von `AccessPredicate` und die gemessenen Wege.
