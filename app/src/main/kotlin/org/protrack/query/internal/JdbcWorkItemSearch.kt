@@ -62,21 +62,17 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         query: WorkItemQuery,
+        onScope: (Set<UUID>) -> Unit,
     ): SearchPage {
         val userId = userOf(actor)
         return reading(actor, userId, projectId) { time ->
             val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
-            val scope by lazy { scope(actor, projectId, time) }
+            val scope by lazy { scope(actor, projectId, time, onScope) }
             val visible = if (projectId == null) scope.map { it.id } else null
             val sql = QuerySql(actor, projectId, visible, today(projectId) { scope }, fewHits(time))
             refuseEmptyTexts(sql, checked, time)
             val columns = sql.columns(checked)
-            val ids by lazy { scope.associate { it.key to it.id } }
-            val found =
-                time.read(sql.page(checked)) { rs ->
-                    row(rs, projectId ?: ids.getValue(rs.getString("project_key"))) to
-                        columns.indices.map { rs.getString("s$it") }
-                }
+            val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
             val rows = found.take(checked.limit)
             SearchPage(
                 rows = rows.map { it.first },
@@ -89,10 +85,11 @@ class JdbcWorkItemSearch(
     override fun fields(
         actor: Actor,
         projectId: UUID?,
+        onScope: (Set<UUID>) -> Unit,
     ): List<QueryFieldInfo> {
         val userId = userOf(actor)
         return reading(actor, userId, projectId) { time ->
-            val scope = scope(actor, projectId, time)
+            val scope = scope(actor, projectId, time, onScope)
             val options =
                 mapOf(
                     Fixed.PROJECT to scope.map { QueryOption(it.id, it.name) },
@@ -107,6 +104,7 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: (Set<UUID>) -> Unit,
     ): List<Person> {
         val userId = userOf(actor)
         val part = part(text)
@@ -125,7 +123,7 @@ class JdbcWorkItemSearch(
                  ORDER BY lower(u.display_name), u.id
                  LIMIT $MAX_PEOPLE
                 """.trimIndent()
-            val scope = scope(actor, projectId, time).map { it.id }
+            val scope = scope(actor, projectId, time, onScope).map { it.id }
             val params = mapOf("action" to PermissionAction.VIEW.key, "projects" to SqlArray("uuid", scope), "text" to part)
             time.read(SqlFragment(sql, params)) { Person(it.getObject("id", UUID::class.java), it.getString("display_name")) }
         }
@@ -135,11 +133,12 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: (Set<UUID>) -> Unit,
     ): List<AgentToken> {
         val userId = userOf(actor)
         val part = part(text)
         return reading(actor, userId, projectId) { time ->
-            val visible = if (projectId == null) scope(actor, null, time).map { it.id } else null
+            val visible = if (projectId == null) scope(actor, null, time, onScope).map { it.id } else null
             time.read(QuerySql(actor, projectId, visible, { emptyList() }, { _, _ -> null }).agents(part, MAX_PEOPLE)) {
                 AgentToken(it.getObject("id", UUID::class.java), it.getString("name"), it.getString("display_name"))
             }
@@ -230,10 +229,11 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         time: Time,
+        onScope: (Set<UUID>) -> Unit,
     ): List<Project> {
         if (projectId == null) {
             time.limit()
-            return access.visibleProjects(actor)
+            return access.visibleProjects(actor).also { onScope(it.map(Project::id).toSet()) }
         }
         // Eine Anweisung prüft, ob es das Projekt gibt, eine liest es.
         time.limit(statements = 2)
@@ -279,26 +279,23 @@ class JdbcWorkItemSearch(
 
     private fun count(found: Int) = SearchCount(minOf(found, COUNT_LIMIT), found > COUNT_LIMIT)
 
-    private fun row(
-        rs: ResultSet,
-        projectId: UUID,
-    ) = SearchRow(
-        id = rs.getObject("id", UUID::class.java),
-        projectId = projectId,
-        projectKey = rs.getString("project_key"),
-        number = rs.getLong("number"),
-        title = rs.getString("title"),
-        type = SearchRow.Type(rs.getObject("type_id", UUID::class.java), rs.getString("type_name")),
-        parent = rs.getObject("parent_visible_id", UUID::class.java)?.let { SearchRow.Parent(it, rs.getLong("parent_number")) },
-        status =
-            SearchRow.Status(
-                rs.getObject("status_id", UUID::class.java),
-                rs.getString("status_name"),
-                category(rs, "status_category"),
-            ),
-        priority = rs.getInt("priority").takeUnless { rs.wasNull() },
-        owner = rs.getObject("owner_id", UUID::class.java)?.let { Person(it, rs.getString("owner_name")) },
-    )
+    private fun row(rs: ResultSet) =
+        SearchRow(
+            id = rs.getObject("id", UUID::class.java),
+            projectKey = rs.getString("project_key"),
+            number = rs.getLong("number"),
+            title = rs.getString("title"),
+            type = SearchRow.Type(rs.getObject("type_id", UUID::class.java), rs.getString("type_name")),
+            parent = rs.getObject("parent_visible_id", UUID::class.java)?.let { SearchRow.Parent(it, rs.getLong("parent_number")) },
+            status =
+                SearchRow.Status(
+                    rs.getObject("status_id", UUID::class.java),
+                    rs.getString("status_name"),
+                    category(rs, "status_category"),
+                ),
+            priority = rs.getInt("priority").takeUnless { rs.wasNull() },
+            owner = rs.getObject("owner_id", UUID::class.java)?.let { Person(it, rs.getString("owner_name")) },
+        )
 
     private fun category(
         rs: ResultSet,

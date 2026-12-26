@@ -93,7 +93,6 @@ class WorkItemSearchIT : SearchTestBase() {
         assertThat(page.rows).containsExactly(
             SearchRow(
                 id = parent,
-                projectId = pt.id,
                 projectKey = "PT",
                 number = 1,
                 title = "Eltern",
@@ -105,7 +104,6 @@ class WorkItemSearchIT : SearchTestBase() {
             ),
             SearchRow(
                 id = child,
-                projectId = pt.id,
                 projectKey = "PT",
                 number = 2,
                 title = "Kind",

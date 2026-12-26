@@ -3,10 +3,13 @@ package org.protrack.web
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.protrack.common.http.TokenAccess
 import org.protrack.project.AccessTokensTestBase
 import org.protrack.project.PermissionAction.VIEW
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
 import org.springframework.web.bind.annotation.GetMapping
@@ -31,6 +34,7 @@ import java.util.UUID
     properties = ["spring.datasource.hikari.maximum-pool-size=1", "spring.datasource.hikari.connection-timeout=10000"],
 )
 @Import(TokenUseIT.Failing::class)
+@ExtendWith(OutputCaptureExtension::class)
 class TokenUseIT : AccessTokensTestBase() {
     @RestController
     class Failing {
@@ -223,17 +227,38 @@ class TokenUseIT : AccessTokensTestBase() {
 
     /** Auch hier genügt die eine Verbindung: Die Suche hat ihre zurückgegeben, bevor die Nutzung geschrieben wird. */
     @Test
-    fun `a search across projects is recorded where it found tickets`() {
-        assertThat(send("/work-items/query", "POST", "{}").statusCode()).isEqualTo(200)
-        settle()
-        assertThat(uses()).isEmpty()
-
-        val type = data.type("task")
-        assertThat(send("/projects/PT/work-items", "POST", NEW.format(type)).statusCode()).isEqualTo(201)
-        awaitUse()
+    fun `a search across projects is recorded, even without a ticket and when its answer fails`() {
+        val nowhere = data.usableToken(anna.id, emptySet())
+        for (path in listOf("/query", "/query-fields", "/query-people", "/query-people?kind=agent")) {
+            jdbc.sql("DELETE FROM project_token_use").update()
+            for (secret in listOf(nowhere.second, token.second)) {
+                val (method, body) = if (path == "/query") "POST" to "{}" else "GET" to null
+                assertThat(send("/work-items$path", method, body, secret).statusCode()).isEqualTo(200)
+            }
+            awaitUse()
+            assertThat(uses()).containsOnlyKeys(token.first)
+        }
         jdbc.sql("DELETE FROM project_token_use").update()
         // Die Antwort lässt sich nicht schreiben; gelesen hat er trotzdem.
         assertThat(send("/work-items/query", "POST", "{}", accept = "application/json;charset=ISO-8859-1").statusCode()).isEqualTo(500)
+        awaitUse()
+    }
+
+    /** Ein Schemawechsel hält das Projekt. Das Protokoll nennt Token und Projekt, nie den Klartext; der nächste Aufruf holt es nach. */
+    @Test
+    fun `a use in a locked project is logged and made up for`(output: CapturedOutput) {
+        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { blocker ->
+            blocker.autoCommit = false
+            blocker.createStatement().use { it.execute("SELECT 1 FROM project FOR UPDATE") }
+            assertThat(send("/work-items/query", "POST", "{}").statusCode()).isEqualTo(200)
+            settle()
+            blocker.rollback()
+        }
+        assertThat(uses()).isEmpty()
+        val logged = output.all.lines().filter { "${token.first}" in it }
+        assertThat(logged).singleElement().asString().contains("not recorded", "${project.id}")
+        assertThat(output.all).doesNotContain(token.second)
+        assertThat(send("/work-items/query", "POST", "{}").statusCode()).isEqualTo(200)
         awaitUse()
     }
 

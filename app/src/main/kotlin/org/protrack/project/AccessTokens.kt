@@ -110,13 +110,14 @@ interface AccessTokens {
     fun names(ids: Set<UUID>): Map<UUID, String>
 
     /**
-     * Hält in einer Anweisung fest, dass der Token von [actor] in diesen Projekten gewirkt hat, je Projekt höchstens einmal je Minute. Der
-     * Aufrufer ruft es nach der Anfrage auf, außerhalb jeder Transaktion.
+     * Hält fest, dass der Token von [actor] in diesen Projekten gewirkt hat, je Projekt höchstens einmal je Minute. Der Aufrufer ruft es nach
+     * der Anfrage auf, außerhalb jeder Transaktion. Ergebnis sind die Projekte, die jemand zu lange gesperrt hielt (etwa ein Schemawechsel);
+     * dort fehlt die Nutzung, bis der nächste Aufruf sie nachholt. Ein Fehler heißt, dass sie überall fehlt.
      */
     fun recordUse(
         actor: Actor,
         projectIds: Set<UUID>,
-    )
+    ): Set<UUID>
 
     /**
      * Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.

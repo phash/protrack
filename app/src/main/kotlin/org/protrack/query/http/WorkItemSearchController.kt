@@ -45,9 +45,7 @@ class WorkItemSearchController(
         @RequestBody node: JsonNode,
     ): SearchPageResponse {
         val actor = currentActor.require()
-        val page = search.search(actor, null, QueryParser.parse(node))
-        currentActor.entered(actor, page.rows.map { it.projectId }.toSet())
-        return SearchPageResponse.of(page)
+        return SearchPageResponse.of(search.search(actor, null, QueryParser.parse(node)) { currentActor.entered(actor, it) })
     }
 
     @TokenAccess("view")
@@ -60,7 +58,10 @@ class WorkItemSearchController(
 
     @TokenAccess("view")
     @GetMapping("/work-items/query-fields")
-    fun fields(): List<QueryFieldResponse> = search.fields(currentActor.require(), null).map(QueryFieldResponse::of)
+    fun fields(): List<QueryFieldResponse> {
+        val actor = currentActor.require()
+        return search.fields(actor, null) { currentActor.entered(actor, it) }.map(QueryFieldResponse::of)
+    }
 
     @TokenAccess("view")
     @GetMapping("/projects/{key}/work-items/query-fields")
@@ -89,12 +90,14 @@ class WorkItemSearchController(
         projectId: UUID?,
         text: String?,
         kind: String?,
-    ): List<PersonResponse> =
-        when (kind) {
-            null, ActorKind.HUMAN.key -> search.people(actor, projectId, text).map(PersonResponse::of)
-            ActorKind.AGENT.key -> search.agents(actor, projectId, text).map(PersonResponse::of)
+    ): List<PersonResponse> {
+        val onScope = { ids: Set<UUID> -> currentActor.entered(actor, ids) }
+        return when (kind) {
+            null, ActorKind.HUMAN.key -> search.people(actor, projectId, text, onScope).map(PersonResponse::of)
+            ActorKind.AGENT.key -> search.agents(actor, projectId, text, onScope).map(PersonResponse::of)
             else -> throw QueryException("query.invalid", 400, "kind", QueryProblem.INVALID_VALUE)
         }
+    }
 
     private fun notFound() = ProjectException("project.notFound", 404)
 

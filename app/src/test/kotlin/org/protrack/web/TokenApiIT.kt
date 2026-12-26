@@ -211,6 +211,33 @@ class TokenApiIT : WorkflowApiTestBase() {
         assertThat(types.values().map { it["inUse"].isNull }).containsOnly(true)
     }
 
+    /** Die Grenzen der Werte braucht er zum Schreiben; ob ein Feld benutzt ist, verriete Tickets, die er nicht sieht. */
+    @Test
+    fun `a token reads fields with their limits but never whether they are used`() {
+        run("UPDATE app_user SET is_admin = true WHERE id = '${s.leaId}'")
+        val own = data.field("own", "select", s.project.id)
+        val option = data.option(own, "Rot", 0)
+        val limited = data.field("limited", "text", s.project.id, """{"maxLength":7}""")
+        listOf(own, limited).forEach { data.binding(s.epic, it, s.project.id) }
+        val number = s.ticket(s.epic)
+        run("UPDATE work_item SET custom = jsonb_build_object('$own', '$option') WHERE number = $number")
+
+        /** Je Feld und Option, ob sie benutzt sind; null, wo die Antwort es verschweigt. */
+        fun usage(fields: JsonNode) =
+            fields
+                .values()
+                .flatMap { field -> listOf(field["inUse"]) + field["options"].values().map { it["inUse"] } }
+                .map { if (it.isNull) null else it.booleanValue() }
+        val person = get("$PROJECT/fields", s.lea).ok().tree
+        assertThat(usage(person)).contains(true)
+        val token = data.usableToken(s.leaId)
+        val seen = send(GET, "$PROJECT/fields", token).ok().tree
+        assertThat(seen.values().map { it["id"].stringValue() }).containsExactlyInAnyOrder("$own", "$limited")
+        assertThat(usage(seen)).hasSize(3).containsOnlyNulls()
+        assertThat(seen.values().single { it["id"].stringValue() == "$limited" }["validation"]["maxLength"].intValue()).isEqualTo(7)
+        assertThat(send(GET, "$PROJECT/fields/$own", token).status).isEqualTo(403)
+    }
+
     private class Attempt(
         val method: HttpMethod,
         val path: String,

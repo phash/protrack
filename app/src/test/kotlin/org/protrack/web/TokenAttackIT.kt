@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.reque
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 import java.util.UUID
@@ -346,6 +347,7 @@ class TokenAttackIT : PostgresTestBase() {
         fun create(parent: Long?) = """{"typeId":"${if (parent == null) epic else story}","title":"neu","parentNumber":$parent}"""
         return listOf(
             Probe("GET $inPath", base, VIEW),
+            Probe("GET $inPath/fields", "$base/fields", VIEW),
             Probe("GET $inPath/security-levels", "$base/security-levels", VIEW),
             Probe("GET $inPath/work-item-types", "$base/work-item-types", VIEW),
             Probe("GET $inPath/work-item-types/{typeId}/fields", "$base/work-item-types/$story/fields", VIEW),
@@ -690,11 +692,13 @@ class TokenAttackIT : PostgresTestBase() {
         }
     }
 
-    /** Über alle Projekte gibt es keine Ablehnung; was der Token nicht sieht, fehlt einfach. */
+    /**
+     * Über alle Projekte gibt es keine Ablehnung; was der Token nicht sieht, fehlt einfach. Jeder Aufruf zählt als Nutzung in genau den
+     * Projekten, die er lesen durfte (Spec S1-7 4.9).
+     */
     @Test
     fun `the search across projects gives a token exactly the intersection`() {
         world()
-        allUsed()
         val tickets =
             jdbc
                 .sql("SELECT i.project_id, i.number, i.title = '$SECRET' AS secret FROM work_item i")
@@ -709,16 +713,23 @@ class TokenAttackIT : PostgresTestBase() {
                 p.id to (open to hidden)
             }
 
+        fun readable(token: Token) =
+            (projects + elsewhere).filter { expected(token, it, Probe("", "", VIEW, listOf(May(VIEW, 0)))).status == 200 }
+
         fun search(
             token: Token,
             path: String,
             body: String? = null,
-        ) = perform(token, Probe("${if (body == null) "GET" else "POST"} /query", "/api/v1/work-items$path", VIEW, body = body))
-            .also { assertThat(it.answer.status).describedAs(token.label).isEqualTo(200) }
-            .body
-            .let(mapper::readTree)
+        ): JsonNode {
+            jdbc.sql("DELETE FROM project_token_use").update()
+            val sent = perform(token, Probe("${if (body == null) "GET" else "POST"} /query", "/api/v1/work-items$path", VIEW, body = body))
+            assertThat(sent.answer.status).describedAs(token.label).isEqualTo(200)
+            val used = jdbc.sql("SELECT project_id FROM project_token_use WHERE token_id = '${token.id}'").query(UUID::class.java).list()
+            assertThat(used).describedAs("${token.label} $path").containsExactlyInAnyOrderElementsOf(readable(token).map { it.id })
+            return mapper.readTree(sent.body)
+        }
         for (token in tokens) {
-            val open = (projects + elsewhere).filter { expected(token, it, Probe("", "", VIEW, listOf(May(VIEW, 0)))).status == 200 }
+            val open = readable(token)
             val rank = if (token.person.may(VIEW, 1)) 1 else 0
             val found = search(token, "/query", ALL_TICKETS)
             assertThat(found["rows"].values().map { "${it["projectKey"].stringValue()}-${it["number"].intValue()}" })

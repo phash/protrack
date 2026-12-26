@@ -52,7 +52,10 @@ class CurrentActor(
         projectId: UUID,
     ) = entered(actor, setOf(projectId))
 
-    /** Wie oben, für eine Suche über alle Projekte: [projectIds] sind die, aus denen sie Tickets zurückgibt. */
+    /**
+     * Wie oben, für einen Weg über alle Projekte: [projectIds] sind alle, die der Handelnde dabei lesen darf, auch wenn er dort nichts findet.
+     * Schon eine Zahl verrät Inhalte. Der Aufruf steht vor dem Lesen der Inhalte, damit auch ein Fehler danach zählt.
+     */
     fun entered(
         actor: Actor,
         projectIds: Set<UUID>,

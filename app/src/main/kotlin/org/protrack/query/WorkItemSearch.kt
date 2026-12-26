@@ -20,7 +20,6 @@ data class AgentToken(
 /** Zeile einer Trefferliste (Spec S1-5 6.4); [parent] null = kein Elternteil oder ein unsichtbares. */
 data class SearchRow(
     val id: UUID,
-    val projectId: UUID,
     val projectKey: String,
     val number: Long,
     val title: String,
@@ -71,6 +70,10 @@ data class SearchPage(
  * Alle Tokens eines Kontos teilen sich zwei Plätze neben den drei der Oberfläche. Fehlt ihm das Projekt, nennt
  * `project.ProjectAccess.refusal` die Ursache; läuft er während des Lesens ab, ist die Antwort `project.TokenInvalidException`.
  *
+ * `onScope` bekommt bei einer Abfrage ohne Projekt alle Projekte, die der Handelnde lesen darf, sobald sie feststehen und bevor etwas aus
+ * ihnen gelesen ist. Wer für einen Agenten fragt, hält darüber die Nutzung fest (`project.CurrentActor.entered`, Spec S1-7 4.9); sonst
+ * könnte das Projekt den Token nicht sperren.
+ *
  * Fehler sind [QueryException]: `auth.forbidden` 403 für das System, `project.notFound` 404 ohne „ansehen“, `query.tooSlow` 422 nach 5
  * Sekunden und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird. Kein Aufruf darf in einer Transaktion stehen.
  */
@@ -80,6 +83,7 @@ interface WorkItemSearch {
         actor: Actor,
         projectId: UUID?,
         query: WorkItemQuery,
+        onScope: (Set<UUID>) -> Unit = {},
     ): SearchPage
 
     /**
@@ -89,6 +93,7 @@ interface WorkItemSearch {
     fun fields(
         actor: Actor,
         projectId: UUID?,
+        onScope: (Set<UUID>) -> Unit = {},
     ): List<QueryFieldInfo>
 
     /**
@@ -99,6 +104,7 @@ interface WorkItemSearch {
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: (Set<UUID>) -> Unit = {},
     ): List<Person>
 
     /**
@@ -109,5 +115,6 @@ interface WorkItemSearch {
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: (Set<UUID>) -> Unit = {},
     ): List<AgentToken>
 }

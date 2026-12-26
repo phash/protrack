@@ -163,19 +163,24 @@ class WorkItemSearchTokenPlanShapeIT : SearchTestBase() {
      * Zeilen, die ein Plan je Lesen einer Tabelle mit Tickets liest und verwirft, über alle Durchläufe; ohne die Einträge eines
      * Bitmap-Index.
      */
-    private fun ticketRows(plan: String): List<Double> {
+    private fun ticketRows(plan: String): List<Double> = rowsByTable(plan).map { it.second }
+
+    private fun rowsByTable(plan: String): List<Pair<String, Double>> {
         var loops = 0L
-        var isTicketTable = false
+        var table: String? = null
         return plan.lines().mapNotNull { line ->
-            if ("->" in line || "CTE" in line) isTicketTable = false
+            if ("->" in line || "CTE" in line) table = null
             if ("Bitmap Index Scan" in line) return@mapNotNull null
-            if (TICKET_SCAN.containsMatchIn(line)) isTicketTable = true
-            if (!isTicketTable) return@mapNotNull null
+            TICKET_SCAN.find(line)?.let { table = it.groupValues[1] }
+            val name = table ?: return@mapNotNull null
             val node = ROWS.find(line)
             if (node != null) loops = node.groupValues[2].toLong()
-            (node ?: REMOVED.find(line))?.let { it.groupValues[1].toDouble() * loops }
+            (node ?: REMOVED.find(line))?.let { name to it.groupValues[1].toDouble() * loops }
         }
     }
+
+    /** Gelesene Zeilen je Tabelle, alle Stellen im Plan zusammen. */
+    private fun readRows(plan: String) = rowsByTable(plan).groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
 
     private fun isFullScan(plan: String) = "Seq Scan on work_item " in plan
 
@@ -215,6 +220,27 @@ class WorkItemSearchTokenPlanShapeIT : SearchTestBase() {
         assertThat(fullScans).isSubsetOf("ohne Elternteil, Seite, wide in null")
     }
 
+    /** Je Tabelle höchstens das Doppelte des Menschen mit derselben Sicht, dazu die Tickets eines kleinen Projekts. */
+    @Test
+    fun `a narrow token reads about as much of each table as a person with the same view`() {
+        val excess = sortedMapOf<String, String>()
+        for ((name, query) in queries()) {
+            for (scope in listOf(null, projectIds[SMALL])) {
+                val expected = plans(ben, scope, query)
+                for ((part, plan) in plans(narrow, scope, query)) {
+                    val person = readRows(expected.getValue(part))
+                    for ((table, rows) in readRows(plan)) {
+                        val allowed = 2 * (person[table] ?: 0.0) + SMALL_TICKETS
+                        if (rows > allowed) excess["$name, $part, $table, ${if (scope == null) "alle" else "eines"}"] = "$rows > $allowed"
+                    }
+                }
+            }
+        }
+        // Gemeldet, nicht hingenommen: 1 000 Tickets sind 1 % der Tabelle, und mit der zweiten Bedingung rechnet PostgreSQL das ganze Lesen des
+        // Ablaufs knapp billiger als 1 000 Griffe über den Index. Beim Menschen kippt es für „nach Priorität“ ebenso.
+        assertThat(excess.keys).describedAs("$excess").isSubsetOf("offen, Seite, work_item_workflow, alle")
+    }
+
     @Test
     fun `without any project no ticket is read`() {
         for ((name, query) in queries()) {
@@ -247,6 +273,7 @@ class WorkItemSearchTokenPlanShapeIT : SearchTestBase() {
     private companion object {
         /** Eines der kleinen Projekte. */
         const val SMALL = 5
+        const val SMALL_TICKETS = 1_000
         const val TICKETS = 100_000
 
         val TICKET_SCAN = Regex(" on (work_item|work_item_workflow|work_item_search|work_item_comment_search|activity)( |$)")

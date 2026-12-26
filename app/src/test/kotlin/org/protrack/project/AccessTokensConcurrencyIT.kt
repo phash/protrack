@@ -158,9 +158,7 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     @Test
     fun `uses of the same projects at once do not block each other`() {
         val agent = Actor.agent(anna.id, data.token(anna.id))
-        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project").query(UUID::class.java).single()
-        val security = jdbc.sql("SELECT security_scheme_id FROM project").query(UUID::class.java).single()
-        val all = List(60) { data.project("U$it", scheme, security).id } + project.id
+        val all = manyProjects(60)
         Executors.newFixedThreadPool(2).use { pool ->
             repeat(20) {
                 jdbc.sql("DELETE FROM project_token_use").update()
@@ -179,14 +177,65 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     /** Die Reihenfolge steht in der Anweisung und hängt nicht daran, wie die Tabelle der Projekte gerade gelesen wird. */
     @Test
     fun `uses are written in the order of the projects`() {
-        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project").query(UUID::class.java).single()
-        val security = jdbc.sql("SELECT security_scheme_id FROM project").query(UUID::class.java).single()
-        val all = List(5) { data.project("U$it", scheme, security).id } + project.id
+        val all = manyProjects(5)
         // Die neue Fassung einer Zeile steht hinter allen anderen.
         jdbc.sql("UPDATE project SET name = name WHERE id = (SELECT min(id::text)::uuid FROM project)").update()
         tokens.recordUse(Actor.agent(anna.id, data.token(anna.id)), all.toSet())
         assertThat(jdbc.sql("SELECT project_id FROM project_token_use ORDER BY ctid").query(UUID::class.java).list())
             .containsExactlyElementsOf(all.sortedBy { "$it" })
+    }
+
+    private fun manyProjects(count: Int): List<UUID> {
+        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project").query(UUID::class.java).single()
+        val security = jdbc.sql("SELECT security_scheme_id FROM project").query(UUID::class.java).single()
+        return List(count) { data.project("U$it", scheme, security).id } + project.id
+    }
+
+    private fun usedProjects() = jdbc.sql("SELECT project_id FROM project_token_use").query(UUID::class.java).list()
+
+    /** Ein Schemawechsel hält Projektzeilen `FOR UPDATE`. Auch viele davon kosten zusammen nur einmal die Wartezeit. */
+    @Test
+    fun `locked projects do not take the uses in the others with them`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        val all = manyProjects(60)
+        val locked = all.filterIndexed { i, _ -> i % 2 == 0 }.toSet()
+        TransactionTemplate(transactions).execute {
+            jdbc
+                .sql("SELECT id FROM project WHERE id IN (:ids) FOR UPDATE")
+                .param("ids", locked)
+                .query(UUID::class.java)
+                .list()
+            val start = System.nanoTime()
+            assertThat(elsewhere { tokens.recordUse(agent, all.toSet()) }).isEqualTo(locked)
+            assertThat(System.nanoTime() - start).isLessThan(TimeUnit.SECONDS.toNanos(2))
+            assertThat(usedProjects()).containsExactlyInAnyOrderElementsOf(all - locked)
+        }
+        assertThat(tokens.recordUse(agent, all.toSet())).isEmpty()
+        assertThat(usedProjects()).containsExactlyInAnyOrderElementsOf(all)
+    }
+
+    /** Ein gewöhnlicher Schemawechsel dauert Millisekunden; dafür soll keine Nutzung ausfallen. */
+    @Test
+    fun `a short lock delays the use only`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        Executors.newSingleThreadExecutor().use { pool ->
+            val call =
+                TransactionTemplate(transactions).execute {
+                    jdbc.sql("SELECT id FROM project FOR UPDATE").query(UUID::class.java).list()
+                    pool.submit(Callable { tokens.recordUse(agent, setOf(project.id)) }).also { Thread.sleep(50) }
+                }!!
+            assertThat(call.get(20, TimeUnit.SECONDS)).isEmpty()
+        }
+        assertThat(usedProjects()).containsExactly(project.id)
+    }
+
+    /** Die Frist gilt je Aufruf. Risse er sie, fehlte die Nutzung überall. */
+    @Test
+    fun `a thousand projects are recorded in one call`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        val all = manyProjects(999).toSet()
+        assertThat(tokens.recordUse(agent, all)).isEmpty()
+        assertThat(usedProjects()).hasSize(1_000)
     }
 
     /** 55P03 heißt: Es gab beim Warten auf die Sperre auf, nicht erst an der Frist der Transaktion (57014). */

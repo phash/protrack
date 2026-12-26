@@ -39,9 +39,10 @@ internal class TokenUseRecorder(
             }
         }
         try {
-            tokens.recordUse(use.actor, use.projectIds)
+            val leftOut = tokens.recordUse(use.actor, use.projectIds)
+            if (leftOut.isNotEmpty()) log.warn("Use of token {} was not recorded in locked projects {}", use.actor.tokenId, leftOut)
         } catch (e: Exception) {
-            log.warn("Use of a token was not recorded", e)
+            log.warn("Use of token {} was not recorded in {} projects", use.actor.tokenId, use.projectIds.size, e)
         }
     }
 }

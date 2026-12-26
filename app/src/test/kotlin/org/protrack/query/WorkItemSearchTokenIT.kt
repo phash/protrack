@@ -81,7 +81,6 @@ class WorkItemSearchTokenIT : SearchTestBase() {
                             throw AssertionError(case, e)
                         }
                     assertThat(rows.map { "${it.projectKey}-${it.number}" }).describedAs(case).isEqualTo(expected.map { "$it" })
-                    assertThat(rows.map { it.projectId }).describedAs(case).isEqualTo(expected.map { it.project.id })
                     found += rows.size
                     if (expected.isNotEmpty() && expected.size < all.size) cut++
                 }

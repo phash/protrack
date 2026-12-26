@@ -34,6 +34,7 @@ class ProjectFieldController(
     private val scope: ProjectScope,
     private val fields: Fields,
 ) {
+    @TokenAccess("view")
     @GetMapping("/fields")
     fun list(
         @PathVariable key: String,

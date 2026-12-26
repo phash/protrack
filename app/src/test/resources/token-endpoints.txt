@@ -67,7 +67,7 @@ GET /api/v1/projects/{key} view ProjectController.get
 GET /api/v1/projects/{key}/agent-limit closed ProjectController.agentLimit
 PUT /api/v1/projects/{key}/agent-limit closed ProjectController.setAgentLimit
 PUT /api/v1/projects/{key}/default-level closed ProjectController.setDefaultLevel
-GET /api/v1/projects/{key}/fields closed ProjectFieldController.list produces=application/json
+GET /api/v1/projects/{key}/fields view ProjectFieldController.list produces=application/json
 POST /api/v1/projects/{key}/fields closed ProjectFieldController.create produces=application/json
 DELETE /api/v1/projects/{key}/fields/{id} closed ProjectFieldController.delete produces=application/json
 GET /api/v1/projects/{key}/fields/{id} closed ProjectFieldController.get produces=application/json

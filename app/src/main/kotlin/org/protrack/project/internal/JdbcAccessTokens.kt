@@ -22,7 +22,10 @@ import org.protrack.project.TokenScope
 import org.protrack.project.UsedToken
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.sql.ResultSet
@@ -43,7 +46,9 @@ class JdbcAccessTokens(
     private val jdbc: JdbcClient,
     private val accounts: Accounts,
     private val access: ProjectAccess,
+    transactions: PlatformTransactionManager,
 ) : AccessTokens {
+    private val useTransaction = TransactionTemplate(transactions).apply { timeout = USE_TIMEOUT_SECONDS }
     private val random = SecureRandom()
 
     override fun create(
@@ -169,33 +174,65 @@ class JdbcAccessTokens(
             .toMap()
 
     /**
-     * Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. Die Projekte
-     * stehen in fester Reihenfolge, damit zwei gleichzeitige Aufrufe nicht gegenseitig aufeinander warten. Auf Sperren
-     * wartet sie kurz, denn sie hält eine Verbindung. Die Fristen beginnen erst mit dieser: Ist der Pool leer, wartet der Aufruf auf eine wie
-     * jede Anfrage. Darauf zu verzichten hieße, dass ein Agent den Pool füllen und so der Aufzeichnung entgehen könnte.
+     * Ein gesperrtes Projekt lässt die Anweisung aus, statt zu warten: Sonst hinge an ihm die Nutzung in allen anderen. Für solche folgen
+     * weitere Versuche mit kurzen Pausen, zusammen so lang wie früher das Warten auf eine Sperre und gleich, wie viele Projekte gesperrt sind.
+     * Jeder Versuch ist eine Transaktion, dazwischen hält der Aufruf weder Sperren noch eine Verbindung.
      */
-    @Transactional(timeout = USE_TIMEOUT_SECONDS)
+    @Transactional(propagation = Propagation.SUPPORTS)
     override fun recordUse(
         actor: Actor,
         projectIds: Set<UUID>,
-    ) {
+    ): Set<UUID> {
+        var left = projectIds
+        for (attempt in 1..USE_ATTEMPTS) {
+            try {
+                left = useTransaction.execute { recordOnce(actor, left) }
+            } catch (e: RuntimeException) {
+                // Der erste Versuch steht schon fest; nur was er ausließ, fehlt weiter.
+                if (attempt == 1) throw e
+                break
+            }
+            if (left.isEmpty()) break
+            if (attempt < USE_ATTEMPTS) Thread.sleep(USE_PAUSE_MILLIS)
+        }
+        return left
+    }
+
+    /**
+     * Schreibt die Nutzung und liefert die Projekte, deren Zeile jemand gesperrt hält. Liegt die letzte Nutzung keine Minute zurück, liest die
+     * Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. Die Projekte stehen in fester Reihenfolge, damit zwei gleichzeitige
+     * Aufrufe nicht gegenseitig aufeinander warten. `FOR KEY SHARE` ist die Sperre, die der Fremdschlüssel ohnehin nimmt. Auf andere Sperren
+     * wartet sie kurz, denn sie hält eine Verbindung. Die Fristen beginnen erst mit dieser: Ist der Pool leer, wartet der Aufruf auf eine wie
+     * jede Anfrage. Darauf zu verzichten hieße, dass ein Agent den Pool füllen und so der Aufzeichnung entgehen könnte.
+     */
+    private fun recordOnce(
+        actor: Actor,
+        projectIds: Set<UUID>,
+    ): Set<UUID> {
         jdbc.sql("SELECT set_config('lock_timeout', '$USE_LOCK_TIMEOUT', true)").query(String::class.java).single()
-        jdbc
+        return jdbc
             .sql(
                 """
-                INSERT INTO project_token_use (project_id, token_id, last_used_at)
-                SELECT p.id, CAST(:tokenId AS uuid), statement_timestamp()
-                  FROM project p
-                 WHERE p.id = ANY (CAST(string_to_array(:projectIds, ',') AS uuid[]))
-                   AND NOT EXISTS (SELECT 1 FROM project_token_use u
-                                    WHERE u.project_id = p.id AND u.token_id = CAST(:tokenId AS uuid) AND ${recent("u")})
-                 ORDER BY p.id
-                ON CONFLICT (project_id, token_id) DO UPDATE SET last_used_at = excluded.last_used_at
-                 WHERE NOT (${recent("project_token_use")})
+                WITH due AS MATERIALIZED (
+                    SELECT p.id FROM project p
+                     WHERE p.id = ANY (CAST(string_to_array(:projectIds, ',') AS uuid[]))
+                       AND NOT EXISTS (SELECT 1 FROM project_token_use u
+                                        WHERE u.project_id = p.id AND u.token_id = CAST(:tokenId AS uuid) AND ${recent("u")})
+                ), free AS MATERIALIZED (
+                    SELECT p.id FROM project p WHERE p.id IN (SELECT id FROM due) ORDER BY p.id FOR KEY SHARE SKIP LOCKED
+                ), written AS (
+                    INSERT INTO project_token_use (project_id, token_id, last_used_at)
+                    SELECT id, CAST(:tokenId AS uuid), statement_timestamp() FROM free ORDER BY id
+                    ON CONFLICT (project_id, token_id) DO UPDATE SET last_used_at = excluded.last_used_at
+                     WHERE NOT (${recent("project_token_use")})
+                )
+                SELECT id FROM due WHERE id NOT IN (SELECT id FROM free)
                 """.trimIndent(),
             ).param("tokenId", actor.tokenId)
             .param("projectIds", projectIds.joinToString(","))
-            .update()
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) }
+            .list()
+            .toSet()
     }
 
     private fun recent(row: String) = "$row.last_used_at > statement_timestamp() - interval '1 minute'"
@@ -326,9 +363,13 @@ class JdbcAccessTokens(
         const val MAX_PROJECTS = 100
         const val MAX_VALID = 50
 
-        /** Fristen für [recordUse] ab dem Erhalt der Verbindung: für die ganze Transaktion und für das Warten auf eine Sperre. */
+        /** Fristen für [recordUse] ab dem Erhalt der Verbindung: für jede Transaktion und für das Warten auf eine Sperre. */
         const val USE_TIMEOUT_SECONDS = 1
         const val USE_LOCK_TIMEOUT = "300ms"
+
+        /** Versuche und Pausen für gesperrte Projekte, zusammen 300 ms. */
+        const val USE_ATTEMPTS = 4
+        const val USE_PAUSE_MILLIS = 100L
 
         /** Größer als [MAX_VALID]: Ein gültiger Token fällt nie aus der Liste seines Kontos. */
         const val MAX_LISTED = 100

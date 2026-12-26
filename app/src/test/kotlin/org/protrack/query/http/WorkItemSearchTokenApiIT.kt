@@ -13,6 +13,9 @@ import org.springframework.http.HttpMethod.POST
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
+import java.sql.DriverManager
+import java.time.OffsetDateTime
+import java.util.Base64
 import java.util.UUID
 
 /**
@@ -156,35 +159,124 @@ class WorkItemSearchTokenApiIT : WorkItemApiTestBase() {
         }
     }
 
-    /** Spec 4.9: Es zählt, woher Tickets kamen, nicht, wo er hätte suchen dürfen. */
-    @Test
-    fun `a search across projects counts as use in each project it returned tickets from`() {
+    private fun forgetUses() = jdbc.sql("DELETE FROM project_token_use").update()
+
+    /** Ein Projekt mit eigenen Tickets für jeden Grund, aus dem ein Token es nicht liest; er selbst liest PT, AA und BB. */
+    private fun readableAndClosedProjects() {
         s.ticket()
-        projects("AA", "BB", "CC")
-        // Reihenfolge ohne Sortierung: Schlüssel, Nummer.
-        val all = send(POST, "$ALL/query", """{"limit":4,"count":true}""").ok()
-        assertThat(all.tree["rows"].values().map { it["projectKey"].stringValue() }).containsExactly("AA", "AA", "AA", "BB")
-        assertThat(uses()).containsExactly("AA", "BB")
+        projects("AA", "BB", "BLOCKED", "HIDDEN", "OFF", "SCOPE")
+        val ids =
+            jdbc
+                .sql("SELECT key, id FROM project")
+                .query { rs, _ -> rs.getString("key") to rs.getObject("id", UUID::class.java) }
+                .list()
+                .toMap()
+        token = data.usableToken(s.miaId, (ids - "SCOPE").values.toSet())
+        jdbc.sql("INSERT INTO project_token_block (project_id, token_id) VALUES ('${ids["BLOCKED"]}', '${token.first}')").update()
+        jdbc.sql("DELETE FROM project_member WHERE project_id = '${ids["HIDDEN"]}'").update()
+        jdbc.sql("UPDATE project_agent_limit SET mode = 'off' WHERE project_id = '${ids["OFF"]}'").update()
+    }
 
-        // Die nächste Seite reicht von BB bis CC; BB zählt höchstens einmal je Minute.
-        val times = "SELECT last_used_at FROM project_token_use u JOIN project p ON p.id = u.project_id WHERE p.key = 'BB'"
-        jdbc.sql("UPDATE project_token_use SET last_used_at = now() - interval '30 seconds'").update()
-        val before = jdbc.sql(times).query(java.time.OffsetDateTime::class.java).single()
-        send(POST, "$ALL/query", """{"limit":4,"count":true,"after":"${all.tree["next"].stringValue()}"}""").ok()
-        assertThat(uses()).containsExactly("AA", "BB", "CC")
-        assertThat(jdbc.sql(times).query(java.time.OffsetDateTime::class.java).single()).isEqualTo(before)
+    /** Cursor hinter jedem Ticket: der einer echten Seite mit einem Projektschlüssel, der nach allen anderen kommt. */
+    private fun behindTheEnd(cursor: String): String {
+        val parts = String(Base64.getUrlDecoder().decode(cursor)).split('\u0000').toMutableList()
+        parts[1] = "=ZZZZ"
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(parts.joinToString("\u0000").toByteArray())
+    }
 
-        jdbc.sql("DELETE FROM project_token_use").update()
-        send(POST, "$ALL/query", """{"where":{"field":"title","op":"eq","value":"nichts"}}""").ok()
+    /** Spec 4.9: Es zählt, was der Token lesen durfte. Schon eine Zahl oder „nichts gefunden“ verrät Inhalte. */
+    @Test
+    fun `every way across projects counts as use in each project the token could read, and only there`() {
+        readableAndClosedProjects()
+        val bb = jdbc.sql("SELECT id FROM project WHERE key = 'BB'").query(UUID::class.java).single()
+
+        /** Zeilen und Zahl. */
+        fun found(body: String) = send(POST, "$ALL/query", body).ok().tree.let { it["rows"].size() to it["count"]["value"].intValue() }
+        val first = send(POST, "$ALL/query", """{"limit":1,"count":true}""").ok().tree
+        assertThat(first["rows"].single()["projectKey"].stringValue()).isEqualTo("AA")
+        val end = behindTheEnd(first["next"].stringValue())
+        val ways =
+            mapOf<String, () -> Unit>(
+                "one row and the count" to { assertThat(found("""{"limit":1,"count":true}""")).isEqualTo(1 to 7) },
+                "behind the end" to { assertThat(found("""{"limit":1,"count":true,"after":"$end"}""")).isEqualTo(0 to 7) },
+                "nothing found" to {
+                    assertThat(found("""{"where":{"field":"title","op":"eq","value":"nichts"},"count":true}""")).isEqualTo(0 to 0)
+                },
+                "one project named" to {
+                    assertThat(found("""{"where":{"field":"project","op":"eq","value":"$bb"},"count":true}""")).isEqualTo(3 to 3)
+                },
+                "no text left" to {
+                    val answer = send(POST, "$ALL/query", """{"where":{"field":"text","op":"matches","value":"!!!"}}""")
+                    assertThat(answer.refusal.take(2)).isEqualTo(listOf(400, "query.textEmpty"))
+                },
+                "fields" to { send(GET, "$ALL/query-fields").ok() },
+                "people" to { send(GET, "$ALL/query-people").ok() },
+                "tokens" to { send(GET, "$ALL/query-people?kind=agent").ok() },
+            )
+        val recorded =
+            ways.mapValues { (_, call) ->
+                forgetUses()
+                call()
+                uses()
+            }
+        assertThat(recorded).isEqualTo(ways.mapValues { listOf("AA", "BB", "PT") })
+
+        // Vor dem Lesen der Projekte abgelehnt, und Menschen hinterlassen nichts.
+        forgetUses()
         assertThat(send(POST, "$ALL/query", """{"where":{"and":[]}}""").status).isEqualTo(400)
-        listOf("query-fields", "query-people").forEach { send(GET, "$ALL/$it").ok() }
         assertThat(call(POST, "$ALL/query", s.mia, "{}").status).isEqualTo(200)
-        assertThat(uses()).isEmpty()
         assertThat(jdbc.sql("SELECT count(*) FROM project_token_use").query(Int::class.java).single()).isZero()
 
-        // Im Projekt zählt schon der Einlass, auch ohne Treffer und bei einem Fehler.
+        // Im Projekt zählt schon der Einlass, auch bei einem Fehler.
         assertThat(send(POST, "$ITEMS/query", """{"where":{"and":[]}}""").status).isEqualTo(400)
         assertThat(uses()).containsExactly("PT")
+    }
+
+    /** Aus der Dauer lernt ein Token auch etwas. Gesperrte Tickets halten die Suche auf, bis ihre Zeit um ist. */
+    @Test
+    fun `a search across projects that takes too long counts as use`() {
+        readableAndClosedProjects()
+        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { blocker ->
+            blocker.autoCommit = false
+            blocker.createStatement().use { it.execute("LOCK TABLE work_item IN ACCESS EXCLUSIVE MODE") }
+            assertThat(send(POST, "$ALL/query", "{}").refusal.take(2)).isEqualTo(listOf(422, "query.tooSlow"))
+            blocker.rollback()
+        }
+        assertThat(uses()).containsExactly("AA", "BB", "PT")
+    }
+
+    /** Der Zweck der Aufzeichnung: Wer nur zählt und nie ein Ticket des Projekts bekam, lässt sich dort sperren. */
+    @Test
+    fun `whoever only counted can be blocked, and the project is gone from the count`() {
+        readableAndClosedProjects()
+        val counting = """{"limit":1,"count":true}"""
+
+        fun counted() = send(POST, "$ALL/query", counting).ok().tree["count"]["value"].intValue()
+        val block = "/api/v1/projects/PT/tokens/${token.first}/block"
+        assertThat(call(HttpMethod.PUT, block, s.lea).status).isEqualTo(404)
+        assertThat(counted()).isEqualTo(7)
+        assertThat(call(HttpMethod.PUT, block, s.lea).status).isEqualTo(204)
+        assertThat(counted()).isEqualTo(6)
+    }
+
+    @Test
+    fun `searches across projects write once a minute`() {
+        readableAndClosedProjects()
+
+        fun times() =
+            jdbc
+                .sql("SELECT last_used_at FROM project_token_use")
+                .query(OffsetDateTime::class.java)
+                .list()
+                .toSet()
+        send(POST, "$ALL/query", "{}").ok()
+        jdbc.sql("UPDATE project_token_use SET last_used_at = now() - interval '30 seconds'").update()
+        val before = times()
+        calls.forEach { search(it, ALL).ok() }
+        assertThat(times()).isEqualTo(before)
+        jdbc.sql("UPDATE project_token_use SET last_used_at = now() - interval '61 seconds'").update()
+        send(GET, "$ALL/query-fields").ok()
+        assertThat(times()).hasSize(1).allMatch { it!!.isAfter(before.single()) }
     }
 
     @Test
