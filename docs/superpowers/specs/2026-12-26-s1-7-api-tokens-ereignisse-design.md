@@ -69,7 +69,7 @@ Tokens in seinem Projekt zuletzt gewirkt haben (Name, Mensch, Zeitpunkt), und sp
   `HandlerInterceptor` prüft das vor dem Lesen des Körpers; Dienste zur Verwaltung mit Handelndem weisen Agenten zusätzlich selbst ab. Ein Test zählt alle Endpunkte
   auf und vergleicht mit einer eingecheckten Liste.
 - Offen sind: `me`, sichtbare Projekte lesen, Tickets lesen, suchen, anlegen, bearbeiten, umhängen, Kommentare, Historie, Ablauf lesen, Übergang und
-  Wiedereröffnen, Typen mit ihren Feldern, Stufen (`security-levels`), `workflow-statuses`, `query-fields`, `query-people` und die
+  Wiedereröffnen, Typen mit ihren Feldern, die Liste der Felder (`GET …/fields`, nennt die Grenzen der Werte), Stufen (`security-levels`), `workflow-statuses`, `query-fields`, `query-people` und die
   OpenAPI-Beschreibung. Alles andere ist geschlossen, auch `PUT …/security-level`.
 - Umhängen braucht „verwalten“, sobald sich Stufen ändern; das ist Tokens damit verwehrt.
 - Ein Agent bearbeitet und löscht nur Kommentare desselben Tokens, auch wenn sein Mensch mehr dürfte. Bearbeitet der
