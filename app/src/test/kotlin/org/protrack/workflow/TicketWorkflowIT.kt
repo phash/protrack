@@ -11,6 +11,7 @@ import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.project.Roles
+import org.protrack.testsupport.AgentsActConfig
 import org.protrack.workflow.expression.ExpressionChecker
 import org.protrack.workflow.expression.ExpressionEvaluator
 import org.protrack.workflow.internal.BpmnGenerator
@@ -41,6 +42,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEvent
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.PayloadApplicationEvent
+import org.springframework.context.annotation.Import
 import org.springframework.context.event.SmartApplicationListener
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.support.TransactionTemplate
@@ -52,6 +54,7 @@ import java.time.ZoneId
 import java.util.UUID
 
 /** Status, Übergänge und Wiedereröffnen am Ticket (Spec S1-3, 6.3 bis 6.6, 7.2). */
+@Import(AgentsActConfig::class)
 class TicketWorkflowIT : TicketWorkflowTestBase() {
     @Autowired lateinit var gate: WorkItemGate
 

@@ -722,12 +722,12 @@ class WorkItemSearchIT : SearchTestBase() {
         val watchedAccess =
             object : ProjectAccess by access {
                 override fun can(
-                    userId: UUID,
+                    actor: Actor,
                     projectId: UUID,
                     action: PermissionAction,
-                ) = note("can").let { access.can(userId, projectId, action) }
+                ) = note("can").let { access.can(actor, projectId, action) }
 
-                override fun visibleProjects(userId: UUID) = note("visible").let { access.visibleProjects(userId) }
+                override fun visibleProjects(actor: Actor) = note("visible").let { access.visibleProjects(actor) }
             }
         val watchedFields =
             object : Fields by fields {

@@ -1,8 +1,8 @@
 package org.protrack.workitem.http
 
 import org.protrack.common.Actor
-import org.protrack.identity.Account
-import org.protrack.identity.CurrentAccount
+import org.protrack.common.ActorKind
+import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.ProjectException
@@ -20,22 +20,23 @@ import java.util.UUID
 class ProjectScope(
     private val projects: Projects,
     private val access: ProjectAccess,
-    private val currentAccount: CurrentAccount,
+    private val currentActor: CurrentActor,
 ) {
     /** Ruft [use] mit dem Handelnden und der Projekt-ID auf; die Rechte am Ticket prüfen die Dienste. */
     fun <T> tickets(
         key: String,
         use: (Actor, UUID) -> T,
     ): T {
-        val account = currentAccount.require()
-        return use(Actor.human(account.id), project(key) { can(account, it, PermissionAction.VIEW) })
+        val actor = currentActor.require()
+        return use(actor, project(key) { access.can(actor, it, PermissionAction.VIEW) })
     }
 
     /** Projekt, dessen Typen und Felder der angemeldete Benutzer lesen darf, und ob er sie auch verwalten darf. */
     fun readableTypes(key: String): Pair<UUID, Boolean> {
-        val account = currentAccount.require()
-        val id = project(key) { account.isAdmin || can(account, it, PermissionAction.VIEW) }
-        return id to (account.isAdmin || can(account, id, PermissionAction.ADMINISTER))
+        val (actor, isAdmin) = currentActor.caller()
+        val id = project(key) { isAdmin || access.can(actor, it, PermissionAction.VIEW) }
+        // Agenten verwalten nie, gleich was die Rechteabfrage sagt (Spec S1-7 4.3).
+        return id to (isAdmin || (actor.kind == ActorKind.HUMAN && access.can(actor, id, PermissionAction.ADMINISTER)))
     }
 
     /** Projekt, dessen Typen und Felder der angemeldete Benutzer verwalten darf; sonst 403 `auth.forbidden`. */
@@ -49,10 +50,4 @@ class ProjectScope(
         key: String,
         visible: (UUID) -> Boolean,
     ): UUID = projects.findByKey(key)?.id?.takeIf(visible) ?: throw ProjectException("project.notFound", 404)
-
-    private fun can(
-        account: Account,
-        projectId: UUID,
-        action: PermissionAction,
-    ) = access.can(account.id, projectId, action)
 }

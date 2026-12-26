@@ -5,6 +5,8 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.protrack.common.Actor
+import org.protrack.common.SqlFragment
 import org.protrack.project.PermissionAction
 import java.util.UUID
 
@@ -16,7 +18,7 @@ class AccessPredicateTest {
     // Wording A from the G3 plan (decision E-G3-4): the conditions on the outer row stand in WHERE, not in JOIN … ON.
     @Test
     fun `fragment for alias w has the wording of the plan`() {
-        val fragment = AccessPredicate.workItem("w", user)
+        val fragment = AccessPredicate.workItem("w", Actor.human(user))
         assertThat(fragment.sql.squash()).isEqualTo(
             """
             EXISTS ( SELECT 1 FROM v_identity_group_member_v1 gm
@@ -31,19 +33,29 @@ class AccessPredicateTest {
 
     @Test
     fun `action and alias are taken from the arguments`() {
-        val fragment = AccessPredicate.workItem("wi_2", user, PermissionAction.EDIT)
+        val fragment = AccessPredicate.workItem("wi_2", Actor.human(user), PermissionAction.EDIT)
         assertThat(fragment.sql).contains("wi_2.security_level_id", "wi_2.project_id").doesNotContain("w.security_level_id")
         assertThat(fragment.params["action"]).isEqualTo("edit")
+    }
+
+    @Test
+    fun `for agents and the system the condition matches no row and needs no parameter`() {
+        for (actor in listOf(Actor.agent(user, UUID.randomUUID()), Actor.SYSTEM)) {
+            for (action in PermissionAction.entries) {
+                assertThat(AccessPredicate.workItem("w", actor, action)).isEqualTo(SqlFragment("FALSE", emptyMap()))
+            }
+            assertThatThrownBy { AccessPredicate.workItem("w)", actor) }.isInstanceOf(IllegalArgumentException::class.java)
+        }
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["", "W", "1w", "w w", "w;--", "w)", "w.x", "abcdefghijklmnopq", "wä"])
     fun `alias outside the pattern is rejected`(alias: String) {
-        assertThatThrownBy { AccessPredicate.workItem(alias, user) }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy { AccessPredicate.workItem(alias, Actor.human(user)) }.isInstanceOf(IllegalArgumentException::class.java)
     }
 
     @Test
     fun `alias with 16 characters is accepted`() {
-        AccessPredicate.workItem("abcdefghijklmnop", user)
+        AccessPredicate.workItem("abcdefghijklmnop", Actor.human(user))
     }
 }

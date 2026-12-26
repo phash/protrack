@@ -1,5 +1,7 @@
 package org.protrack.project.internal
 
+import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.project.PermissionAction
 import org.protrack.project.Project
 import org.protrack.project.ProjectAccess
@@ -17,7 +19,9 @@ import java.util.UUID
 class JdbcProjectAccess(
     private val jdbc: JdbcClient,
 ) : ProjectAccess {
-    override fun visibleProjects(userId: UUID): List<Project> =
+    override fun visibleProjects(actor: Actor): List<Project> = humanId(actor)?.let(::visibleTo).orEmpty()
+
+    private fun visibleTo(userId: UUID): List<Project> =
         jdbc
             .sql(
                 """
@@ -36,11 +40,12 @@ class JdbcProjectAccess(
             .list()
 
     override fun can(
-        userId: UUID,
+        actor: Actor,
         projectId: UUID,
         action: PermissionAction,
-    ): Boolean =
-        jdbc
+    ): Boolean {
+        val userId = humanId(actor) ?: return false
+        return jdbc
             .sql(
                 """
                 SELECT EXISTS (
@@ -55,8 +60,20 @@ class JdbcProjectAccess(
             .param("projectId", projectId)
             .query(Boolean::class.java)
             .single()
+    }
 
     override fun clearedLevels(
+        actor: Actor,
+        projectId: UUID,
+        action: PermissionAction,
+    ): Set<UUID> = humanId(actor)?.let { levels(it, projectId, action) }.orEmpty()
+
+    override fun levelsVisibleTo(
+        userId: UUID,
+        projectId: UUID,
+    ): Set<UUID> = levels(userId, projectId, PermissionAction.VIEW)
+
+    private fun levels(
         userId: UUID,
         projectId: UUID,
         action: PermissionAction,
@@ -95,4 +112,7 @@ class JdbcProjectAccess(
             .list()
             .filterNotNull()
             .toSet()
+
+    /** Agenten und das System haben noch keine Rechte (Spec S1-7 4.2). */
+    private fun humanId(actor: Actor): UUID? = actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN }
 }

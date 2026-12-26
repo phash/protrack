@@ -1,5 +1,6 @@
 package org.protrack.query
 
+import org.protrack.common.Actor
 import java.util.UUID
 
 data class WorkItemFilter(
@@ -41,14 +42,14 @@ data class WorkItemPage(
 /** Lesende Abfragen über Arbeitspakete; Rechte gelten in SQL vor Sortierung, Paginierung und Zählung. */
 interface WorkItemQueries {
     fun list(
-        userId: UUID,
+        actor: Actor,
         filter: WorkItemFilter,
         sort: WorkItemSort,
         page: KeysetPage,
     ): WorkItemPage
 
     fun count(
-        userId: UUID,
+        actor: Actor,
         filter: WorkItemFilter,
     ): Long
 }

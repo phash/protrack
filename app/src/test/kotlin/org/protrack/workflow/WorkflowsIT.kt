@@ -533,10 +533,17 @@ class WorkflowsIT : WorkflowsTestBase() {
         assertThat(calls(lead, project.id)).isEqualTo(all(null))
         assertThat(calls(admin, null)).isEqualTo(all(null))
 
-        for (actor in listOf(deputy, editor, member, guest, Actor.agent(lead.id, UUID.randomUUID()))) {
+        for (actor in listOf(
+            deputy,
+            editor,
+            member,
+            guest,
+            Actor.agent(lead.id, UUID.randomUUID()),
+            Actor.agent(admin.id, UUID.randomUUID()),
+        )) {
             assertThat(calls(actor, project.id)).isEqualTo(forbidden)
         }
-        for (actor in listOf(admin, Actor.SYSTEM, Actor.agent(admin.id, UUID.randomUUID()))) {
+        for (actor in listOf(admin, Actor.SYSTEM)) {
             assertThat(calls(actor, project.id)).isEqualTo(hidden)
         }
         for (actor in listOf(lead, guest, Actor.SYSTEM, Actor.agent(admin.id, UUID.randomUUID()))) {

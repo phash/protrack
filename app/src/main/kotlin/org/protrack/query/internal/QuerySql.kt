@@ -1,5 +1,6 @@
 package org.protrack.query.internal
 
+import org.protrack.common.Actor
 import org.protrack.common.SqlFragment
 import org.protrack.query.AccessPredicate
 import org.protrack.query.QueryDataType
@@ -40,7 +41,7 @@ internal enum class SortColumn(
 }
 
 /**
- * Übersetzt geprüfte Abfragen in SQL (Spec S1-5 6.3) für den Benutzer [callerId] im Geltungsbereich [projectId], null = alle
+ * Übersetzt geprüfte Abfragen in SQL (Spec S1-5 6.3) für den Handelnden [caller] im Geltungsbereich [projectId], null = alle
  * sichtbaren Projekte; nur dann, und dann immer, nennt [visibleProjects] sie. Feld, Vergleich und Sortierung wählen feste Stücke
  * aus; jeder Wert und jede Feld-ID ist ein Parameter.
  *
@@ -51,7 +52,7 @@ internal enum class SortColumn(
  * Alle Stücke meinen `w` = `v_workitem_item_v1` und `wf` = `v_workflow_item_v2` desselben Tickets.
  */
 internal class QuerySql(
-    private val callerId: UUID,
+    private val caller: Actor,
     private val projectId: UUID?,
     private val visibleProjects: List<UUID>?,
     private val today: () -> List<LocalToday>,
@@ -177,7 +178,7 @@ internal class QuerySql(
     private inner class Statement(
         private val ranked: Boolean = false,
     ) {
-        private val access = AccessPredicate.workItem("w", callerId)
+        private val access = AccessPredicate.workItem("w", caller)
         private val values = mutableMapOf<String, Any?>()
         val params: Map<String, Any?> get() = values
 
@@ -186,7 +187,7 @@ internal class QuerySql(
         /** Der einzige Weg eines Werts in die Anweisung. */
         fun bind(value: Any): String = "p${values.size}".let { name -> ":$name".also { values[name] = value } }
 
-        fun visible(alias: String) = AccessPredicate.workItem(alias, callerId).sql
+        fun visible(alias: String) = AccessPredicate.workItem(alias, caller).sql
 
         private val scope by lazy { bind(projectId ?: SqlArray("uuid", visibleProjects!!)) }
 
@@ -265,7 +266,7 @@ internal class QuerySql(
 
         private fun account(person: QueryPerson) =
             when (person) {
-                QueryPerson.Me -> callerId
+                QueryPerson.Me -> checkNotNull(caller.principalId) { "The system is refused before it searches" }
                 is QueryPerson.Id -> person.id
             }
 

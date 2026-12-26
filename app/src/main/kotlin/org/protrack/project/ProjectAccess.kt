@@ -1,34 +1,50 @@
 package org.protrack.project
 
+import org.protrack.common.Actor
 import java.util.UUID
 
 /**
  * Rechteabfragen für Projekte (Spec S1-1b 7.4). Alle lesen `v_project_role_grant_v1` mit `v_identity_group_member_v1`, also
  * dieselbe Quelle wie die Rechteprüfung in SQL; das Admin-Kennzeichen zählt hier nicht.
+ *
+ * Abfragen über den Aufrufer nehmen den Handelnden, nie eine Konto-ID (Spec S1-7 4.2). Agenten und das System haben noch keine Rechte: Die
+ * Antwort ist leer oder `false`.
  */
 interface ProjectAccess {
-    /** Projekte, in denen der Benutzer „ansehen“ hat, sortiert nach Schlüssel. */
-    fun visibleProjects(userId: UUID): List<Project>
+    /** Projekte, in denen der Handelnde „ansehen“ hat, sortiert nach Schlüssel. */
+    fun visibleProjects(actor: Actor): List<Project>
 
-    /** Hat der Benutzer über eine seiner Gruppen eine Rolle mit [action] im Projekt? */
+    /** Hat der Handelnde über eine seiner Gruppen eine Rolle mit [action] im Projekt? */
     fun can(
-        userId: UUID,
+        actor: Actor,
         projectId: UUID,
         action: PermissionAction,
     ): Boolean
 
     /**
-     * Projektstufen (`v_project_security_level_v1.id`), an denen der Benutzer [action] hat; leer, wenn er sie im Projekt gar
+     * Projektstufen (`v_project_security_level_v1.id`), an denen der Handelnde [action] hat; leer, wenn er sie im Projekt gar
      * nicht hat. Gleiche Bedingung wie die Rechteprüfung in SQL (`query.AccessPredicate`), für Module, die einzelne Zeilen
      * prüfen.
      */
     fun clearedLevels(
-        userId: UUID,
+        actor: Actor,
         projectId: UUID,
         action: PermissionAction,
     ): Set<UUID>
 
-    /** Schlüssel der globalen Rollen, die der Benutzer über seine Gruppen im Projekt hat, unabhängig von deren Rechten. */
+    /**
+     * Projektstufen, die ein drittes Konto sieht, etwa ein Verantwortlicher. Es zählen seine eigenen Rechte als Mensch, nie die des
+     * Aufrufers; für den Aufrufer selbst gilt [clearedLevels].
+     */
+    fun levelsVisibleTo(
+        userId: UUID,
+        projectId: UUID,
+    ): Set<UUID>
+
+    /**
+     * Schlüssel der globalen Rollen, die der Benutzer über seine Gruppen im Projekt hat, unabhängig von deren Rechten. Handelt ein
+     * Agent, zählen die Rollen seines Auftraggebers.
+     */
     fun roleKeys(
         userId: UUID,
         projectId: UUID,

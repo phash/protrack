@@ -3,6 +3,7 @@ package org.protrack.project
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemQueries
@@ -33,7 +34,7 @@ class SecuritySchemesIT : PostgresTestBase() {
 
     private fun visibleTitles(userId: UUID) =
         queries
-            .list(userId, WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200))
+            .list(Actor.human(userId), WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200))
             .rows
             .map { it.title }
 

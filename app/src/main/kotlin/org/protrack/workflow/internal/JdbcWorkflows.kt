@@ -249,7 +249,7 @@ class JdbcWorkflows(
         actor: Actor,
         projectId: UUID,
     ): List<WorkflowStatus> {
-        if (!can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
+        if (!access.can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
         return orderedStatuses(load(USABLE, projectId))
     }
 
@@ -308,21 +308,16 @@ class JdbcWorkflows(
         actor: Actor,
         projectId: UUID?,
     ) {
-        val isBlockedAgent = actor.kind == ActorKind.AGENT && PermissionAction.DEPLOY_WORKFLOW.agentBlocked
+        // Vor der Sicht auf das Projekt, wie ein geschlossener Endpunkt (Spec S1-7 4.4): Jeder Agent bekommt dieselbe Antwort.
+        if (actor.kind == ActorKind.AGENT) throw forbidden()
         if (projectId == null) {
             val isAdmin = actor.principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
-            if (!isAdmin || isBlockedAgent) throw forbidden()
+            if (!isAdmin) throw forbidden()
             return
         }
-        if (!can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
-        if (isBlockedAgent || !can(actor, projectId, PermissionAction.DEPLOY_WORKFLOW)) throw forbidden()
+        if (!access.can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
+        if (!access.can(actor, projectId, PermissionAction.DEPLOY_WORKFLOW)) throw forbidden()
     }
-
-    private fun can(
-        actor: Actor,
-        projectId: UUID,
-        action: PermissionAction,
-    ) = actor.principalId?.let { access.can(it, projectId, action) } == true
 
     /** Derselbe Entwurf ohne Leerraum am Rand der Namen; so erreicht er weder das BPMN noch den Vergleich mit der neuesten Version. */
     private fun checked(

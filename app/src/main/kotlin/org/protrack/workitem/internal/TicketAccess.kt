@@ -25,7 +25,7 @@ class TicketAccess(
     private val access: ProjectAccess,
     private val json: JsonMapper,
 ) {
-    /** Stufen, die der Auftraggeber sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
+    /** Stufen, die der Handelnde sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
     fun visibleLevels(
         actor: Actor,
         projectId: UUID,
@@ -35,16 +35,16 @@ class TicketAccess(
         actor: Actor,
         projectId: UUID,
         action: PermissionAction,
-    ): Set<UUID> = actor.principalId?.let { access.clearedLevels(it, projectId, action) }.orEmpty()
+    ): Set<UUID> = access.clearedLevels(actor, projectId, action)
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und bearbeiten darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und bearbeiten darf (sonst 403). */
     fun editableItem(
         actor: Actor,
         projectId: UUID,
         number: Long,
     ): WorkItem = permittedItem(actor, projectId, number, PermissionAction.EDIT)
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und an ihm [action] darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und an ihm [action] darf (sonst 403). */
     fun permittedItem(
         actor: Actor,
         projectId: UUID,
@@ -56,7 +56,7 @@ class TicketAccess(
         return item
     }
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
     fun administeredItem(
         actor: Actor,
         projectId: UUID,
@@ -77,7 +77,7 @@ class TicketAccess(
     fun administers(
         actor: Actor,
         projectId: UUID,
-    ): Boolean = actor.principalId?.let { access.can(it, projectId, PermissionAction.ADMINISTER) } == true
+    ): Boolean = access.can(actor, projectId, PermissionAction.ADMINISTER)
 
     /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
     fun visibleItem(

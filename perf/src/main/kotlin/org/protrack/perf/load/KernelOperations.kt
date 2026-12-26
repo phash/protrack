@@ -1,6 +1,7 @@
 package org.protrack.perf.load
 
 import org.postgresql.PGStatement
+import org.protrack.common.Actor
 import org.protrack.common.UuidV7
 import org.protrack.perf.data.PerfWorkflowCatalog
 import org.protrack.query.AccessPredicate
@@ -59,7 +60,7 @@ class KernelOperations(
         user: VirtualUser,
         id: UUID,
     ): Map<String, Any?>? {
-        val acc = AccessPredicate.workItem("w", user.userId)
+        val acc = AccessPredicate.workItem("w", Actor.human(user.userId))
         return jdbc
             .sql(
                 """
@@ -89,9 +90,16 @@ class KernelOperations(
     fun listPage(
         user: VirtualUser,
         after: String?,
-    ): WorkItemPage = queries.list(user.userId, WorkItemFilter(projectId = user.projectId), WorkItemSort.NUMBER_ASC, KeysetPage(50, after))
+    ): WorkItemPage =
+        queries.list(
+            Actor.human(user.userId),
+            WorkItemFilter(projectId = user.projectId),
+            WorkItemSort.NUMBER_ASC,
+            KeysetPage(50, after),
+        )
 
-    fun count(user: VirtualUser): Long = queries.count(user.userId, WorkItemFilter(projectId = user.projectId, statusCategory = "open"))
+    fun count(user: VirtualUser): Long =
+        queries.count(Actor.human(user.userId), WorkItemFilter(projectId = user.projectId, statusCategory = "open"))
 
     /**
      * Spalten id, number, title, status_key, rank. Reads the agile rows of the hot project in output order from
@@ -99,7 +107,7 @@ class KernelOperations(
      * prepared statement, so PostgreSQL plans every execution with the real project (plan E-1a, decision of 2026-12-12).
      */
     fun boardLoad(user: VirtualUser): List<Map<String, Any?>> {
-        val acc = AccessPredicate.workItem("w", user.userId)
+        val acc = AccessPredicate.workItem("w", Actor.human(user.userId))
         return queryWithoutServerPrepare(
             """
             SELECT w.id, w.number, w.title, wf.status_key, a.rank
@@ -138,8 +146,8 @@ class KernelOperations(
 
     /** Planzeilen, Abhängigkeiten. */
     fun ganttLoad(user: VirtualUser): Pair<List<Map<String, Any?>>, List<Map<String, Any?>>> {
-        val acc = AccessPredicate.workItem("w", user.userId)
-        val acc2 = AccessPredicate.workItem("w2", user.userId)
+        val acc = AccessPredicate.workItem("w", Actor.human(user.userId))
+        val acc2 = AccessPredicate.workItem("w2", Actor.human(user.userId))
         val plan =
             jdbc
                 .sql(

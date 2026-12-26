@@ -7,6 +7,7 @@ import io.kotest.property.checkAll
 import kotlinx.coroutines.runBlocking
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
 import java.util.SplittableRandom
@@ -148,7 +149,7 @@ class AccessPredicateEquivalenceIT : PostgresTestBase() {
                 moved += world.movedLevels
                 world.users.forEach { user ->
                     PermissionAction.entries.forEach { action ->
-                        val new = AccessPredicate.workItem("w", user, action)
+                        val new = AccessPredicate.workItem("w", Actor.human(user), action)
                         check(new.params == mapOf("userId" to user, "action" to action.key)) { "unexpected parameters ${new.params}" }
                         val expected = visible(oldWording, user, action, world.withoutLevel)
                         assertThat(visible(new.sql, user, action, world.withoutLevel))

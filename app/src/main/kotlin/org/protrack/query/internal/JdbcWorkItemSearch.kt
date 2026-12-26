@@ -61,11 +61,11 @@ class JdbcWorkItemSearch(
         query: WorkItemQuery,
     ): SearchPage {
         val userId = userOf(actor)
-        return reading(userId, projectId) { time ->
+        return reading(actor, userId, projectId) { time ->
             val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
-            val scope by lazy { scope(userId, projectId, time) }
+            val scope by lazy { scope(actor, projectId, time) }
             val visible = if (projectId == null) scope.map { it.id } else null
-            val sql = QuerySql(userId, projectId, visible, today(projectId) { scope }, fewHits(time))
+            val sql = QuerySql(actor, projectId, visible, today(projectId) { scope }, fewHits(time))
             refuseEmptyTexts(sql, checked, time)
             val columns = sql.columns(checked)
             val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
@@ -83,8 +83,8 @@ class JdbcWorkItemSearch(
         projectId: UUID?,
     ): List<QueryFieldInfo> {
         val userId = userOf(actor)
-        return reading(userId, projectId) { time ->
-            val scope = scope(userId, projectId, time)
+        return reading(actor, userId, projectId) { time ->
+            val scope = scope(actor, projectId, time)
             val options =
                 mapOf(
                     Fixed.PROJECT to scope.map { QueryOption(it.id, it.name) },
@@ -102,7 +102,7 @@ class JdbcWorkItemSearch(
     ): List<Person> {
         val userId = userOf(actor)
         val part = checkedText(text.orEmpty(), "text").let { if (isEmptyText(it)) "" else it.trim() }
-        return reading(userId, projectId) { time ->
+        return reading(actor, userId, projectId) { time ->
             val sql =
                 """
                 SELECT u.id, u.display_name
@@ -117,13 +117,13 @@ class JdbcWorkItemSearch(
                  ORDER BY lower(u.display_name), u.id
                  LIMIT $MAX_PEOPLE
                 """.trimIndent()
-            val scope = scope(userId, projectId, time).map { it.id }
+            val scope = scope(actor, projectId, time).map { it.id }
             val params = mapOf("action" to PermissionAction.VIEW.key, "projects" to SqlArray("uuid", scope), "text" to part)
             time.read(SqlFragment(sql, params)) { Person(it.getObject("id", UUID::class.java), it.getString("display_name")) }
         }
     }
 
-    /** Tokens haben eigene Grenzen, die [org.protrack.query.AccessPredicate] nicht kennt; bis S1-7 suchen nur Menschen. */
+    /** Das Konto, dessen Plätze die Suche belegt. Solange Tokens nirgends Rechte haben, suchen nur Menschen. */
     private fun userOf(actor: Actor): UUID =
         actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN } ?: throw QueryException("auth.forbidden", 403)
 
@@ -132,6 +132,7 @@ class JdbcWorkItemSearch(
      * Transaktion bliebe die Zeitgrenze stehen, und der Platz käme zu spät.
      */
     private fun <T : Any> reading(
+        actor: Actor,
         userId: UUID,
         projectId: UUID?,
         block: (Time) -> T,
@@ -142,7 +143,7 @@ class JdbcWorkItemSearch(
             try {
                 snapshot.execute {
                     time.limit()
-                    if (projectId != null && !access.can(userId, projectId, PermissionAction.VIEW)) {
+                    if (projectId != null && !access.can(actor, projectId, PermissionAction.VIEW)) {
                         throw QueryException("project.notFound", 404)
                     }
                     block(time)
@@ -189,13 +190,13 @@ class JdbcWorkItemSearch(
 
     /** Das Projekt der Abfrage oder alle sichtbaren, gelesen mit demselben Stand wie die Tickets. */
     private fun scope(
-        userId: UUID,
+        actor: Actor,
         projectId: UUID?,
         time: Time,
     ): List<Project> {
         if (projectId == null) {
             time.limit()
-            return access.visibleProjects(userId)
+            return access.visibleProjects(actor)
         }
         // Eine Anweisung prüft, ob es das Projekt gibt, eine liest es.
         time.limit(statements = 2)

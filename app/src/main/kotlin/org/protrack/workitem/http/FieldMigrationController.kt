@@ -1,12 +1,11 @@
 package org.protrack.workitem.http
 
-import org.protrack.common.Actor
 import org.protrack.common.http.JsonBody
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.common.http.invalidRequest
-import org.protrack.identity.CurrentAccount
+import org.protrack.project.CurrentActor
 import org.protrack.workitem.FieldMigrations
 import org.protrack.workitem.FieldType
 import org.protrack.workitem.MigrationReport
@@ -36,13 +35,13 @@ private val REQUEST_FIELDS = setOf("target", "createMissingOptions")
 class FieldMigrationController(
     private val migrations: FieldMigrations,
     private val scope: ProjectScope,
-    private val currentAccount: CurrentAccount,
+    private val currentActor: CurrentActor,
 ) {
     @PostMapping("$ADMIN/dry-run")
     fun dryRunGlobal(
         @PathVariable id: PlainId,
         @RequestBody node: JsonNode,
-    ): MigrationReport = migrations.dryRun(actor(), null, id.value, request(JsonBody(node, REQUEST_FIELDS)))
+    ): MigrationReport = migrations.dryRun(currentActor.require(), null, id.value, request(JsonBody(node, REQUEST_FIELDS)))
 
     @PostMapping(ADMIN)
     fun runGlobal(
@@ -58,7 +57,7 @@ class FieldMigrationController(
         @RequestBody node: JsonNode,
     ): MigrationReport {
         val (projectId) = scope.readableTypes(key)
-        return migrations.dryRun(actor(), projectId, id.value, request(JsonBody(node, REQUEST_FIELDS)))
+        return migrations.dryRun(currentActor.require(), projectId, id.value, request(JsonBody(node, REQUEST_FIELDS)))
     }
 
     @PostMapping(PROJECT)
@@ -80,13 +79,11 @@ class FieldMigrationController(
         val onImpossible = OnImpossible.entries.find { it.name.lowercase() == body.text("onImpossible") } ?: throw invalidRequest()
         val expected = body.optionalLong("expectedImpossible")?.takeIf { it >= 0 } ?: throw invalidRequest()
         val defaults = body.optionalInt("expectedClearedDefaults")?.takeIf { it >= 0 } ?: throw invalidRequest()
-        val report = migrations.run(actor(), projectId, id.value, revision, request(body), onImpossible, expected, defaults)
+        val report = migrations.run(currentActor.require(), projectId, id.value, revision, request(body), onImpossible, expected, defaults)
         // Ein Lauf, der gelingt, erhöht die Revision immer um 1.
         return ResponseEntity.ok().eTag(etag(revision + 1)).body(report)
     }
 
     private fun request(body: JsonBody) =
         MigrationRequest(FieldType.fromKey(body.text("target")) ?: throw invalidRequest(), body.boolean("createMissingOptions"))
-
-    private fun actor() = Actor.human(currentAccount.require().id)
 }

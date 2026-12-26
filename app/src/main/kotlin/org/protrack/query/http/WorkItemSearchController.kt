@@ -1,7 +1,7 @@
 package org.protrack.query.http
 
 import org.protrack.common.Actor
-import org.protrack.identity.CurrentAccount
+import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.ProjectException
@@ -32,12 +32,12 @@ class WorkItemSearchController(
     private val search: WorkItemSearch,
     private val projects: Projects,
     private val access: ProjectAccess,
-    private val currentAccount: CurrentAccount,
+    private val currentActor: CurrentActor,
 ) {
     @PostMapping("/work-items/query")
     fun query(
         @RequestBody node: JsonNode,
-    ): SearchPageResponse = SearchPageResponse.of(search.search(actor(), null, QueryParser.parse(node)))
+    ): SearchPageResponse = SearchPageResponse.of(search.search(currentActor.require(), null, QueryParser.parse(node)))
 
     @PostMapping("/projects/{key}/work-items/query")
     fun query(
@@ -47,7 +47,7 @@ class WorkItemSearchController(
         inProject(key) { actor, projectId -> SearchPageResponse.of(search.search(actor, projectId, QueryParser.parse(node))) }
 
     @GetMapping("/work-items/query-fields")
-    fun fields(): List<QueryFieldResponse> = search.fields(actor(), null).map(QueryFieldResponse::of)
+    fun fields(): List<QueryFieldResponse> = search.fields(currentActor.require(), null).map(QueryFieldResponse::of)
 
     @GetMapping("/projects/{key}/work-items/query-fields")
     fun fields(
@@ -57,7 +57,7 @@ class WorkItemSearchController(
     @GetMapping("/work-items/query-people")
     fun people(
         @RequestParam(required = false) text: String?,
-    ): List<PersonResponse> = search.people(actor(), null, text).map(PersonResponse::of)
+    ): List<PersonResponse> = search.people(currentActor.require(), null, text).map(PersonResponse::of)
 
     @GetMapping("/projects/{key}/work-items/query-people")
     fun people(
@@ -65,14 +65,12 @@ class WorkItemSearchController(
         @RequestParam(required = false) text: String?,
     ): List<PersonResponse> = inProject(key) { actor, projectId -> search.people(actor, projectId, text).map(PersonResponse::of) }
 
-    private fun actor(): Actor = Actor.human(currentAccount.require().id)
-
     private fun <T> inProject(
         key: String,
         use: (Actor, UUID) -> T,
     ): T {
-        val actor = actor()
-        val id = projects.findByKey(key)?.id?.takeIf { access.can(actor.principalId!!, it, PermissionAction.VIEW) }
+        val actor = currentActor.require()
+        val id = projects.findByKey(key)?.id?.takeIf { access.can(actor, it, PermissionAction.VIEW) }
         return use(actor, id ?: throw ProjectException("project.notFound", 404))
     }
 }

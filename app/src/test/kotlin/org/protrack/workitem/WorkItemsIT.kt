@@ -11,6 +11,7 @@ import org.protrack.project.PermissionAction.CREATE
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
 import org.protrack.project.Projects
+import org.protrack.testsupport.AgentsActConfig
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.TestData
 import org.protrack.testsupport.whileOpen
@@ -18,6 +19,7 @@ import org.protrack.workitem.internal.ActivityField
 import org.protrack.workitem.internal.ActivityLog
 import org.protrack.workitem.internal.RichText
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.IllegalTransactionStateException
 import org.springframework.transaction.PlatformTransactionManager
@@ -28,6 +30,7 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+@Import(AgentsActConfig::class)
 class WorkItemsIT : PostgresTestBase() {
     @Autowired lateinit var items: WorkItems
 
@@ -510,6 +513,18 @@ class WorkItemsIT : PostgresTestBase() {
         assertThat(failure { update(internal, WorkItemChange(ownerId = Change.Set(low))) }).isEqualTo("workItem.ownerCannotSee" to 409)
         defaultLevel(1)
         assertThat(failure { create(ownerId = low) }).isEqualTo("workItem.ownerCannotSee" to 409)
+    }
+
+    /** Der Aufrufer dürfte alles hier sehen; gefragt ist aber das Konto, das verantwortlich werden soll. */
+    @Test
+    fun `an agent cannot make somebody the owner who does not see the ticket`() {
+        val low = userWith("low", jdbc.sql("SELECT id FROM role WHERE key = 'writer'").query(UUID::class.java).single())
+        val agent = Actor.agent(memberId, UuidV7.generate())
+        assertThat(create(ownerId = low, actor = agent).ownerId).isEqualTo(low)
+        defaultLevel(1)
+
+        assertThat(failure { create(ownerId = low, actor = agent) }).isEqualTo("workItem.ownerCannotSee" to 409)
+        assertThat(create(ownerId = reader.principalId, actor = agent).ownerId).isEqualTo(reader.principalId)
     }
 
     @Test

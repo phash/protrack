@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariDataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.project.PermissionAction
@@ -98,7 +99,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         visible: List<UUID>,
         plans: MutableList<String>,
         options: String = "COSTS ON",
-    ) = QuerySql(userId, projectId, visible.takeIf { projectId == null }, { emptyList() }) { _, sql ->
+    ) = QuerySql(Actor.human(userId), projectId, visible.takeIf { projectId == null }, { emptyList() }) { _, sql ->
         plans += explain(sql, options)
         JdbcTemplate(dataSource).queryUnprepared(sql) { rs, _ -> rs.getObject(1, UUID::class.java) }.takeIf { it.size <= FEW_HITS }
     }
@@ -250,7 +251,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         val reads = mutableListOf<String>()
         val sql = translator(userId, scope, listOf(project), reads, options)
         // Die zweite Fassung liest viele Treffer in der Anweisung selbst.
-        val many = QuerySql(userId, scope, listOf(project).takeIf { scope == null }, { emptyList() }) { _, _ -> null }
+        val many = QuerySql(Actor.human(userId), scope, listOf(project).takeIf { scope == null }, { emptyList() }) { _, _ -> null }
         val ranked = query.sort.any { it.field == QuerySortField.RELEVANCE }
         val texts = if (query.where == null) 0 else 1
         val plans =

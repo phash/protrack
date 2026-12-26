@@ -1,7 +1,6 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
-import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.workitem.WorkItem
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -125,7 +124,7 @@ class SubtreeWriter(
         nodes
             .mapNotNull { it.ownerId }
             .toSet()
-            .filterTo(mutableSetOf()) { levelId !in access.clearedLevels(it, projectId, PermissionAction.VIEW) }
+            .filterTo(mutableSetOf()) { levelId !in access.levelsVisibleTo(it, projectId) }
 
     private fun isStricter(
         levelId: UUID,

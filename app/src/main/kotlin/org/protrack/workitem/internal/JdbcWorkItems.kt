@@ -422,9 +422,9 @@ class JdbcWorkItems(
         userId: UUID,
         projectId: UUID,
         levelId: UUID,
-    ): Boolean = levelId in access.clearedLevels(userId, projectId, PermissionAction.VIEW)
+    ): Boolean = levelId in access.levelsVisibleTo(userId, projectId)
 
-    /** Stufen, bis zu denen der Auftraggeber anlegen darf, nie leer. */
+    /** Stufen, bis zu denen der Handelnde anlegen darf, nie leer. */
     private fun creatableLevels(
         actor: Actor,
         projectId: UUID,

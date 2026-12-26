@@ -10,10 +10,13 @@ import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemQueries
 import org.protrack.query.WorkItemSort
+import org.protrack.testsupport.AgentsActConfig
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import java.util.UUID
 
+@Import(AgentsActConfig::class)
 class WorkItemTreeIT : WorkItemTreeTestBase() {
     @Autowired lateinit var queries: WorkItemQueries
 
@@ -29,7 +32,7 @@ class WorkItemTreeIT : WorkItemTreeTestBase() {
             .query(UUID::class.java)
             .list()
             .forEach { data.workflowRow(it!!, open, version) }
-        return queries.list(actor.id, WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200)).rows.map { it.title.drop(1).toLong() }
+        return queries.list(actor, WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200)).rows.map { it.title.drop(1).toLong() }
     }
 
     private val status by lazy { data.workflowStatus() }

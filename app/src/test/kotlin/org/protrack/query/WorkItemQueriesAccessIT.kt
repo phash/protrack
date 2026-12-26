@@ -3,6 +3,7 @@ package org.protrack.query
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction
 import org.protrack.testsupport.PostgresTestBase
@@ -128,19 +129,19 @@ class WorkItemQueriesAccessIT : PostgresTestBase() {
     private fun numbers(
         user: UUID,
         filter: WorkItemFilter = inPt,
-    ) = queries.list(user, filter, WorkItemSort.NUMBER_ASC, KeysetPage(200)).rows.map { it.number }
+    ) = queries.list(Actor.human(user), filter, WorkItemSort.NUMBER_ASC, KeysetPage(200)).rows.map { it.number }
 
     @Test
     fun `count reveals only what the clearance allows`() {
-        assertThat(queries.count(low, inPt)).isEqualTo(10)
-        assertThat(queries.count(mid, inPt)).isEqualTo(20)
-        assertThat(queries.count(high, inPt)).isEqualTo(30)
+        assertThat(queries.count(Actor.human(low), inPt)).isEqualTo(10)
+        assertThat(queries.count(Actor.human(mid), inPt)).isEqualTo(20)
+        assertThat(queries.count(Actor.human(high), inPt)).isEqualTo(30)
     }
 
     @Test
     fun `user without group, unknown user, user without view and user of another project see nothing`() {
         listOf(nobody, unknown, editOnly, foreign).forEach { user ->
-            assertThat(queries.count(user, inPt)).isZero()
+            assertThat(queries.count(Actor.human(user), inPt)).isZero()
             assertThat(numbers(user)).isEmpty()
         }
     }
@@ -155,16 +156,16 @@ class WorkItemQueriesAccessIT : PostgresTestBase() {
     @Test
     fun `a user with two roles sees every row once and with the higher clearance`() {
         assertThat(numbers(twoRoles)).isEqualTo((1L..30L).toList())
-        assertThat(queries.count(twoRoles, inPt)).isEqualTo(30)
+        assertThat(queries.count(Actor.human(twoRoles), inPt)).isEqualTo(30)
         assertThat(numbers(sameRoleTwice)).isEqualTo((1L..30L).toList())
-        assertThat(queries.count(sameRoleTwice, inPt)).isEqualTo(30)
+        assertThat(queries.count(Actor.human(sameRoleTwice), inPt)).isEqualTo(30)
     }
 
     @Test
     fun `pages of a restricted user are full and show no gap for hidden rows`() {
-        val first = queries.list(low, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4))
-        val second = queries.list(low, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4, first.next))
-        val third = queries.list(low, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4, second.next))
+        val first = queries.list(Actor.human(low), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4))
+        val second = queries.list(Actor.human(low), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4, first.next))
+        val third = queries.list(Actor.human(low), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(4, second.next))
         assertThat(first.rows.map { it.number }).containsExactly(1, 4, 7, 10)
         assertThat(second.rows.map { it.number }).containsExactly(13, 16, 19, 22)
         assertThat(third.rows.map { it.number }).containsExactly(25, 28)
@@ -183,41 +184,43 @@ class WorkItemQueriesAccessIT : PostgresTestBase() {
                 WorkItemFilter(statusCategory = "open"),
             )
         listOf(low, mid, high, twoRoles, editOnly, foreign, nobody).forEach { user ->
-            filters.forEach { f -> assertThat(queries.count(user, f)).`as`("$user $f").isEqualTo(numbers(user, f).size.toLong()) }
+            filters.forEach { f ->
+                assertThat(queries.count(Actor.human(user), f)).`as`("$user $f").isEqualTo(numbers(user, f).size.toLong())
+            }
         }
     }
 
     @Test
     fun `filter and access are combined before counting`() {
         // Nummern 1 bis 6 sind done; davon sieht low nur 1 und 4
-        assertThat(queries.count(low, WorkItemFilter(projectId = pt, statusCategory = "done"))).isEqualTo(2)
+        assertThat(queries.count(Actor.human(low), WorkItemFilter(projectId = pt, statusCategory = "done"))).isEqualTo(2)
         assertThat(numbers(low, WorkItemFilter(projectId = pt, statusCategory = "done"))).containsExactly(1, 4)
     }
 
     @Test
     fun `without project filter a user sees only projects where a role grants view`() {
-        assertThat(queries.count(foreign, WorkItemFilter())).isEqualTo(5)
-        assertThat(queries.count(low, WorkItemFilter())).isEqualTo(10)
+        assertThat(queries.count(Actor.human(foreign), WorkItemFilter())).isEqualTo(5)
+        assertThat(queries.count(Actor.human(low), WorkItemFilter())).isEqualTo(10)
     }
 
     @Test
     fun `a cursor pointing at a hidden row does not reveal it`() {
-        val hidden = queries.list(high, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(1)).next // Cursor hinter Nummer 1
-        val afterHidden = queries.list(high, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(1, hidden)).next // Cursor hinter Nummer 2 (internal)
-        val page = queries.list(low, inPt, WorkItemSort.NUMBER_ASC, KeysetPage(3, afterHidden))
+        val hidden = queries.list(Actor.human(high), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(1)).next // Cursor hinter Nummer 1
+        val afterHidden = queries.list(Actor.human(high), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(1, hidden)).next // hinter Nummer 2
+        val page = queries.list(Actor.human(low), inPt, WorkItemSort.NUMBER_ASC, KeysetPage(3, afterHidden))
         assertThat(page.rows.map { it.number }).containsExactly(4, 7, 10)
     }
 
     @Test
     fun `rank order applies the same access rule`() {
-        val page = queries.list(low, inPt, WorkItemSort.RANK_ASC, KeysetPage(200))
+        val page = queries.list(Actor.human(low), inPt, WorkItemSort.RANK_ASC, KeysetPage(200))
         assertThat(page.rows.map { it.rank }).containsExactly("01", "04", "07", "10", "13", "16", "19", "22", "25", "28")
     }
 
     @Test
     fun `revoking the membership takes effect on the next call`() {
-        assertThat(queries.count(high, inPt)).isEqualTo(30)
+        assertThat(queries.count(Actor.human(high), inPt)).isEqualTo(30)
         jdbc.sql("DELETE FROM group_member WHERE user_id = :u").param("u", high).update()
-        assertThat(queries.count(high, inPt)).isZero()
+        assertThat(queries.count(Actor.human(high), inPt)).isZero()
     }
 }

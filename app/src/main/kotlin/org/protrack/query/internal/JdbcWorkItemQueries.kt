@@ -1,5 +1,6 @@
 package org.protrack.query.internal
 
+import org.protrack.common.Actor
 import org.protrack.query.AccessPredicate
 import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
@@ -20,12 +21,12 @@ class JdbcWorkItemQueries(
     private val jdbc: JdbcClient,
 ) : WorkItemQueries {
     override fun list(
-        userId: UUID,
+        actor: Actor,
         filter: WorkItemFilter,
         sort: WorkItemSort,
         page: KeysetPage,
     ): WorkItemPage {
-        val access = AccessPredicate.workItem("w", userId)
+        val access = AccessPredicate.workItem("w", actor)
         val conditions = mutableListOf(access.sql)
         val params = access.params.toMutableMap()
         addFilter(filter, conditions, params)
@@ -87,10 +88,10 @@ class JdbcWorkItemQueries(
     }
 
     override fun count(
-        userId: UUID,
+        actor: Actor,
         filter: WorkItemFilter,
     ): Long {
-        val access = AccessPredicate.workItem("w", userId)
+        val access = AccessPredicate.workItem("w", actor)
         val conditions = mutableListOf(access.sql)
         val params = access.params.toMutableMap()
         addFilter(filter, conditions, params)

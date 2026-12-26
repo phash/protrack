@@ -1,7 +1,7 @@
 package org.protrack.workflow.http
 
 import org.protrack.common.Actor
-import org.protrack.identity.CurrentAccount
+import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.ProjectException
@@ -18,7 +18,7 @@ import java.util.UUID
 class WorkflowScope(
     private val projects: Projects,
     private val access: ProjectAccess,
-    private val currentAccount: CurrentAccount,
+    private val currentActor: CurrentActor,
 ) {
     data class InProject(
         val actor: Actor,
@@ -26,7 +26,7 @@ class WorkflowScope(
     )
 
     /** Der angemeldete Benutzer; auf `/api/v1/admin` ein Administrator, dafür sorgt das Modul `web`. */
-    fun actor(): Actor = Actor.human(currentAccount.require().id)
+    fun actor(): Actor = currentActor.require()
 
     fun visible(key: String): InProject {
         val actor = actor()
@@ -43,5 +43,5 @@ class WorkflowScope(
         actor: Actor,
         projectId: UUID,
         action: PermissionAction,
-    ) = access.can(actor.principalId!!, projectId, action)
+    ) = access.can(actor, projectId, action)
 }

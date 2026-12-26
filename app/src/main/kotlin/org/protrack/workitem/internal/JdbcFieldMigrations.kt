@@ -236,7 +236,7 @@ class JdbcFieldMigrations(
         private fun isVisible(ticket: Ticket): Boolean =
             ticket.levelId in
                 visibleLevels.getOrPut(ticket.projectId) {
-                    actor.principalId?.let { access.clearedLevels(it, ticket.projectId, PermissionAction.VIEW) }.orEmpty()
+                    access.clearedLevels(actor, ticket.projectId, PermissionAction.VIEW)
                 }
 
         fun report(): MigrationReport {
@@ -271,17 +271,15 @@ class JdbcFieldMigrations(
         actor: Actor,
         projectId: UUID?,
     ) {
-        val principalId = actor.principalId
-        val isAdmin = principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
-        val isBlockedAgent = actor.kind == ActorKind.AGENT && PermissionAction.START_MIGRATION.agentBlocked
+        // Vor der Sicht auf das Projekt, wie ein geschlossener Endpunkt (Spec S1-7 4.4): Jeder Agent bekommt dieselbe Antwort.
+        if (actor.kind == ActorKind.AGENT) throw forbidden()
+        val isAdmin = actor.principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
         if (projectId == null) {
-            if (!isAdmin || isBlockedAgent) throw forbidden()
+            if (!isAdmin) throw forbidden()
             return
         }
-
-        fun can(action: PermissionAction) = principalId != null && access.can(principalId, projectId, action)
-        if (!isAdmin && !can(PermissionAction.VIEW)) throw WorkItemException("project.notFound", 404)
-        if (isBlockedAgent || !can(PermissionAction.START_MIGRATION)) throw forbidden()
+        if (!isAdmin && !access.can(actor, projectId, PermissionAction.VIEW)) throw WorkItemException("project.notFound", 404)
+        if (!access.can(actor, projectId, PermissionAction.START_MIGRATION)) throw forbidden()
     }
 
     private fun checkAllowed(

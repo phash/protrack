@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
+import org.protrack.testsupport.AgentsActConfig
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -16,6 +18,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+@Import(AgentsActConfig::class)
 class CommentsIT : WorkItemTreeTestBase() {
     @Autowired lateinit var comments: Comments
 

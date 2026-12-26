@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import org.protrack.common.Actor
 import org.protrack.perf.data.CopyDataGenerator
 import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.testsupport.PerfPostgres
@@ -170,7 +171,7 @@ class KernelOperationsTest {
     @Test
     fun `gantt plan rows come from the partial index of scheduled rows, not from a scan of all plan rows`() {
         val user = userByLogin("user00000")
-        val acc = AccessPredicate.workItem("w", user.userId)
+        val acc = AccessPredicate.workItem("w", Actor.human(user.userId))
         // statement of KernelOperations.ganttLoad (plan rows); arch-1m: perf/results/2026-12-07/logs/explain-variants.txt
         val plan =
             jdbc

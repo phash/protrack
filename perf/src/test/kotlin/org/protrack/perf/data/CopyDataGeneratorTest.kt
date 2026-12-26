@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.protrack.common.Actor
 import org.protrack.perf.PerfContext
 import org.protrack.perf.testsupport.PerfPostgres
 import org.protrack.project.PermissionAction
@@ -204,7 +205,7 @@ class CopyDataGeneratorTest {
                     .param(login)
                     .query(UUID::class.java)
                     .single()
-            val f = AccessPredicate.workItem("w", user)
+            val f = AccessPredicate.workItem("w", Actor.human(user))
             return jdbc
                 .sql("SELECT count(*) FROM v_workitem_item_v1 w WHERE w.project_id = :p AND ${f.sql}")
                 .params(f.params)

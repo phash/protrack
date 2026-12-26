@@ -186,12 +186,12 @@ class WorkItemSearchAccessIT : SearchTestBase() {
     ) : ProjectAccess by access {
         var reads = 0
 
-        override fun visibleProjects(userId: UUID): List<Project> {
+        override fun visibleProjects(actor: Actor): List<Project> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue()
             assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
                 .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ)
             reads++
-            return change(access.visibleProjects(userId))
+            return change(access.visibleProjects(actor))
         }
     }
 

@@ -1,7 +1,7 @@
 package org.protrack.project.http
 
-import org.protrack.identity.CurrentAccount
 import org.protrack.identity.Groups
+import org.protrack.project.CurrentActor
 import org.protrack.project.Membership
 import org.protrack.project.PermissionAction
 import org.protrack.project.PermissionSchemes
@@ -82,7 +82,7 @@ class ProjectController(
     private val projects: Projects,
     private val access: ProjectAccess,
     private val guard: ProjectGuard,
-    private val currentAccount: CurrentAccount,
+    private val currentActor: CurrentActor,
     private val roles: Roles,
     private val permissionSchemes: PermissionSchemes,
     private val securitySchemes: SecuritySchemes,
@@ -91,13 +91,13 @@ class ProjectController(
     /** Projekte, in denen der Benutzer „ansehen“ hat; das Admin-Kennzeichen erweitert die Liste nicht (Spec 7.4). */
     @GetMapping
     fun list(): List<ProjectResponse> {
-        val account = currentAccount.require()
+        val caller = currentActor.caller()
         // „Ansehen“ steht für jedes Projekt der Liste schon fest.
-        return access.visibleProjects(account.id).map {
+        return access.visibleProjects(caller.actor).map {
             ProjectResponse.of(
                 it,
-                canAdminister = account.isAdmin || access.can(account.id, it.id, PermissionAction.ADMINISTER),
-                canDeployWorkflows = access.can(account.id, it.id, PermissionAction.DEPLOY_WORKFLOW),
+                canAdminister = guard.administers(caller, it.id),
+                canDeployWorkflows = access.can(caller.actor, it.id, PermissionAction.DEPLOY_WORKFLOW),
             )
         }
     }
@@ -189,9 +189,9 @@ class ProjectController(
         project: Project,
         canAdminister: Boolean,
     ): ProjectResponse {
-        val userId = currentAccount.require().id
+        val actor = currentActor.require()
         val canDeployWorkflows =
-            listOf(PermissionAction.DEPLOY_WORKFLOW, PermissionAction.VIEW).all { access.can(userId, project.id, it) }
+            listOf(PermissionAction.DEPLOY_WORKFLOW, PermissionAction.VIEW).all { access.can(actor, project.id, it) }
         return ProjectResponse.of(project, canAdminister, canDeployWorkflows)
     }
 }

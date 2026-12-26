@@ -198,7 +198,7 @@ abstract class WorkItemTreeTestBase : PostgresTestBase() {
                 }.list()
         val byId = rows.associateBy { it.id }
         val viewable =
-            rows.mapNotNull { it.ownerId }.distinct().associateWith { access.clearedLevels(it, project.id, VIEW) }
+            rows.mapNotNull { it.ownerId }.distinct().associateWith { access.levelsVisibleTo(it, project.id) }
         rows.forEach { row ->
             val chain = generateSequence(row) { it.parentId?.let(byId::getValue) }.take(rows.size + 1).toList()
             assertThat(chain.size).`as`("Kreis über ${row.number}").isLessThanOrEqualTo(rows.size)
