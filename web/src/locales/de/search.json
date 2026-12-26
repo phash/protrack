@@ -8,7 +8,12 @@
     "submit": "Suchen",
     "reset": "Filter zurücksetzen",
     "blocked": "Nicht gesucht: Bitte prüfen Sie die markierten Bedingungen.",
-    "unreadable": "Der Filter in der Adresse ist nicht lesbar. Es wurde nicht gesucht. Vielleicht wurde der Link beim Kopieren abgeschnitten. Sie können hier einen neuen Filter beginnen.",
+    "unreadable": "Der Filter in der Adresse ist nicht lesbar. Es wurde nicht gesucht. Vielleicht wurde der Link beim Kopieren abgeschnitten, oder er ist größer als erlaubt (höchstens 5 Ebenen, 50 Bedingungen und 3 Sortierungen). Sie können hier einen neuen Filter beginnen.",
+    "addressText": "Text aus der Adresse",
+    "tooLarge": "Nicht gesucht: Möglich sind 50 Bedingungen, der Suchtext zählt mit.",
+    "waiting": "Die Suche wartet auf die Ticketnummer …",
+    "crashed": "Dieser Filter lässt sich nicht anzeigen.",
+    "discard": "Filter verwerfen",
     "changed": "Der Filter ist geändert, aber noch nicht gesucht. Die Treffer gehören zum vorigen Filter.",
     "inHistory": "Dieser Filter ist zu lang für die Adresse. „Zurück“ und Neuladen finden ihn in diesem Browser wieder, ein kopierter Link enthält ihn nicht."
   },
@@ -22,7 +27,7 @@
   "quick": {
     "title": "Schnellfilter",
     "mine": "Mir zugewiesen",
-    "open": "Offen",
+    "unfinished": "Nicht erledigt",
     "agents": "Durch Agenten geändert",
     "locked": "Schnellfilter gehen nur, wenn alle Bedingungen gelten müssen."
   },
@@ -113,6 +118,7 @@
     "principal": "Geändert von",
     "from": "Ab (einschließlich)",
     "to": "Bis (ausschließlich)",
+    "zone": "Uhrzeiten gelten in der Zeitzone dieses Browsers ({{zone}}).",
     "changedHint": "Alle Angaben müssen auf dieselbe Änderung passen. Auch Anlegen und Kommentare zählen."
   },
   "people": {
@@ -126,7 +132,10 @@
   },
   "sort": {
     "title": "Sortierung",
-    "default": "Ohne Angabe nach Projekt und Nummer.",
+    "auto": "Automatisch",
+    "autoHint": "Nach Relevanz, wenn genau ein Suchtext für alle Treffer gilt, sonst nach Projekt und Nummer.",
+    "byRelevance": "Sortiert nach Relevanz (automatisch).",
+    "byNumber": "Sortiert nach Projekt und Nummer (automatisch).",
     "row": "Sortierung {{number}}",
     "field": "Sortieren nach",
     "direction": "Richtung",

@@ -10,6 +10,8 @@ const grouped = (value: number): string => String(value).replace(/\B(?=(\d{3})+$
 /** Trefferliste, nur zu lesen. */
 export function ResultList(props: {
   search: Search;
+  /** Was über die Reihenfolge zu sagen ist; null, wenn sie gewählt ist. */
+  order: string | null;
   /** Name der Bedingung oder Stelle, zu der ein Fehler gehört; null ohne eine. */
   placeOf(error: unknown): string | null;
   /** Sucht dieselbe Abfrage noch einmal von vorn. */
@@ -80,6 +82,7 @@ export function ResultList(props: {
           )}
         </>
       )}
+      {props.order !== null && results !== null && results.rows.length > 0 && <p>{props.order}</p>}
       {results !== null && results.rows.length > 0 && (
         <div
           ref={table}

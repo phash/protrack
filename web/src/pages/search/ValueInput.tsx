@@ -20,7 +20,7 @@ import {
   type Input,
   type People,
 } from './filterModel';
-import { findTicket, MAX_PEOPLE, type Person, type QueryField } from './queryApi';
+import { MAX_PEOPLE, type Person, type QueryField } from './queryApi';
 
 /** Was die Eingaben außer ihrem Feld brauchen; für alle Zeilen dasselbe. */
 export interface InputContext {
@@ -30,8 +30,9 @@ export interface InputContext {
   /** Konten zu einem Teil des Namens; ein leerer Text wird nur einmal geladen. */
   loadPeople(text: string, signal: AbortSignal): Promise<Person[]>;
   /** Bekannte Tickets: ID und Bezeichnung. */
-  tickets: Readonly<Record<string, string>>;
-  learnTicket(id: string, name: string): void;
+  tickets: ReadonlyMap<string, string>;
+  /** Schlägt die in der Zeile [key] eingetippte Nummer nach und übernimmt das Ticket. */
+  applyTicket(key: number, typed: string): void;
 }
 
 /** Verknüpft eine Eingabe mit den Meldungen ihrer Zeile. */
@@ -206,7 +207,7 @@ function PeopleInput(props: {
   const others = ids.filter((id) => id !== ME && !found.some((person) => person.id === id));
   const accounts = [ME, ...others, ...found.map((person) => person.id)];
   const nameOf = (id: string): string =>
-    id === ME ? t('search:people.me') : (people.names[id] ?? t('search:people.unknown'));
+    id === ME ? t('search:people.me') : (people.names.get(id) ?? t('search:people.unknown'));
   const options = accounts.map((id) => {
     const checked = ids.includes(id);
     return {
@@ -258,48 +259,17 @@ function PeopleInput(props: {
 
 /** Ein Ticket über seine Nummer; der Server vergleicht mit der ID. */
 function TicketInput(props: {
-  id: string | null;
+  input: Input & { kind: 'ticket' };
   issues: IssueProps;
   context: InputContext;
-  onChange(id: string): void;
+  onChange(input: Input): void;
+  onApply(): void;
 }): JSX.Element {
   const { t } = useTranslation(['search']);
-  const errorText = useErrorText();
   const hintId = useId();
-  const { projectKey, tickets, learnTicket } = props.context;
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  /** Zählt die Anfragen; nur die Antwort auf die letzte zählt. */
-  const latest = useRef(0);
-  useEffect(
-    () => () => {
-      latest.current += 1;
-    },
-    [],
-  );
-
-  async function apply(): Promise<void> {
-    const match = /^(?:([A-Z][A-Z0-9]{1,9})-)?0*(\d{1,18})$/.exec(text.trim().toUpperCase());
-    const key = match?.[1] ?? projectKey;
-    const number = match?.[2];
-    if (number === undefined || key === null) {
-      setError(t('search:value.ticketInvalid'));
-      return;
-    }
-    setError(null);
-    const request = (latest.current += 1);
-    try {
-      const ticket = await findTicket(key, number);
-      if (latest.current !== request) return;
-      learnTicket(ticket.id, `${key}-${ticket.number} ${ticket.title}`);
-      props.onChange(ticket.id);
-      setText('');
-    } catch (e) {
-      if (latest.current === request) setError(errorText(e));
-    }
-  }
-
-  const { id } = props;
+  const { input, onChange, onApply } = props;
+  const { projectKey, tickets } = props.context;
+  const { id, typed } = input;
   return (
     <>
       <label>
@@ -308,17 +278,14 @@ function TicketInput(props: {
           autoComplete="off"
           {...props.issues}
           aria-describedby={[props.issues['aria-describedby'], hintId].filter(Boolean).join(' ')}
-          value={text}
-          onChange={(e) => {
-            latest.current += 1;
-            setText(e.target.value);
-          }}
+          value={typed}
+          onChange={(e) => onChange({ ...input, typed: e.target.value, failure: null })}
           onKeyDown={(e) => {
-            if (takesEnter(e)) void apply();
+            if (takesEnter(e)) onApply();
           }}
         />
       </label>{' '}
-      <button type="button" onClick={() => void apply()}>
+      <button type="button" onClick={onApply}>
         {t('search:value.ticketApply')}
       </button>{' '}
       <small id={hintId}>
@@ -328,9 +295,10 @@ function TicketInput(props: {
       </small>
       <p role="status">
         {id !== null &&
-          t('search:value.ticketChosen', { name: tickets[id] ?? t('search:value.ticketUnknown') })}
+          t('search:value.ticketChosen', {
+            name: tickets.get(id) ?? t('search:value.ticketUnknown'),
+          })}
       </p>
-      {error !== null && <p role="alert">{error}</p>}
     </>
   );
 }
@@ -467,6 +435,7 @@ function ChangeInput(props: {
 }): JSX.Element {
   const { t } = useTranslation(['search']);
   const { input, issues, onChange } = props;
+  const zoneId = useId();
   const actorName = (actor: string): string =>
     actor === 'human'
       ? t('search:value.human')
@@ -480,6 +449,7 @@ function ChangeInput(props: {
         type="datetime-local"
         step={1}
         {...issues}
+        aria-describedby={[issues['aria-describedby'], zoneId].filter(Boolean).join(' ')}
         value={toLocal(input[name])}
         onChange={(e) => onChange({ ...input, [name]: toInstant(e.target.value) })}
       />
@@ -502,7 +472,10 @@ function ChangeInput(props: {
           ))}
         </select>
       </label>{' '}
-      {instant(t('search:value.from'), 'from')} {instant(t('search:value.to'), 'to')}
+      {instant(t('search:value.from'), 'from')} {instant(t('search:value.to'), 'to')}{' '}
+      <small id={zoneId}>
+        {t('search:value.zone', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
+      </small>
       <PeopleInput
         legend={t('search:value.principal')}
         single
@@ -518,6 +491,7 @@ function ChangeInput(props: {
 
 /** Eingabe des Werts einer Bedingung, je nach Datentyp des Felds. */
 export function ValueInput(props: {
+  rowKey: number;
   info: QueryField;
   op: string;
   input: Input;
@@ -610,10 +584,11 @@ export function ValueInput(props: {
     case 'ticket':
       return (
         <TicketInput
-          id={input.id}
+          input={input}
           issues={issues}
           context={context}
-          onChange={(id) => onChange({ kind: 'ticket', id })}
+          onChange={onChange}
+          onApply={() => context.applyTicket(props.rowKey, input.typed)}
         />
       );
     case 'change':

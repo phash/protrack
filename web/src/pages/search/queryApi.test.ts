@@ -67,3 +67,13 @@ test('eine wartende Anfrage geht nach dem Abbruch nie hinaus', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(calls).toHaveLength(2);
 });
+
+test('ein Text, der sich nicht in eine Adresse schreiben lässt, belegt keinen Platz', async () => {
+  const { calls } = mockFetch(() => ({ json: [] }));
+  const api = queryApi(null);
+  for (let i = 0; i < MAX_RUNNING; i += 1) {
+    await expect(api.people('\ud800', never)).rejects.toBeInstanceOf(URIError);
+  }
+  await expect(api.people('a', never)).resolves.toEqual([]);
+  expect(calls).toHaveLength(1);
+});

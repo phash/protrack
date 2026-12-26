@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { initI18n } from './i18n';
 import { AppRoutes } from './routes';
 import { mockFetch, problem } from './test/mockFetch';
+import { FIELDS } from './test/query';
 
 vi.mock('./gantt/GanttSpikePage', () => ({
   GanttSpikePage: () => <p>Gantt-Spike</p>,
@@ -18,7 +19,7 @@ function Probe() {
   return <span data-testid="location">{pathname + search}</span>;
 }
 
-async function renderAt(path: string) {
+async function renderAt(path: string | { pathname: string; state: unknown }) {
   const i18n = await initI18n('de');
   return render(
     <I18nextProvider i18n={i18n}>
@@ -193,7 +194,28 @@ test('Suche: ohne Sitzung bleibt der Filter hinter # bis nach der Anmeldung erha
   await waitFor(() =>
     expect(calls.find((c) => c.path === '/api/v1/projects/PT/work-items/query')?.body).toEqual({
       ...filter,
+      sort: [{ field: 'relevance', direction: 'desc' }],
       count: true,
     }),
+  );
+});
+
+test('Suche: ein langer Filter aus dem Verlauf übersteht die Anmeldung', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const where = { field: 'title', op: 'eq', value: 'x'.repeat(7000) };
+  const { calls } = mockFetch((call) => {
+    if (call.path === '/api/v1/session') {
+      return call.method === 'POST' ? { json: ADA } : problem(401, 'auth.required');
+    }
+    if (call.path.endsWith('/query')) return { json: { rows: [], next: null, count: null } };
+    return { json: call.path.endsWith('/query-fields') ? FIELDS : [] };
+  });
+  await renderAt({ pathname: '/suche', state: { filter: JSON.stringify({ where }) } });
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Anmeldename'), 'ada');
+  await user.type(screen.getByLabelText('Passwort'), 'passwort-123456');
+  await user.click(screen.getByRole('button', { name: 'Anmelden' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path === '/api/v1/work-items/query')?.body).toMatchObject({ where }),
   );
 });

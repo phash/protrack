@@ -1,6 +1,13 @@
 import { Decimal, formatDecimal, parseDecimal } from '../../api/decimal';
 import type { QueryField, QueryOption } from './queryApi';
-import { isCondition, type Condition, type Filter, type Node, type Sort } from './queryUrl';
+import {
+  isCondition,
+  MAX_CONDITIONS,
+  type Condition,
+  type Filter,
+  type Node,
+  type Sort,
+} from './queryUrl';
 
 /** Entwurf des Filters, wie ihn der Baukasten zeigt: Zeilen und eine Ebene Gruppen. */
 export interface Draft {
@@ -40,7 +47,11 @@ export type Input =
   | { kind: 'numbers'; text: string }
   | { kind: 'days'; days: Day[] }
   | { kind: 'flag'; flag: boolean | null }
-  | { kind: 'ticket'; id: string | null }
+  /**
+   * [typed] ist eine eingetippte, noch nicht übernommene Nummer; solange sie dasteht, gilt [id] nicht. [failure] ist der Text,
+   * warum es zu ihr kein Ticket gibt.
+   */
+  | { kind: 'ticket'; id: string | null; typed: string; failure: string | null }
   | { kind: 'change'; by: string; principal: string | null; from: string; to: string }
   /** Hier nicht darstellbar; geht unverändert hinaus. */
   | { kind: 'raw'; value: unknown };
@@ -55,7 +66,8 @@ export interface SortRow {
 
 /** Was über Konten bekannt ist. */
 export interface People {
-  names: Readonly<Record<string, string>>;
+  /** Eine `Map`, denn gefragt wird mit IDs aus der Adresse: An einem Objekt fände `constructor` etwas. */
+  names: ReadonlyMap<string, string>;
   /** Ob [names] jedes wählbare Konto enthält; null: noch nicht geladen. */
   complete: boolean | null;
 }
@@ -64,6 +76,7 @@ export type ProblemCode =
   | 'chooseField'
   | 'missing'
   | 'ticketMissing'
+  | 'ticketTyped'
   | 'fieldGone'
   | 'operatorGone'
   | 'optionGone'
@@ -89,13 +102,9 @@ export type Paths = [path: string, key: number][];
 /** Schlüssel des Suchfelds in [Paths]; Zeilen beginnen bei 1. */
 export const TEXT_KEY = 0;
 
-export const MAX_SORTS = 3;
 export const CATEGORIES = ['open', 'in_progress', 'done'];
 export const ACTORS = ['human', 'agent', 'system'];
 export const ME = 'me';
-
-/** Mehr zeigt der Baukasten nicht; der Server lehnt es ohnehin ab. */
-const MAX_CONDITIONS = 50;
 
 const LIST_OPS = ['in', 'notIn', 'hasAny', 'hasAll', 'hasNone'];
 const EMPTY_OPS = ['empty', 'notEmpty'];
@@ -129,14 +138,17 @@ export const newGroup = (): Group => ({ key: nextKey(), combine: 'or', rows: [ne
 export const newSort = (): SortRow => ({ key: nextKey(), field: 'title', direction: 'asc' });
 
 /** Vergleich mit mehreren Werten, zu dem auch der mit einem gehört. */
-const MANY: Record<string, string> = { eq: 'in', ne: 'notIn' };
+const MANY: ReadonlyMap<string, string> = new Map([
+  ['eq', 'in'],
+  ['ne', 'notIn'],
+]);
 
 const joinsOne = ({ dataType }: QueryField): boolean =>
   ['id', 'status_category', 'select', 'user'].includes(dataType);
 
 /** Vergleiche zur Wahl. Wo man Werte ankreuzt, ist „ist“ ein Vergleich, gleich wie viele Werte es sind. */
 export const operatorsOf = (info: QueryField): string[] =>
-  joinsOne(info) ? info.ops.filter((op) => !info.ops.includes(MANY[op] ?? '')) : info.ops;
+  joinsOne(info) ? info.ops.filter((op) => !info.ops.includes(MANY.get(op) ?? '')) : info.ops;
 
 function emptyInput(info: QueryField, op: string): Input {
   if (EMPTY_OPS.includes(op)) return { kind: 'none' };
@@ -159,7 +171,7 @@ function emptyInput(info: QueryField, op: string): Input {
     case 'boolean':
       return { kind: 'flag', flag: null };
     case 'ticket':
-      return { kind: 'ticket', id: null };
+      return { kind: 'ticket', id: null, typed: '', failure: null };
     case 'changes':
       return { kind: 'change', by: '', principal: null, from: '', to: '' };
     default:
@@ -205,7 +217,10 @@ export function choicesOf(info: QueryField, selected: string[]): Choice[] {
   for (const { id, name, archived } of options) {
     const twin = merges ? choices.find((choice) => choice.name === name) : undefined;
     if (twin === undefined) choices.push({ ids: [id], name, archived, detail: null });
-    else twin.ids.push(id);
+    else {
+      twin.ids.push(id);
+      twin.archived &&= archived;
+    }
   }
   const single = choices.flatMap((choice) => {
     const chosen = choice.ids.filter((id) => selected.includes(id));
@@ -254,6 +269,8 @@ function readChange(value: unknown): Input | null {
     return null;
   }
   const { by, principal, from, to } = Object.fromEntries(parts) as Record<string, string>;
+  // Leer hieße im Baukasten „beliebig“; der Server lehnt es ab, und das soll so bleiben.
+  if (principal === '') return null;
   if (by !== undefined && !ACTORS.includes(by)) return null;
   const isInstant = (text: string | undefined): boolean =>
     text === undefined || (INSTANT.test(text) && !Number.isNaN(Date.parse(text)));
@@ -301,7 +318,7 @@ function readInput(info: QueryField, { op, value }: Condition): Input | null {
     case 'flag':
       return typeof value === 'boolean' ? { kind: 'flag', flag: value } : null;
     case 'ticket':
-      return isText(value) ? { kind: 'ticket', id: value } : null;
+      return isText(value) ? { kind: 'ticket', id: value, typed: '', failure: null } : null;
     case 'change':
       return readChange(value);
     default:
@@ -315,7 +332,7 @@ function readRow(condition: Condition, fields: QueryField[]): Row {
   const input = info === undefined ? null : readInput(info, condition);
   const row = { key: nextKey(), field, checked: true };
   if (info === undefined || input === null) return { ...row, op, input: { kind: 'raw', value } };
-  const many = MANY[op];
+  const many = MANY.get(op);
   const joined = many !== undefined && joinsOne(info) && info.ops.includes(many);
   return { ...row, op: joined ? many : op, input };
 }
@@ -387,7 +404,6 @@ function readTree(
   const read = readItems(top.nodes, fields);
   if (read === null) return null;
   const { items, paths } = read;
-  if (paths.length + textPaths.length > MAX_CONDITIONS) return null;
   return { draft: { text, combine: top.combine, items }, paths: [...textPaths, ...paths] };
 }
 
@@ -438,6 +454,7 @@ function inputProblem(row: Row, info: QueryField): ProblemCode | null {
     case 'flag':
       return input.flag === null ? 'missing' : null;
     case 'ticket':
+      if (input.typed.trim() !== '') return 'ticketTyped';
       return input.id === null ? 'ticketMissing' : null;
     case 'change':
       return input.by === '' && input.principal === null && input.from === '' && input.to === ''
@@ -448,11 +465,11 @@ function inputProblem(row: Row, info: QueryField): ProblemCode | null {
   }
 }
 
-const GONE: Record<string, ProblemCode> = {
-  project: 'projectGone',
-  type: 'typeGone',
-  status: 'statusGone',
-};
+const GONE: ReadonlyMap<string, ProblemCode> = new Map([
+  ['project', 'projectGone'],
+  ['type', 'typeGone'],
+  ['status', 'statusGone'],
+]);
 
 /** Was der Suche nicht im Weg steht, an der Zeile aber gesagt werden muss: Der Filter findet weniger, als er vermuten lässt. */
 function notice(row: Row, info: QueryField, people: People): ProblemCode | null {
@@ -460,7 +477,7 @@ function notice(row: Row, info: QueryField, people: People): ProblemCode | null 
   if (input.kind === 'raw') return 'notEditable';
   if (input.kind === 'ids' && info.dataType === 'id') {
     const isKnown = (id: string): boolean => info.options.some((option) => option.id === id);
-    return input.ids.every(isKnown) ? null : (GONE[info.field] ?? null);
+    return input.ids.every(isKnown) ? null : (GONE.get(info.field) ?? null);
   }
   const accounts =
     input.kind === 'people'
@@ -468,7 +485,7 @@ function notice(row: Row, info: QueryField, people: People): ProblemCode | null 
       : input.kind === 'change' && input.principal !== null
         ? [input.principal]
         : [];
-  if (accounts.every((id) => id === ME || people.names[id] !== undefined)) return null;
+  if (accounts.every((id) => id === ME || people.names.has(id))) return null;
   if (people.complete === null) return null;
   return people.complete ? 'accountGone' : 'accountUnknown';
 }
@@ -533,7 +550,7 @@ function writeRow({ field, op, input }: Row, fields: QueryField[]): Condition {
   let sentOp = op;
   if (Array.isArray(value) && input.kind !== 'raw') {
     const info = fields.find((f) => f.field === field);
-    const single = Object.keys(MANY).find((one) => MANY[one] === op);
+    const single = [...MANY.keys()].find((one) => MANY.get(one) === op);
     if (value.length === 1 && single !== undefined && info !== undefined && joinsOne(info)) {
       sentOp = single;
     }
@@ -587,6 +604,45 @@ export function writeDraft(draft: Draft, fields: QueryField[]): { filter: Filter
     sort.forEach((row, i) => paths.push([`sort[${i}]`, row.key]));
   }
   return { filter, paths };
+}
+
+/** Ersetzt die Zeile mit [key]; ohne sie bleibt der Entwurf, wie er ist. */
+export function changeRow(draft: Draft, key: number, change: (row: Row) => Row): Draft {
+  const one = (row: Row): Row => (row.key === key ? change(row) : row);
+  const items = draft.items.map((item) =>
+    isGroup(item) ? { ...item, rows: item.rows.map(one) } : one(item),
+  );
+  return { ...draft, items };
+}
+
+export const countConditions = (draft: Draft): number =>
+  rowsOf(draft).length + (draft.text.trim() === '' ? 0 : 1);
+
+export const isTooLarge = (draft: Draft): boolean => countConditions(draft) > MAX_CONDITIONS;
+
+function textsIn(node: Node): { all: number; required: number } {
+  if (isCondition(node)) {
+    const count = node.field === 'text' ? 1 : 0;
+    return { all: count, required: count };
+  }
+  const isAnd = 'and' in node;
+  const children = isAnd ? node.and : 'or' in node ? node.or : [node.not];
+  const counts = children.map(textsIn);
+  return {
+    all: counts.reduce((sum, count) => sum + count.all, 0),
+    required: isAnd ? counts.reduce((sum, count) => sum + count.required, 0) : 0,
+  };
+}
+
+/**
+ * Ergänzt „Automatisch“: nach Relevanz, wo der Server es erlaubt, also mit genau einem Suchtext, der für alle Treffer gilt.
+ * Sonst bleibt es bei seiner Vorgabe, Projekt und Nummer. In der Adresse steht das nie.
+ */
+export function withAutoSort(filter: Filter): Filter {
+  if (filter.sort !== undefined || filter.where === undefined) return filter;
+  const { all, required } = textsIn(filter.where);
+  if (all !== 1 || required !== 1) return filter;
+  return { ...filter, sort: [{ field: 'relevance', direction: 'desc' }] };
 }
 
 /** Schlüssel der Zeile, zu der eine vom Server genannte Stelle gehört. */

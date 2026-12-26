@@ -79,7 +79,9 @@ function enqueue<T>(send: () => Promise<T>, signal: AbortSignal): Promise<T> {
     if (signal.aborted) return aborted();
     const start = (): void => {
       running += 1;
-      void send()
+      // Wirft `send` selbst, muss der Platz ebenso frei werden.
+      void Promise.resolve()
+        .then(send)
         .then(resolve, reject)
         .finally(() => {
           running -= 1;

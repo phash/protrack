@@ -21,6 +21,7 @@ const PEOPLE = [
 const page = (rows: unknown[], more: object = {}) => ({
   json: { rows, next: null, count: { value: rows.length, more: false }, ...more },
 });
+const RELEVANCE = [{ field: 'relevance', direction: 'desc' }];
 const isQuery = (call: MockCall) => call.path.endsWith('/query');
 
 function api(
@@ -135,7 +136,9 @@ test('Suchfeld mit der Tastatur: Enter sucht, der Filter steht in der Adresse, Z
   expect(input).toHaveAccessibleDescription(/Anführungszeichen.*schließt.*Adresse/);
   await userEvent.type(input, '"kein Papier" -toner{Enter}');
   const where = { field: 'text', op: 'matches', value: '"kein Papier" -toner' };
-  await waitFor(() => expect(queries().at(-1)?.body).toEqual({ where, count: true }));
+  await waitFor(() =>
+    expect(queries().at(-1)?.body).toEqual({ where, sort: RELEVANCE, count: true }),
+  );
   expect(filterInAddress()).toEqual({ where });
   expect(input).toHaveFocus();
   await userEvent.click(screen.getByText('Browser zurück'));
@@ -352,7 +355,6 @@ test('ein tieferer Baum steht als Text da und geht unverändert hinaus, auch mit
   expect(text).toHaveTextContent('"not"');
   expect(screen.queryByRole('button', { name: 'Bedingung hinzufügen' })).toBeNull();
   await waitFor(() => expect(queries().at(-1)?.body).toEqual({ where, count: true }));
-  await userEvent.click(screen.getByRole('button', { name: 'Sortierung hinzufügen' }));
   const sort = await condition('Sortierung 1');
   await userEvent.selectOptions(within(sort).getByLabelText('Sortieren nach'), 'Priorität');
   await userEvent.selectOptions(within(sort).getByLabelText('Richtung'), 'absteigend');
@@ -376,9 +378,7 @@ test('Relevanz hat keine Richtung; ein Fehler der Sortierung steht an ihrer Zeil
       : undefined,
   );
   await open();
-  await userEvent.click(await screen.findByRole('button', { name: 'Sortierung hinzufügen' }));
   const sort = await condition('Sortierung 1');
-  expect(within(sort).getByLabelText('Sortieren nach')).toHaveFocus();
   await userEvent.selectOptions(within(sort).getByLabelText('Sortieren nach'), 'Relevanz');
   expect(within(sort).queryByLabelText('Richtung')).toBeNull();
   await submit();
@@ -397,14 +397,14 @@ test('Schnellfilter schalten eine Zeile an und aus und suchen sofort', async () 
   const own = { field: 'owner', op: 'eq', value: 'me' };
   await waitFor(() => expect(queries().at(-1)?.body).toMatchObject({ where: { and: [own] } }));
   expect(mine).toHaveAttribute('aria-pressed', 'true');
-  await userEvent.click(screen.getByRole('button', { name: 'Offen' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Nicht erledigt' }));
   await userEvent.click(screen.getByRole('button', { name: 'Durch Agenten geändert' }));
   await waitFor(() =>
     expect(queries().at(-1)?.body).toMatchObject({
       where: {
         and: [
           own,
-          { field: 'statusCategory', op: 'eq', value: 'open' },
+          { field: 'statusCategory', op: 'in', value: ['open', 'in_progress'] },
           { field: 'changed', op: 'matches', value: { by: 'agent' } },
         ],
       },
@@ -637,7 +637,7 @@ test('ein sehr langer Filter bleibt nur im Verlauf, mit Hinweis, und Zurück fin
   fireEvent.change(input, { target: { value: long } });
   await submit();
   const where = { field: 'text', op: 'matches', value: long };
-  await waitFor(() => expect(queries().at(-1)?.body).toEqual({ where, count: true }));
+  await waitFor(() => expect(queries().at(-1)?.body).toMatchObject({ where }));
   expect(screen.getByTestId('address')).toHaveTextContent(/^\/suche$/);
   expect(screen.getByText(/zu lang für die Adresse/)).toBeInTheDocument();
   fireEvent.change(input, { target: { value: 'kurz' } });
@@ -695,4 +695,239 @@ test('ein abgewähltes Konto, das die Liste nicht führt, nimmt den Fokus nicht 
   await userEvent.click(within(row).getByRole('checkbox', { name: 'Konto ohne bekannten Namen' }));
   expect(within(row).queryByRole('checkbox', { name: 'Konto ohne bekannten Namen' })).toBeNull();
   expect(within(row).getByRole('group', { name: 'Werte' })).toHaveFocus();
+});
+
+const ticketAnswers = () => {
+  const open_: Record<string, (reply: MockReply) => void> = {};
+  const mock = api((call) => {
+    const number = /\/work-items\/(\d+)$/.exec(call.path)?.[1];
+    if (number === undefined) return undefined;
+    return new Promise((resolve) => (open_[number] = resolve));
+  });
+  const answer = async (number: string) => {
+    await waitFor(() => expect(open_[number]).toBeDefined());
+    await act(async () =>
+      open_[number]!({ json: { id: `w-${number}`, number: Number(number), title: 'Phase' } }),
+    );
+  };
+  return { ...mock, open_, answer };
+};
+const PARENT = { field: 'parent', op: 'eq', value: 'w-1' };
+
+test('späte Antwort der Ticketsuche: andere Änderungen bleiben', async () => {
+  const { queries, answer } = ticketAnswers();
+  const where = { and: [PARENT, { field: 'priority', op: 'empty' }] };
+  await openWith(where, '/projekte/PT/suche');
+  const row = await condition('Bedingung 1');
+  await userEvent.type(within(row).getByLabelText('Ticketnummer'), '12{Enter}');
+  await userEvent.type(screen.getByRole('searchbox'), 'neu');
+  await userEvent.click(screen.getByRole('button', { name: 'Entfernen: Bedingung 2' }));
+  await answer('12');
+  expect(row).toHaveTextContent('Gewählt: PT-12 Phase');
+  expect(screen.getByRole('searchbox')).toHaveValue('neu');
+  expect(screen.queryByRole('group', { name: 'Bedingung 2' })).toBeNull();
+  await submit();
+  await waitFor(() =>
+    expect(queries().at(-1)?.body).toMatchObject({
+      where: {
+        and: [
+          { field: 'text', value: 'neu' },
+          { ...PARENT, value: 'w-12' },
+        ],
+      },
+    }),
+  );
+});
+
+test.each(['12{Enter}', '12'])(
+  '„Suchen“ wartet auf die Ticketnummer und nimmt nie das alte Ticket: %s',
+  async (typed) => {
+    const { calls, queries, answer } = ticketAnswers();
+    await openWith(PARENT, '/projekte/PT/suche');
+    await result('1 Treffer');
+    const before = queries().length;
+    const row = await condition('Bedingung 1');
+    await userEvent.type(within(row).getByLabelText('Ticketnummer'), typed);
+    await submit();
+    expect(screen.getByText(/Die Suche wartet auf die Ticketnummer/)).toBeInTheDocument();
+    expect(queries()).toHaveLength(before);
+    await answer('12');
+    await waitFor(() => expect(queries()).toHaveLength(before + 1));
+    expect(queries().at(-1)?.body).toMatchObject({ where: { and: [{ value: 'w-12' }] } });
+    expect(row).toHaveTextContent('Gewählt: PT-12 Phase');
+    expect(screen.queryByText(/Die Suche wartet/)).toBeNull();
+    expect(calls.filter((c) => c.path.endsWith('/work-items/12'))).toHaveLength(1);
+  },
+);
+
+test('eine Nummer ohne Ticket sperrt die Suche; eine Änderung beim Warten bricht sie ab', async () => {
+  const { queries, open_, answer } = ticketAnswers();
+  await openWith(PARENT, '/projekte/PT/suche');
+  await result('1 Treffer');
+  const before = queries().length;
+  const row = await condition('Bedingung 1');
+  const input = within(row).getByLabelText('Ticketnummer');
+  await userEvent.type(input, 'x');
+  await submit();
+  await waitFor(() => expect(row).toHaveTextContent('Das ist keine Ticketnummer.'));
+  expect(input).toBeInvalid();
+  await userEvent.clear(input);
+  await userEvent.type(input, '13');
+  await submit();
+  await waitFor(() => expect(open_['13']).toBeDefined());
+  await act(async () => open_['13']!(problem(404, 'workItem.notFound')));
+  await waitFor(() => expect(row).toHaveTextContent('Das Ticket wurde nicht gefunden.'));
+  expect(screen.getByText(/^Nicht gesucht/)).toBeInTheDocument();
+  await userEvent.clear(input);
+  await userEvent.type(input, '14');
+  await submit();
+  await userEvent.type(input, '5');
+  await answer('14');
+  expect(screen.queryByText(/Die Suche wartet/)).toBeNull();
+  expect(input).toHaveValue('145');
+  expect(queries()).toHaveLength(before);
+});
+
+test.each(['__proto__', 'constructor', 'toString'])(
+  'die ID „%s“ aus der Adresse ist ein unbekanntes Konto und Ticket',
+  async (id) => {
+    api();
+    await openWith({
+      and: [
+        { field: 'owner', op: 'eq', value: id },
+        { field: 'changed', op: 'matches', value: { principal: id } },
+        { field: 'parent', op: 'eq', value: id },
+        { field: id, op: id, value: id },
+      ],
+    });
+    for (const name of ['Bedingung 1', 'Bedingung 2']) {
+      const row = await condition(name);
+      expect(within(row).getByLabelText('Konto ohne bekannten Namen')).toBeChecked();
+      await waitFor(() => expect(row).toHaveTextContent('Ein gewähltes Konto gibt es nicht mehr'));
+    }
+    expect(await condition('Bedingung 3')).toHaveTextContent('dessen Nummer hier nicht bekannt');
+    expect(await condition('Bedingung 4')).toHaveTextContent('Dieses Feld gibt es nicht mehr');
+  },
+);
+
+test('ein Filter jenseits der Grenzen wird nicht gesucht, sein Text bleibt sichtbar', async () => {
+  const { queries } = api();
+  const where = { and: Array(51).fill({ field: 'owner', op: 'empty' }) };
+  await openWith(where);
+  expect(await screen.findByRole('alert')).toHaveTextContent('nicht lesbar');
+  expect(screen.getByRole('region', { name: 'Text aus der Adresse' })).toHaveTextContent('"owner"');
+  expect(screen.queryByRole('group', { name: 'Bedingung 1' })).toBeNull();
+  expect(queries()).toHaveLength(0);
+});
+
+test('mehr als 50 Bedingungen sperrt schon der Baukasten; die Eingaben bleiben', async () => {
+  const { queries } = api();
+  await openWith({ and: Array(50).fill({ field: 'owner', op: 'empty' }) });
+  await result('1 Treffer');
+  const before = queries().length;
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } });
+  await submit();
+  expect(screen.getByRole('alert')).toHaveTextContent('Möglich sind 50 Bedingungen');
+  expect(screen.getByRole('searchbox')).toHaveValue('x');
+  expect(queries()).toHaveLength(before);
+});
+
+test('die Fehlermeldung nennt die Zeile und die Sortierung mit ihrer jetzigen Nummer', async () => {
+  let path = 'where.and[1].value';
+  api((call) =>
+    isQuery(call) ? failure(400, 'query.invalid', { path, problem: 'invalidValue' }) : undefined,
+  );
+  const filter = {
+    where: {
+      and: [
+        { field: 'priority', op: 'empty' },
+        { field: 'title', op: 'eq', value: 'x' },
+      ],
+    },
+    sort: [{ field: 'title' }, { field: 'number' }],
+  };
+  await open(`/suche${hashOf(filter)}`);
+  const alert = () => screen.getByRole('alert').textContent;
+  await waitFor(() => expect(alert()).toMatch(/^Bedingung 2: /));
+  await userEvent.click(screen.getByRole('button', { name: 'Entfernen: Bedingung 1' }));
+  expect(alert()).toMatch(/^Bedingung 1: /);
+  path = 'sort[1].field';
+  await submit();
+  await waitFor(() => expect(alert()).toMatch(/^Sortierung 2: /));
+  await userEvent.click(screen.getByRole('button', { name: 'Entfernen: Sortierung 1' }));
+  expect(alert()).toMatch(/^Sortierung 1: /);
+  await userEvent.click(screen.getByRole('button', { name: 'Entfernen: Sortierung 1' }));
+  expect(alert()).toBe('Der Wert passt nicht zum Feld.');
+});
+
+test('Sortierung „Automatisch“: Relevanz mit Suchtext, sonst Projekt und Nummer, nie in der Adresse', async () => {
+  const { queries } = api();
+  await open();
+  const sort = await condition('Sortierung 1');
+  const choice = within(sort).getByLabelText('Sortieren nach');
+  expect(choice).toHaveDisplayValue('Automatisch');
+  expect(await screen.findByText('Sortiert nach Projekt und Nummer (automatisch).')).toBeVisible();
+  await userEvent.type(screen.getByRole('searchbox'), 'x{Enter}');
+  expect(await screen.findByText('Sortiert nach Relevanz (automatisch).')).toBeVisible();
+  expect(queries().at(-1)?.body).toMatchObject({ sort: RELEVANCE });
+  expect(filterInAddress()).toEqual({ where: { field: 'text', op: 'matches', value: 'x' } });
+  expect(choice).toHaveDisplayValue('Automatisch');
+  await userEvent.selectOptions(choice, 'Titel');
+  await submit();
+  await waitFor(() =>
+    expect(queries().at(-1)?.body).toMatchObject({ sort: [{ field: 'title', direction: 'asc' }] }),
+  );
+  await waitFor(() => expect(screen.queryByText(/automatisch/)).toBeNull());
+  await userEvent.click(screen.getByRole('button', { name: 'Sortierung hinzufügen' }));
+  expect(within(await condition('Sortierung 2')).getByLabelText('Sortieren nach')).toHaveFocus();
+  await userEvent.click(screen.getByRole('button', { name: 'Entfernen: Sortierung 2' }));
+  await userEvent.selectOptions(choice, 'Automatisch');
+  expect(within(sort).queryByLabelText('Richtung')).toBeNull();
+});
+
+test('Zeitpunkte nennen ihre Zeitzone', async () => {
+  api();
+  await openWith({ field: 'changed', op: 'matches', value: { by: 'agent' } });
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const row = await condition('Bedingung 1');
+  for (const name of ['Ab (einschließlich)', 'Bis (ausschließlich)']) {
+    expect(within(row).getByLabelText(name)).toHaveAccessibleDescription(new RegExp(zone));
+  }
+});
+
+test('leeres Konto in „geändert von“: geht unverändert hinaus, der Fehler steht an der Zeile', async () => {
+  const where = {
+    and: [{ field: 'changed', op: 'matches', value: { by: 'agent', principal: '' } }],
+  };
+  const { queries } = api((call) =>
+    isQuery(call)
+      ? failure(400, 'query.invalid', {
+          path: 'where.and[0].value.principal',
+          problem: 'invalidValue',
+        })
+      : undefined,
+  );
+  await openWith(where);
+  await condition('Bedingung 1');
+  await submit();
+  await waitFor(() => expect(queries().at(-1)?.body).toMatchObject({ where }));
+  const row = await condition('Bedingung 1');
+  await waitFor(() => expect(row).toHaveTextContent('Der Wert passt nicht zum Feld.'));
+});
+
+test('eine Antwort ohne bekannten Schlüssel hat einen Text und einen neuen Versuch', async () => {
+  api((call) => (isQuery(call) ? { status: 500, json: { status: 500 } } : undefined));
+  await open();
+  expect(await screen.findByRole('alert')).toHaveTextContent('unerwarteter Fehler');
+  expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
+});
+
+test('200 Zeichen zählt der Server; das Suchfeld kürzt nichts', async () => {
+  const { queries } = api();
+  await open();
+  const text = '😀'.repeat(200);
+  fireEvent.change(await screen.findByRole('searchbox'), { target: { value: text } });
+  expect(screen.getByRole('searchbox')).not.toHaveAttribute('maxlength');
+  await submit();
+  await waitFor(() => expect(queries().at(-1)?.body).toMatchObject({ where: { value: text } }));
 });

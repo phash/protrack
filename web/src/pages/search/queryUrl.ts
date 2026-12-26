@@ -22,6 +22,11 @@ export interface Filter {
 /** Längste Adresse hinter dem Pfad; ein längerer Filter bleibt im Verlauf des Browsers. */
 export const MAX_ADDRESS = 6000;
 
+/** Grenzen des Servers. Was darüber liegt, lehnte er ab; es soll hier weder Zeilen bauen noch den Stapel füllen. */
+export const MAX_DEPTH = 5;
+export const MAX_CONDITIONS = 50;
+export const MAX_SORTS = 3;
+
 const PREFIX = '#q=';
 
 type JsonObject = Record<string, unknown>;
@@ -60,19 +65,23 @@ function hasDuplicateNames(text: string, parsed: unknown): boolean {
   return [...strings].filter((match) => match[1] !== undefined).length !== countNames(parsed);
 }
 
-function toNode(value: unknown): Node {
-  if (!isObject(value)) throw new Unreadable();
+/** Eine Bedingung zählt als Ebene; [seen] zählt die Bedingungen des ganzen Baums. */
+function toNode(value: unknown, depth: number, seen: { conditions: number }): Node {
+  if (!isObject(value) || depth > MAX_DEPTH) throw new Unreadable();
   if ('field' in value) {
+    seen.conditions += 1;
+    if (seen.conditions > MAX_CONDITIONS) throw new Unreadable();
     const { field, op, value: given } = value;
     if (typeof field !== 'string' || typeof op !== 'string') throw new Unreadable();
     if (!hasOnly(value, ['field', 'op', 'value'])) throw new Unreadable();
     return given === undefined || given === null ? { field, op } : { field, op, value: given };
   }
   if (Object.keys(value).length !== 1) throw new Unreadable();
-  if ('not' in value) return { not: toNode(value.not) };
+  if ('not' in value) return { not: toNode(value.not, depth + 1, seen) };
   const children = value.and ?? value.or;
   if (!Array.isArray(children) || children.length === 0) throw new Unreadable();
-  return 'and' in value ? { and: children.map(toNode) } : { or: children.map(toNode) };
+  const nodes = children.map((child) => toNode(child, depth + 1, seen));
+  return 'and' in value ? { and: nodes } : { or: nodes };
 }
 
 function toSort(value: unknown): Sort {
@@ -95,9 +104,11 @@ export function parseFilter(text: string): Filter | null {
     if (hasDuplicateNames(text, parsed)) return null;
     const filter: Filter = {};
     const { where, sort } = parsed;
-    if (where !== undefined && where !== null) filter.where = toNode(where);
+    if (where !== undefined && where !== null) {
+      filter.where = toNode(where, 1, { conditions: 0 });
+    }
     if (sort !== undefined && sort !== null) {
-      if (!Array.isArray(sort)) return null;
+      if (!Array.isArray(sort) || sort.length > MAX_SORTS) return null;
       if (sort.length > 0) filter.sort = sort.map(toSort);
     }
     return filter;

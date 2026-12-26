@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  changeRow,
   isGroup,
   newGroup,
   newRow,
@@ -21,6 +22,8 @@ import { ValueInput, type InputContext } from './ValueInput';
 export interface Issue {
   text: string;
   blocks: boolean;
+  /** Entsteht erst nach einer Anfrage und wird deshalb angesagt. */
+  isLate?: boolean;
 }
 
 /** ID der Feldauswahl einer Zeile, damit andere Teile der Seite den Fokus dorthin setzen können. */
@@ -99,6 +102,7 @@ function ConditionRow(props: {
         <ValueInput
           // Ein anderes Feld beginnt ohne die Zwischenstände des alten.
           key={row.field}
+          rowKey={row.key}
           info={info}
           op={row.op}
           input={row.input}
@@ -115,7 +119,11 @@ function ConditionRow(props: {
         {t('search:builder.remove')}
       </button>
       {issue !== null && (
-        <p id={issueId} className={issue.blocks ? 'search-issue' : 'search-notice'}>
+        <p
+          id={issueId}
+          role={issue.isLate === true ? 'alert' : undefined}
+          className={issue.blocks ? 'search-issue' : 'search-notice'}
+        >
           {issue.text}
         </p>
       )}
@@ -143,7 +151,8 @@ export function FilterBuilder(props: {
   fields: QueryField[];
   issueOf(row: Row): Issue | null;
   context: InputContext;
-  onChange(draft: Draft): void;
+  /** Ändert den jetzigen Entwurf, nicht den beim Rendern. */
+  onChange(change: (draft: Draft) => Draft): void;
 }): JSX.Element {
   const { t } = useTranslation(['search', 'project']);
   const { id, draft, onChange } = props;
@@ -157,9 +166,10 @@ export function FilterBuilder(props: {
     focusTarget.current = null;
   }, [draft]);
 
-  const setItems = (next: Draft['items']): void => onChange({ ...draft, items: next });
-  const setItem = (next: Row | Group): void =>
-    setItems(items.map((item) => (item.key === next.key ? next : item)));
+  const setItems = (change: (items: Draft['items']) => Draft['items']): void =>
+    onChange((now) => ({ ...now, items: change(now.items) }));
+  const setGroup = (key: number, change: (group: Group) => Group): void =>
+    setItems((now) => now.map((item) => (isGroup(item) && item.key === key ? change(item) : item)));
 
   function remove(row: Row, group?: Group): void {
     const rows = rowsOf(draft);
@@ -168,9 +178,9 @@ export function FilterBuilder(props: {
     focusTarget.current = neighbour === undefined ? `${id}-add` : fieldInputId(id, neighbour.key);
     // Eine Gruppe ohne Zeile ist kein gültiger Filter; sie verschwindet mit ihrer letzten.
     if (group !== undefined && group.rows.length > 1) {
-      setItem({ ...group, rows: group.rows.filter((r) => r !== row) });
+      setGroup(group.key, (now) => ({ ...now, rows: now.rows.filter((r) => r.key !== row.key) }));
     } else {
-      setItems(items.filter((item) => item !== (group ?? row)));
+      setItems((now) => now.filter((item) => item.key !== (group ?? row).key));
     }
   }
 
@@ -183,13 +193,7 @@ export function FilterBuilder(props: {
       fields={props.fields}
       issue={props.issueOf(row)}
       context={props.context}
-      onChange={(next) =>
-        setItem(
-          group === undefined
-            ? next
-            : { ...group, rows: group.rows.map((r) => (r === row ? next : r)) },
-        )
-      }
+      onChange={(next) => onChange((now) => changeRow(now, row.key, () => next))}
       onRemove={() => remove(row, group)}
     />
   );
@@ -197,7 +201,7 @@ export function FilterBuilder(props: {
   function add(added: Row | Group): void {
     const [first] = isGroup(added) ? added.rows : [added];
     if (first !== undefined) focusTarget.current = fieldInputId(id, first.key);
-    setItems([...items, added]);
+    setItems((now) => [...now, added]);
   }
 
   return (
@@ -209,7 +213,7 @@ export function FilterBuilder(props: {
         <p>
           <CombineSelect
             value={draft.combine}
-            onChange={(combine) => onChange({ ...draft, combine })}
+            onChange={(combine) => onChange((now) => ({ ...now, combine }))}
           />{' '}
           {draft.combine === 'or' && draft.text.trim() !== '' && (
             <small>{t('search:builder.textToo')}</small>
@@ -226,7 +230,7 @@ export function FilterBuilder(props: {
             <p>
               <CombineSelect
                 value={item.combine}
-                onChange={(combine) => setItem({ ...item, combine })}
+                onChange={(combine) => setGroup(item.key, (now) => ({ ...now, combine }))}
               />
             </p>
             {item.rows.map((row, j) => rowElement(row, `${i + 1}.${j + 1}`, item))}
@@ -236,7 +240,7 @@ export function FilterBuilder(props: {
               onClick={() => {
                 const row = newRow();
                 focusTarget.current = fieldInputId(id, row.key);
-                setItem({ ...item, rows: [...item.rows, row] });
+                setGroup(item.key, (now) => ({ ...now, rows: [...now.rows, row] }));
               }}
             >
               {addText}

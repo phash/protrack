@@ -4,6 +4,14 @@ import { filterText, MAX_ADDRESS, parseFilter, readAddress, writeAddress } from 
 
 const CONDITION = { field: 'title', op: 'contains', value: 'a "b" & 100 % ä#' };
 
+/** Gültige Bedingung unter [levels] Ebenen `not`. */
+const nested = (levels: number): string =>
+  `{"where":${'{"not":'.repeat(levels)}{"field":"owner","op":"empty"}${'}'.repeat(levels)}}`;
+const wide = (count: number): string =>
+  `{"where":{"and":[${Array(count).fill('{"field":"owner","op":"empty"}').join(',')}]}}`;
+const sorts = (count: number): string =>
+  `{"sort":[${Array(count).fill('{"field":"title"}').join(',')}]}`;
+
 function there(text: string) {
   const { hash, state } = writeAddress(text);
   return readAddress({ hash, state });
@@ -60,7 +68,10 @@ test.each([
   ['Zahl als Knoten', '{"where":1.0}'],
   ['Sortierung ohne Feld', '{"sort":[{"direction":"asc"}]}'],
   ['unbekannte Richtung', '{"sort":[{"field":"title","direction":"up"}]}'],
-  ['sehr tief', `{"where":${'{"not":'.repeat(20_000)}1${'}'.repeat(20_000)}}`],
+  ['tief über den Stapel hinaus', nested(20_000)],
+  ['eine Ebene zu viel', nested(5)],
+  ['eine Bedingung zu viel', wide(51)],
+  ['eine Sortierung zu viel', sorts(4)],
 ])('nicht lesbar: %s', (_name, text) => {
   expect(parseFilter(text)).toBeNull();
 });
@@ -89,4 +100,8 @@ test('über 6 000 Zeichen bleibt der Filter nur im Verlauf', () => {
   const long = of(MAX_ADDRESS - overhead + 1);
   expect(writeAddress(long)).toEqual({ hash: '', state: { filter: long } });
   expect(there(long)).toMatchObject({ text: long, inHistory: true });
+});
+
+test('bis zu den Grenzen des Servers ist ein Filter lesbar', () => {
+  for (const text of [nested(4), wide(50), sorts(3)]) expect(parseFilter(text)).not.toBeNull();
 });

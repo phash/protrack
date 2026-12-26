@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -15,25 +16,29 @@ import { ApiError } from '../../api/client';
 import { useErrorText } from '../../api/errorText';
 import { fieldInputId, FilterBuilder, rowNumber, type Issue } from './FilterBuilder';
 import {
+  changeRow,
   check,
   emptyDraft,
   isGroup,
   keyAt,
-  MAX_SORTS,
+  isTooLarge,
   ME,
   newRow,
   newSort,
   readDraft,
   rowsOf,
   TEXT_KEY,
+  withAutoSort,
   writeDraft,
   type Draft,
   type Paths,
   type People,
+  type ProblemCode,
   type Row,
   type SortRow,
 } from './filterModel';
 import {
+  findTicket,
   MAX_PEOPLE,
   queryApi,
   type Person,
@@ -41,8 +46,9 @@ import {
   type QueryField,
   type SearchRow,
 } from './queryApi';
-import { filterText, readAddress, writeAddress, type Filter } from './queryUrl';
+import { filterText, MAX_SORTS, readAddress, writeAddress, type Filter } from './queryUrl';
 import { ResultList } from './ResultList';
+import { SearchBoundary } from './SearchBoundary';
 import { pathOf, useQueryErrorText } from './searchText';
 import { useSearch } from './useSearch';
 
@@ -50,7 +56,11 @@ import { useSearch } from './useSearch';
 export function SearchPage(): JSX.Element {
   const { key } = useParams();
   // `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück.
-  return <Search key={key ?? ''} projectKey={key ?? null} />;
+  return (
+    <SearchBoundary key={key ?? ''}>
+      <Search projectKey={key ?? null} />
+    </SearchBoundary>
+  );
 }
 
 function Search({ projectKey }: { projectKey: string | null }): JSX.Element {
@@ -113,7 +123,7 @@ function Search({ projectKey }: { projectKey: string | null }): JSX.Element {
   );
 }
 
-const UNKNOWN_PEOPLE: People = { names: {}, complete: null };
+const UNKNOWN_PEOPLE: People = { names: new Map(), complete: null };
 
 /** Filter, mit dem gesucht wird, und der Entwurf, aus dem er stammt. */
 interface Sent {
@@ -130,8 +140,10 @@ interface View {
   sent: Sent;
   draft: Draft;
   isUnreadable: boolean;
-  /** „Suchen“ ist an einer Bedingung gescheitert, die noch dasteht wie zuvor. */
-  isRefused: boolean;
+  /** Woran „Suchen“ gescheitert ist, bis sich etwas ändert: an einer Bedingung oder an ihrer Zahl. */
+  refusal: 'row' | 'size' | null;
+  /** „Suchen“ wartet, bis die eingetippten Ticketnummern nachgeschlagen sind. */
+  isWaiting: boolean;
 }
 
 /** Kennung des Eintrags im Verlauf; die Adresse gehört dazu, weil von Hand geänderte Einträge denselben Schlüssel tragen. */
@@ -151,19 +163,24 @@ function openEntry(location: Location, fields: QueryField[]): View {
       draft,
       sent: { text, filter, paths: [], draft },
       isUnreadable: true,
-      isRefused: false,
+      refusal: null,
+      isWaiting: false,
     };
   }
   const { draft, paths } = readDraft(filter, fields);
   // Gesucht wird mit dem Filter, wie er in der Adresse steht, nicht mit dem, was der Baukasten daraus machte.
   const sent = { text, filter: isBlocked(draft, fields) ? null : filter, paths, draft };
-  return { entry, draft, sent, isUnreadable: false, isRefused: false };
+  return { entry, draft, sent, isUnreadable: false, refusal: null, isWaiting: false };
 }
 
 /** Schnellfilter als Bedingungen, wie sie auch im Baukasten entstehen. */
 const QUICK = {
   mine: { field: 'owner', op: 'in', input: { kind: 'people', ids: [ME] } },
-  open: { field: 'statusCategory', op: 'in', input: { kind: 'ids', ids: ['open'] } },
+  unfinished: {
+    field: 'statusCategory',
+    op: 'in',
+    input: { kind: 'ids', ids: ['open', 'in_progress'] },
+  },
   agents: {
     field: 'changed',
     op: 'matches',
@@ -175,7 +192,11 @@ type QuickName = keyof typeof QUICK;
 
 function isQuick(row: Row, name: QuickName): boolean {
   const { field, op, input } = QUICK[name];
-  return row.field === field && row.op === op && toJson(row.input) === toJson(input);
+  if (row.field !== field || row.op !== op) return false;
+  // Beim Ankreuzen entsteht jede Reihenfolge.
+  const sorted = (given: object): object =>
+    'ids' in given && Array.isArray(given.ids) ? { ...given, ids: given.ids.toSorted() } : given;
+  return toJson(sorted(row.input)) === toJson(sorted(input));
 }
 
 function quickRow(name: QuickName): Row {
@@ -185,6 +206,12 @@ function quickRow(name: QuickName): Row {
   return { ...newRow(), field: quick.field, op: quick.op, input };
 }
 
+const failureOf = ({ input }: Row): string | null =>
+  input.kind === 'ticket' ? input.failure : null;
+
+/** Eine Ticketnummer ist eingetippt, aber nicht übernommen. */
+const isTyped = ({ input }: Row): boolean => input.kind === 'ticket' && input.typed.trim() !== '';
+
 const checkedRow = (row: Row): Row => (row.checked ? row : { ...row, checked: true });
 
 function SearchForm(props: {
@@ -193,6 +220,7 @@ function SearchForm(props: {
   projectKey: string | null;
 }): JSX.Element {
   const { t } = useTranslation(['search']);
+  const errorText = useErrorText();
   const queryErrorText = useQueryErrorText();
   const { api, fields, projectKey } = props;
   const id = useId();
@@ -208,7 +236,14 @@ function SearchForm(props: {
     const isOwn = pending !== null && pending.text === readAddress(location).text;
     setView(
       isOwn
-        ? { entry, sent: pending, draft: view.draft, isUnreadable: false, isRefused: false }
+        ? {
+            entry,
+            sent: pending,
+            draft: view.draft,
+            isUnreadable: false,
+            refusal: null,
+            isWaiting: false,
+          }
         : openEntry(location, fields),
     );
     setPending(null);
@@ -217,21 +252,24 @@ function SearchForm(props: {
   const { draft, sent } = view;
   const [retries, setRetries] = useState(0);
   const [people, setPeople] = useState(UNKNOWN_PEOPLE);
-  const [tickets, setTickets] = useState<Record<string, string>>({});
+  const [tickets, setTickets] = useState<ReadonlyMap<string, string>>(new Map());
 
   const learnRows = useCallback((rows: SearchRow[]) => {
     const owners = rows.flatMap(({ owner }) => (owner === null ? [] : [owner]));
     setPeople((old) => ({ ...old, names: withNames(old.names, owners) }));
     setTickets((old) => {
-      const known = { ...old };
+      const known = new Map(old);
       for (const { projectKey: key, id: own, number, title, parent } of rows) {
-        known[own] = `${key}-${number} ${title}`;
-        if (parent !== null) known[parent.id] ??= `${key}-${parent.number}`;
+        known.set(own, `${key}-${number} ${title}`);
+        if (parent !== null && !known.has(parent.id)) {
+          known.set(parent.id, `${key}-${parent.number}`);
+        }
       }
       return known;
     });
   }, []);
-  const search = useSearch(api, sent.filter, `${view.entry} ${retries}`, learnRows);
+  const request = useMemo(() => sent.filter && withAutoSort(sent.filter), [sent.filter]);
+  const search = useSearch(api, request, `${view.entry} ${retries}`, learnRows);
 
   /** Die Liste ohne Suchtext brauchen alle Zeilen mit Konten; sie wird einmal geladen. */
   const everyone = useRef<Promise<Person[]> | null>(null);
@@ -265,10 +303,47 @@ function SearchForm(props: {
     focusTarget.current = null;
   }, [view]);
 
-  function edit(next: Draft): void {
-    setView({ ...view, draft: next, isRefused: false });
+  /** Ändert den jetzigen Entwurf. Eine wartende Suche entfällt: Sie nähme eine halbe Eingabe mit. */
+  function edit(change: (draft: Draft) => Draft): void {
+    setView((now) => ({ ...now, draft: change(now.draft), refusal: null, isWaiting: false }));
   }
 
+  /** Laufende Nachfragen zu Ticketnummern; „Suchen“ nach „Übernehmen“ fragt nicht noch einmal. */
+  const lookups = useRef(new Set<string>());
+
+  /** Übernimmt das Ticket in die Zeile, wie sie bei der Antwort dasteht, sofern dort noch dieselbe Nummer steht. */
+  function applyTicket(key: number, typed: string): void {
+    const settle = (change: Partial<Row['input'] & { kind: 'ticket' }>): void =>
+      setView((now) => ({
+        ...now,
+        draft: changeRow(now.draft, key, (row) =>
+          row.input.kind === 'ticket' && row.input.typed === typed
+            ? { ...row, input: { ...row.input, ...change } }
+            : row,
+        ),
+      }));
+    const match = /^(?:([A-Z][A-Z0-9]{1,9})-)?0*(\d{1,18})$/.exec(typed.trim().toUpperCase());
+    const project = match?.[1] ?? projectKey;
+    const number = match?.[2];
+    if (number === undefined || project === null) {
+      settle({ failure: t('search:value.ticketInvalid') });
+      return;
+    }
+    settle({ failure: null });
+    const lookup = `${key} ${typed}`;
+    if (lookups.current.has(lookup)) return;
+    lookups.current.add(lookup);
+    findTicket(project, number)
+      .then((ticket) => {
+        const name = `${project}-${ticket.number} ${ticket.title}`;
+        setTickets((old) => new Map(old).set(ticket.id, name));
+        settle({ id: ticket.id, typed: '', failure: null });
+      })
+      .catch((error: unknown) => settle({ failure: errorText(error) }))
+      .finally(() => lookups.current.delete(lookup));
+  }
+
+  /** Sucht mit [from]; noch nicht übernommene Ticketnummern werden vorher nachgeschlagen. */
   function submit(from: Draft): void {
     const next: Draft = {
       ...from,
@@ -276,12 +351,26 @@ function SearchForm(props: {
         isGroup(item) ? { ...item, rows: item.rows.map(checkedRow) } : checkedRow(item),
       ),
     };
-    const wrong = rowsOf(next).find((row) => check(row, fields, people)?.blocks === true);
-    setView({ ...view, draft: next, isRefused: wrong !== undefined });
-    if (wrong !== undefined) {
-      focusTarget.current = fieldInputId(id, wrong.key);
+    const typed = rowsOf(next).filter(isTyped);
+    const isOtherwiseReady = !rowsOf(next).some(
+      (row) => !isTyped(row) && check(row, fields, people)?.blocks === true,
+    );
+    if (typed.length === 0 || !isOtherwiseReady || isTooLarge(next)) {
+      start(next);
       return;
     }
+    setView((now) => ({ ...now, draft: next, refusal: null, isWaiting: true }));
+    for (const { key, input } of typed) {
+      if (input.kind === 'ticket') applyTicket(key, input.typed);
+    }
+  }
+
+  function start(next: Draft): void {
+    const wrong = rowsOf(next).find((row) => check(row, fields, people)?.blocks === true);
+    const refusal = wrong !== undefined ? 'row' : isTooLarge(next) ? 'size' : null;
+    setView((now) => ({ ...now, draft: next, refusal, isWaiting: false }));
+    if (wrong !== undefined) focusTarget.current = fieldInputId(id, wrong.key);
+    if (refusal !== null) return;
     const { filter, paths } = writeDraft(next, fields);
     const text = filterText(filter);
     const { hash, state } = writeAddress(text);
@@ -293,6 +382,12 @@ function SearchForm(props: {
     );
   }
 
+  const isLookedUp = !rowsOf(draft).some((row) => isTyped(row) && failureOf(row) === null);
+  const resume = useEffectEvent(() => start(draft));
+  useEffect(() => {
+    if (view.isWaiting && isLookedUp) resume();
+  }, [view.isWaiting, isLookedUp]);
+
   const searchError = search.results?.error;
   const errorPath = pathOf(searchError);
   const errorKey = errorPath === null ? null : keyAt(sent.paths, errorPath);
@@ -301,7 +396,11 @@ function SearchForm(props: {
     errorKey === key && isUnchanged ? queryErrorText(searchError) : null;
 
   function issueOf(row: Row): Issue | null {
+    const failure = failureOf(row);
+    if (failure !== null) return { text: failure, blocks: true, isLate: true };
     const found = check(row, fields, people);
+    // Nachgeschlagen wird mit „Übernehmen“ oder „Suchen“; bis dahin ist nichts falsch.
+    if (found?.code === 'ticketTyped') return null;
     const isPending =
       found !== null && ['chooseField', 'missing', 'ticketMissing'].includes(found.code);
     const local = found !== null && (!isPending || row.checked) ? found : null;
@@ -309,7 +408,12 @@ function SearchForm(props: {
       const text = remoteText(row.key, rowsOf(sent.draft).includes(row));
       if (text !== null) return { text, blocks: true };
     }
-    return local === null ? null : { text: t(`search:issues.${local.code}`), blocks: local.blocks };
+    return local === null
+      ? null
+      : {
+          text: t(`search:issues.${local.code as Exclude<ProblemCode, 'ticketTyped'>}`),
+          blocks: local.blocks,
+        };
   }
 
   function placeOf(error: unknown): string | null {
@@ -317,9 +421,9 @@ function SearchForm(props: {
     if (path === null) return null;
     if (errorKey === null) return path === '' ? null : path;
     if (errorKey === TEXT_KEY) return t('search:text.label');
-    const sort = sent.draft.sort.findIndex((row) => row.key === errorKey);
-    if (sort !== -1) return t('search:sort.row', { number: sort + 1 });
     // Gelöscht oder verschoben zählt die Nummer von jetzt.
+    const sort = draft.sort.findIndex((row) => row.key === errorKey);
+    if (sort !== -1) return t('search:sort.row', { number: sort + 1 });
     const number = rowNumber(draft, errorKey);
     return number === null ? null : t('search:builder.row', { number });
   }
@@ -328,7 +432,7 @@ function SearchForm(props: {
   const isLocked = draft.combine === 'or' && draft.items.length > 0;
   const quickNames: Record<QuickName, string> = {
     mine: t('search:quick.mine'),
-    open: t('search:quick.open'),
+    unfinished: t('search:quick.unfinished'),
     agents: t('search:quick.agents'),
   };
 
@@ -339,6 +443,13 @@ function SearchForm(props: {
     submit({ ...draft, items });
   }
 
+  const order =
+    request === null || sent.filter?.sort !== undefined
+      ? null
+      : request.sort === undefined
+        ? t('search:sort.byNumber')
+        : t('search:sort.byRelevance');
+
   return (
     <>
       <form
@@ -348,7 +459,18 @@ function SearchForm(props: {
           submit(draft);
         }}
       >
-        {view.isUnreadable && <p role="alert">{t('search:page.unreadable')}</p>}
+        {view.isUnreadable && (
+          <>
+            <p role="alert">{t('search:page.unreadable')}</p>
+            <section
+              className="search-choices"
+              aria-label={t('search:page.addressText')}
+              tabIndex={0}
+            >
+              <pre>{sent.text}</pre>
+            </section>
+          </>
+        )}
         {draft.tree !== null ? (
           <section aria-labelledby={`${id}-tree`}>
             <h3 id={`${id}-tree`}>{t('search:builder.treeTitle')}</h3>
@@ -367,7 +489,10 @@ function SearchForm(props: {
                   aria-invalid={textIssue !== null || undefined}
                   aria-describedby={`${textIssue === null ? '' : `${id}-text-issue `}${id}-text-hint`}
                   value={draft.text}
-                  onChange={(e) => edit({ ...draft, text: e.target.value })}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    edit((now) => ({ ...now, text }));
+                  }}
                 />
               </label>
             </p>
@@ -407,8 +532,7 @@ function SearchForm(props: {
                 people,
                 loadPeople,
                 tickets,
-                learnTicket: (ticketId, name) =>
-                  setTickets((old) => ({ ...old, [ticketId]: name })),
+                applyTicket,
               }}
               onChange={edit}
             />
@@ -418,7 +542,7 @@ function SearchForm(props: {
           id={id}
           sort={draft.sort}
           issueOf={(row) => remoteText(row.key, sent.draft.sort.includes(row))}
-          onChange={(sort) => edit({ ...draft, sort })}
+          onChange={(sort) => edit((now) => ({ ...now, sort }))}
         />
         <p>
           <button type="submit">{t('search:page.submit')}</button>{' '}
@@ -432,25 +556,32 @@ function SearchForm(props: {
             {t('search:page.reset')}
           </button>
         </p>
-        {(view.isRefused ||
+        {view.isWaiting && <p role="status">{t('search:page.waiting')}</p>}
+        {view.refusal === 'size' && <p role="alert">{t('search:page.tooLarge')}</p>}
+        {(view.refusal === 'row' ||
           (sent.filter === null && !view.isUnreadable && draft === sent.draft)) && (
           <p role="alert">{t('search:page.blocked')}</p>
         )}
         {readAddress(location).inHistory && <p>{t('search:page.inHistory')}</p>}
         {sent.filter !== null && draft !== sent.draft && <p>{t('search:page.changed')}</p>}
       </form>
-      <ResultList search={search} placeOf={placeOf} onRetry={() => setRetries(retries + 1)} />
+      <ResultList
+        order={order}
+        search={search}
+        placeOf={placeOf}
+        onRetry={() => setRetries(retries + 1)}
+      />
     </>
   );
 }
 
-const withNames = (names: People['names'], found: Person[]): People['names'] => ({
-  ...names,
-  ...Object.fromEntries(found.map((person) => [person.id, person.displayName])),
-});
+const withNames = (names: People['names'], found: Person[]): People['names'] =>
+  new Map([...names, ...found.map(({ id, displayName }) => [id, displayName] as const)]);
 
 const SORTS = ['title', 'number', 'priority', 'statusCategory'] as const;
+const AUTO = 'auto';
 
+/** Sortierung; ohne Zeile gilt „Automatisch“, das wie eine erste Zeile dasteht. */
 function SortEditor(props: {
   id: string;
   sort: SortRow[];
@@ -465,33 +596,42 @@ function SortEditor(props: {
     document.getElementById(focusTarget.current)?.focus();
     focusTarget.current = null;
   }, [sort]);
-  const inputId = (row: SortRow): string => `${id}-sort-${row.key}`;
-  const change = (next: SortRow): void =>
-    onChange(sort.map((row) => (row.key === next.key ? next : row)));
+  // Nach Platz, nicht nach Zeile: So behält die Auswahl den Fokus, wenn aus „Automatisch“ eine Zeile wird.
+  const inputId = (place: number): string => `${id}-sort-${place}`;
 
+  function choose(place: number, field: string): void {
+    if (field === AUTO) {
+      onChange([]);
+      return;
+    }
+    const row = sort[place] ?? newSort();
+    const direction = field === 'relevance' ? 'desc' : 'asc';
+    onChange(sort.toSpliced(place, 1, { ...row, field, direction }));
+  }
+
+  const places: (SortRow | null)[] = sort.length === 0 ? [null] : sort;
   return (
     <fieldset>
       <legend>{t('search:sort.title')}</legend>
-      {sort.length === 0 && <p>{t('search:sort.default')}</p>}
-      {sort.map((row, i) => {
+      {places.map((row, i) => {
         const name = t('search:sort.row', { number: i + 1 });
-        const issue = props.issueOf(row);
-        const isKnown = row.field === 'relevance' || SORTS.some((field) => field === row.field);
+        const issue = row === null ? null : props.issueOf(row);
+        const isKnown =
+          row === null || row.field === 'relevance' || SORTS.some((field) => field === row.field);
+        const hintId = `${inputId(i)}-hint`;
         return (
-          <fieldset key={row.key}>
+          <fieldset key={i}>
             <legend>{name}</legend>
             <label>
               {t('search:sort.field')}{' '}
               <select
-                id={inputId(row)}
+                id={inputId(i)}
                 aria-invalid={issue !== null || undefined}
-                aria-describedby={issue === null ? undefined : `${inputId(row)}-issue`}
-                value={row.field}
-                onChange={(e) => {
-                  const field = e.target.value;
-                  change({ ...row, field, direction: field === 'relevance' ? 'desc' : 'asc' });
-                }}
+                aria-describedby={issue !== null || row === null ? hintId : undefined}
+                value={row?.field ?? AUTO}
+                onChange={(e) => choose(i, e.target.value)}
               >
+                {sort.length < 2 && <option value={AUTO}>{t('search:sort.auto')}</option>}
                 {!isKnown && <option value={row.field}>{t('search:sort.unknown')}</option>}
                 {SORTS.map((field) => (
                   <option key={field} value={field}>
@@ -501,50 +641,56 @@ function SortEditor(props: {
                 <option value="relevance">{t('search:sort.relevance')}</option>
               </select>
             </label>{' '}
-            {row.field === 'relevance' && row.direction === 'desc' ? (
+            {row === null ? (
+              <small id={hintId}>{t('search:sort.autoHint')}</small>
+            ) : row.field === 'relevance' && row.direction === 'desc' ? (
               <small>{t('search:sort.relevanceHint')}</small>
             ) : (
               <label>
                 {t('search:sort.direction')}{' '}
                 <select
                   value={row.direction}
-                  onChange={(e) => change({ ...row, direction: e.target.value as 'asc' | 'desc' })}
+                  onChange={(e) => {
+                    const direction = e.target.value as 'asc' | 'desc';
+                    onChange(sort.with(i, { ...row, direction }));
+                  }}
                 >
                   <option value="asc">{t('search:sort.asc')}</option>
                   <option value="desc">{t('search:sort.desc')}</option>
                 </select>
               </label>
             )}{' '}
-            <button
-              type="button"
-              aria-label={t('project:common.forName', { action: t('search:builder.remove'), name })}
-              onClick={() => {
-                const neighbour = sort[i + 1] ?? sort[i - 1];
-                focusTarget.current =
-                  neighbour === undefined ? `${id}-sort-add` : inputId(neighbour);
-                onChange(sort.filter((other) => other !== row));
-              }}
-            >
-              {t('search:builder.remove')}
-            </button>
+            {row !== null && (
+              <button
+                type="button"
+                aria-label={t('project:common.forName', {
+                  action: t('search:builder.remove'),
+                  name,
+                })}
+                onClick={() => {
+                  focusTarget.current = inputId(Math.min(i, Math.max(0, sort.length - 2)));
+                  onChange(sort.toSpliced(i, 1));
+                }}
+              >
+                {t('search:builder.remove')}
+              </button>
+            )}
             {issue !== null && (
-              <p id={`${inputId(row)}-issue`} className="search-issue">
+              <p id={hintId} className="search-issue">
                 {issue}
               </p>
             )}
           </fieldset>
         );
       })}
-      {sort.length < MAX_SORTS && (
+      {sort.length > 0 && sort.length < MAX_SORTS && (
         <button
-          id={`${id}-sort-add`}
           type="button"
           onClick={() => {
             const used = sort.map((row) => row.field);
             const field = SORTS.find((free) => !used.includes(free)) ?? 'title';
-            const row = { ...newSort(), field };
-            focusTarget.current = inputId(row);
-            onChange([...sort, row]);
+            focusTarget.current = inputId(sort.length);
+            onChange([...sort, { ...newSort(), field }]);
           }}
         >
           {t('search:sort.add')}

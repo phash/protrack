@@ -88,7 +88,7 @@
     "invalid": "Der Filter ist ungültig.",
     "textEmpty": "Der Suchtext braucht mindestens ein gesuchtes Wort, bei „or“ auf jeder Seite. Ausschlüsse allein genügen nicht.",
     "tooMany": "Gerade laufen zu viele Suchen. Bitte versuchen Sie es gleich noch einmal.",
-    "tooSlow": "Die Suche dauert zu lange (mehr als 5 Sekunden). Bitte fassen Sie den Filter enger, oder versuchen Sie es noch einmal."
+    "tooSlow": "Die Suche dauert zu lange (mehr als 5 Sekunden). Bitte versuchen Sie es noch einmal. Oft hilft auch ein engerer Filter."
   },
   "role": {
     "inUse": "Die Rolle wird noch verwendet (Recht, Freigabe oder Mitgliedschaft).",

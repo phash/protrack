@@ -12,6 +12,7 @@ import {
   readDraft,
   rowsOf,
   TEXT_KEY,
+  withAutoSort,
   withField,
   writeDraft,
   type Row,
@@ -79,7 +80,6 @@ test.each([
   { not: OWN },
   { and: [{ not: OWN }] },
   { and: [{ or: [{ and: [OWN, OWN] }, OWN] }, OWN] },
-  { and: Array.from({ length: 51 }, () => OWN) },
 ])('ein Baum, den der Baukasten nicht zeigt, bleibt unverändert', (where) => {
   const { draft } = read(where);
   expect(draft.items).toEqual([]);
@@ -124,10 +124,18 @@ test.each([
   ['projectGone', false, { field: 'project', op: 'eq', value: 'p-gone' }],
   ['accountGone', false, { field: 'owner', op: 'eq', value: 'u-gone' }],
   ['notEditable', false, { field: 'changed', op: 'matches', value: { token: 'x' } }],
+  [
+    'notEditable',
+    false,
+    { field: 'changed', op: 'matches', value: { by: 'agent', principal: '' } },
+  ],
+  ['accountGone', false, { field: 'owner', op: 'eq', value: '__proto__' }],
+  ['accountGone', false, { field: 'changed', op: 'matches', value: { principal: 'constructor' } }],
+  ['operatorGone', true, { field: 'owner', op: 'constructor', value: 'me' }],
   ['notEditable', false, { field: 'custom:due', op: 'eq', value: '2026-02-30' }],
   ['notEditable', false, { field: 'priority', op: 'eq', value: 'x' }],
 ])('%s an der Zeile, sperrt die Suche: %s', (code, blocks, condition) => {
-  const people = { names: {}, complete: true };
+  const people = { names: new Map(), complete: true };
   expect(check(only(condition), FIELDS, people)).toEqual({ code, blocks });
   // Was hier nicht darstellbar ist, geht unverändert hinaus.
   expect(back({ and: [condition] })).toEqual({ and: [condition] });
@@ -135,13 +143,13 @@ test.each([
 
 test('ein Konto außerhalb der ersten 50 heißt unbekannt, nicht gelöscht; ein bekanntes gar nichts', () => {
   const row = only({ field: 'owner', op: 'eq', value: 'u-1' });
-  expect(check(row, FIELDS, { names: {}, complete: false })?.code).toBe('accountUnknown');
-  expect(check(row, FIELDS, { names: {}, complete: null })).toBeNull();
-  expect(check(row, FIELDS, { names: { 'u-1': 'Mia' }, complete: true })).toBeNull();
+  expect(check(row, FIELDS, { names: new Map(), complete: false })?.code).toBe('accountUnknown');
+  expect(check(row, FIELDS, { names: new Map(), complete: null })).toBeNull();
+  expect(check(row, FIELDS, { names: new Map([['u-1', 'Mia']]), complete: true })).toBeNull();
 });
 
 test('unfertige und falsche Eingaben sperren die Suche', () => {
-  const people = { names: {}, complete: true };
+  const people = { names: new Map(), complete: true };
   const row = (name: string, input: Row['input'], op?: string): Row => {
     const base = withField(newRow(), info(name));
     return { ...base, input, op: op ?? base.op };
@@ -171,7 +179,9 @@ test('ein anderes Feld beginnt mit seinem ersten Vergleich; ist und ist nicht ge
 test('ein Feld mit fremdem Datentyp steht als nicht bearbeitbar da', () => {
   const odd = customField('odd', 'Neu', 'geo', ['near']);
   const row = only({ field: 'custom:odd', op: 'near', value: [1] }, [...FIELDS, odd]);
-  expect(check(row, [...FIELDS, odd], { names: {}, complete: true })?.code).toBe('notEditable');
+  expect(check(row, [...FIELDS, odd], { names: new Map(), complete: true })?.code).toBe(
+    'notEditable',
+  );
 });
 
 test('Fehlerpfade führen zur Zeile, in gelesenen wie in geschriebenen Bäumen', () => {
@@ -203,4 +213,34 @@ test('Sortierung geht hin und zurück; ohne Richtung gilt die Vorgabe des Server
     { field: 'title', direction: 'asc' },
     { field: 'relevance', direction: 'desc' },
   ]);
+});
+
+test('archiviert heißt eine Wahl nur, wenn alle gleichnamigen es sind', () => {
+  const status = info('status');
+  const [first, second] = status.options;
+  const with_ = (a: boolean, b: boolean) =>
+    choicesOf(
+      {
+        ...status,
+        options: [
+          { ...first!, archived: a },
+          { ...second!, archived: b },
+        ],
+      },
+      [],
+    )[0]?.archived;
+  expect([with_(true, false), with_(false, true), with_(true, true)]).toEqual([false, false, true]);
+});
+
+test('nach Relevanz wird von selbst nur sortiert, wo der Server es erlaubt', () => {
+  const auto = (filter: object) => withAutoSort(parseFilter(JSON.stringify(filter))!).sort;
+  const relevance = [{ field: 'relevance', direction: 'desc' }];
+  expect(auto({ where: TEXT })).toEqual(relevance);
+  expect(auto({ where: { and: [OWN, { and: [TEXT] }] } })).toEqual(relevance);
+  expect(auto({ where: { and: [TEXT, TEXT] } })).toBeUndefined();
+  expect(auto({ where: { and: [TEXT, { not: TEXT }] } })).toBeUndefined();
+  expect(auto({ where: { or: [TEXT, OWN] } })).toBeUndefined();
+  expect(auto({ where: { not: TEXT } })).toBeUndefined();
+  expect(auto({ where: OWN })).toBeUndefined();
+  expect(auto({ where: TEXT, sort: [{ field: 'title' }] })).toEqual([{ field: 'title' }]);
 });
