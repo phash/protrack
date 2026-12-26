@@ -606,7 +606,6 @@ export function writeDraft(draft: Draft, fields: QueryField[]): { filter: Filter
   return { filter, paths };
 }
 
-/** Ersetzt die Zeile mit [key]; ohne sie bleibt der Entwurf, wie er ist. */
 /** Ändert eine Zeile; ohne Wirkung bleibt es derselbe Entwurf, denn ein neuer gälte als geändert. */
 export function changeRow(draft: Draft, key: number, change: (row: Row) => Row): Draft {
   const old = rowsOf(draft).find((row) => row.key === key);

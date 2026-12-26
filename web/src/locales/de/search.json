@@ -110,6 +110,7 @@
     "ticketChosen": "Gewählt: {{name}}",
     "ticketUnknown": "ein Ticket, dessen Nummer hier nicht bekannt ist",
     "ticketInvalid": "Das ist keine Ticketnummer.",
+    "ticketOtherProject": "Gesucht wird nur in {{key}}. Bitte wählen Sie ein Ticket aus {{key}}.",
     "changedBy": "Geändert durch",
     "anyone": "beliebig",
     "human": "Menschen",

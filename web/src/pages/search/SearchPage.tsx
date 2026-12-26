@@ -325,10 +325,15 @@ function SearchForm(props: {
         ),
       }));
     const match = /^(?:([A-Z][A-Z0-9]{1,9})-)?0*(\d{1,18})$/.exec(typed.trim().toUpperCase());
-    const project = match?.[1] ?? projectKey;
+    const project = match?.[1] ?? projectKey?.toUpperCase() ?? null;
     const number = match?.[2];
     if (number === undefined || project === null) {
       settle({ failure: t('search:value.ticketInvalid') });
+      return;
+    }
+    // Eltern stehen immer im selben Projekt; ein fremdes fände hier nie etwas.
+    if (projectKey !== null && project !== projectKey.toUpperCase()) {
+      settle({ failure: t('search:value.ticketOtherProject', { key: projectKey }) });
       return;
     }
     settle({ failure: null });

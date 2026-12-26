@@ -788,6 +788,28 @@ test('eine Nummer ohne Ticket sperrt die Suche; eine Änderung beim Warten brich
   expect(queries()).toHaveLength(before);
 });
 
+test('im Projekt: Ein Elternteil aus einem anderen Projekt wird an der Zeile abgelehnt', async () => {
+  const { calls, queries, answer } = ticketAnswers();
+  await openWith(PARENT, '/projekte/PT/suche');
+  await result('1 Treffer');
+  const before = queries().length;
+  const row = await condition('Bedingung 1');
+  const input = within(row).getByLabelText('Ticketnummer');
+  await userEvent.type(input, 'ab-12');
+  await submit();
+  await waitFor(() =>
+    expect(row).toHaveTextContent('Gesucht wird nur in PT. Bitte wählen Sie ein Ticket aus PT.'),
+  );
+  expect(input).toBeInvalid();
+  expect(within(row).getByLabelText('Feld')).toHaveFocus();
+  expect(calls.filter((c) => c.path.includes('/AB/'))).toHaveLength(0);
+  expect(queries()).toHaveLength(before);
+  await userEvent.clear(input);
+  await userEvent.type(input, 'pt-12{Enter}');
+  await answer('12');
+  expect(row).toHaveTextContent('Gewählt: PT-12 Phase');
+});
+
 test('was die Adresse wählt, steht in der Liste vorn und bleibt beim Ändern dort', async () => {
   api();
   await openWith({ field: 'status', op: 'in', value: ['s-done', 's-gone'] });
