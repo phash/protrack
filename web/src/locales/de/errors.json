@@ -115,6 +115,7 @@
     "forbidden": "Mit diesem Token ist das nicht erlaubt.",
     "invalid": "Der Token ist ungültig, abgelaufen oder widerrufen.",
     "limitReached": "Mehr als 50 gültige Tokens je Konto sind nicht möglich. Bitte widerrufen Sie zuerst einen.",
+    "loginOutdated": "Bitte melden Sie sich ab und wieder an. Danach können Sie einen Token anlegen.",
     "nameInvalid": "Der Name des Tokens ist ungültig (1 bis 80 Zeichen).",
     "notFound": "Der Token wurde nicht gefunden.",
     "projectsInvalid": "Bitte wählen Sie 1 bis 100 Projekte.",

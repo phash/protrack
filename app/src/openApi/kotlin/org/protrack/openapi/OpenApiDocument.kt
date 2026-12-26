@@ -5,6 +5,7 @@ import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.BodySchema
 import org.protrack.common.http.Described
+import org.protrack.common.http.KeysOf
 import org.protrack.common.http.PageLimit
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
@@ -12,6 +13,7 @@ import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.UnreadBody
 import org.protrack.platform.Idempotency
 import org.protrack.project.RefusalCause
+import org.protrack.query.QueryLimits
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -66,6 +68,9 @@ internal class OpenApiDocument(
     private val bodies = BodySchemas()
     private val operationIds = mutableSetOf<String>()
 
+    /** Aufrufe mit `Idempotency-Key`. */
+    private val repeatable = sortedSetOf<String>()
+
     /** Antworten, die viele Aufrufe gleich haben. */
     private val sharedAnswers = sortedMapOf<String, Json>()
 
@@ -90,7 +95,7 @@ internal class OpenApiDocument(
         paths.getValue("/api/v1/session")["delete"] = logout()
         return mapOf(
             "openapi" to raw["openapi"],
-            "info" to mapOf("title" to "ProTrack", "version" to "1", "description" to ABOUT),
+            "info" to mapOf("title" to "ProTrack", "version" to "1", "description" to about()),
             "servers" to listOf(mapOf("url" to "/")),
             "paths" to paths.mapValues { (_, operations) -> operations.toSortedMap(compareBy(METHODS::indexOf)) },
             "components" to components(),
@@ -99,7 +104,9 @@ internal class OpenApiDocument(
 
     private fun operation(endpoint: Endpoint): Json =
         buildMap {
-            put("operationId", operationId(endpoint))
+            val id = operationId(endpoint)
+            if (endpoint.doc.repeatable) repeatable += id
+            put("operationId", id)
             put("tags", listOf(module(endpoint.handler.beanType)))
             put("summary", endpoint.doc.summary)
             endpoint.doc.description
@@ -315,10 +322,21 @@ internal class OpenApiDocument(
             val properties =
                 fields.associate { field ->
                     val description = field.findAnnotation<Described>()?.let { mapOf("description" to it.text) }.orEmpty()
-                    field.name!! to rename(source["properties"][field.name]) + description
+                    field.name!! to withKeys(rename(source["properties"][field.name]), field.findAnnotation<KeysOf>()) + description
                 }
             put("properties", properties)
         }
+    }
+
+    private fun withKeys(
+        schema: Json,
+        origin: KeysOf?,
+    ): Json {
+        if (origin == null) return schema
+        val constants = origin.values.java.enumConstants
+        val keys = mapOf("enum" to constants.map { it.javaClass.getMethod("getKey").invoke(it) })
+        val items = schema["items"] as Map<*, *>? ?: return schema + keys
+        return schema + mapOf("items" to items + keys)
     }
 
     private fun isLeftOut(
@@ -422,29 +440,36 @@ internal class OpenApiDocument(
                 "description" to "Nur bei `workflow.modelInvalid`: alle Verstöße.",
                 "items" to mapOf("type" to "object", "required" to fields.map { it.first }, "properties" to mapOf(*fields)),
             )
-
-        val ABOUT =
-            """
-            Schnittstelle von ProTrack. `x-token-access` nennt je Aufruf, ob er Tokens offensteht und welche Aktion er braucht.
-
-            **Anmeldung.** Menschen mit Sitzung (Cookie `SESSION`), Agenten mit einem Token im Auftrag (`Authorization: Bearer …`). Was `security`
-            nur mit Sitzung nennt, antwortet jedem Token 403 `token.forbidden`. Ein ungültiger, abgelaufener oder widerrufener Token ist überall
-            401 `token.invalid`.
-
-            **Verweigert.** 403 `token.forbidden` nennt in `cause`, woran es liegt: am Token selbst und seinem Zuschnitt (`token`), an
-            Agentengrenze oder Sperre im Projekt (`project`) oder am Recht des Menschen (`user`), und in `action` die Aktion, die fehlt.
-
-            **Wiederholen.** Anlegende Aufrufe nehmen einen `${Idempotency.HEADER}`; für Tokens ist er Pflicht. Eine Wiederholung tut nichts noch
-            einmal und trägt `${Idempotency.REPLAYED_HEADER}: true`. Läuft der erste Aufruf noch, kommt 409 mit `Retry-After`.
-
-            **Gleichzeitiges Ändern.** Antworten tragen die Revision als `ETag`; Änderungen verlangen sie in `If-Match`. Fehlt sie, kommt 428, ist
-            sie veraltet, 412.
-
-            **Listen in Seiten.** Vorgabe ${PageLimit.DEFAULT}, höchstens ${PageLimit.MAX} Einträge (`limit`). Lange Texte der Historie sind
-            gekürzt; `truncated` sagt es.
-
-            **Grenzen.** Ein Körper über 2 MB ist 413 `request.tooLarge`. Antworten sind JSON, Fehler `application/problem+json`; wer beides nicht
-            annimmt, bekommt 406.
-            """.trimIndent()
     }
+
+    private fun about(): String =
+        """
+        Schnittstelle von ProTrack. `x-token-access` nennt je Aufruf, ob er Tokens offensteht und welche Aktion er braucht.
+
+        **Anmeldung.** Menschen mit Sitzung (Cookie `SESSION`), Agenten mit einem Token im Auftrag (`Authorization: Bearer …`). Was `security`
+        nur mit Sitzung nennt, antwortet jedem Token 403 `token.forbidden`. Ein ungültiger, abgelaufener oder widerrufener Token ist überall
+        401 `token.invalid`.
+
+        **Verweigert.** 403 `token.forbidden` nennt in `cause`, woran es liegt: am Token selbst und seinem Zuschnitt (`token`), an
+        Agentengrenze oder Sperre im Projekt (`project`) oder am Recht des Menschen (`user`), und in `action` die Aktion, die fehlt.
+
+        **Wiederholen.** ${repeatable.joinToString { "`$it`" }} nehmen einen `${Idempotency.HEADER}`; für Tokens ist er dort Pflicht. Andere
+        Aufrufe beachten ihn nicht. Eine Wiederholung tut nichts noch einmal und trägt `${Idempotency.REPLAYED_HEADER}: true`. Läuft der erste
+        Aufruf noch, kommt 409 mit `Retry-After`.
+
+        **Gleichzeitiges Ändern.** Antworten tragen die Revision als `ETag`; Änderungen verlangen sie in `If-Match`. Fehlt sie, kommt 428, ist
+        sie veraltet, 412.
+
+        **Listen in Seiten.** Vorgabe ${PageLimit.DEFAULT} Einträge (`limit`), höchstens ${PageLimit.MAX}.
+        Die Suche höchstens ${QueryLimits.PAGE}, Vorgabe ${QueryLimits.DEFAULT_PAGE}. Lange Texte der Historie sind gekürzt; `truncated` sagt es.
+
+        **Unbekannte Felder.** Körper, deren Schema `additionalProperties: false` nennt, lehnen unbekannte und doppelte Felder mit 400
+        `request.invalid` ab. Alle anderen übergehen unbekannte Felder.
+
+        **Fehler des Servers.** 500 mit dem Schlüssel `server.error` bekommen nur Tokens. Bei Aufrufen mit Sitzung hat ein Fehler 500 keinen
+        festen Schlüssel.
+
+        **Grenzen.** Ein Körper über 2 MB ist 413 `request.tooLarge`. Antworten sind JSON, Fehler `application/problem+json`; wer beides nicht
+        annimmt, bekommt 406.
+        """.trimIndent()
 }

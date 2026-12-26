@@ -1,5 +1,6 @@
 package org.protrack.web
 
+import jakarta.servlet.http.HttpServletRequest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.protrack.common.http.ApiDoc
@@ -7,10 +8,12 @@ import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.BodySchema
 import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.UnreadBody
+import org.protrack.identity.http.LoginRequest
 import org.protrack.identity.http.loginJson
 import org.protrack.identity.http.sessionCookie
 import org.protrack.identity.http.xsrf
 import org.protrack.project.AccessTokensTestBase
+import org.protrack.project.AgentLimitMode
 import org.protrack.project.PermissionAction
 import org.protrack.project.http.ProjectController
 import org.protrack.testsupport.OpenApiFile
@@ -18,6 +21,8 @@ import org.protrack.testsupport.errorStatus
 import org.protrack.testsupport.rootDir
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.core.MethodParameter
+import org.springframework.http.HttpEntity
 import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -25,14 +30,23 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.method.HandlerMethod
+import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import tools.jackson.databind.JsonNode
+import java.io.InputStream
+import java.io.Reader
+import java.lang.reflect.Modifier
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
 import java.lang.reflect.WildcardType
+import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 import kotlin.io.path.readText
 
@@ -69,6 +83,10 @@ class OpenApiTest : AccessTokensTestBase() {
         assertThat(gapsOf("anySchema")).containsExactly("Bad.anySchema: body without a schema")
         assertThat(gapsOf("wildcard")).containsExactly("Bad.wildcard: answer without a schema")
         assertThat(gapsOf("tree")).containsExactly("Bad.tree: answer without a schema")
+        assertThat(gapsOf("openField")).containsExactly("Bad.openField: body without a schema", "Bad.openField: answer without a schema")
+        for (name in listOf("entity", "upload", "uploads", "rawRequest", "stream", "reader", "form")) {
+            assertThat(gapsOf(name)).containsExactly("Bad.$name: parameter input is not described")
+        }
     }
 
     @Test
@@ -129,6 +147,36 @@ class OpenApiTest : AccessTokensTestBase() {
 
     private fun call(prepare: MockHttpServletRequestBuilder.() -> MockHttpServletRequestBuilder) =
         mvc.perform(request(HttpMethod.GET, PATH).prepare()).andReturn().response
+
+    /** Grenzen, die sonst erst ein Fehler verriete. */
+    @Test
+    fun `the file names the limits of tokens, agents and lists`() {
+        fun field(
+            schema: String,
+            name: String,
+        ) = OpenApiFile.document["components"]["schemas"][schema]["properties"][name]
+
+        fun keys(node: JsonNode) = node["enum"].toList().filterNot { it.isNull }.map { it.stringValue() }
+
+        val days = field("NewToken", "validDays")
+        assertThat(days["minimum"].intValue() to days["maximum"].intValue()).isEqualTo(1 to 90)
+        val projects = field("NewToken", "projectIds")
+        assertThat(projects["minItems"].intValue() to projects["maxItems"].intValue()).isEqualTo(1 to 100)
+
+        val modes = AgentLimitMode.entries.map { it.key }
+        val actions = PermissionAction.entries.map { it.key }
+        assertThat(keys(field("AgentLimitChange", "mode"))).isEqualTo(modes)
+        assertThat(keys(field("AgentLimitChange", "actions")["items"])).isEqualTo(actions)
+        assertThat(field("AgentLimitChange", "actions")["description"].stringValue()).contains("alle Aktionen", "fehlt")
+        assertThat(keys(field("PermissionSchemeChange", "agentLimitDefault"))).isEqualTo(modes)
+        assertThat(keys(field("GrantsRequest", "actions")["items"])).isEqualTo(actions)
+
+        val overview = OpenApiFile.document["info"]["description"].stringValue().replace("\n", " ")
+        val repeatable = OpenApiFile.operations.filter { op -> op.parameters.any { it["name"].stringValue() == "Idempotency-Key" } }
+        assertThat(repeatable).hasSize(4)
+        assertThat(overview).contains(repeatable.map { "`${it.id}`" }).contains("höchstens 100", "Suche höchstens 200", "`server.error`")
+        assertThat(overview).contains("unbekannte Felder")
+    }
 
     /** Das Repository ist öffentlich, und die Datei soll auf jedem Rechner gleich entstehen. */
     @Test
@@ -203,13 +251,72 @@ class OpenApiTest : AccessTokensTestBase() {
         @ApiErrors
         @GetMapping
         fun tree(): List<JsonNode> = emptyList()
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun openField(
+            @RequestBody body: OpenField,
+        ): OpenField = body
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun entity(input: HttpEntity<LoginRequest>) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun upload(
+            @RequestParam input: MultipartFile,
+        ) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun uploads(
+            @RequestParam input: List<MultipartFile>,
+        ) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun rawRequest(input: HttpServletRequest) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun stream(input: InputStream) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun reader(input: Reader) = Unit
+
+        @ApiDoc("x")
+        @ApiErrors
+        @PostMapping
+        fun form(input: Form) = Unit
     }
+
+    /** `any` und `tree` sagen dem Aufrufer nichts. */
+    @Suppress("unused")
+    data class OpenField(
+        val any: List<Any>,
+        val tree: JsonNode?,
+    )
+
+    @Suppress("unused")
+    data class Form(
+        val name: String,
+    )
 
     object TestBody : BodySchema("Test")
 
     private companion object {
         const val PATH = "/api/v1/openapi.json"
         val STATUSES = 400..599
+        val BOXED = listOf(Int::class, Long::class, Boolean::class, Double::class).map { it.javaObjectType }
 
         /** Was der Beschreibung von [handler] fehlt. */
         fun gaps(handler: HandlerMethod): List<String> {
@@ -217,6 +324,7 @@ class OpenApiTest : AccessTokensTestBase() {
             val errors = handler.getMethodAnnotation(ApiErrors::class.java)
             val action = handler.getMethodAnnotation(TokenAccess::class.java)?.action
             val body = handler.methodParameters.find { it.hasParameterAnnotation(RequestBody::class.java) }?.genericParameterType
+            val parameters = handler.methodParameters.filter { "${handler.beanType.simpleName}.${handler.method.name}" !in SESSION_CALLS }
             return buildList {
                 if (doc == null) add("no @ApiDoc")
                 if (doc?.summary?.isBlank() == true) add("no summary")
@@ -224,25 +332,58 @@ class OpenApiTest : AccessTokensTestBase() {
                 errors?.keys?.filterNot { it in errorStatus }?.forEach { add("unknown error key $it") }
                 if (action != null && PermissionAction.fromKey(action) == null) add("unknown action $action")
                 if (body != null && !hasBodySchema(body)) add("body without a schema")
+                parameters.filterNot(::isDescribed).forEach { add("parameter ${it.parameter.name} is not described") }
                 if (handler.beanType != OpenApiController::class.java && !hasSchema(handler.returnType.genericParameterType)) {
                     add("answer without a schema")
                 }
             }.map { "${handler.beanType.simpleName}.${handler.method.name}: $it" }
         }
 
+        /** Anmeldung und Passwortwechsel reichen Anfrage und Antwort nur an die Sitzungsverwaltung weiter. */
+        private val SESSION_CALLS = setOf("SessionController.login", "SessionController.changePassword")
+
+        /** Felder mit Werten, deren Form erst das Feld des Tickets bestimmt; ihre Beschreibung steht am Feld. */
+        private val OPEN_FIELDS =
+            setOf(
+                "WorkItemResponse.fields",
+                "WorkItemSummaryResponse.fields",
+                "ActivityResponse.oldValue",
+                "ActivityResponse.newValue",
+                "FieldResponse.validation",
+                "FieldBindingResponse.defaultValue",
+                "Example.value",
+            )
+
+        /** Alles, was nicht aus Pfad, Abfrage, Kopfzeile oder beschriebenem Körper kommt, sähe die Beschreibung nicht. */
+        private fun isDescribed(parameter: MethodParameter): Boolean =
+            when {
+                parameter.hasParameterAnnotation(RequestBody::class.java) -> true
+                parameter.hasParameterAnnotation(RequestParam::class.java) -> "Multipart" !in parameter.genericParameterType.typeName
+                else -> listOf(PathVariable::class.java, RequestHeader::class.java).any { parameter.hasParameterAnnotation(it) }
+            }
+
         private fun hasBodySchema(type: Type): Boolean =
             if (type is ParameterizedType && type.rawType == UnreadBody::class.java) {
                 val schema = type.actualTypeArguments.single()
                 schema is Class<*> && schema.kotlin.objectInstance is BodySchema
             } else {
-                type is Class<*> && type.kotlin.isData
+                type is Class<*> && type.kotlin.isData && hasSchema(type)
             }
 
         private fun hasSchema(type: Type): Boolean =
             when (type) {
                 is ParameterizedType -> type.actualTypeArguments.all(::hasSchema)
                 is WildcardType -> type.upperBounds.none { it == Any::class.java } && type.upperBounds.all(::hasSchema)
-                else -> type is Class<*> && (type == Void.TYPE || type.name.startsWith("org.protrack."))
+                is Class<*> -> if (type.name.startsWith("org.protrack.")) hasClosedFields(type) else type in PLAIN || type.isPrimitive
+                else -> false
             }
+
+        private val PLAIN = setOf(String::class.java, UUID::class.java, Instant::class.java, LocalDate::class.java) + BOXED
+
+        private fun hasClosedFields(type: Class<*>): Boolean =
+            type.isEnum ||
+                type.declaredFields
+                    .filterNot { Modifier.isStatic(it.modifiers) || "${type.simpleName}.${it.name}" in OPEN_FIELDS }
+                    .all { hasSchema(it.genericType) }
     }
 }

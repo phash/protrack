@@ -6,7 +6,9 @@ import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.Described
 import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.identity.Groups
+import org.protrack.project.AgentLimit
 import org.protrack.project.CurrentActor
 import org.protrack.project.Membership
 import org.protrack.project.PermissionAction
@@ -155,17 +157,19 @@ class ProjectController(
     @GetMapping("/{key}/agent-limit")
     fun agentLimit(
         @PathVariable key: String,
-    ): AgentLimitBody = AgentLimitBody.of(projects.agentLimit(guard.visible(key).first.id))
+    ): AgentLimitResponse = AgentLimitResponse.of(projects.agentLimit(guard.visible(key).first.id))
 
     @ApiDoc("Agentengrenze setzen")
     @ApiErrors("auth.forbidden", "agentLimit.actionBlocked", "agentLimit.actionsEmpty", "agentLimit.actionsOnlyReadWrite")
     @PutMapping("/{key}/agent-limit")
     fun setAgentLimit(
         @PathVariable key: String,
-        @RequestBody body: AgentLimitBody,
-    ): AgentLimitBody {
+        @RequestBody unread: UnreadBody<AgentLimitBody>,
+    ): AgentLimitResponse {
         val project = guard.administrable(key)
-        return AgentLimitBody.of(projects.setAgentLimit(project.id, body.toLimit()))
+        val body = unread.read(AgentLimitBody)
+        val limit = AgentLimit(body[AgentLimitBody.mode], body[AgentLimitBody.actions]?.toSet())
+        return AgentLimitResponse.of(projects.setAgentLimit(project.id, limit))
     }
 
     @ApiDoc("Vorgabestufe neuer Tickets setzen")

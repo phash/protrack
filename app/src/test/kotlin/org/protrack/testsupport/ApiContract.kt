@@ -4,6 +4,7 @@ import com.networknt.schema.InputFormat
 import com.networknt.schema.Schema
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
+import org.protrack.platform.Idempotency
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer
 import org.springframework.context.annotation.Bean
@@ -68,6 +69,11 @@ object ApiContract {
             if (isDescribed != (response.getHeader(header) != null) && !(header == "Retry-After" && isDescribed)) {
                 throw AssertionError("header $header is ${if (isDescribed) "missing" else "not described"}: $name")
             }
+        }
+        // Sie steht nur an einer Wiederholung, fehlt also zu Recht.
+        val replayed = Idempotency.REPLAYED_HEADER
+        if (response.containsHeader(replayed) && !described.path("headers").has(replayed)) {
+            throw AssertionError("header $replayed is not described: $name")
         }
         if (status < 300) {
             checkRequest(operation, request)

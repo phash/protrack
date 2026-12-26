@@ -82,6 +82,7 @@ export const API_ERROR_KEYS = [
   'token.forbidden',
   'token.invalid',
   'token.limitReached',
+  'token.loginOutdated',
   'token.nameInvalid',
   'token.notFound',
   'token.projectsInvalid',

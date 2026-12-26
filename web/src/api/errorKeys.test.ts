@@ -87,6 +87,7 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'token.forbidden',
       'token.invalid',
       'token.limitReached',
+      'token.loginOutdated',
       'token.nameInvalid',
       'token.notFound',
       'token.projectsInvalid',

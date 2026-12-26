@@ -1,5 +1,7 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.Described
+import org.protrack.common.http.KeysOf
 import org.protrack.project.AgentLimit
 import org.protrack.project.AgentLimitMode
 import org.protrack.project.PermissionAction
@@ -13,6 +15,7 @@ data class RenameRequest(
 
 /** Aktionen als [PermissionAction.key]. */
 data class GrantsRequest(
+    @KeysOf(PermissionAction::class)
     val actions: List<String>,
 )
 
@@ -21,6 +24,7 @@ data class PermissionSchemeResponse(
     val id: UUID,
     val key: String,
     val name: String,
+    @KeysOf(AgentLimitMode::class)
     val agentLimitDefault: String,
     val grants: Map<UUID, List<String>>,
 ) {
@@ -37,14 +41,15 @@ data class PermissionSchemeResponse(
 }
 
 /** Agentengrenze in der API; [actions] null heißt alle Aktionen wie im Token. */
-data class AgentLimitBody(
+data class AgentLimitResponse(
+    @KeysOf(AgentLimitMode::class)
     val mode: String,
-    val actions: List<String>? = null,
+    @Described("`null` heißt alle Aktionen, die der Token hat.")
+    @KeysOf(PermissionAction::class)
+    val actions: List<String>?,
 ) {
-    fun toLimit() = AgentLimit(mode(mode), actions?.let(::actions))
-
     companion object {
-        fun of(l: AgentLimit) = AgentLimitBody(l.mode.key, actionKeys(l.actions))
+        fun of(l: AgentLimit) = AgentLimitResponse(l.mode.key, actionKeys(l.actions))
     }
 }
 
@@ -56,9 +61,6 @@ internal fun actions(keys: List<String>): Set<PermissionAction> =
     keys
         .map { PermissionAction.fromKey(it) ?: throw invalidRequest() }
         .toSet()
-
-/** Unbekannte Modi weist die API ab: 400 `request.invalid`. */
-internal fun mode(key: String): AgentLimitMode = AgentLimitMode.fromKey(key) ?: throw invalidRequest()
 
 /** Leere oder nur aus Leerzeichen bestehende Namen weist die API ab: 400 `request.invalid` (wie in `identity.http`). */
 internal fun requireText(value: String): String {

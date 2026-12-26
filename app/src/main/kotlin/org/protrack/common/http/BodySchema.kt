@@ -32,6 +32,9 @@ class BodyType<T : Any>(
             } ?: throw invalidRequest()
         }
 
+    /** Nennt Grenzen, die der Dienst prüft und mit seinem eigenen Fehler ablehnt; gelesen wird wie zuvor. */
+    fun limited(vararg limits: Pair<String, Any>): BodyType<T> = BodyType(schema + limits, read)
+
     companion object {
         val TEXT: BodyType<String> =
             BodyType(mapOf("type" to "string")) { node ->

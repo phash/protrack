@@ -1,5 +1,7 @@
 package org.protrack.common.http
 
+import kotlin.reflect.KClass
+
 /**
  * Was die Beschreibung der Schnittstelle (`docs/api/openapi.json`, Spec S1-7 4.7) über einen Endpunkt sagt und seine Signatur nicht verrät.
  * [status] gilt, wo die Methode ihn erst mit der Antwort setzt und kein `@ResponseStatus` trägt. [etag]: Die Antwort nennt die Revision, die
@@ -25,6 +27,13 @@ annotation class ApiDoc(
 @Retention(AnnotationRetention.RUNTIME)
 annotation class ApiErrors(
     vararg val keys: String,
+)
+
+/** Text aus den Schlüsseln (`key`) der Werte von [values], auch als Liste; die Beschreibung nennt sie. */
+@Target(AnnotationTarget.VALUE_PARAMETER)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class KeysOf(
+    val values: KClass<out Enum<*>>,
 )
 
 /** Erklärung zu einem Parameter eines Endpunkts oder zu einem Feld einer Antwort in der Beschreibung der Schnittstelle. */

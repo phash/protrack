@@ -17,6 +17,7 @@ import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.ProjectException
 import org.protrack.project.TokenInvalidException
+import org.protrack.project.TokenLimits
 import org.protrack.project.TokenPrincipal
 import org.protrack.project.TokenScope
 import org.protrack.project.UsedToken
@@ -59,12 +60,16 @@ class JdbcAccessTokens(
     ): CreatedToken {
         val userId = humanId(caller.actor)
         val name = checkedName(token.name)
-        if (token.validDays !in 1..MAX_DAYS) throw ProjectException("token.validityInvalid", 400)
+        if (token.validDays !in 1..TokenLimits.DAYS) throw ProjectException("token.validityInvalid", 400)
         if (token.actions.any { it.agentBlocked }) throw ProjectException("token.actionBlocked", 400)
         val projectIds = (token.scope as? TokenScope.Only)?.projectIds
-        if (projectIds != null && projectIds.size !in 1..MAX_PROJECTS) throw ProjectException("token.projectsInvalid", 400)
+        if (projectIds != null && projectIds.size !in 1..TokenLimits.PROJECTS) throw ProjectException("token.projectsInvalid", 400)
 
-        if (!accounts.holdActive(userId, caller.credentialVersion)) throw IdentityException("auth.required", 401)
+        if (!accounts.holdActive(userId, caller.credentialVersion)) {
+            // Einem Konto, das sich anmelden kann, hilft bei einer Sitzung ohne Stand eine neue Anmeldung.
+            val isOutdated = caller.credentialVersion == null && accounts.find(userId)?.status == AccountStatus.ACTIVE
+            throw if (isOutdated) ProjectException("token.loginOutdated", 409) else IdentityException("auth.required", 401)
+        }
         if (projectIds != null && !access.visibleProjects(caller.actor).map { it.id }.containsAll(projectIds)) {
             throw ProjectException("project.notFound", 404)
         }
@@ -313,8 +318,8 @@ class JdbcAccessTokens(
 
     private fun checkedName(raw: String): String {
         val name = raw.trim()
-        val isValid =
-            isStorable(name) && !isEmptyText(name) && name.none { it.isISOControl() } && name.codePointCount(0, name.length) <= MAX_NAME
+        val isShort = name.codePointCount(0, name.length) <= TokenLimits.NAME
+        val isValid = isShort && isStorable(name) && !isEmptyText(name) && name.none { it.isISOControl() }
         if (!isValid) throw ProjectException("token.nameInvalid", 400)
         return name
     }
@@ -360,10 +365,7 @@ class JdbcAccessTokens(
     private companion object {
         const val PREFIX = "ptk_"
         const val SECRET_BYTES = 32
-        const val MAX_NAME = 80
-        const val MAX_DAYS = 90
         const val HOURS_PER_DAY = 24
-        const val MAX_PROJECTS = 100
         const val MAX_VALID = 50
 
         /** Fristen für [recordUse] ab dem Erhalt der Verbindung: für jede Transaktion und für das Warten auf eine Sperre. */

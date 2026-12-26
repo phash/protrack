@@ -149,7 +149,8 @@ class AccessTokenSessionIT : AccessTokensTestBase() {
 
         assertThat(answers(cookie)).isEqualTo(200)
         assertThat(callerOf(cookie).credentialVersion).isNull()
-        assertThat(create(cookie)).isEqualTo(ended)
+        assertThat(create(cookie)).isEqualTo("token.loginOutdated" to 409)
+        assertThat(tokenCount()).isZero()
 
         val renewed = changePassword(cookie, "brand new password").sessionCookie()!!
         assertThat(create(renewed)).isNull()

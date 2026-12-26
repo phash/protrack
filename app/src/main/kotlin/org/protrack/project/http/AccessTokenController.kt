@@ -99,6 +99,7 @@ class AccessTokenController(
         "token.projectsInvalid",
         "token.actionBlocked",
         "token.limitReached",
+        "token.loginOutdated",
         "project.notFound",
     )
     @PostMapping

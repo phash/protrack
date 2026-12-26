@@ -365,10 +365,14 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     fun `a session without a version creates no token but still lists and revokes`() {
         val token = tokens.create(caller(anna), everything).token
         val old = CurrentActor.Caller(anna, isAdmin = false)
-        assertThat(failure { tokens.create(old, everything) }).isEqualTo(ended)
+        assertThat(failure { tokens.create(old, everything) }).isEqualTo("token.loginOutdated" to 409)
         assertThat(tokens.list(old, anna.id)).containsExactly(token)
         tokens.revoke(old, token.id)
         assertThat(token.canView()).isFalse()
+
+        // Wer sich nicht anmelden kann, bekommt den Rat nicht.
+        lock()
+        assertThat(failure { tokens.create(old, everything) }).isEqualTo(ended)
     }
 
     /** Sperre und Einlösen treffen sich in echter Zeit, zu verschiedenen Zeitpunkten der bcrypt-Rechnung. */

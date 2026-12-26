@@ -57,6 +57,14 @@ data class TokenPrincipal(
     override fun getName() = "token:$tokenId"
 }
 
+/** Was [AccessTokens.create] höchstens annimmt; die Beschreibung der Schnittstelle nennt dieselben Werte. */
+object TokenLimits {
+    /** Zeichen im Namen. */
+    const val NAME = 80
+    const val DAYS = 90
+    const val PROJECTS = 100
+}
+
 /** Token, der im Projekt gewirkt hat. */
 data class UsedToken(
     val tokenId: UUID,
@@ -76,6 +84,7 @@ interface AccessTokens {
      * `token.validityInvalid` 400 (1 bis 90 Tage), `token.projectsInvalid` 400 (1 bis 100 Projekte), `token.actionBlocked` 400 (harte
      * Sperre), `project.notFound` 404 (er sieht ein Projekt nicht), `token.limitReached` 409 (höchstens 50 gültige). `auth.required` 401,
      * wenn das Konto nicht `ACTIVE` ist oder sich seine Anmeldedaten seit der Anmeldung geändert haben ([CurrentActor.Caller.credentialVersion]).
+     * Kennt die Sitzung deren Stand nicht, weil sie älter ist als er, `token.loginOutdated` 409: Eine neue Anmeldung hilft.
      */
     fun create(
         caller: CurrentActor.Caller,

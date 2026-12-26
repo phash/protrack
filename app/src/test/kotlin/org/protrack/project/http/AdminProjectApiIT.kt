@@ -2,6 +2,7 @@ package org.protrack.project.http
 
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.protrack.project.AgentLimitMode
 import org.protrack.project.NewProject
 import org.protrack.project.PermissionSchemes
 import org.protrack.project.Projects
@@ -221,6 +222,28 @@ class AdminProjectApiIT : ApiTestBase() {
         }
         assertThat(roles.list().map { it.name }).containsExactly("Dev")
         assertThat(projects.findByKey("PT")!!.name).isEqualTo("ProTrack")
+    }
+
+    /** Sonst antwortete der Server 200, und die weitere Vorgabe gälte fort. */
+    @Test
+    fun `a misspelt field does not leave the agent limit of a scheme or grants wider than asked`() {
+        active("root", isAdmin = true)
+        val admin = loggedIn("root")
+        val role = roles.create("dev", "Dev")
+        val ps = permissionSchemes.create("std", "Standard")
+        val before = permissionSchemes.update(ps.id, "Standard", AgentLimitMode.READ_WRITE)
+        val path = "/api/v1/admin/permission-schemes/${ps.id}"
+
+        for ((target, body) in listOf(
+            path to """{"agentlimitDefault":"off"}""",
+            path to """{"name":"Neu","agentLimit":"off"}""",
+            path to """{"agentLimitDefault":"off","agentLimitDefault":"read"}""",
+            "$path/grants/${role.id}" to """{"action":["view"]}""",
+        )) {
+            val answer = call(if (target == path) PATCH else PUT, target, admin, body)
+            assertThat(answer.status to answer.key).describedAs(body).isEqualTo(400 to "request.invalid")
+            assertThat(permissionSchemes.find(ps.id)).describedAs(body).isEqualTo(before)
+        }
     }
 
     @Test

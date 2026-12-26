@@ -123,7 +123,7 @@ class ProjectWorkflowController(
     }
 
     @ApiDoc("Typ im Projekt an einen Workflow binden")
-    @ApiErrors("auth.forbidden", "type.notFound", "workflow.notFound", "workflow.scopeInvalid", "workflow.modelInvalid")
+    @ApiErrors("auth.forbidden", "type.notFound", "workflow.notFound", "workflow.modelInvalid")
     @PutMapping("/workflow-bindings/{typeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun bind(

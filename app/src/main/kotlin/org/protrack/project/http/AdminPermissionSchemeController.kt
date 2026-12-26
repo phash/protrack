@@ -2,6 +2,7 @@ package org.protrack.project.http
 
 import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.project.PermissionSchemes
 import org.protrack.project.ProjectException
 import org.springframework.http.HttpStatus
@@ -20,12 +21,6 @@ import java.util.UUID
 data class CreatePermissionSchemeRequest(
     val key: String,
     val name: String,
-)
-
-/** Fehlende Felder bleiben unverändert; [agentLimitDefault] als `AgentLimitMode.key`. */
-data class UpdatePermissionSchemeRequest(
-    val name: String? = null,
-    val agentLimitDefault: String? = null,
 )
 
 /** Rechteschemata und ihre Rechte je Rolle verwalten (nur Administratoren, Modul `web`). */
@@ -52,10 +47,11 @@ class AdminPermissionSchemeController(
     @PatchMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
-        @RequestBody body: UpdatePermissionSchemeRequest,
+        @RequestBody unread: UnreadBody<PermissionSchemeChangeBody>,
     ): PermissionSchemeResponse {
-        val name = body.name?.let(::requireText)
-        val mode = body.agentLimitDefault?.let(::mode)
+        val body = unread.read(PermissionSchemeChangeBody)
+        val name = body[PermissionSchemeChangeBody.name]?.let(::requireText)
+        val mode = body[PermissionSchemeChangeBody.agentLimitDefault]
         val current = schemes.find(id) ?: throw ProjectException("scheme.notFound", 404)
         return PermissionSchemeResponse.of(schemes.update(id, name ?: current.name, mode ?: current.agentLimitDefault))
     }
