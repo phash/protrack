@@ -2,8 +2,8 @@ package org.protrack.query
 
 import org.protrack.common.ActorKind
 import org.protrack.common.idOf
+import org.protrack.workflow.StatusCategory
 import org.protrack.workitem.FieldType
-import org.protrack.workitem.OptionRef
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.UUID
@@ -168,14 +168,28 @@ sealed interface QueryField {
 }
 
 /**
- * Feld, nach dem der Aufrufer filtern darf, mit seinen Vergleichen und Auswahlwerten. Nur die Fabriken erzeugen eines, damit
- * [ops] immer zu [dataType] passt.
+ * Auswahlwert zu einem Feld. [workflow] und [project] sind Namen und unterscheiden gleichnamige Status und Typen; [project] null =
+ * global. [category] steht nur an einem Status, [archived] gibt es nur bei Auswahlfeldern.
+ */
+data class QueryOption(
+    val id: UUID,
+    val name: String,
+    val archived: Boolean = false,
+    val category: StatusCategory? = null,
+    val workflow: String? = null,
+    val project: String? = null,
+)
+
+/**
+ * Feld, nach dem der Aufrufer filtern darf, mit seinen Vergleichen und Auswahlwerten. [name] steht nur an freien Feldern. Nur die
+ * Fabriken erzeugen eines, damit [ops] immer zu [dataType] passt.
  */
 class QueryFieldInfo private constructor(
     val field: QueryField,
+    val name: String?,
     val dataType: QueryDataType,
     val ops: Set<QueryOp>,
-    val options: List<OptionRef>,
+    val options: List<QueryOption>,
 ) {
     companion object {
         private val EMPTINESS = setOf(QueryOp.EMPTY, QueryOp.NOT_EMPTY)
@@ -186,8 +200,8 @@ class QueryFieldInfo private constructor(
         /** [options] dienen bei Projekt, Typ und Status nur der Auswahl; geprüft wird nicht gegen sie, eine fremde ID trifft nichts. */
         fun fixed(
             field: QueryField.Fixed,
-            options: List<OptionRef> = emptyList(),
-        ) = QueryFieldInfo(field, field.dataType, field.dataType.ops + if (field.canBeEmpty) EMPTINESS else emptySet(), options)
+            options: List<QueryOption> = emptyList(),
+        ) = QueryFieldInfo(field, null, field.dataType, field.dataType.ops + if (field.canBeEmpty) EMPTINESS else emptySet(), options)
 
         /**
          * Freies Feld. [inProject] heißt: Die Abfrage ist auf ein Projekt eingeschränkt; sonst fehlen Bereichsvergleiche und `contains`.
@@ -197,11 +211,12 @@ class QueryFieldInfo private constructor(
             id: UUID,
             type: FieldType,
             inProject: Boolean,
-            options: List<OptionRef> = emptyList(),
+            options: List<QueryOption> = emptyList(),
+            name: String? = null,
         ): QueryFieldInfo {
             val dataType = QueryDataType.of(type)
             val ops = if (inProject) dataType.ops else dataType.ops - ONLY_IN_PROJECT
-            return QueryFieldInfo(QueryField.Custom(id), dataType, ops + EMPTINESS, options)
+            return QueryFieldInfo(QueryField.Custom(id), name, dataType, ops + EMPTINESS, options)
         }
     }
 }

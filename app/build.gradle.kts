@@ -18,7 +18,7 @@ dependencies {
     implementation(libs.spring.boot.starter.session.jdbc)
     implementation(libs.jackson.kotlin)
     implementation(libs.flyway.postgresql)
-    runtimeOnly(libs.postgresql)
+    implementation(libs.postgresql)
     implementation(libs.kotlin.reflect)
     implementation(libs.spring.security.crypto)
     implementation(platform(libs.spring.modulith.bom))

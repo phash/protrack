@@ -19,6 +19,7 @@ import org.protrack.query.QueryNode.Condition
 import org.protrack.query.QueryNode.Not
 import org.protrack.query.QueryNode.Or
 import org.protrack.query.QueryOp
+import org.protrack.query.QueryOption
 import org.protrack.query.QueryPerson
 import org.protrack.query.QuerySort
 import org.protrack.query.QuerySortField
@@ -28,7 +29,6 @@ import org.protrack.query.internal.CheckedQuery.QueryRules
 import org.protrack.workflow.StatusCategory
 import org.protrack.workitem.FieldType
 import org.protrack.workitem.FieldValidation
-import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.internal.FieldValues
 import tools.jackson.databind.JsonNode
@@ -43,8 +43,8 @@ import java.util.UUID
 class QueryRulesTest {
     private val id = UUID.fromString("00000000-0000-4000-8000-00000000000a")
     private val other = UUID.fromString("00000000-0000-4000-8000-00000000000b")
-    private val red = OptionRef(UUID.fromString("00000000-0000-4000-8000-0000000000c1"), "Rot", 0, false)
-    private val old = OptionRef(UUID.fromString("00000000-0000-4000-8000-0000000000c2"), "Alt", 1, true)
+    private val red = QueryOption(UUID.fromString("00000000-0000-4000-8000-0000000000c1"), "Rot")
+    private val old = QueryOption(UUID.fromString("00000000-0000-4000-8000-0000000000c2"), "Alt", archived = true)
     private val custom = FieldType.entries.associateWith { UUID(1, it.ordinal.toLong()) }
     private val fields =
         Fixed.entries.map { QueryFieldInfo.fixed(it) } +
@@ -117,7 +117,7 @@ class QueryRulesTest {
 
     @Test
     fun `an id nobody knows is no error, so an invisible one cannot be told apart`() {
-        val visible = QueryFieldInfo.fixed(Fixed.PROJECT, listOf(OptionRef(id, "Sichtbar", 0, false)))
+        val visible = QueryFieldInfo.fixed(Fixed.PROJECT, listOf(QueryOption(id, "Sichtbar")))
         val query = WorkItemQuery(Condition(Fixed.PROJECT, QueryOp.EQ, text("$other")))
         assertThat((QueryRules.check(query, listOf(visible)).where as CheckedNode.Condition).value)
             .isEqualTo(CheckedValue.Ids(listOf(other)))
