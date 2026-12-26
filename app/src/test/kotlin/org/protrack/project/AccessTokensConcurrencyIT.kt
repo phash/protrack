@@ -119,7 +119,7 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         fun useAtOnce() {
             val start = CountDownLatch(1)
             Executors.newFixedThreadPool(8).use { pool ->
-                val calls = List(16) { pool.submit { start.await().also { runCatching { tokens.recordUse(agent, project.id) } } } }
+                val calls = List(16) { pool.submit { start.await().also { runCatching { tokens.recordUse(agent, setOf(project.id)) } } } }
                 start.countDown()
                 calls.forEach { it.get(60, TimeUnit.SECONDS) }
             }
@@ -154,6 +154,41 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         }
     }
 
+    /** Beide schreiben dieselben Projekte, nur anders herum genannt; in verschiedener Reihenfolge sperrten sie sich gegenseitig. */
+    @Test
+    fun `uses of the same projects at once do not block each other`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project").query(UUID::class.java).single()
+        val security = jdbc.sql("SELECT security_scheme_id FROM project").query(UUID::class.java).single()
+        val all = List(60) { data.project("U$it", scheme, security).id } + project.id
+        Executors.newFixedThreadPool(2).use { pool ->
+            repeat(20) {
+                jdbc.sql("DELETE FROM project_token_use").update()
+                val start = CountDownLatch(1)
+                val calls =
+                    listOf(all, all.reversed()).map { ids ->
+                        pool.submit(Callable { start.await().also { tokens.recordUse(agent, ids.toCollection(linkedSetOf())) } })
+                    }
+                start.countDown()
+                calls.forEach { it.get(20, TimeUnit.SECONDS) }
+                assertThat(jdbc.sql("SELECT count(*) FROM project_token_use").query(Int::class.java).single()).isEqualTo(all.size)
+            }
+        }
+    }
+
+    /** Die Reihenfolge steht in der Anweisung und hängt nicht daran, wie die Tabelle der Projekte gerade gelesen wird. */
+    @Test
+    fun `uses are written in the order of the projects`() {
+        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project").query(UUID::class.java).single()
+        val security = jdbc.sql("SELECT security_scheme_id FROM project").query(UUID::class.java).single()
+        val all = List(5) { data.project("U$it", scheme, security).id } + project.id
+        // Die neue Fassung einer Zeile steht hinter allen anderen.
+        jdbc.sql("UPDATE project SET name = name WHERE id = (SELECT min(id::text)::uuid FROM project)").update()
+        tokens.recordUse(Actor.agent(anna.id, data.token(anna.id)), all.toSet())
+        assertThat(jdbc.sql("SELECT project_id FROM project_token_use ORDER BY ctid").query(UUID::class.java).list())
+            .containsExactlyElementsOf(all.sortedBy { "$it" })
+    }
+
     /** 55P03 heißt: Es gab beim Warten auf die Sperre auf, nicht erst an der Frist der Transaktion (57014). */
     @Test
     fun `recording a use gives up soon while the table is locked`() {
@@ -161,7 +196,7 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         val state =
             TransactionTemplate(transactions).execute {
                 jdbc.sql("LOCK TABLE project_token_use IN ACCESS EXCLUSIVE MODE").update()
-                val error = elsewhere { runCatching { tokens.recordUse(agent, project.id) } }.exceptionOrNull()
+                val error = elsewhere { runCatching { tokens.recordUse(agent, setOf(project.id)) } }.exceptionOrNull()
                 generateSequence(error) { it.cause }.filterIsInstance<SQLException>().firstOrNull()?.sqlState
             }
         assertThat(state).isEqualTo("55P03")

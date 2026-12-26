@@ -140,6 +140,33 @@ internal class QuerySql(
         return sql to texts.map { "${it.path}.value" }
     }
 
+    /**
+     * Tokens aus Einträgen der Historie an Tickets, die der Handelnde im Geltungsbereich sieht: `id`, `name` und `display_name` des
+     * Menschen, höchstens [limit]. [text] kommt im Namen des Tokens vor. IN statt EXISTS: Die Historie wird einmal gelesen, nicht je Token.
+     */
+    fun agents(
+        text: String,
+        limit: Int,
+    ): SqlFragment =
+        Statement().run {
+            fragment(
+                """
+                SELECT t.id, t.name, u.display_name
+                  FROM v_project_token_v1 t
+                  JOIN v_identity_user_v1 u ON u.id = t.user_id
+                 WHERE strpos(lower(t.name), lower(${bind(text)})) > 0
+                   AND t.id IN (
+                         SELECT a.token_id
+                           FROM v_workitem_activity_v1 a
+                           JOIN v_workitem_item_v1 w ON w.id = a.work_item_id
+                          WHERE a.actor_kind = 'agent' AND ${rights()}
+                       )
+                 ORDER BY lower(t.name), t.id
+                 LIMIT $limit
+                """.trimIndent(),
+            )
+        }
+
     private fun order(query: CheckedQuery): List<Pair<SortColumn, Boolean>> {
         val wanted =
             query.sort.map { (field, descending) ->
@@ -193,6 +220,9 @@ internal class QuerySql(
 
         /** [column] gehört zum Projekt der Abfrage oder zu den sichtbaren Projekten. */
         private fun inScope(column: String) = if (projectId == null) "$column = ANY($scope)" else "$column = $scope"
+
+        /** Rechte an `w` allein, ohne Abfrage. */
+        fun rights() = "${inScope("w.project_id")} AND ${access.sql}"
 
         fun where(query: CheckedQuery): String =
             listOfNotNull(

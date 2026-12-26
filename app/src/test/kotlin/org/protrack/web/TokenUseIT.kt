@@ -221,6 +221,22 @@ class TokenUseIT : AccessTokensTestBase() {
         awaitUse()
     }
 
+    /** Auch hier genügt die eine Verbindung: Die Suche hat ihre zurückgegeben, bevor die Nutzung geschrieben wird. */
+    @Test
+    fun `a search across projects is recorded where it found tickets`() {
+        assertThat(send("/work-items/query", "POST", "{}").statusCode()).isEqualTo(200)
+        settle()
+        assertThat(uses()).isEmpty()
+
+        val type = data.type("task")
+        assertThat(send("/projects/PT/work-items", "POST", NEW.format(type)).statusCode()).isEqualTo(201)
+        awaitUse()
+        jdbc.sql("DELETE FROM project_token_use").update()
+        // Die Antwort lässt sich nicht schreiben; gelesen hat er trotzdem.
+        assertThat(send("/work-items/query", "POST", "{}", accept = "application/json;charset=ISO-8859-1").statusCode()).isEqualTo(500)
+        awaitUse()
+    }
+
     private companion object {
         const val NEW = """{"typeId":"%s","title":"neu"}"""
     }

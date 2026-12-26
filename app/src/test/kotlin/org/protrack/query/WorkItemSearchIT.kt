@@ -93,6 +93,7 @@ class WorkItemSearchIT : SearchTestBase() {
         assertThat(page.rows).containsExactly(
             SearchRow(
                 id = parent,
+                projectId = pt.id,
                 projectKey = "PT",
                 number = 1,
                 title = "Eltern",
@@ -104,6 +105,7 @@ class WorkItemSearchIT : SearchTestBase() {
             ),
             SearchRow(
                 id = child,
+                projectId = pt.id,
                 projectKey = "PT",
                 number = 2,
                 title = "Kind",
@@ -117,22 +119,19 @@ class WorkItemSearchIT : SearchTestBase() {
     }
 
     @Test
-    fun `agents and the system are refused, a project without view is missing`() {
+    fun `the system is refused, a project without view is missing`() {
         val calls =
             listOf<(Actor, UUID?) -> Any>(
                 { actor, project -> search.search(actor, project, WorkItemQuery()) },
                 { actor, project -> search.fields(actor, project) },
                 { actor, project -> search.people(actor, project, null) },
+                { actor, project -> search.agents(actor, project, null) },
             )
         val nobody = Actor.human(data.user("nobody"))
-        data.agentLimit(pt.id)
-        val agent = Actor.agent(anna, data.token(anna))
         for (call in calls) {
-            listOf(Actor.SYSTEM, agent).forEach { actor ->
-                listOf(null, pt.id).forEach { project ->
-                    val e = failure { call(actor, project) }
-                    assertThat(e.key to e.status).isEqualTo("auth.forbidden" to 403)
-                }
+            listOf(null, pt.id).forEach { project ->
+                val e = failure { call(Actor.SYSTEM, project) }
+                assertThat(e.key to e.status).isEqualTo("auth.forbidden" to 403)
             }
             listOf(pt.id, UUID.randomUUID()).forEach { project ->
                 val e = failure { call(nobody, project) }
@@ -656,6 +655,7 @@ class WorkItemSearchIT : SearchTestBase() {
                 "search" to { target, project -> target.run(anna, project, null) },
                 "fields" to { target, project -> target.fields(actor, project) },
                 "people" to { target, project -> target.people(actor, project, null) },
+                "agents" to { target, project -> target.agents(actor, project, null) },
             )
         Executors.newVirtualThreadPerTaskExecutor().use { threads ->
             for ((name, call) in calls) {

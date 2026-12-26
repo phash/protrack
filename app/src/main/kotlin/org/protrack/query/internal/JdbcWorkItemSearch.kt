@@ -4,10 +4,12 @@ import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.common.isEmptyText
+import org.protrack.project.AccessTokens
 import org.protrack.project.PermissionAction
 import org.protrack.project.Project
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
+import org.protrack.query.AgentToken
 import org.protrack.query.Person
 import org.protrack.query.QueryException
 import org.protrack.query.QueryField.Fixed
@@ -44,6 +46,7 @@ class JdbcWorkItemSearch(
     private val access: ProjectAccess,
     private val projects: Projects,
     private val fields: Fields,
+    private val tokens: AccessTokens,
     private val clock: Clock,
     private val limits: SearchLimits,
     private val slots: SearchSlots,
@@ -68,7 +71,12 @@ class JdbcWorkItemSearch(
             val sql = QuerySql(actor, projectId, visible, today(projectId) { scope }, fewHits(time))
             refuseEmptyTexts(sql, checked, time)
             val columns = sql.columns(checked)
-            val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
+            val ids by lazy { scope.associate { it.key to it.id } }
+            val found =
+                time.read(sql.page(checked)) { rs ->
+                    row(rs, projectId ?: ids.getValue(rs.getString("project_key"))) to
+                        columns.indices.map { rs.getString("s$it") }
+                }
             val rows = found.take(checked.limit)
             SearchPage(
                 rows = rows.map { it.first },
@@ -101,7 +109,7 @@ class JdbcWorkItemSearch(
         text: String?,
     ): List<Person> {
         val userId = userOf(actor)
-        val part = checkedText(text.orEmpty(), "text").let { if (isEmptyText(it)) "" else it.trim() }
+        val part = part(text)
         return reading(actor, userId, projectId) { time ->
             val sql =
                 """
@@ -123,9 +131,26 @@ class JdbcWorkItemSearch(
         }
     }
 
-    /** Das Konto, dessen Plätze die Suche belegt. Solange Tokens nirgends Rechte haben, suchen nur Menschen. */
-    private fun userOf(actor: Actor): UUID =
-        actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN } ?: throw QueryException("auth.forbidden", 403)
+    override fun agents(
+        actor: Actor,
+        projectId: UUID?,
+        text: String?,
+    ): List<AgentToken> {
+        val userId = userOf(actor)
+        val part = part(text)
+        return reading(actor, userId, projectId) { time ->
+            val visible = if (projectId == null) scope(actor, null, time).map { it.id } else null
+            time.read(QuerySql(actor, projectId, visible, { emptyList() }, { _, _ -> null }).agents(part, MAX_PEOPLE)) {
+                AgentToken(it.getObject("id", UUID::class.java), it.getString("name"), it.getString("display_name"))
+            }
+        }
+    }
+
+    /** Teil eines Namens, geprüft; leer = jeder Name. */
+    private fun part(text: String?) = checkedText(text.orEmpty(), "text").let { if (isEmptyText(it)) "" else it.trim() }
+
+    /** Das Konto, dessen Plätze die Suche belegt; bei einem Agenten das seines Auftraggebers. Das System hat keines und keine Rechte. */
+    private fun userOf(actor: Actor): UUID = actor.principalId ?: throw QueryException("auth.forbidden", 403)
 
     /**
      * Liest mit einem Platz in einer eigenen Transaktion mit einem Stand und einer Zeitgrenze für alles zusammen. In einer fremden
@@ -138,21 +163,33 @@ class JdbcWorkItemSearch(
         block: (Time) -> T,
     ): T {
         check(!TransactionSynchronizationManager.isActualTransactionActive()) { "WorkItemSearch needs its own transaction" }
-        return slots.use(userId) {
+        return slots.use(userId, byToken = actor.kind == ActorKind.AGENT) {
             val time = Time()
             try {
                 snapshot.execute {
                     time.limit()
                     if (projectId != null && !access.can(actor, projectId, PermissionAction.VIEW)) {
-                        throw QueryException("project.notFound", 404)
+                        throw access.refusal(actor, projectId, PermissionAction.VIEW) ?: QueryException("project.notFound", 404)
                     }
-                    block(time)
+                    block(time).also { if (actor.kind == ActorKind.AGENT) refuseEnded(actor, time) }
                 }
             } catch (e: Exception) {
                 if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == QUERY_CANCELED }) throw tooSlow()
                 throw e
             }
         }
+    }
+
+    /**
+     * Widerruf, Sperre und Grenze gelten beim Lesen, wie sie zu Beginn standen, der Ablauf aber nach der Uhr. Lief der Token dazwischen ab,
+     * fehlen womöglich Treffer; der Agent hielte die Antwort für vollständig.
+     */
+    private fun refuseEnded(
+        actor: Actor,
+        time: Time,
+    ) {
+        time.limit()
+        tokens.current(actor)
     }
 
     /** Restzeit einer Anfrage. PostgreSQL misst je Anweisung, darum bekommt jede nur noch den Rest. */
@@ -242,23 +279,26 @@ class JdbcWorkItemSearch(
 
     private fun count(found: Int) = SearchCount(minOf(found, COUNT_LIMIT), found > COUNT_LIMIT)
 
-    private fun row(rs: ResultSet) =
-        SearchRow(
-            id = rs.getObject("id", UUID::class.java),
-            projectKey = rs.getString("project_key"),
-            number = rs.getLong("number"),
-            title = rs.getString("title"),
-            type = SearchRow.Type(rs.getObject("type_id", UUID::class.java), rs.getString("type_name")),
-            parent = rs.getObject("parent_visible_id", UUID::class.java)?.let { SearchRow.Parent(it, rs.getLong("parent_number")) },
-            status =
-                SearchRow.Status(
-                    rs.getObject("status_id", UUID::class.java),
-                    rs.getString("status_name"),
-                    category(rs, "status_category"),
-                ),
-            priority = rs.getInt("priority").takeUnless { rs.wasNull() },
-            owner = rs.getObject("owner_id", UUID::class.java)?.let { Person(it, rs.getString("owner_name")) },
-        )
+    private fun row(
+        rs: ResultSet,
+        projectId: UUID,
+    ) = SearchRow(
+        id = rs.getObject("id", UUID::class.java),
+        projectId = projectId,
+        projectKey = rs.getString("project_key"),
+        number = rs.getLong("number"),
+        title = rs.getString("title"),
+        type = SearchRow.Type(rs.getObject("type_id", UUID::class.java), rs.getString("type_name")),
+        parent = rs.getObject("parent_visible_id", UUID::class.java)?.let { SearchRow.Parent(it, rs.getLong("parent_number")) },
+        status =
+            SearchRow.Status(
+                rs.getObject("status_id", UUID::class.java),
+                rs.getString("status_name"),
+                category(rs, "status_category"),
+            ),
+        priority = rs.getInt("priority").takeUnless { rs.wasNull() },
+        owner = rs.getObject("owner_id", UUID::class.java)?.let { Person(it, rs.getString("owner_name")) },
+    )
 
     private fun category(
         rs: ResultSet,

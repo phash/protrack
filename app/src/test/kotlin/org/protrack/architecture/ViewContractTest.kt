@@ -59,6 +59,7 @@ class ViewContractTest : PostgresTestBase() {
             "v_workitem_field_binding_v1",
             "v_workflow_status_v1",
             "v_project_token_grant_v1",
+            "v_project_token_v1",
         )
     }
 

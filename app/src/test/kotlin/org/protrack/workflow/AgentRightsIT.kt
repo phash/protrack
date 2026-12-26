@@ -102,6 +102,10 @@ class AgentRightsIT : TicketWorkflowTestBase() {
                 "deploy globally" to { workflows.create(it, null, draft("global")) },
                 "dry run globally" to { migrations.dryRun(it, null, globalField.id, toNumber) },
                 "run globally" to { migrations.run(it, null, globalField.id, 1, toNumber, OnImpossible.ABORT, 0, 0) },
+            )
+        // Suchen darf ein Agent (Spec S1-7 4.4), aber nur mit einem gültigen Token.
+        val searching =
+            mapOf<String, (Actor) -> Unit>(
                 "search" to { search.search(it, project.id, WorkItemQuery()) },
                 "search everywhere" to { search.search(it, null, WorkItemQuery()) },
                 "fields" to { search.fields(it, null) },
@@ -113,16 +117,19 @@ class AgentRightsIT : TicketWorkflowTestBase() {
 
         // Der Token gilt nicht; mehr erfährt niemand (Spec S1-7 4.4, Schritt 1).
         assertAnswers(tickets, agent, tokenInvalid)
+        assertAnswers(searching, agent, tokenInvalid)
         assertAnswers(tickets, Actor.SYSTEM, projectNotFound)
+        assertAnswers(searching, Actor.SYSTEM, forbidden)
         for (actor in listOf(agent, Actor.SYSTEM)) assertAnswers(global, actor, forbidden)
         // Verwaltung ist Agenten verwehrt, gleich was der Auftraggeber sieht; das System sieht das Projekt nicht.
         assertAnswers(closed, agent, forbidden)
         assertAnswers(closed, Actor.SYSTEM, projectNotFound)
         assertAnswers(closed + global, valid, forbidden)
+        assertAnswers(searching, valid, "allowed")
         assertThat(historySize()).isEqualTo(before)
         // Dieselben Aufrufe gelingen dem Menschen in dieser Reihenfolge; an ihnen selbst liegt es also nicht.
         assertAnswers(tickets - "reopen", lead, "allowed")
-        assertAnswers(closed + global, lead, "allowed")
+        assertAnswers(closed + global + searching, lead, "allowed")
         assertAnswers(tickets.filterKeys { it == "reopen" }, lead, stale)
     }
 

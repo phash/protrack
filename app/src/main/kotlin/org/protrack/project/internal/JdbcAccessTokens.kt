@@ -169,29 +169,32 @@ class JdbcAccessTokens(
             .toMap()
 
     /**
-     * Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. Auf Sperren
+     * Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. Die Projekte
+     * stehen in fester Reihenfolge, damit zwei gleichzeitige Aufrufe nicht gegenseitig aufeinander warten. Auf Sperren
      * wartet sie kurz, denn sie hält eine Verbindung. Die Fristen beginnen erst mit dieser: Ist der Pool leer, wartet der Aufruf auf eine wie
      * jede Anfrage. Darauf zu verzichten hieße, dass ein Agent den Pool füllen und so der Aufzeichnung entgehen könnte.
      */
     @Transactional(timeout = USE_TIMEOUT_SECONDS)
     override fun recordUse(
         actor: Actor,
-        projectId: UUID,
+        projectIds: Set<UUID>,
     ) {
         jdbc.sql("SELECT set_config('lock_timeout', '$USE_LOCK_TIMEOUT', true)").query(String::class.java).single()
         jdbc
             .sql(
                 """
                 INSERT INTO project_token_use (project_id, token_id, last_used_at)
-                SELECT CAST(:projectId AS uuid), CAST(:tokenId AS uuid), statement_timestamp()
-                 WHERE NOT EXISTS (SELECT 1 FROM project_token_use u
-                                    WHERE u.project_id = CAST(:projectId AS uuid) AND u.token_id = CAST(:tokenId AS uuid)
-                                      AND ${recent("u")})
+                SELECT p.id, CAST(:tokenId AS uuid), statement_timestamp()
+                  FROM project p
+                 WHERE p.id = ANY (CAST(string_to_array(:projectIds, ',') AS uuid[]))
+                   AND NOT EXISTS (SELECT 1 FROM project_token_use u
+                                    WHERE u.project_id = p.id AND u.token_id = CAST(:tokenId AS uuid) AND ${recent("u")})
+                 ORDER BY p.id
                 ON CONFLICT (project_id, token_id) DO UPDATE SET last_used_at = excluded.last_used_at
                  WHERE NOT (${recent("project_token_use")})
                 """.trimIndent(),
             ).param("tokenId", actor.tokenId)
-            .param("projectId", projectId)
+            .param("projectIds", projectIds.joinToString(","))
             .update()
     }
 

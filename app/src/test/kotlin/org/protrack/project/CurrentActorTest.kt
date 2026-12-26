@@ -14,8 +14,11 @@ import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
 import org.protrack.identity.CurrentAccount
 import org.protrack.identity.IdentityException
+import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.web.context.request.RequestContextHolder
+import org.springframework.web.context.request.ServletRequestAttributes
 import java.util.UUID
 
 class CurrentActorTest {
@@ -92,6 +95,27 @@ class CurrentActorTest {
         SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken.unauthenticated(token, null)
 
         assertThat(refusal()).isEqualTo("auth.required" to 401)
+    }
+
+    /** Sonst fehlte die Aufzeichnung, und niemand merkte es (Spec S1-7 4.9). */
+    @Test
+    fun `the use of an agent without a request is an error, a human leaves none`() {
+        val agent = Actor.agent(id, UUID.randomUUID())
+        assertThatThrownBy { current.entered(agent, id) }.isInstanceOf(IllegalStateException::class.java)
+        assertThatThrownBy { current.entered(agent, setOf(id)) }.isInstanceOf(IllegalStateException::class.java)
+        current.entered(Actor.human(id), id)
+
+        val request = MockHttpServletRequest()
+        RequestContextHolder.setRequestAttributes(ServletRequestAttributes(request))
+        try {
+            current.entered(Actor.human(id), id)
+            current.entered(agent, emptySet())
+            assertThat(request.getAttribute(TokenUse.ATTRIBUTE)).isNull()
+            current.entered(agent, setOf(id))
+            assertThat(request.getAttribute(TokenUse.ATTRIBUTE)).isEqualTo(TokenUse(agent, setOf(id)))
+        } finally {
+            RequestContextHolder.resetRequestAttributes()
+        }
     }
 
     @Test

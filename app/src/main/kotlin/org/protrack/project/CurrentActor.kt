@@ -8,10 +8,10 @@ import org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST
 import org.springframework.web.context.request.RequestContextHolder
 import java.util.UUID
 
-/** Dieser Agent wirkte in diesem Projekt; steht nach [CurrentActor.entered] unter [ATTRIBUTE] an der Anfrage. */
+/** Dieser Agent wirkte in diesen Projekten; steht nach [CurrentActor.entered] unter [ATTRIBUTE] an der Anfrage. */
 data class TokenUse(
     val actor: Actor,
-    val projectId: UUID,
+    val projectIds: Set<UUID>,
 ) {
     companion object {
         val ATTRIBUTE: String = TokenUse::class.java.name
@@ -50,9 +50,16 @@ class CurrentActor(
     fun entered(
         actor: Actor,
         projectId: UUID,
+    ) = entered(actor, setOf(projectId))
+
+    /** Wie oben, für eine Suche über alle Projekte: [projectIds] sind die, aus denen sie Tickets zurückgibt. */
+    fun entered(
+        actor: Actor,
+        projectIds: Set<UUID>,
     ) {
-        if (actor.kind != ActorKind.AGENT) return
-        RequestContextHolder.getRequestAttributes()?.setAttribute(TokenUse.ATTRIBUTE, TokenUse(actor, projectId), SCOPE_REQUEST)
+        if (actor.kind != ActorKind.AGENT || projectIds.isEmpty()) return
+        // Ohne Anfrage am Thread ein Fehler: Sonst fehlte die Nutzung, ohne dass es jemand merkt.
+        RequestContextHolder.currentRequestAttributes().setAttribute(TokenUse.ATTRIBUTE, TokenUse(actor, projectIds), SCOPE_REQUEST)
     }
 
     /** Wie [require], für die Wege, auf denen auch das Admin-Kennzeichen zählt. Mit einem Token handelt immer der Agent, nie sein Mensch. */

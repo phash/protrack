@@ -1,6 +1,7 @@
 package org.protrack.web
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.project.AgentLimitMode
@@ -142,7 +143,10 @@ class TokenAttackIT : PostgresTestBase() {
         val body: String? = null,
         val ifMatch: Long? = null,
         val beforeLocks: Int = needs.size,
-    )
+    ) {
+        /** Die Suche öffnet ihre eigene Transaktion und lehnt eine fremde ab. Sie liest nur (`READ ONLY`). */
+        val isSearch = "/query" in endpoint
+    }
 
     private fun expected(
         token: Token,
@@ -347,6 +351,10 @@ class TokenAttackIT : PostgresTestBase() {
             Probe("GET $inPath/work-item-types/{typeId}/fields", "$base/work-item-types/$story/fields", VIEW),
             Probe("GET $inPath/workflow-statuses", "$base/workflow-statuses", VIEW),
             Probe("GET $inPath/work-items", "$base/work-items", VIEW),
+            Probe("POST $inPath/work-items/query", "$base/work-items/query", VIEW, body = ALL_TICKETS),
+            Probe("GET $inPath/work-items/query-fields", "$base/work-items/query-fields", VIEW),
+            Probe("GET $inPath/work-items/query-people", "$base/work-items/query-people", VIEW),
+            Probe("GET $inPath/work-items/query-people", "$base/work-items/query-people?kind=agent", VIEW),
             Probe("POST $inPath/work-items", "$base/work-items", CREATE, listOf(May(CREATE, 0)), 201, create(null)),
         ) +
             listOf(0, 1, null).map { rank ->
@@ -467,12 +475,16 @@ class TokenAttackIT : PostgresTestBase() {
         probe: Probe,
         countRows: Boolean = false,
     ): Sent =
-        rolledBack {
-            val before = if (countRows) writtenRows() else 0
-            val sent = perform(token, probe)
-            // Auch eine Sperre auf eine Zeile verlangt eine Nummer für die Transaktion.
-            val locked = jdbc.sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").query(Boolean::class.java).single()
-            Sent(sent.answer, sent.body, locked, countRows && writtenRows() != before)
+        if (probe.isSearch) {
+            perform(token, probe)
+        } else {
+            rolledBack {
+                val before = if (countRows) writtenRows() else 0
+                val sent = perform(token, probe)
+                // Auch eine Sperre auf eine Zeile verlangt eine Nummer für die Transaktion.
+                val locked = jdbc.sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").query(Boolean::class.java).single()
+                Sent(sent.answer, sent.body, locked, countRows && writtenRows() != before)
+            }
         }
 
     /** Zählt je Verbindung und auch noch nicht verbuchte frühere Transaktionen, darum gilt nur der Unterschied innerhalb einer. */
@@ -547,7 +559,7 @@ class TokenAttackIT : PostgresTestBase() {
                         .listOfRows()
                         .toString()
                 }
-        val probes = (projectProbes(project) + ticketProbes(project, writer, 0)).filterNot { it.endpoint.startsWith("GET ") }
+        val probes = (projectProbes(project) + ticketProbes(project, writer, 0)).filterNot { it.endpoint.startsWith("GET ") || it.isSearch }
         val changes = mutableMapOf<String, Long>()
         val allowed = probes.filter { expected(writer, project, it).status < 300 }.distinctBy { it.endpoint }
         assertThat(allowed.map { it.endpoint }).containsExactlyInAnyOrderElementsOf(probes.map { it.endpoint }.toSet())
@@ -564,7 +576,7 @@ class TokenAttackIT : PostgresTestBase() {
             assertThat(answer).describedAs(probe.endpoint).isEqualTo(Answer(probe.success))
             assertThat(rows()).describedAs(probe.endpoint).isNotEqualTo(before)
         }
-        // Erst unter den Sperren abgelehnt: Der Dienst rollt selbst zurück.
+        // Erst unter den Sperren abgelehnt, aber vor dem ersten Schreiben; das Zurückrollen danach prüft der nächste Test.
         val late = (projectProbes(project) + ticketProbes(project, writer, 0)).filter { isRefusedUnderLocks(writer, project, it) }
         assertThat(late.map { it.endpoint }.toSet()).hasSize(2)
         for (probe in late) {
@@ -573,6 +585,48 @@ class TokenAttackIT : PostgresTestBase() {
             assertThat(perform(writer, probe, probe.ifMatch?.plus(done)).answer).isEqualTo(expected(writer, project, probe))
             assertThat(rows()).describedAs(probe.endpoint).isEqualTo(before)
         }
+    }
+
+    /**
+     * Scheitert der Dienst nach dem ersten Schreiben, bleibt nichts davon. Eine Sequenz behält auch nach dem Zurückrollen, was sie zählte.
+     */
+    @Test
+    fun `a call that fails after its first write leaves nothing behind`() {
+        world()
+        val project = projects.single { it.limit.name == "write" && !it.isBlocked }
+        val writer = tokens.first { it.person.name == "lead" && it.covers(project) && it.actions == grantable }
+        val create = projectProbes(project).first { it.action == CREATE }
+
+        fun rows() =
+            listOf("work_item", "work_item_workflow", "activity", "work_item_search", "work_item_number_seq").map {
+                jdbc
+                    .sql("SELECT * FROM $it ORDER BY 1, 2")
+                    .query()
+                    .listOfRows()
+                    .toString()
+            }
+        jdbc.sql("CREATE SEQUENCE test_ticket_written").update()
+        jdbc
+            .sql(
+                """
+                CREATE FUNCTION test_fail() RETURNS trigger LANGUAGE plpgsql AS
+                'BEGIN
+                   IF EXISTS (SELECT 1 FROM work_item WHERE id = NEW.work_item_id) THEN PERFORM nextval(''test_ticket_written''); END IF;
+                   RAISE EXCEPTION ''broken on purpose'';
+                 END'
+                """.trimIndent(),
+            ).update()
+        jdbc.sql("CREATE TRIGGER test_fail BEFORE INSERT ON work_item_workflow FOR EACH ROW EXECUTE FUNCTION test_fail()").update()
+        try {
+            val before = rows()
+            assertThat(catchThrowable { perform(writer, create) }).hasStackTraceContaining("broken on purpose")
+            assertThat(jdbc.sql("SELECT is_called FROM test_ticket_written").query(Boolean::class.java).single()).isTrue()
+            assertThat(rows()).isEqualTo(before)
+        } finally {
+            jdbc.sql("DROP FUNCTION test_fail() CASCADE").update()
+            jdbc.sql("DROP SEQUENCE test_ticket_written").update()
+        }
+        assertThat(perform(writer, create).answer.status).isEqualTo(201)
     }
 
     /** Ohne die Aufzeichnung könnte das Projekt den Token nicht sperren (Spec S1-7 4.9). */
@@ -603,16 +657,18 @@ class TokenAttackIT : PostgresTestBase() {
         token: Token,
         project: Project,
         probe: Probe,
-    ): Boolean =
-        rolledBack {
-            perform(token, probe)
+    ): Boolean {
+        fun isRecorded() =
             jdbc
                 .sql("SELECT EXISTS (SELECT 1 FROM project_token_use WHERE project_id = :project AND token_id = :token)")
                 .param("project", project.id)
                 .param("token", token.id)
                 .query(Boolean::class.java)
                 .single()
-        }
+        if (!probe.isSearch) return rolledBack { perform(token, probe).let { isRecorded() } }
+        perform(token, probe)
+        return isRecorded().also { jdbc.sql("DELETE FROM project_token_use").update() }
+    }
 
     @Test
     fun `me and the project list name exactly the projects of the scope the person sees`() {
@@ -634,12 +690,72 @@ class TokenAttackIT : PostgresTestBase() {
         }
     }
 
+    /** Über alle Projekte gibt es keine Ablehnung; was der Token nicht sieht, fehlt einfach. */
+    @Test
+    fun `the search across projects gives a token exactly the intersection`() {
+        world()
+        allUsed()
+        val tickets =
+            jdbc
+                .sql("SELECT i.project_id, i.number, i.title = '$SECRET' AS secret FROM work_item i")
+                .query { rs, _ -> Triple(rs.getObject("project_id", UUID::class.java), rs.getInt("number"), rs.getBoolean("secret")) }
+                .list()
+        val byProject = tickets.groupBy { it.first }
+        // An jedem Projekt steht ein eigener Token in der Historie, je einer an einem offenen und einem verborgenen Ticket.
+        val marks =
+            projects.associate { p ->
+                val open = data.token(people.last().id).also { data.activity(p.moved[0].id, people.last().id, it) }
+                val hidden = data.token(people.last().id).also { data.activity(p.moved[1].id, people.last().id, it) }
+                p.id to (open to hidden)
+            }
+
+        fun search(
+            token: Token,
+            path: String,
+            body: String? = null,
+        ) = perform(token, Probe("${if (body == null) "GET" else "POST"} /query", "/api/v1/work-items$path", VIEW, body = body))
+            .also { assertThat(it.answer.status).describedAs(token.label).isEqualTo(200) }
+            .body
+            .let(mapper::readTree)
+        for (token in tokens) {
+            val open = (projects + elsewhere).filter { expected(token, it, Probe("", "", VIEW, listOf(May(VIEW, 0)))).status == 200 }
+            val rank = if (token.person.may(VIEW, 1)) 1 else 0
+            val found = search(token, "/query", ALL_TICKETS)
+            assertThat(found["rows"].values().map { "${it["projectKey"].stringValue()}-${it["number"].intValue()}" })
+                .describedAs(token.label)
+                .containsExactlyInAnyOrderElementsOf(
+                    open.flatMap { p -> byProject[p.id].orEmpty().filter { !it.third || rank == 1 }.map { "${p.key}-${it.second}" } },
+                )
+            assertThat(found["count"]["value"].intValue()).isEqualTo(found["rows"].size())
+            val fields = search(token, "/query-fields").values().associate { it["field"].stringValue() to it["options"].values() }
+            assertThat(fields.getValue("project").map { it["name"].stringValue() })
+                .describedAs(token.label)
+                .containsExactlyInAnyOrderElementsOf(open.map { it.key })
+            assertThat(search(token, "/query-people").values().map { it["displayName"].stringValue() })
+                .describedAs(token.label)
+                .containsExactlyInAnyOrderElementsOf(if (open.isEmpty()) emptyList() else people.filter { it.may(VIEW, 0) }.map { it.name })
+            val named = search(token, "/query-people?kind=agent").values().map { UUID.fromString(it["id"].stringValue()) }
+            assertThat(named)
+                .describedAs(token.label)
+                .containsExactlyInAnyOrderElementsOf(
+                    open.mapNotNull { marks[it.id] }.flatMap { if (rank == 1) listOf(it.first, it.second) else listOf(it.first) },
+                )
+        }
+    }
+
     /** Wer einen Endpunkt öffnet, ergänzt hier einen Aufruf mit der Aktion, die er braucht. */
     @Test
     fun `every open endpoint is part of the matrix with its action`() {
         world()
         val probes = projectProbes(projects[0]) + ticketProbes(projects[0], tokens[0], 0)
-        val lists = listOf("GET /api/v1/me", "GET /api/v1/projects").map { it to "view" }
+        val lists =
+            listOf(
+                "GET /api/v1/me",
+                "GET /api/v1/projects",
+                "POST /api/v1/work-items/query",
+                "GET /api/v1/work-items/query-fields",
+                "GET /api/v1/work-items/query-people",
+            ).map { it to "view" }
         val inMatrix = probes.map { it.endpoint to it.action.key }.toSet() + lists
         val open = endpoints(mappings).filter { it.action != null }.map { "${it.method} ${it.path}" to it.action }
 
@@ -652,5 +768,7 @@ class TokenAttackIT : PostgresTestBase() {
 
         /** Titel jedes Tickets der Stufe „internal“. */
         const val SECRET = "hidden-ticket"
+
+        const val ALL_TICKETS = """{"limit":200,"count":true}"""
     }
 }

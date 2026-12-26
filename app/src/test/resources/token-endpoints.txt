@@ -93,9 +93,9 @@ DELETE /api/v1/projects/{key}/work-item-types/{typeId}/fields/{fieldId} closed P
 PUT /api/v1/projects/{key}/work-item-types/{typeId}/fields/{fieldId} closed ProjectFieldController.bind produces=application/json
 GET /api/v1/projects/{key}/work-items view WorkItemController.roots produces=application/json
 POST /api/v1/projects/{key}/work-items create WorkItemController.create produces=application/json
-POST /api/v1/projects/{key}/work-items/query closed WorkItemSearchController.query produces=application/json
-GET /api/v1/projects/{key}/work-items/query-fields closed WorkItemSearchController.fields produces=application/json
-GET /api/v1/projects/{key}/work-items/query-people closed WorkItemSearchController.people produces=application/json
+POST /api/v1/projects/{key}/work-items/query view WorkItemSearchController.query produces=application/json
+GET /api/v1/projects/{key}/work-items/query-fields view WorkItemSearchController.fields produces=application/json
+GET /api/v1/projects/{key}/work-items/query-people view WorkItemSearchController.people produces=application/json
 GET /api/v1/projects/{key}/work-items/{number} view WorkItemController.get produces=application/json
 PATCH /api/v1/projects/{key}/work-items/{number} edit WorkItemController.update produces=application/json
 GET /api/v1/projects/{key}/work-items/{number}/activity view WorkItemController.activity produces=application/json
@@ -126,8 +126,8 @@ PUT /api/v1/session/password closed SessionController.changePassword
 GET /api/v1/tokens closed AccessTokenController.list produces=application/json
 POST /api/v1/tokens closed AccessTokenController.create produces=application/json
 DELETE /api/v1/tokens/{id} closed AccessTokenController.revoke produces=application/json
-POST /api/v1/work-items/query closed WorkItemSearchController.query produces=application/json
-GET /api/v1/work-items/query-fields closed WorkItemSearchController.fields produces=application/json
-GET /api/v1/work-items/query-people closed WorkItemSearchController.people produces=application/json
+POST /api/v1/work-items/query view WorkItemSearchController.query produces=application/json
+GET /api/v1/work-items/query-fields view WorkItemSearchController.fields produces=application/json
+GET /api/v1/work-items/query-people view WorkItemSearchController.people produces=application/json
 ANY /error closed BasicErrorController.error
 ANY /error closed BasicErrorController.errorHtml produces=text/html

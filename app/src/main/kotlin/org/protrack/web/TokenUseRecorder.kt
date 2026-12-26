@@ -11,8 +11,8 @@ import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.handler.MappedInterceptor
 
 /**
- * Hält nach der Anfrage fest, dass der Token in dem Projekt gewirkt hat, in das ihn `CurrentActor.entered` ließ, gleich mit welchem Status
- * sie endet (Spec S1-7 4.9). Die Transaktion der Anfrage ist da schon zu Ende, ihre Verbindung zurückgegeben. Zuerst geht die Antwort
+ * Hält nach der Anfrage fest, dass der Token in den Projekten gewirkt hat, in die ihn `CurrentActor.entered` ließ, gleich mit welchem
+ * Status sie endet (Spec S1-7 4.9). Die Transaktion der Anfrage ist da schon zu Ende, ihre Verbindung zurückgegeben. Zuerst geht die Antwort
  * hinaus: Weder ein Fehler noch eine Sperre hier erreicht den Aufrufer, nur seine nächste Anfrage auf derselben Verbindung zum Server
  * wartete. Eine unbehandelte Ausnahme beantwortet erst danach der Fehlerpfad; diese Antwort wartet mit.
  */
@@ -39,7 +39,7 @@ internal class TokenUseRecorder(
             }
         }
         try {
-            tokens.recordUse(use.actor, use.projectId)
+            tokens.recordUse(use.actor, use.projectIds)
         } catch (e: Exception) {
             log.warn("Use of a token was not recorded", e)
         }
