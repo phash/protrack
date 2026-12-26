@@ -92,7 +92,8 @@ Baum umhängt, hat alle Tickets darin geändert.
 - Wörter werden auf den deutschen Wortstamm zurückgeführt; Füllwörter bleiben suchbar. So trifft „Fehler“ auch „Fehlern“, und „wer ist das“
   bleibt eine Wortfolge.
 - Ein Ausschluss gilt je Quelle: `fehler -login` trifft ein Ticket mit „login“ im Titel, wenn ein Kommentar nur „fehler“ enthält. Das Suchfeld
-  erklärt es. Gesucht wird im Markdown-Text; ein Dateipfad ist ein Wort.
+  erklärt es. Gesucht wird im Markdown-Text; ein Dateipfad ist ein Wort. Eine eingefügte
+  Adresse (`https://…`) wird als Wortfolge gesucht.
 - Eine Eingabe der Form `KEY-12` trifft zusätzlich genau dieses Ticket, wenn es sichtbar ist.
 - Ein Suchtext ohne Wort oder nur aus Ausschlüssen ergibt 400 `query.textEmpty`; bei `or` braucht jede Seite ein gesuchtes Wort.
 
@@ -130,7 +131,8 @@ Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen
 - Eigene Suchkonfiguration `protrack_german`: deutscher Wortstamm ohne Füllwortliste.
 - Überschreitet ein Text die Grenze eines `tsvector` (1 MB), nimmt der Trigger Titel und die ersten 20 000 Zeichen.
 - Der Textzerleger von PostgreSQL braucht für manche Texte quadratische Zeit (100 000 Zeichen `a_a_a…`: 69 s). Der Trigger teilt deshalb Folgen
-  ab 200 Zeichen ohne Leerraum und liest `<!--` als Leerraum; Text in HTML-Kommentaren ist dadurch auffindbar.
+  ab 200 Zeichen ohne Leerraum und liest `<` als Leerraum. Sonst verwirft der Zerleger auch Text in spitzen Klammern und alles nach einem
+  nicht geschlossenen `<script>`.
 - Je ein GIN-Index, dazu ein Teilindex auf `activity` für Einträge von Agenten. `V0027` füllt vorhandene Tickets nach.
 - Titel wiegt mehr als Beschreibung, diese mehr als Kommentare. `relevance` ist `ts_rank`, auf 6 Stellen gerundet.
 
