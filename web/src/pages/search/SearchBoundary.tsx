@@ -31,24 +31,33 @@ class Boundary extends Component<Props, State> {
 }
 
 /** Fängt Fehler der Anzeige ab: Der Filter kommt von außen und darf nie die ganze Anwendung leeren. */
-export function SearchBoundary({ children }: { children: ReactNode }): JSX.Element {
+export function SearchBoundary(props: {
+  /** Setzt den Fokus; der Knopf „Filter verwerfen“ verschwindet mit dem Klick. */
+  onDiscard(): void;
+  children: ReactNode;
+}): JSX.Element {
   const { t } = useTranslation(['search']);
   const { key, hash, pathname } = useLocation();
   const navigate = useNavigate();
   const fallback = (
-    <section>
-      <h2>{t('search:page.title')}</h2>
+    <>
       <p role="alert">{t('search:page.crashed')}</p>
       <p>
-        <button type="button" onClick={() => void navigate({ pathname, hash: '' })}>
+        <button
+          type="button"
+          onClick={() => {
+            props.onDiscard();
+            void navigate({ pathname, hash: '' });
+          }}
+        >
           {t('search:page.discard')}
         </button>
       </p>
-    </section>
+    </>
   );
   return (
     <Boundary entry={`${key} ${hash}`} fallback={fallback}>
-      {children}
+      {props.children}
     </Boundary>
   );
 }

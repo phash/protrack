@@ -607,7 +607,10 @@ export function writeDraft(draft: Draft, fields: QueryField[]): { filter: Filter
 }
 
 /** Ersetzt die Zeile mit [key]; ohne sie bleibt der Entwurf, wie er ist. */
+/** Ändert eine Zeile; ohne Wirkung bleibt es derselbe Entwurf, denn ein neuer gälte als geändert. */
 export function changeRow(draft: Draft, key: number, change: (row: Row) => Row): Draft {
+  const old = rowsOf(draft).find((row) => row.key === key);
+  if (old === undefined || change(old) === old) return draft;
   const one = (row: Row): Row => (row.key === key ? change(row) : row);
   const items = draft.items.map((item) =>
     isGroup(item) ? { ...item, rows: item.rows.map(one) } : one(item),

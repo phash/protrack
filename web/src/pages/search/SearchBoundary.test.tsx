@@ -41,6 +41,7 @@ test('scheitert die Anzeige an einem Filter, lässt er sich verwerfen', async ()
   expect(await screen.findByRole('alert')).toHaveTextContent('lässt sich nicht anzeigen');
   await userEvent.click(screen.getByRole('button', { name: 'Filter verwerfen' }));
   expect(await screen.findByRole('searchbox')).toHaveValue('');
+  expect(screen.getByRole('heading', { name: 'Suche' })).toHaveFocus();
   await waitFor(() =>
     expect(screen.getByTestId('result-status')).toHaveTextContent('Keine Treffer.'),
   );

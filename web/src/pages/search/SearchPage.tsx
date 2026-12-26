@@ -54,12 +54,29 @@ import { useSearch } from './useSearch';
 
 /** Suche über alle sichtbaren Projekte oder in einem. */
 export function SearchPage(): JSX.Element {
+  const { t } = useTranslation(['search', 'project']);
   const { key } = useParams();
-  // `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück.
+  const heading = useRef<HTMLHeadingElement>(null);
   return (
-    <SearchBoundary key={key ?? ''}>
-      <Search projectKey={key ?? null} />
-    </SearchBoundary>
+    <section className="search">
+      <h2 ref={heading} tabIndex={-1}>
+        {key === undefined ? t('search:page.title') : t('search:page.titleFor', { key })}
+      </h2>
+      <p>
+        {key === undefined ? (
+          <Link to="/konto">{t('project:common.back')}</Link>
+        ) : (
+          <>
+            <Link to="/projekte">{t('project:settings.backToProjects')}</Link>{' '}
+            <Link to="/suche">{t('search:page.allProjects')}</Link>
+          </>
+        )}
+      </p>
+      {/* `key` setzt beim Wechsel des Projekts den gesamten Zustand zurück. */}
+      <SearchBoundary key={key ?? ''} onDiscard={() => heading.current?.focus()}>
+        <Search projectKey={key ?? null} />
+      </SearchBoundary>
+    </section>
   );
 }
 
@@ -87,22 +104,7 @@ function Search({ projectKey }: { projectKey: string | null }): JSX.Element {
 
   const error = failed?.attempt === attempt ? failed.error : undefined;
   return (
-    <section className="search">
-      <h2>
-        {projectKey === null
-          ? t('search:page.title')
-          : t('search:page.titleFor', { key: projectKey })}
-      </h2>
-      <p>
-        {projectKey === null ? (
-          <Link to="/konto">{t('project:common.back')}</Link>
-        ) : (
-          <>
-            <Link to="/projekte">{t('project:settings.backToProjects')}</Link>{' '}
-            <Link to="/suche">{t('search:page.allProjects')}</Link>
-          </>
-        )}
-      </p>
+    <>
       {fields !== null ? (
         <SearchForm api={api} fields={fields} projectKey={projectKey} />
       ) : error === undefined ? (
@@ -119,7 +121,7 @@ function Search({ projectKey }: { projectKey: string | null }): JSX.Element {
           )}
         </>
       )}
-    </section>
+    </>
   );
 }
 
@@ -366,8 +368,13 @@ function SearchForm(props: {
   }
 
   function start(next: Draft): void {
-    const wrong = rowsOf(next).find((row) => check(row, fields, people)?.blocks === true);
-    const refusal = wrong !== undefined ? 'row' : isTooLarge(next) ? 'size' : null;
+    const blocking = rowsOf(next).filter((row) => check(row, fields, people)?.blocks === true);
+    const isLarge = isTooLarge(next);
+    // Eine nur eingetippte Ticketnummer ist nicht falsch; sie zählt erst, wenn sonst nichts im Weg steht.
+    const wrong =
+      blocking.find((row) => !isTyped(row) || failureOf(row) !== null) ??
+      (isLarge ? undefined : blocking[0]);
+    const refusal = wrong !== undefined ? 'row' : isLarge ? 'size' : null;
     setView((now) => ({ ...now, draft: next, refusal, isWaiting: false }));
     if (wrong !== undefined) focusTarget.current = fieldInputId(id, wrong.key);
     if (refusal !== null) return;
@@ -428,6 +435,8 @@ function SearchForm(props: {
     return number === null ? null : t('search:builder.row', { number });
   }
 
+  /** Eine nachgeschlagene Ticketnummer nimmt ihre Markierung mit, dann stimmt auch die Meldung nicht mehr. */
+  const hasMarked = rowsOf(draft).some((row) => issueOf(row)?.blocks === true);
   const textIssue = remoteText(TEXT_KEY, draft.text === sent.draft.text);
   const isLocked = draft.combine === 'or' && draft.items.length > 0;
   const quickNames: Record<QuickName, string> = {
@@ -557,8 +566,10 @@ function SearchForm(props: {
           </button>
         </p>
         {view.isWaiting && <p role="status">{t('search:page.waiting')}</p>}
-        {view.refusal === 'size' && <p role="alert">{t('search:page.tooLarge')}</p>}
-        {(view.refusal === 'row' ||
+        {view.refusal !== null && isTooLarge(draft) && (
+          <p role="alert">{t('search:page.tooLarge')}</p>
+        )}
+        {((view.refusal === 'row' && hasMarked) ||
           (sent.filter === null && !view.isUnreadable && draft === sent.draft)) && (
           <p role="alert">{t('search:page.blocked')}</p>
         )}

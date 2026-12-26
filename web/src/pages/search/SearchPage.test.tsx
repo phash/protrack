@@ -788,6 +788,84 @@ test('eine Nummer ohne Ticket sperrt die Suche; eine Änderung beim Warten brich
   expect(queries()).toHaveLength(before);
 });
 
+test('zu viele Bedingungen und eine getippte Ticketnummer: Die Meldung nennt die Grenze', async () => {
+  const { calls } = ticketAnswers();
+  const others = Array(49).fill({ field: 'owner', op: 'empty' });
+  await openWith({ and: [PARENT, ...others] }, '/projekte/PT/suche');
+  const row = await condition('Bedingung 1');
+  fireEvent.change(within(row).getByLabelText('Ticketnummer'), { target: { value: '12' } });
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } });
+  await submit();
+  expect(screen.getByRole('alert')).toHaveTextContent('Möglich sind 50 Bedingungen');
+  expect(calls.filter((c) => c.path.endsWith('/work-items/12'))).toHaveLength(0);
+});
+
+test.each([1, 48])(
+  'neben einer getippten Ticketnummer bekommt die falsche Zeile den Fokus; weitere Bedingungen: %i',
+  async (count) => {
+    ticketAnswers();
+    const others = Array(count).fill({ field: 'owner', op: 'empty' });
+    await openWith({ and: [PARENT, ...others] }, '/projekte/PT/suche');
+    const row = await condition('Bedingung 1');
+    fireEvent.change(within(row).getByLabelText('Ticketnummer'), { target: { value: '12' } });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Bedingung hinzufügen' }));
+    await submit();
+    const wrong = await condition(`Bedingung ${count + 2}`);
+    expect(within(wrong).getByLabelText('Feld')).toHaveFocus();
+    expect(screen.getByText(/prüfen Sie die markierten Bedingungen/)).toBeInTheDocument();
+    expect(screen.queryAllByText(/Möglich sind 50 Bedingungen/)).toHaveLength(count === 48 ? 1 : 0);
+  },
+);
+
+test.each(['Filter zurücksetzen', 'Browser zurück'])(
+  'die späte Antwort nach „%s“ behauptet keine Änderung',
+  async (button) => {
+    const { queries, answer } = ticketAnswers();
+    await open('/projekte/PT/suche');
+    await userEvent.type(await screen.findByRole('searchbox'), 'x{Enter}');
+    await waitFor(() => expect(filterInAddress()).not.toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Bedingung hinzufügen' }));
+    const row = await condition('Bedingung 1');
+    await userEvent.selectOptions(within(row).getByLabelText('Feld'), 'Elternteil');
+    await userEvent.type(within(row).getByLabelText('Ticketnummer'), '12{Enter}');
+    expect(screen.getByText(/noch nicht gesucht/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: button }));
+    await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''));
+    await waitFor(() => expect(queries().at(-1)?.body).toEqual({ count: true }));
+    expect(screen.queryByText(/noch nicht gesucht/)).toBeNull();
+    await answer('12');
+    expect(screen.queryByText(/noch nicht gesucht/)).toBeNull();
+  },
+);
+
+test('gelingt die Nachfrage im zweiten Anlauf, verschwindet „Nicht gesucht“', async () => {
+  const { open_, answer } = ticketAnswers();
+  await openWith({ and: [PARENT, PARENT] }, '/projekte/PT/suche');
+  const first = await condition('Bedingung 1');
+  const second = await condition('Bedingung 2');
+  await userEvent.type(within(first).getByLabelText('Ticketnummer'), '12');
+  await userEvent.type(within(second).getByLabelText('Ticketnummer'), '13');
+  await submit();
+  for (const number of ['12', '13']) {
+    await waitFor(() => expect(open_[number]).toBeDefined());
+    await act(async () => open_[number]!({ status: 500, json: { status: 500 } }));
+    delete open_[number];
+  }
+  const refused = () => screen.queryByText(/^Nicht gesucht/);
+  await waitFor(() => expect(refused()).toBeInTheDocument());
+  await userEvent.click(within(first).getByRole('button', { name: 'Übernehmen' }));
+  await answer('12');
+  expect(first).toHaveTextContent('Gewählt: PT-12 Phase');
+  // Die zweite Zeile ist noch markiert.
+  expect(refused()).toBeInTheDocument();
+  await userEvent.click(within(second).getByRole('button', { name: 'Übernehmen' }));
+  await answer('13');
+  expect(second).toHaveTextContent('Gewählt: PT-13 Phase');
+  expect(refused()).toBeNull();
+  expect(screen.getByText(/noch nicht gesucht/)).toBeInTheDocument();
+});
+
 test.each(['__proto__', 'constructor', 'toString'])(
   'die ID „%s“ aus der Adresse ist ein unbekanntes Konto und Ticket',
   async (id) => {
