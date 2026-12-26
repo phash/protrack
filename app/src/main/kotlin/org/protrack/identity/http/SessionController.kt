@@ -2,7 +2,9 @@ package org.protrack.identity.http
 
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.protrack.common.http.JsonBody
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.identity.Account
 import org.protrack.identity.AccountPrincipal
 import org.protrack.identity.Accounts
@@ -21,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 data class LoginRequest(
@@ -53,6 +54,8 @@ class SessionController(
     private val accounts: Accounts,
     private val currentAccount: CurrentAccount,
 ) {
+    @ApiDoc("Anmelden")
+    @ApiErrors("auth.invalid")
     @PostMapping
     fun login(
         @RequestBody body: LoginRequest,
@@ -67,24 +70,30 @@ class SessionController(
         return SessionAccount.of(currentAccount.require())
     }
 
+    @ApiDoc("Angemeldetes Konto")
+    @ApiErrors()
     @GetMapping
     fun get(): SessionAccount = SessionAccount.of(currentAccount.require())
 
-    /**
-     * Felder `oldPassword`, `newPassword` und optional `revokeTokens` (Vorgabe `false`): widerruft alle Tokens im Auftrag mit. Unbekannte
-     * Felder sind 400; ein Schreibfehler ließe die Tokens sonst unbemerkt gültig.
-     */
+    /** Unbekannte Felder sind 400; ein Schreibfehler in `revokeTokens` ließe die Tokens sonst unbemerkt gültig. */
+    @ApiDoc("Eigenes Passwort ändern", description = "Beendet alle anderen Sitzungen des Kontos.")
+    @ApiErrors("password.wrongOld", "password.tooShort", "password.tooLong")
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun changePassword(
-        @RequestBody node: JsonNode,
+        @RequestBody unread: UnreadBody<ChangePasswordBody>,
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
         val account = currentAccount.require()
-        val body = JsonBody(node, setOf("oldPassword", "newPassword", "revokeTokens"))
-        val revokeTokens = body.has("revokeTokens") && body.boolean("revokeTokens")
-        val version = accounts.changePassword(account.id, body.text("oldPassword"), body.text("newPassword"), revokeTokens)
+        val body = unread.read(ChangePasswordBody)
+        val version =
+            accounts.changePassword(
+                account.id,
+                body[ChangePasswordBody.oldPassword],
+                body[ChangePasswordBody.newPassword],
+                body[ChangePasswordBody.revokeTokens],
+            )
         val session = request.getSession(false) ?: return
         // Wer das Passwort gerade gesetzt hat, bleibt angemeldet, mit dem neuen Stand der Anmeldedaten. Die Sitzung ist eine neue und nicht die
         // alte mit neuer ID: Gleichzeitige Anfragen speichern oder löschen am Ende noch die alte und dürfen diese nicht treffen.

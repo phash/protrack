@@ -8,9 +8,6 @@ import jakarta.servlet.http.HttpServletRequestWrapper
 import jakarta.servlet.http.HttpServletResponse
 import org.apache.tomcat.util.http.InvalidParameterException
 import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.tomcat.ConfigurableTomcatWebServerFactory
-import org.springframework.boot.tomcat.TomcatContextCustomizer
-import org.springframework.boot.web.server.WebServerFactoryCustomizer
 import org.springframework.boot.web.servlet.FilterRegistrationBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -151,11 +148,4 @@ internal class BodyLimitConfig {
 
     @Bean
     fun bodyLimitResolver() = BodyLimitResolver()
-
-    /** Sonst bräche Tomcat die Verbindung nach einem zu großen Formular ab, statt den Rest bis `max-swallow-size` anzunehmen. */
-    @Bean
-    fun readableRefusal() =
-        WebServerFactoryCustomizer<ConfigurableTomcatWebServerFactory> { factory ->
-            factory.addContextCustomizers(TomcatContextCustomizer { it.swallowAbortedUploads = true })
-        }
 }

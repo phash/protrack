@@ -1,11 +1,14 @@
 package org.protrack.workitem.http
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import org.protrack.common.http.JsonBody
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.PageLimit
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
 import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.platform.Idempotency
@@ -27,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
 
@@ -37,6 +39,7 @@ import java.util.UUID
  */
 data class CommentResponse(
     val id: UUID,
+    @Described("Markdown; `null` bei einem gelöschten Kommentar.")
     val body: String?,
     val bodyHtml: String?,
     val actorKind: String,
@@ -82,38 +85,48 @@ class CommentController(
     private val idempotency: Idempotency,
 ) {
     /** Kommentare, die ältesten zuerst; [after] ist die ID des letzten Kommentars der vorigen Seite. */
+    @ApiDoc("Kommentare eines Tickets, die ältesten zuerst")
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping
     fun list(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
+        @Described(
+            "ID des letzten Kommentars der vorigen Seite. Nur zum Blättern: Wer damit auf neue Kommentare wartet, verpasst welche, denn " +
+                "ein gleichzeitig geschriebener kann davor einsortiert sein.",
+        )
         @RequestParam(required = false) after: PlainId?,
-        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
+        @RequestParam(defaultValue = PageLimit.DEFAULT) limit: PageLimit,
     ): List<CommentResponse> =
         scope.tickets(key) { actor, projectId ->
             responses(comments.list(actor, projectId, number.value, after?.value, limit.value))
         }
 
     /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
+    @ApiDoc("Kommentar schreiben", status = 201, etag = true, repeatable = true)
+    @ApiErrors("auth.forbidden", "comment.empty", "comment.tooLong", "comment.notFound")
     @TokenAccess("edit")
     @PostMapping
     fun add(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
         @RequestHeader headers: HttpHeaders,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<CommentBody>,
     ): ResponseEntity<CommentResponse> =
         scope.tickets(key) { actor, projectId ->
             idempotency
                 .post(
-                    PostRequest(actor, projectId, "/work-items/${number.value}/comments", headers, node),
+                    PostRequest(actor, projectId, "/work-items/${number.value}/comments", headers, body.node),
                     HttpStatus.CREATED,
-                    perform = { comments.add(actor, projectId, number.value, text(node)) },
+                    perform = { comments.add(actor, projectId, number.value, text(body)) },
                     reference = { "${it.id}" },
                     reread = { comments.find(actor, projectId, number.value, UUID.fromString(it)) },
                 ).answer(::answer)
         }
 
+    @ApiDoc("Kommentar ändern", description = "Ein Token ändert nur eigene Kommentare.", etag = true)
+    @ApiErrors("auth.forbidden", "comment.notFound", "comment.revisionConflict", "comment.empty", "comment.tooLong")
     @TokenAccess("edit")
     @PatchMapping("/{id}")
     fun edit(
@@ -121,12 +134,14 @@ class CommentController(
         @PathVariable number: PlainNumber,
         @PathVariable id: PlainId,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<CommentBody>,
     ): ResponseEntity<CommentResponse> =
         scope.tickets(key) { actor, projectId ->
-            answer(comments.edit(actor, projectId, number.value, id.value, expectedRevision(ifMatch), text(node)))
+            answer(comments.edit(actor, projectId, number.value, id.value, expectedRevision(ifMatch), text(body)))
         }
 
+    @ApiDoc("Kommentar löschen", description = "Ein Token löscht nur eigene Kommentare. Der Platz in der Liste bleibt, ohne Text.")
+    @ApiErrors("auth.forbidden", "comment.notFound", "comment.revisionConflict")
     @TokenAccess("edit")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -137,7 +152,7 @@ class CommentController(
         @RequestHeader("If-Match", required = false) ifMatch: String?,
     ) = scope.tickets(key) { actor, projectId -> comments.delete(actor, projectId, number.value, id.value, expectedRevision(ifMatch)) }
 
-    private fun text(node: JsonNode) = JsonBody(node, setOf("body")).text("body")
+    private fun text(body: UnreadBody<CommentBody>) = body.read(CommentBody)[CommentBody.body]
 
     private fun answer(
         comment: Comment,

@@ -1,7 +1,10 @@
 package org.protrack.workflow.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.PlainNumber
 import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.platform.Idempotency
@@ -19,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 
 /**
  * Status eines Tickets, seine Übergänge und das Wiedereröffnen (Spec S1-3 6.3, 6.5, 7.4). Jede Antwort trägt `ETag: "<revision>"` des
@@ -33,6 +35,12 @@ class TicketWorkflowController(
     private val tickets: TicketWorkflow,
     private val idempotency: Idempotency,
 ) {
+    @ApiDoc(
+        "Status eines Tickets und seine Übergänge",
+        description = "`ETag` ist hier die Revision des Ablaufs, nicht die des Tickets.",
+        etag = true,
+    )
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping
     fun state(
@@ -43,6 +51,19 @@ class TicketWorkflowController(
         return answer(tickets.state(actor, projectId, number.value))
     }
 
+    @ApiDoc(
+        "Übergang ausführen",
+        description = "`If-Match` ist die Revision des Ablaufs, nicht die des Tickets.",
+        etag = true,
+        repeatable = true,
+    )
+    @ApiErrors(
+        "auth.forbidden",
+        "workflow.stateConflict",
+        "workflow.transitionUnknown",
+        "workflow.transitionNotFromStatus",
+        "workflow.conditionNotMet",
+    )
     @TokenAccess("transition")
     @PostMapping("/transitions")
     fun fire(
@@ -50,13 +71,26 @@ class TicketWorkflowController(
         @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestHeader headers: HttpHeaders,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<TransitionCallBody>,
     ): ResponseEntity<TicketWorkflowResponse> =
-        change(key, number.value, "transitions", headers, node) { (actor, projectId) ->
-            tickets.fire(actor, projectId, number.value, expectedRevision(ifMatch), firedTransition(node))
+        change(key, number.value, "transitions", headers, body) { (actor, projectId) ->
+            tickets.fire(actor, projectId, number.value, expectedRevision(ifMatch), firedTransition(body))
         }
 
     /** `{}` führt in den letzten Status vor dem Abschluss, `{"targetStatus": "open"}` in den genannten. */
+    @ApiDoc(
+        "Abgeschlossenes Ticket wieder öffnen",
+        description = "`If-Match` ist die Revision des Ablaufs, nicht die des Tickets.",
+        etag = true,
+        repeatable = true,
+    )
+    @ApiErrors(
+        "auth.forbidden",
+        "workflow.stateConflict",
+        "workflow.notClosed",
+        "workflow.targetStatusRequired",
+        "workflow.targetStatusInvalid",
+    )
     @TokenAccess("transition")
     @PostMapping("/reopen")
     fun reopen(
@@ -64,10 +98,10 @@ class TicketWorkflowController(
         @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
         @RequestHeader headers: HttpHeaders,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<ReopenBody>,
     ): ResponseEntity<TicketWorkflowResponse> =
-        change(key, number.value, "reopen", headers, node) { (actor, projectId) ->
-            tickets.reopen(actor, projectId, number.value, expectedRevision(ifMatch), reopenTarget(node))
+        change(key, number.value, "reopen", headers, body) { (actor, projectId) ->
+            tickets.reopen(actor, projectId, number.value, expectedRevision(ifMatch), reopenTarget(body))
         }
 
     /** Das Ergebnis ist der Ablauf des Tickets im Pfad; eine Wiederholung zeigt seinen heutigen Stand. */
@@ -76,13 +110,13 @@ class TicketWorkflowController(
         number: Long,
         name: String,
         headers: HttpHeaders,
-        node: JsonNode,
+        body: UnreadBody<*>,
         perform: (WorkflowScope.InProject) -> TicketState,
     ): ResponseEntity<TicketWorkflowResponse> {
         val project = scope.visible(key)
         return idempotency
             .post(
-                PostRequest(project.actor, project.projectId, "/work-items/$number/workflow/$name", headers, node),
+                PostRequest(project.actor, project.projectId, "/work-items/$number/workflow/$name", headers, body.node),
                 HttpStatus.OK,
                 perform = { perform(project) },
                 reference = { "$number" },

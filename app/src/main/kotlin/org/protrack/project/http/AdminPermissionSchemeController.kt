@@ -1,5 +1,7 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.project.PermissionSchemes
 import org.protrack.project.ProjectException
 import org.springframework.http.HttpStatus
@@ -32,15 +34,21 @@ data class UpdatePermissionSchemeRequest(
 class AdminPermissionSchemeController(
     private val schemes: PermissionSchemes,
 ) {
+    @ApiDoc("Rechteschemata")
+    @ApiErrors()
     @GetMapping
     fun list(): List<PermissionSchemeResponse> = schemes.list().map(PermissionSchemeResponse::of)
 
+    @ApiDoc("Rechteschema anlegen")
+    @ApiErrors("scheme.keyInvalid", "scheme.keyTaken")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody body: CreatePermissionSchemeRequest,
     ): PermissionSchemeResponse = PermissionSchemeResponse.of(schemes.create(body.key, requireText(body.name)))
 
+    @ApiDoc("Rechteschema ändern", description = "Ein fehlendes Feld bleibt, wie es ist.")
+    @ApiErrors("scheme.notFound")
     @PatchMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
@@ -53,6 +61,8 @@ class AdminPermissionSchemeController(
     }
 
     /** Ersetzt die Aktionen der Rolle; eine leere Liste entfernt die Rolle aus dem Schema. */
+    @ApiDoc("Aktionen einer Rolle ersetzen", description = "Eine leere Liste entfernt die Rolle aus dem Schema.")
+    @ApiErrors("scheme.notFound", "role.notFound")
     @PutMapping("/{id}/grants/{roleId}")
     fun setGrants(
         @PathVariable id: UUID,
@@ -60,6 +70,8 @@ class AdminPermissionSchemeController(
         @RequestBody body: GrantsRequest,
     ): PermissionSchemeResponse = PermissionSchemeResponse.of(schemes.setGrants(id, roleId, actions(body.actions)))
 
+    @ApiDoc("Rechteschema löschen")
+    @ApiErrors("scheme.notFound", "scheme.inUse")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(

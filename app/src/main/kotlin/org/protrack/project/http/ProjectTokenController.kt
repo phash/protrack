@@ -1,5 +1,7 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.PlainId
 import org.protrack.identity.Accounts
 import org.protrack.project.AccessTokens
@@ -43,6 +45,11 @@ class ProjectTokenController(
     private val currentActor: CurrentActor,
 ) {
     /** Gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100. */
+    @ApiDoc(
+        "Tokens, die im Projekt gewirkt haben",
+        description = "Gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.",
+    )
+    @ApiErrors("auth.forbidden")
     @GetMapping
     fun list(
         @PathVariable key: String,
@@ -55,6 +62,8 @@ class ProjectTokenController(
         }
     }
 
+    @ApiDoc("Token für dieses Projekt sperren")
+    @ApiErrors("auth.forbidden", "token.notFound")
     @PutMapping("/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun block(
@@ -62,6 +71,8 @@ class ProjectTokenController(
         @PathVariable id: PlainId,
     ) = tokens.block(currentActor.require(), guard.administrable(key).id, id.value)
 
+    @ApiDoc("Token für dieses Projekt freigeben")
+    @ApiErrors("auth.forbidden", "token.notFound")
     @DeleteMapping("/{id}/block")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun unblock(

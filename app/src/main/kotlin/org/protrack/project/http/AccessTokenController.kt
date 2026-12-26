@@ -1,14 +1,16 @@
 package org.protrack.project.http
 
-import org.protrack.common.http.JsonBody
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.PlainId
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.invalidRequest
 import org.protrack.project.AccessToken
 import org.protrack.project.AccessTokens
 import org.protrack.project.CreatedToken
 import org.protrack.project.CurrentActor
 import org.protrack.project.NewToken
-import org.protrack.project.PermissionAction
 import org.protrack.project.TokenScope
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
@@ -22,7 +24,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
 
@@ -31,6 +32,7 @@ data class AccessTokenResponse(
     val id: UUID,
     val name: String,
     val allProjects: Boolean,
+    @Described("`null`, wenn `allProjects` gilt.")
     val projectIds: List<UUID>?,
     val actions: List<String>,
     val createdAt: Instant,
@@ -57,6 +59,7 @@ data class AccessTokenResponse(
 /** Den Klartext [secret] gibt es nur in dieser Antwort. Keine `data class`: Spring protokolliert Antworten auf DEBUG mit [toString]. */
 class CreatedTokenResponse(
     val token: AccessTokenResponse,
+    @Described("Klartext, nur in dieser Antwort.")
     val secret: String,
 ) {
     override fun toString() = "CreatedTokenResponse(token=$token)"
@@ -77,46 +80,54 @@ class AccessTokenController(
     private val currentActor: CurrentActor,
 ) {
     /** Gültige zuerst, dann die jüngsten ungültigen; höchstens 100. */
+    @ApiDoc("Eigene Tokens im Auftrag", description = "Gültige zuerst, dann die jüngsten ungültigen; höchstens 100.")
+    @ApiErrors()
     @GetMapping
     fun list(): List<AccessTokenResponse> {
         val caller = currentActor.caller()
         return tokens.list(caller, caller.actor.principalId!!).map(AccessTokenResponse::of)
     }
 
-    /**
-     * Felder: `name`; entweder `allProjects: true` oder `projectIds`; `actions` (Vorgabe nur „ansehen“, das immer dabei ist); `validDays`
-     * (Vorgabe 30).
-     */
+    @ApiDoc(
+        "Token im Auftrag anlegen",
+        description = "Der Klartext `secret` steht nur in dieser Antwort. Zuschnitt und Ablauf ändern sich nie.",
+        status = 201,
+    )
+    @ApiErrors(
+        "token.nameInvalid",
+        "token.validityInvalid",
+        "token.projectsInvalid",
+        "token.actionBlocked",
+        "token.limitReached",
+        "project.notFound",
+    )
     @PostMapping
     fun create(
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<NewTokenBody>,
     ): ResponseEntity<CreatedTokenResponse> {
-        val created = tokens.create(currentActor.caller(), newToken(node))
+        val created = tokens.create(currentActor.caller(), newToken(body))
         return ResponseEntity
             .status(HttpStatus.CREATED)
             .cacheControl(CacheControl.noStore())
             .body(CreatedTokenResponse.of(created))
     }
 
+    @ApiDoc("Eigenen Token widerrufen", description = "Sofort und endgültig.")
+    @ApiErrors("token.notFound")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun revoke(
         @PathVariable id: PlainId,
     ) = tokens.revoke(currentActor.caller().copy(isAdmin = false), id.value)
 
-    private fun newToken(node: JsonNode): NewToken {
-        val body = JsonBody(node, setOf("name", "allProjects", "projectIds", "actions", "validDays"))
-        val name = body.text("name")
-        val isForAll = body.json("allProjects") != null && body.boolean("allProjects")
-        val projectIds = body.json("projectIds")?.let { body.uuids("projectIds").toSet() }
+    private fun newToken(unread: UnreadBody<NewTokenBody>): NewToken {
+        val body = unread.read(NewTokenBody)
+        val name = body[NewTokenBody.name]
+        val isForAll = body[NewTokenBody.allProjects]
+        val projectIds = body[NewTokenBody.projectIds]?.toSet()
         if (isForAll && projectIds != null) throw invalidRequest()
         val scope = if (isForAll) TokenScope.AllProjects else TokenScope.Only(projectIds.orEmpty())
-        val actions = body.json("actions")?.let { actions(body.texts("actions")) } ?: setOf(PermissionAction.VIEW)
-        return NewToken(name, scope, actions, body.optionalInt("validDays") ?: DEFAULT_DAYS)
-    }
-
-    private companion object {
-        const val DEFAULT_DAYS = 30
+        return NewToken(name, scope, body[NewTokenBody.actions].toSet(), body[NewTokenBody.validDays])
     }
 }
 
@@ -127,11 +138,15 @@ class AdminAccessTokenController(
     private val tokens: AccessTokens,
     private val currentActor: CurrentActor,
 ) {
+    @ApiDoc("Tokens eines Kontos")
+    @ApiErrors("user.notFound")
     @GetMapping("/users/{id}/tokens")
     fun list(
         @PathVariable id: PlainId,
     ): List<AccessTokenResponse> = tokens.list(currentActor.caller(), id.value).map(AccessTokenResponse::of)
 
+    @ApiDoc("Token eines beliebigen Kontos widerrufen")
+    @ApiErrors("token.notFound")
     @DeleteMapping("/tokens/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun revoke(

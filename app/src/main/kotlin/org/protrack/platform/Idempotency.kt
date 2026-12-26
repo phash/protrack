@@ -32,7 +32,7 @@ class Outcome<T : Any>(
         return ResponseEntity
             .status(answer.statusCode)
             .headers(answer.headers)
-            .header("Idempotency-Replayed", "true")
+            .header(Idempotency.REPLAYED_HEADER, "true")
             .body(answer.body)
     }
 }
@@ -62,4 +62,12 @@ interface Idempotency {
         reference: (T) -> String,
         reread: (String) -> T,
     ): Outcome<T>
+
+    companion object {
+        const val HEADER = "Idempotency-Key"
+        const val REPLAYED_HEADER = "Idempotency-Replayed"
+
+        /** Längster Schlüssel in Zeichen. */
+        const val MAX_KEY = 200
+    }
 }

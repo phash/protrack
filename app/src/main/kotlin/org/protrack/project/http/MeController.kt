@@ -1,6 +1,9 @@
 package org.protrack.project.http
 
 import org.protrack.common.ActorKind
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.TokenAccess
 import org.protrack.identity.Accounts
 import org.protrack.project.AccessToken
@@ -22,8 +25,11 @@ import java.util.UUID
  * handelt, [token] nur bei ihm gesetzt.
  */
 data class MeResponse(
+    @Described("Bei einem Token der Mensch, in dessen Auftrag er handelt.")
     val user: User,
+    @Described("`human` oder `agent`.")
     val actorKind: String,
+    @Described("Nur bei Aufrufen mit Token.")
     val token: Token?,
     val projects: List<InProject>,
 ) {
@@ -53,6 +59,7 @@ data class MeResponse(
         val id: UUID,
         val key: String,
         val name: String,
+        @Described("Was an mindestens einer Stufe des Projekts erlaubt ist, nicht an jedem Ticket.")
         val actions: List<String>,
     )
 
@@ -74,6 +81,11 @@ class MeController(
     private val tokens: AccessTokens,
     private val access: ProjectAccess,
 ) {
+    @ApiDoc(
+        "Wer gerade handelt und was er wo darf",
+        description = "Einem Token nennt die Liste nur Projekte seines Zuschnitts, die sein Mensch sieht.",
+    )
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping
     fun me(): MeResponse {

@@ -36,8 +36,9 @@ data class Comment(
 interface Comments {
     /**
      * Kommentare, auch gelöschte (ohne Text), die ältesten zuerst; braucht „ansehen“ am Ticket. [after] ist die ID des letzten Kommentars der
-     * vorigen Seite, auch eines inzwischen gelöschten; mit einer ID, die kein Kommentar dieses Tickets ist, bleibt die Liste leer. [limit] 1
-     * bis 100, sonst `request.invalid` 400.
+     * vorigen Seite, auch eines inzwischen gelöschten; mit einer ID, die kein Kommentar dieses Tickets ist, bleibt die Liste leer. [after] ist zum
+     * Blättern da, nicht um neuen Kommentaren zu folgen: Zwei gleichzeitige Transaktionen können in anderer Reihenfolge sichtbar werden, als
+     * ihre Kommentare hier stehen. [limit] 1 bis 100, sonst `request.invalid` 400.
      */
     fun list(
         actor: Actor,

@@ -1,5 +1,7 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.project.Membership
 import org.protrack.project.NewProject
 import org.protrack.project.Project
@@ -49,9 +51,20 @@ data class AssignSecuritySchemeRequest(
 class AdminProjectController(
     private val projects: Projects,
 ) {
+    @ApiDoc("Alle Projekte")
+    @ApiErrors()
     @GetMapping
     fun list(): List<Project> = projects.list()
 
+    @ApiDoc("Projekt anlegen")
+    @ApiErrors(
+        "project.keyInvalid",
+        "project.keyTaken",
+        "project.timeZoneInvalid",
+        "project.leadRoleNotAdmin",
+        "scheme.notFound",
+        "group.notFound",
+    )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
@@ -61,6 +74,8 @@ class AdminProjectController(
             NewProject(body.key, requireText(body.name), body.timeZone, body.permissionSchemeId, body.securitySchemeId, body.lead),
         )
 
+    @ApiDoc("Name und Zeitzone eines Projekts ändern", description = "Ein fehlendes Feld bleibt, wie es ist.")
+    @ApiErrors("project.timeZoneInvalid")
     @PatchMapping("/{key}")
     fun update(
         @PathVariable key: String,
@@ -71,12 +86,16 @@ class AdminProjectController(
         return projects.update(project.id, name ?: project.name, body.timeZone ?: project.timeZone)
     }
 
+    @ApiDoc("Rechteschema zuweisen")
+    @ApiErrors("scheme.notFound")
     @PutMapping("/{key}/permission-scheme")
     fun assignPermissionScheme(
         @PathVariable key: String,
         @RequestBody body: AssignPermissionSchemeRequest,
     ): Project = projects.assignPermissionScheme(find(key).id, body.schemeId)
 
+    @ApiDoc("Sichtbarkeitsschema zuweisen")
+    @ApiErrors("scheme.notFound", "project.hasWorkItems", "project.levelNotInScheme")
     @PutMapping("/{key}/security-scheme")
     fun assignSecurityScheme(
         @PathVariable key: String,

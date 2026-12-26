@@ -2,6 +2,9 @@ package org.protrack.project.http
 
 import org.protrack.common.Actor
 import org.protrack.common.ActorKind
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.TokenAccess
 import org.protrack.identity.Groups
 import org.protrack.project.CurrentActor
@@ -38,7 +41,9 @@ data class ProjectResponse(
     val key: String,
     val name: String,
     val timeZone: String,
+    @Described("Bei Aufrufen mit Token immer `null`.")
     val permissionSchemeId: UUID?,
+    @Described("Bei Aufrufen mit Token immer `null`.")
     val securitySchemeId: UUID?,
     val defaultLevelId: UUID,
     val canAdminister: Boolean,
@@ -94,6 +99,8 @@ class ProjectController(
     private val groups: Groups,
 ) {
     /** Projekte, in denen der Benutzer „ansehen“ hat; das Admin-Kennzeichen erweitert die Liste nicht (Spec 7.4). */
+    @ApiDoc("Projekte, die der Aufrufer ansehen darf")
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping
     fun list(): List<ProjectResponse> {
@@ -109,17 +116,23 @@ class ProjectController(
         }
     }
 
+    @ApiDoc("Ein Projekt")
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping("/{key}")
     fun get(
         @PathVariable key: String,
     ): ProjectResponse = guard.visible(key).let { (project, canAdminister) -> answer(project, canAdminister) }
 
+    @ApiDoc("Mitglieder eines Projekts")
+    @ApiErrors("auth.forbidden")
     @GetMapping("/{key}/members")
     fun members(
         @PathVariable key: String,
     ): List<Membership> = projects.members(guard.administrable(key).id)
 
+    @ApiDoc("Gruppe mit einer Rolle aufnehmen")
+    @ApiErrors("auth.forbidden", "member.roleNotInScheme", "group.notFound")
     @PostMapping("/{key}/members")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun addMember(
@@ -127,6 +140,8 @@ class ProjectController(
         @RequestBody body: Membership,
     ) = projects.addMember(guard.administrable(key).id, body)
 
+    @ApiDoc("Mitgliedschaft einer Gruppe beenden")
+    @ApiErrors("auth.forbidden")
     @DeleteMapping("/{key}/members")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun removeMember(
@@ -135,11 +150,15 @@ class ProjectController(
         @RequestParam groupId: UUID,
     ) = projects.removeMember(guard.administrable(key).id, Membership(roleId, groupId))
 
+    @ApiDoc("Agentengrenze eines Projekts")
+    @ApiErrors()
     @GetMapping("/{key}/agent-limit")
     fun agentLimit(
         @PathVariable key: String,
     ): AgentLimitBody = AgentLimitBody.of(projects.agentLimit(guard.visible(key).first.id))
 
+    @ApiDoc("Agentengrenze setzen")
+    @ApiErrors("auth.forbidden", "agentLimit.actionBlocked", "agentLimit.actionsEmpty", "agentLimit.actionsOnlyReadWrite")
     @PutMapping("/{key}/agent-limit")
     fun setAgentLimit(
         @PathVariable key: String,
@@ -149,6 +168,8 @@ class ProjectController(
         return AgentLimitBody.of(projects.setAgentLimit(project.id, body.toLimit()))
     }
 
+    @ApiDoc("Vorgabestufe neuer Tickets setzen")
+    @ApiErrors("auth.forbidden", "project.levelNotInScheme")
     @PutMapping("/{key}/default-level")
     fun setDefaultLevel(
         @PathVariable key: String,
@@ -156,6 +177,8 @@ class ProjectController(
     ): ProjectResponse = answer(projects.setDefaultLevel(guard.administrable(key).id, body.levelId), canAdminister = true)
 
     /** Stufen des Sichtbarkeitsschemas nach Rang; `id` ist die Schemastufe, wie sie `PUT …/default-level` erwartet. */
+    @ApiDoc("Stufen des Projekts nach Rang", description = "Deutet `levelId` an Tickets.")
+    @ApiErrors()
     @TokenAccess("view")
     @GetMapping("/{key}/security-levels")
     fun securityLevels(
@@ -170,6 +193,8 @@ class ProjectController(
     }
 
     /** Rollen mit mindestens einer Aktion im Rechteschema des Projekts, nach Schlüssel. */
+    @ApiDoc("Rollen mit Rechten im Projekt")
+    @ApiErrors()
     @GetMapping("/{key}/roles")
     fun roles(
         @PathVariable key: String,
@@ -185,6 +210,8 @@ class ProjectController(
     }
 
     /** Alle Gruppen ohne Mitglieder, nach Schlüssel; nur für Projektverwalter und Administratoren. */
+    @ApiDoc("Alle Gruppen, zur Auswahl von Mitgliedern")
+    @ApiErrors("auth.forbidden")
     @GetMapping("/{key}/groups")
     fun groups(
         @PathVariable key: String,

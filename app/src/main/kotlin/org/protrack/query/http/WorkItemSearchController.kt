@@ -2,7 +2,11 @@ package org.protrack.query.http
 
 import org.protrack.common.Actor
 import org.protrack.common.ActorKind
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.project.CurrentActor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
@@ -12,6 +16,7 @@ import org.protrack.query.QueryException
 import org.protrack.query.QueryProblem
 import org.protrack.query.WorkItemSearch
 import org.protrack.query.internal.QueryParser
+import org.protrack.query.internal.SearchBody
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -20,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 import java.util.UUID
 
 /**
@@ -39,23 +43,29 @@ class WorkItemSearchController(
     private val access: ProjectAccess,
     private val currentActor: CurrentActor,
 ) {
+    @ApiDoc("Tickets suchen in allen sichtbaren Projekten", description = "Schreibt nichts und braucht keinen `Idempotency-Key`.")
+    @ApiErrors("query.invalid", "query.fieldUnknown", "query.textEmpty", "query.cursorInvalid", "query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @PostMapping("/work-items/query")
     fun query(
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<SearchBody>,
     ): SearchPageResponse {
         val actor = currentActor.require()
-        return SearchPageResponse.of(search.search(actor, null, QueryParser.parse(node)) { currentActor.entered(actor, it) })
+        return SearchPageResponse.of(search.search(actor, null, QueryParser.parse(body.node)) { currentActor.entered(actor, it) })
     }
 
+    @ApiDoc("Tickets suchen in einem Projekt", description = "Schreibt nichts und braucht keinen `Idempotency-Key`.")
+    @ApiErrors("query.invalid", "query.fieldUnknown", "query.textEmpty", "query.cursorInvalid", "query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @PostMapping("/projects/{key}/work-items/query")
     fun query(
         @PathVariable key: String,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<SearchBody>,
     ): SearchPageResponse =
-        inProject(key) { actor, projectId -> SearchPageResponse.of(search.search(actor, projectId, QueryParser.parse(node))) }
+        inProject(key) { actor, projectId -> SearchPageResponse.of(search.search(actor, projectId, QueryParser.parse(body.node))) }
 
+    @ApiDoc("Felder, Vergleiche und Auswahl für die Suche in allen sichtbaren Projekten")
+    @ApiErrors("query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @GetMapping("/work-items/query-fields")
     fun fields(): List<QueryFieldResponse> {
@@ -63,24 +73,34 @@ class WorkItemSearchController(
         return search.fields(actor, null) { currentActor.entered(actor, it) }.map(QueryFieldResponse::of)
     }
 
+    @ApiDoc("Felder, Vergleiche und Auswahl für die Suche in einem Projekt")
+    @ApiErrors("query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @GetMapping("/projects/{key}/work-items/query-fields")
     fun fields(
         @PathVariable key: String,
     ): List<QueryFieldResponse> = inProject(key) { actor, projectId -> search.fields(actor, projectId).map(QueryFieldResponse::of) }
 
+    @ApiDoc("Personen oder Tokens zur Auswahl in der Suche in allen sichtbaren Projekten", description = "Höchstens 50, nach Name.")
+    @ApiErrors("query.invalid", "query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @GetMapping("/work-items/query-people")
     fun people(
+        @Described("Teil des Namens.")
         @RequestParam(required = false) text: String?,
+        @Described("`human` (Vorgabe): Konten. `agent`: Tokens zu `changed.token`.")
         @RequestParam(required = false) kind: String?,
     ): List<PersonResponse> = choice(currentActor.require(), null, text, kind)
 
+    @ApiDoc("Personen oder Tokens zur Auswahl in der Suche in einem Projekt", description = "Höchstens 50, nach Name.")
+    @ApiErrors("query.invalid", "query.tooMany", "query.tooSlow")
     @TokenAccess("view")
     @GetMapping("/projects/{key}/work-items/query-people")
     fun people(
         @PathVariable key: String,
+        @Described("Teil des Namens.")
         @RequestParam(required = false) text: String?,
+        @Described("`human` (Vorgabe): Konten. `agent`: Tokens zu `changed.token`.")
         @RequestParam(required = false) kind: String?,
     ): List<PersonResponse> = inProject(key) { actor, projectId -> choice(actor, projectId, text, kind) }
 

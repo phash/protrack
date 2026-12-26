@@ -1,5 +1,6 @@
 package org.protrack.workitem.internal
 
+import org.protrack.common.http.PageLimit
 import org.protrack.common.isStorable
 import org.protrack.workitem.WorkItemException
 
@@ -8,11 +9,8 @@ internal fun checkStorable(text: String) {
     if (!isStorable(text)) throw requestInvalid()
 }
 
-/** Einträge je Seite, für jede Liste. */
-private const val MAX_PAGE = 100
-
 internal fun checkPage(limit: Int) {
-    if (limit !in 1..MAX_PAGE) throw requestInvalid()
+    if (limit !in 1..PageLimit.MAX) throw requestInvalid()
 }
 
 /** Zeichen wie `char_length` in PostgreSQL, nicht UTF-16-Einheiten. */

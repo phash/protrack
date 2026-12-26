@@ -1,5 +1,7 @@
 package org.protrack.identity.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.identity.Account
 import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
@@ -48,9 +50,13 @@ class AdminUserController(
     private val currentAccount: CurrentAccount,
     @Value("\${protrack.base-url}") private val baseUrl: String,
 ) {
+    @ApiDoc("Alle Konten")
+    @ApiErrors()
     @GetMapping
     fun list(): List<Account> = accounts.list()
 
+    @ApiDoc("Konto anlegen")
+    @ApiErrors("user.loginTaken")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
@@ -61,6 +67,8 @@ class AdminUserController(
         return accounts.create(body.login.trim(), body.displayName.trim(), body.isAdmin)
     }
 
+    @ApiDoc("Konto ändern", description = "Ein fehlendes Feld bleibt, wie es ist.")
+    @ApiErrors("user.notFound", "user.invalidTransition", "user.lastAdmin")
     @PatchMapping("/{id}")
     fun update(
         @PathVariable id: UUID,
@@ -70,6 +78,11 @@ class AdminUserController(
         return accounts.update(id, body.displayName?.trim(), body.status, body.isAdmin)
     }
 
+    @ApiDoc(
+        "Link zum Setzen des Passworts ausstellen",
+        description = "Die Adresse mit dem Klartext steht nur in dieser Antwort. Offene Links des Kontos werden ungültig.",
+    )
+    @ApiErrors("user.notFound", "user.invalidTransition")
     @PostMapping("/{id}/password-links")
     @ResponseStatus(HttpStatus.CREATED)
     fun issueLink(

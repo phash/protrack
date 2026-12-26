@@ -766,6 +766,7 @@ class TokenAttackIT : PostgresTestBase() {
         val lists =
             listOf(
                 "GET /api/v1/me",
+                "GET /api/v1/openapi.json",
                 "GET /api/v1/projects",
                 "POST /api/v1/work-items/query",
                 "GET /api/v1/work-items/query-fields",

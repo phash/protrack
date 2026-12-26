@@ -60,6 +60,7 @@ DELETE /api/v1/admin/workflows/{id} closed AdminWorkflowController.delete produc
 GET /api/v1/admin/workflows/{id} closed AdminWorkflowController.get produces=application/json
 PUT /api/v1/admin/workflows/{id} closed AdminWorkflowController.save produces=application/json
 GET /api/v1/me view MeController.me produces=application/json
+GET /api/v1/openapi.json view OpenApiController.document produces=application/json
 GET /api/v1/password-links/{token} closed PasswordLinkController.inspect
 POST /api/v1/password-links/{token} closed PasswordLinkController.redeem
 GET /api/v1/projects view ProjectController.list

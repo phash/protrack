@@ -16,14 +16,17 @@ import org.protrack.workitem.OnImpossible
 import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.ConnectionHolder
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.TransactionTimedOutException
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.sql.SQLException
 import java.util.UUID
+import javax.sql.DataSource
 
 /**
  * Wechsel des Datentyps (Spec S1-2b 7.5). Der Lauf sperrt nach Spec 7.1:
@@ -50,6 +53,7 @@ import java.util.UUID
 @Transactional
 class JdbcFieldMigrations(
     private val jdbc: JdbcClient,
+    private val dataSource: DataSource,
     private val json: JsonMapper,
     private val access: ProjectAccess,
     private val projects: Projects,
@@ -111,11 +115,17 @@ class JdbcFieldMigrations(
         try {
             migrate(actor, projectId, fieldId, expectedRevision, request, onImpossible, expectedImpossible, expectedClearedDefaults)
         } catch (e: Exception) {
-            if (generateSequence<Throwable>(e) { it.cause }.none(::isOutOfTime)) throw e
+            if (!isOutOfTime(e)) throw e
             throw WorkItemException("fieldMigration.tooSlow", 422)
         }
 
-    private fun isOutOfTime(e: Throwable) = e is TransactionTimedOutException || (e as? SQLException)?.sqlState == QUERY_CANCELED
+    /** PostgreSQL meldet jeden Abbruch gleich, auch den durch die Verwaltung der Datenbank; am Ablauf liegt er erst nach der Frist. */
+    private fun isOutOfTime(e: Throwable): Boolean {
+        val causes = generateSequence(e) { it.cause }
+        if (causes.any { it is TransactionTimedOutException }) return true
+        val deadline = (TransactionSynchronizationManager.getResource(dataSource) as? ConnectionHolder)?.deadline ?: return false
+        return causes.any { (it as? SQLException)?.sqlState == QUERY_CANCELED } && deadline.time <= System.currentTimeMillis()
+    }
 
     private fun migrate(
         actor: Actor,

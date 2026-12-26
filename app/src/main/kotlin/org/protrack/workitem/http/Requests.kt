@@ -1,8 +1,9 @@
 package org.protrack.workitem.http
 
+import org.protrack.common.http.BodyField
 import org.protrack.common.http.JsonBody
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.etag
-import org.protrack.common.http.invalidRequest
 import org.protrack.workitem.Capability
 import org.protrack.workitem.Change
 import org.protrack.workitem.Field
@@ -20,14 +21,8 @@ import org.springframework.http.ResponseEntity
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
-private const val MAX_PARENT_TYPES = 100
-private val TYPE_FIELDS = setOf("name", "icon", "capabilities", "parentTypeIds", "mayBeRoot")
-
-/** Fehlt das Feld, bleibt der Wert; [read] entscheidet, ob es `null` sein darf. */
-internal fun <T> JsonBody.change(
-    name: String,
-    read: (String) -> T,
-): Change<T> = if (has(name)) Change.Set(read(name)) else Change.Keep
+/** Fehlt das Feld, bleibt der Wert. */
+internal fun <T> JsonBody.change(field: BodyField<T>): Change<T> = if (has(field)) Change.Set(get(field)) else Change.Keep
 
 /**
  * Typ in der API: Fähigkeiten als [Capability.key] in der Reihenfolge von [Capability], Eltern-Typen in fester Reihenfolge.
@@ -73,36 +68,27 @@ data class WorkItemTypeResponse(
     }
 }
 
-internal fun typeDraft(node: JsonNode): TypeDraft {
-    val body = JsonBody(node, TYPE_FIELDS + "key")
+internal fun typeDraft(unread: UnreadBody<NewTypeBody>): TypeDraft {
+    val body = unread.read(NewTypeBody)
     return TypeDraft(
-        key = body.text("key"),
-        name = body.text("name"),
-        icon = body.text("icon"),
-        capabilities = capabilities(body),
-        parentTypeIds = parentTypeIds(body),
-        mayBeRoot = body.boolean("mayBeRoot"),
+        key = body[NewTypeBody.key],
+        name = body[NewTypeBody.name],
+        icon = body[NewTypeBody.icon],
+        capabilities = body[NewTypeBody.capabilities].toSet(),
+        parentTypeIds = body[NewTypeBody.parentTypeIds].toSet(),
+        mayBeRoot = body[NewTypeBody.mayBeRoot],
     )
 }
 
-internal fun typeChange(node: JsonNode): TypeChange {
-    val body = JsonBody(node, TYPE_FIELDS)
+internal fun typeChange(unread: UnreadBody<TypeChangeBody>): TypeChange {
+    val body = unread.read(TypeChangeBody)
     return TypeChange(
-        name = body.text("name"),
-        icon = body.text("icon"),
-        capabilities = capabilities(body),
-        parentTypeIds = parentTypeIds(body),
-        mayBeRoot = body.boolean("mayBeRoot"),
+        name = body[TypeChangeBody.name],
+        icon = body[TypeChangeBody.icon],
+        capabilities = body[TypeChangeBody.capabilities].toSet(),
+        parentTypeIds = body[TypeChangeBody.parentTypeIds].toSet(),
+        mayBeRoot = body[TypeChangeBody.mayBeRoot],
     )
-}
-
-private fun capabilities(body: JsonBody): Set<Capability> =
-    body.texts("capabilities").map { Capability.fromKey(it) ?: throw invalidRequest() }.toSet()
-
-private fun parentTypeIds(body: JsonBody): Set<UUID> {
-    val ids = body.uuids("parentTypeIds")
-    if (ids.size > MAX_PARENT_TYPES) throw invalidRequest()
-    return ids.toSet()
 }
 
 /**
@@ -163,34 +149,21 @@ internal fun fieldAnswer(
     status: HttpStatus = HttpStatus.OK,
 ): ResponseEntity<FieldResponse> = ResponseEntity.status(status).eTag(etag(field.revision)).body(FieldResponse.of(field))
 
-internal fun fieldDraft(node: JsonNode): FieldDraft {
-    val body = JsonBody(node, setOf("key", "name", "dataType", "validation"))
-    return FieldDraft(
-        key = body.text("key"),
-        name = body.text("name"),
-        dataType = FieldType.fromKey(body.text("dataType")) ?: throw invalidRequest(),
-        validation = body.json("validation"),
-    )
+internal fun fieldDraft(unread: UnreadBody<NewFieldBody>): FieldDraft {
+    val body = unread.read(NewFieldBody)
+    return FieldDraft(body[NewFieldBody.key], body[NewFieldBody.name], body[NewFieldBody.dataType], body[NewFieldBody.validation])
 }
 
-/** Die Prüfung muss dastehen, sonst fiele sie weg, wenn ein Aufrufer nur den Namen schickt. */
-internal fun fieldChange(node: JsonNode): FieldChange {
-    val body = JsonBody(node, setOf("name", "validation"))
-    return FieldChange(body.text("name"), body.present("validation", body::json))
+internal fun fieldChange(unread: UnreadBody<FieldChangeBody>): FieldChange {
+    val body = unread.read(FieldChangeBody)
+    return FieldChange(body[FieldChangeBody.name], body[FieldChangeBody.validation])
 }
 
-/** `archived` ist Pflicht, sonst höbe ein Aufrufer, der es weglässt, die Archivierung auf. */
-internal fun optionDrafts(node: JsonNode): List<OptionDraft> =
-    JsonBody(node, setOf("options")).objects("options", setOf("id", "name", "archived")).map {
-        OptionDraft(it.optionalUuid("id"), it.text("name"), it.boolean("archived"))
-    }
+internal fun optionDrafts(unread: UnreadBody<OptionsBody>): List<OptionDraft> =
+    unread.read(OptionsBody)[OptionsBody.options].map { OptionDraft(it[OptionBody.id], it[OptionBody.name], it[OptionBody.archived]) }
 
 /** Pflichtangabe, Standardwert und Position einer Bindung. */
-internal fun bindingBody(node: JsonNode): Triple<Boolean, JsonNode?, Int> {
-    val body = JsonBody(node, setOf("required", "defaultValue", "position"))
-    return Triple(
-        body.boolean("required"),
-        body.present("defaultValue", body::json),
-        body.optionalInt("position") ?: throw invalidRequest(),
-    )
+internal fun bindingBody(unread: UnreadBody<BindingBody>): Triple<Boolean, JsonNode?, Int> {
+    val body = unread.read(BindingBody)
+    return Triple(body[BindingBody.required], body[BindingBody.defaultValue], body[BindingBody.position])
 }

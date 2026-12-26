@@ -1,6 +1,7 @@
 package org.protrack.workitem
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.protrack.workitem.FieldType.SELECT
@@ -14,8 +15,8 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/** Zeitgrenze des Laufs (Spec S1-7 4.6), hier drei Sekunden statt fünf Minuten. */
-@TestPropertySource(properties = ["protrack.field-migration-seconds=3"])
+/** Zeitgrenze des Laufs (Spec S1-7 4.6), hier vier Sekunden statt fünf Minuten. */
+@TestPropertySource(properties = ["protrack.field-migration-seconds=4"])
 class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
     @Autowired lateinit var transactions: PlatformTransactionManager
 
@@ -65,7 +66,7 @@ class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
         val (refusal, took) = timed { failure { run(field, SELECT, create = true) } }
 
         assertThat(refusal).isEqualTo(tooSlow)
-        assertThat(took).isBetween(Duration.ofMillis(2_500), Duration.ofSeconds(8))
+        assertThat(took).isBetween(Duration.ofMillis(3_500), Duration.ofSeconds(9))
         assertThat(state()).isEqualTo(before)
         removeBrakes()
         run(field, SELECT, create = true)
@@ -82,7 +83,7 @@ class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
         val (refusal, took) = timed { failure { run(field, SELECT, create = true) } }
 
         assertThat(refusal).isEqualTo(tooSlow)
-        assertThat(took).isBetween(Duration.ofMillis(2_500), Duration.ofMillis(6_500))
+        assertThat(took).isBetween(Duration.ofMillis(3_500), Duration.ofMillis(6_500))
         assertThat(state()).isEqualTo(before)
     }
 
@@ -90,12 +91,12 @@ class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
     @Test
     fun `a statement only gets what is left`() {
         val field = textField(2)
-        brake("INSERT", "field_option", 1.1)
+        brake("INSERT", "field_option", 1.6)
         jdbc
             .sql(
                 """
                 CREATE OR REPLACE FUNCTION test_brake() RETURNS trigger LANGUAGE plpgsql AS
-                'BEGIN PERFORM pg_sleep(CASE TG_TABLE_NAME WHEN ''field_option'' THEN 1.1 ELSE 30 END); RETURN NULL; END'
+                'BEGIN PERFORM pg_sleep(CASE TG_TABLE_NAME WHEN ''field_option'' THEN 1.6 ELSE 30 END); RETURN NULL; END'
                 """.trimIndent(),
             ).update()
         jdbc.sql("CREATE TRIGGER test_brake AFTER UPDATE ON work_item FOR EACH STATEMENT EXECUTE FUNCTION test_brake()").update()
@@ -103,8 +104,8 @@ class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
         val (refusal, took) = timed { failure { run(field, SELECT, create = true) } }
 
         assertThat(refusal).isEqualTo(tooSlow)
-        // Zweimal 1,1 s, dann der Rest: Mit voller Zeit für die lange Anweisung wären es mindestens 5,2 s.
-        assertThat(took).isLessThan(Duration.ofMillis(4_800))
+        // Zweimal 1,6 s, dann der Rest: etwa 4,2 s. Mit voller Zeit für die lange Anweisung wären es mindestens 7,2 s.
+        assertThat(took).isLessThan(Duration.ofMillis(6_200))
     }
 
     @Test
@@ -122,7 +123,27 @@ class FieldMigrationTimeLimitIT : FieldMigrationTestBase() {
             }
 
         assertThat(refusal).isEqualTo(tooSlow)
-        assertThat(took).isBetween(Duration.ofMillis(2_500), Duration.ofSeconds(8))
+        assertThat(took).isBetween(Duration.ofMillis(3_500), Duration.ofSeconds(9))
+        assertThat(state()).isEqualTo(before)
+    }
+
+    /** Ein Abbruch vor Ablauf, etwa durch die Verwaltung der Datenbank, ist kein Fehler der Anfrage. */
+    @Test
+    fun `a statement cancelled before the deadline is an ordinary error`() {
+        val field = textField(1)
+        val before = state()
+        brake("UPDATE", "field_definition", 30.0)
+
+        val error =
+            Executors.newSingleThreadExecutor().use { pool ->
+                val run = pool.submit(Callable { catchThrowable { run(field, SELECT, create = true) } })
+                val cancel =
+                    "SELECT count(pg_cancel_backend(pid)) FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()"
+                while (!run.isDone && jdbc.sql(cancel).query(Int::class.java).single() == 0) Thread.sleep(20)
+                run.get(20, TimeUnit.SECONDS)
+            }
+
+        assertThat(error).isNotNull().isNotInstanceOf(WorkItemException::class.java)
         assertThat(state()).isEqualTo(before)
     }
 

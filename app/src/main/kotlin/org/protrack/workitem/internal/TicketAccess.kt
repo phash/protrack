@@ -157,11 +157,9 @@ class TicketAccess(
         json.readTree(raw).properties().associate { (id, value) -> UUID.fromString(id) to value }
 
     companion object {
-        /** `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
-        const val SELECT_SUMMARY =
+        /** Was beide Abfragen gemeinsam haben; `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
+        private const val FIELDS_AND_TABLES =
             """
-            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.parent_id, p.number AS parent_number, w.path::text AS path,
-                   w.owner_id, w.reporter_id, w.priority, w.security_level_id, w.revision,
                    (SELECT jsonb_object_agg(v.key, v.value)
                       FROM jsonb_each(w.custom) v
                       JOIN field_binding b ON b.type_id = w.type_id AND b.field_id::text = v.key
@@ -170,17 +168,15 @@ class TicketAccess(
               LEFT JOIN work_item p ON p.id = w.parent_id
             """
 
+        const val SELECT_SUMMARY =
+            """
+            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.parent_id, p.number AS parent_number, w.path::text AS path,
+                   w.owner_id, w.reporter_id, w.priority, w.security_level_id, w.revision,$FIELDS_AND_TABLES"""
+
         const val SELECT =
             """
             SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
                    p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
-                   w.security_level_id, w.revision,
-                   (SELECT jsonb_object_agg(v.key, v.value)
-                      FROM jsonb_each(w.custom) v
-                      JOIN field_binding b ON b.type_id = w.type_id AND b.field_id::text = v.key
-                     WHERE b.project_id IS NULL OR b.project_id = w.project_id)::text AS fields
-              FROM work_item w
-              LEFT JOIN work_item p ON p.id = w.parent_id
-            """
+                   w.security_level_id, w.revision,$FIELDS_AND_TABLES"""
     }
 }

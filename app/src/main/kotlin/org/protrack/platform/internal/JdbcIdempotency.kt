@@ -78,10 +78,12 @@ internal class JdbcIdempotency(
         return Slot(request.actor.kind.key, owner, sha256(key.toByteArray()))
     }
 
+    private fun isKey(text: String) = text.length in 1..Idempotency.MAX_KEY && text.all { it in ' '..'~' }
+
     private fun keyOf(request: PostRequest): String? {
-        val values = request.headers[HEADER].orEmpty()
+        val values = request.headers[Idempotency.HEADER].orEmpty()
         if (values.isEmpty()) return null
-        return values.singleOrNull()?.takeIf { it.length in 1..MAX_KEY && it.all { char -> char in ' '..'~' } } ?: throw invalidRequest()
+        return values.singleOrNull()?.takeIf(::isKey) ?: throw invalidRequest()
     }
 
     /** Treffen sich zwei verschiedene Schlüssel auf derselben Zahl, bekommt einer 409 und wiederholt; falsch wird nichts. */
@@ -156,8 +158,6 @@ internal class JdbcIdempotency(
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes)
 
     private companion object {
-        const val HEADER = "Idempotency-Key"
-        const val MAX_KEY = 200
         const val MAX_REMOVED = 100
     }
 }

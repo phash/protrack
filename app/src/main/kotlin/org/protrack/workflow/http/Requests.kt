@@ -1,11 +1,10 @@
 package org.protrack.workflow.http
 
 import org.protrack.common.http.JsonBody
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.etag
-import org.protrack.common.http.invalidRequest
 import org.protrack.project.Role
 import org.protrack.workflow.EffectiveBinding
-import org.protrack.workflow.StatusCategory
 import org.protrack.workflow.StatusDef
 import org.protrack.workflow.StatusDraft
 import org.protrack.workflow.StatusKey
@@ -20,11 +19,7 @@ import org.protrack.workflow.WorkflowStatus
 import org.protrack.workflow.WorkflowTemplate
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import tools.jackson.databind.JsonNode
 import java.util.UUID
-
-/** Aufzählungen stehen in der API klein geschrieben, wie in der Datenbank. */
-private val Enum<*>.apiKey get() = name.lowercase()
 
 /**
  * Aufbau einer Definition, in Antwort und Anfrage gleich: Wer ihn unverändert zurückschickt, ändert nichts. Deshalb fehlen hier die IDs
@@ -181,50 +176,39 @@ internal fun workflowAnswer(
     status: HttpStatus = HttpStatus.OK,
 ): ResponseEntity<WorkflowResponse> = ResponseEntity.status(status).eTag(etag(workflow.revision)).body(WorkflowResponse.of(workflow))
 
-internal fun newWorkflow(node: JsonNode): WorkflowDraft = workflowDraft(node).also { if (it.key == null) throw invalidRequest() }
+internal fun newWorkflow(body: UnreadBody<NewWorkflowBody>): WorkflowDraft = draft(NewWorkflowBody, body.read(NewWorkflowBody))
 
-/** Vollständiger neuer Stand; `key` darf fehlen, denn er ist nach dem Anlegen unveränderlich. */
-internal fun workflowDraft(node: JsonNode): WorkflowDraft {
-    val body = JsonBody(node, setOf("key", "name", "model"))
-    val model = body.child("model", setOf("initial", "statuses", "transitions"))
+internal fun workflowDraft(body: UnreadBody<WorkflowChangeBody>): WorkflowDraft = draft(WorkflowChangeBody, body.read(WorkflowChangeBody))
+
+private fun draft(
+    fields: WorkflowFields,
+    body: JsonBody,
+): WorkflowDraft {
+    val model = body[fields.model]
     return WorkflowDraft(
-        key = body.optionalText("key"),
-        name = body.text("name"),
-        initial = statusKey(model.text("initial")),
+        key = body[fields.key],
+        name = body[fields.name],
+        initial = model[WorkflowModelBody.initial],
         statuses =
-            model.objects("statuses", setOf("key", "name", "category", "isEnd")).map {
-                StatusDraft(statusKey(it.text("key")), it.text("name"), category(it.text("category")), it.boolean("isEnd"))
+            model[WorkflowModelBody.statuses].map {
+                StatusDraft(it[StatusBody.key], it[StatusBody.name], it[StatusBody.category], it[StatusBody.isEnd])
             },
         transitions =
-            model.objects("transitions", setOf("key", "name", "from", "to", "condition")).map {
+            model[WorkflowModelBody.transitions].map {
                 TransitionDraft(
-                    transitionKey(it.text("key")),
-                    it.text("name"),
-                    statusKey(it.text("from")),
-                    statusKey(it.text("to")),
-                    // Muss dastehen, sonst fiele eine Bedingung still weg, wenn ein Aufrufer sie vergisst.
-                    it.present("condition", it::optionalText),
+                    it[TransitionBody.key],
+                    it[TransitionBody.name],
+                    it[TransitionBody.from],
+                    it[TransitionBody.to],
+                    it[TransitionBody.condition],
                 )
             },
     )
 }
 
-internal fun boundDefinition(node: JsonNode): UUID = JsonBody(node, setOf("definitionId")).uuid("definitionId")
+internal fun boundDefinition(body: UnreadBody<WorkflowBindingBody>): UUID = body.read(WorkflowBindingBody)[WorkflowBindingBody.definitionId]
 
-internal fun firedTransition(node: JsonNode): TransitionKey = transitionKey(JsonBody(node, setOf("transition")).text("transition"))
+internal fun firedTransition(body: UnreadBody<TransitionCallBody>): TransitionKey =
+    body.read(TransitionCallBody)[TransitionCallBody.transition]
 
-internal fun reopenTarget(node: JsonNode): StatusKey? = JsonBody(node, setOf("targetStatus")).optionalText("targetStatus")?.let(::statusKey)
-
-private fun category(key: String) = StatusCategory.entries.find { it.apiKey == key } ?: throw invalidRequest()
-
-private fun statusKey(raw: String) = keyOf { StatusKey(raw) }
-
-private fun transitionKey(raw: String) = keyOf { TransitionKey(raw) }
-
-/** Das Muster der Schlüssel prüfen nur ihre Klassen. */
-private fun <T> keyOf(create: () -> T): T =
-    try {
-        create()
-    } catch (e: IllegalArgumentException) {
-        throw invalidRequest()
-    }
+internal fun reopenTarget(body: UnreadBody<ReopenBody>): StatusKey? = body.read(ReopenBody)[ReopenBody.targetStatus]

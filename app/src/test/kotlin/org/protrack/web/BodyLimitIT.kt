@@ -302,7 +302,7 @@ class BodyLimitIT : AccessTokensTestBase() {
     fun `a wrong length does not get around the limit`() {
         val headers = listOf(bearer, json, "Idempotency-Key: k")
         val big = padded(newTicket(), LIMIT + 1)
-        assertThat(send("POST $ITEMS", headers, big, chunked = true, length = 10).outcome.first).isIn(400, 413)
+        assertThat(send("POST $ITEMS", headers, big, chunked = true, length = 10).outcome).isEqualTo(tooLarge)
         for (bad in listOf("-1", "x", "10, 20")) {
             val answer = send("POST $ITEMS", headers + "Content-Length: $bad", ByteArray(0), chunked = false)
             assertThat(answer.status).describedAs(bad).isEqualTo(400)
@@ -312,7 +312,7 @@ class BodyLimitIT : AccessTokensTestBase() {
         assertThat(count("work_item")).isZero()
     }
 
-    /** Wer erst alles schickt und dann liest, bekommt 413 und keinen Abbruch; dieselbe Verbindung geht danach weiter. */
+    /** Wer erst alles schickt und dann liest, bekommt 413 und keinen Abbruch. */
     @Test
     fun `an ordinary client reads the answer after sending far too much`() {
         val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()

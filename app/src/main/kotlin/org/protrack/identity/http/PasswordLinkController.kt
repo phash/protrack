@@ -1,5 +1,7 @@
 package org.protrack.identity.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.identity.LinkInfo
 import org.protrack.identity.PasswordLinks
 import org.springframework.http.HttpStatus
@@ -21,11 +23,15 @@ data class RedeemRequest(
 class PasswordLinkController(
     private val links: PasswordLinks,
 ) {
+    @ApiDoc("Einladungs- oder Rücksetzlink prüfen")
+    @ApiErrors("link.invalid")
     @GetMapping
     fun inspect(
         @PathVariable token: String,
     ): LinkInfo = links.inspect(token)
 
+    @ApiDoc("Link einlösen und das Passwort setzen", description = "Beendet alle Sitzungen des Kontos und widerruft seine Tokens.")
+    @ApiErrors("link.invalid", "password.tooShort", "password.tooLong")
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun redeem(
