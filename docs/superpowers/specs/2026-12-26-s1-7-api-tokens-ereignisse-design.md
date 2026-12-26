@@ -81,7 +81,8 @@ Tokens in seinem Projekt zuletzt gewirkt haben (Name, Mensch, Zeitpunkt), und sp
 - Fehlt ein Recht: 403 `token.forbidden` mit `cause` `user`, `token` oder `project` und der fehlenden Aktion. Reihenfolge: (1) Token gültig, sonst 401;
   (2) Endpunkt offen, sonst `token`; (3) Mensch sieht das Projekt, sonst 404; (4) Projekt im Zuschnitt, sonst `token`; (5) Grenze an und Token nicht
   gesperrt, sonst `project`; (6) Mensch sieht das Ticket, sonst 404; (7) Aktion erlaubt, sonst zuerst `user`, dann `token`, dann `project`. Die
-  Ursache wird erst nach der Ablehnung bestimmt.
+  Ursache wird erst nach der Ablehnung bestimmt. Beim Anlegen unter einem Elternteil kommt das Recht „anlegen“ vor der Sicht auf das Elternteil.
+  Fehlerhafte Anfragen (400, 428) kommen vor dem Recht zur Aktion, für verborgene und fehlende Tickets gleich.
 - `GET /api/v1/me`: Konto, Art des Handelnden, bei Tokens Name, Ablauf und Zuschnitt, dazu je Projekt die wirksamen Aktionen. Listen, Suche und `me`
   nennen einem Token nur Projekte seines Zuschnitts, die der Mensch sieht; `me` zeigt dort auch Grenze „aus“ und Sperre mit leerer Liste.
 - Historie und Kommentare nennen bei Agenten Namen des Tokens und Menschen. Die Suche filtert nach Token; die Auswahl nennt nur
@@ -132,7 +133,8 @@ Fehlerschlüssel ab.
 Tokens gehören dem Modul `project`, denn ihr Zuschnitt nennt Projekte und Aktionen und `identity` kennt beide nicht. Dass `web`
 Tokens prüft, ergibt keinen Zyklus. Tabellen: `access_token`,
 `access_token_project`, `access_token_action`, `project_token_block`, `project_token_use` (höchstens eine Schreibung je Minute, nach
-der Anfrage in eigener Transaktion). `activity.token_id`
+der Anfrage in eigener Transaktion). Als Wirken in einem Projekt zählt jeder Aufruf, der dort „ansehen“ durfte, gleich mit welchem Status er endet;
+sonst könnte ein Token der Aufzeichnung und damit der Projektsperre ausweichen. `activity.token_id`
 und Kommentare bekommen einen Fremdschlüssel mit `ON DELETE RESTRICT`.
 
 Neues Modul `platform`: kennt nur `common`, darf von allen Fachmodulen benutzt werden und besitzt `idempotency_key`, in Teil 2 die Outbox. Token und Konto
