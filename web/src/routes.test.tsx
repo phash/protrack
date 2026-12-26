@@ -33,6 +33,8 @@ async function renderAt(path: string | { pathname: string; state: unknown }) {
 
 const ADA = { id: 'u1', login: 'ada', displayName: 'Ada', isAdmin: false };
 const ROOT = { ...ADA, isAdmin: true };
+/** Nach 401 fragt die Oberfläche zweimal nach der Sitzung, im Abstand von etwa einer Sekunde. */
+const SESSION_CHECK = { timeout: 3000 };
 
 test('root route renders gantt spike without calling fetch', async () => {
   const { fetch } = mockFetch(() => ({ json: {} }));
@@ -70,14 +72,20 @@ test('Verwaltung mit Admin zeigt die Seite', async () => {
 
 test('401 während einer Aktion führt zu /anmelden?weiter=…', async () => {
   document.cookie = 'XSRF-TOKEN=t; path=/';
-  mockFetch((call) => (call.method === 'PUT' ? problem(401, 'auth.required') : { json: ADA }));
+  let expired = false;
+  mockFetch((call) => {
+    if (call.method === 'PUT') expired = true;
+    return expired ? problem(401, 'auth.required') : { json: ADA };
+  });
   await renderAt('/konto');
   const user = userEvent.setup();
   await user.type(await screen.findByLabelText('Bisheriges Passwort'), 'altes-passwort-12');
   await user.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123');
   await user.type(screen.getByLabelText('Neues Passwort wiederholen'), 'neues-passwort-123');
   await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
-  expect(await screen.findByRole('button', { name: 'Anmelden' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('button', { name: 'Anmelden' }, SESSION_CHECK),
+  ).toBeInTheDocument();
   const location = new URL(screen.getByTestId('location').textContent, 'http://x');
   expect(location.pathname).toBe('/anmelden');
   expect(location.searchParams.get('weiter')).toBe('/konto');
@@ -101,7 +109,9 @@ test('Anmeldeseite ist nach Ablauf der Sitzung erreichbar und führt nach der An
   await renderAt('/verwaltung/konten');
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Sperren: ada' }));
-  expect(await screen.findByRole('heading', { name: 'Anmelden' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('heading', { name: 'Anmelden' }, SESSION_CHECK),
+  ).toBeInTheDocument();
   const login = screen.getByLabelText('Anmeldename');
   const location = new URL(screen.getByTestId('location').textContent, 'http://x');
   expect(location.pathname).toBe('/anmelden');

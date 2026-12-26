@@ -16,7 +16,8 @@ export function RequireSession(): JSX.Element {
     const target = `/anmelden?weiter=${encodeURIComponent(pathname + search)}${hash}`;
     return <Navigate to={target} state={state} replace />;
   }
-  return <Outlet />;
+  // Wechselt das Konto, ohne dass die Seite verschwand, gehören ihre Eingaben und Daten jemand anderem: neu aufbauen.
+  return <Outlet key={account.id} />;
 }
 
 /** Nur für Administratoren; sonst die Seite „Kein Zugriff“. Gehört unter [RequireSession]. */

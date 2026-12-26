@@ -21,13 +21,17 @@ export class ApiError extends Error {
 
 const SESSION_PATH = '/api/v1/session';
 
-const sessionRequiredListeners = new Set<() => void>();
+/** Prüft, ob die Sitzung noch lebt; `true` heißt: dasselbe Konto ist weiter angemeldet. */
+type SessionRequiredListener = () => Promise<boolean> | void;
+
+const sessionRequiredListeners = new Set<SessionRequiredListener>();
 
 /**
  * Meldet jede Antwort 401 `auth.required` (Sitzung abgelaufen, Konto gesperrt, Passwort über Link gesetzt).
- * Der `SessionProvider` meldet sich hier an und vergisst daraufhin das Konto; gibt die Abmeldung zurück.
+ * Der `SessionProvider` meldet sich hier an und prüft daraufhin die Sitzung; gibt die Abmeldung zurück. Die Frage nach der
+ * Sitzung selbst meldet nie etwas: Ihr 401 ist eine Antwort und kein Fehler, und die Prüfung löste sich sonst selbst aus.
  */
-export function onSessionRequired(listener: () => void): () => void {
+export function onSessionRequired(listener: SessionRequiredListener): () => void {
   sessionRequiredListeners.add(listener);
   return () => {
     sessionRequiredListeners.delete(listener);
@@ -76,10 +80,18 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, key, problem);
 }
 
+/** Meldet das 401 allen und wartet auf ihre Prüfung. */
+async function sessionLivesOn(): Promise<boolean> {
+  const checks = await Promise.all([...sessionRequiredListeners].map((listener) => listener()));
+  return checks.includes(true);
+}
+
 /**
  * Ruft die API auf. Bei nicht-GET geht das CSRF-Token aus dem Cookie `XSRF-TOKEN` in `X-XSRF-TOKEN`;
  * fehlt das Cookie (nach Anmeldung und Abmeldung löscht der Server es), wird es zuerst per `GET /api/v1/session`
  * geholt. Lehnt der Server mit 403 `auth.forbidden` ab, wird einmal mit frischem Token wiederholt, aber nur, wenn sich das Token nach erneutem Holen geändert hat.
+ * Nach 401 `auth.required` prüft der `SessionProvider` die Sitzung. Lebt sie weiter (etwa neben dem eigenen Passwortwechsel), wird ein GET
+ * einmal wiederholt; Schreiben nie, denn ob es wiederholt werden soll, entscheidet der Mensch.
  * `ifMatch` ist das `ETag` des Stands, auf dem die Änderung beruht.
  */
 export async function apiFetch<T>(
@@ -104,10 +116,12 @@ export async function apiFetch<T>(
   }
   if (!response.ok) {
     const error = await toError(response);
-    if (error.status === 401 && error.key === 'auth.required') {
-      sessionRequiredListeners.forEach((listener) => listener());
-    }
-    throw error;
+    const isSessionQuery = method === 'GET' && path === SESSION_PATH;
+    if (error.status !== 401 || error.key !== 'auth.required' || isSessionQuery) throw error;
+    const check = sessionLivesOn();
+    if (method !== 'GET' || !(await check)) throw error;
+    response = await send(method, path, body);
+    if (!response.ok) throw await toError(response);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;

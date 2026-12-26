@@ -136,8 +136,9 @@ class SupersededSessionIT : PostgresTestBase() {
     fun `a request during the own password change does not end the session`() {
         ada()
         val cookie = login().sessionCookie()!!
-        var during: Cookie? = null
-        afterCommit.action = { during = elsewhere { request("/api/v1/session", cookie).getCookie(SESSION_COOKIE) } }
+        var during: Pair<Int, Cookie?>? = null
+        afterCommit.action =
+            { during = elsewhere { request("/api/v1/projects", cookie).let { it.status to it.getCookie(SESSION_COOKIE) } } }
         val renewed =
             try {
                 changePassword(cookie).sessionCookie()!!
@@ -145,7 +146,8 @@ class SupersededSessionIT : PostgresTestBase() {
                 afterCommit.action = {}
             }
 
-        assertThat(during).isNull()
+        // Abgelehnt wird sie trotzdem; die Oberfläche fragt dann nach, statt die Person abzumelden (`SessionContext.tsx`).
+        assertThat(during).isEqualTo(401 to null)
         assertThat(request("/api/v1/session", renewed).status).isEqualTo(200)
         assertThat(sessions()).isEqualTo(1)
     }
