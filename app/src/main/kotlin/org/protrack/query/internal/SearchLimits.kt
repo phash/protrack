@@ -26,10 +26,13 @@ class SearchConfig {
     @Bean
     fun searchLimits(dataSource: DataSource) =
         SearchLimits(perServer = (dataSource.unwrap(HikariDataSource::class.java).maximumPoolSize / 2).coerceAtLeast(1))
+
+    @Bean
+    fun searchSlots(limits: SearchLimits) = SearchSlots(limits)
 }
 
 /** Plätze für Abfragen je Konto und je Server. Wer wartet, belegt noch keine Verbindung und keinen Platz des Servers. */
-internal class SearchSlots(
+class SearchSlots(
     private val limits: SearchLimits,
 ) {
     private class Account(

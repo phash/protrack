@@ -3,6 +3,7 @@ package org.protrack.web
 import org.protrack.common.http.RequestException
 import org.protrack.identity.IdentityException
 import org.protrack.project.ProjectException
+import org.protrack.query.QueryException
 import org.protrack.workflow.RuleViolation
 import org.protrack.workflow.WorkflowException
 import org.protrack.workitem.WorkItemException
@@ -66,6 +67,15 @@ class ProblemHandler {
     private fun violation(v: RuleViolation): ViolationBody {
         val isTransition = v.rule.name.startsWith("TRANSITION_")
         return ViolationBody(v.rule.name.lowercase(), v.subject.takeUnless { isTransition }, v.subject.takeIf { isTransition })
+    }
+
+    /** `path` nennt die Stelle in der Anfrage, `problem` die Art des Fehlers; beide fehlen, wo es sie nicht gibt. */
+    @ExceptionHandler(QueryException::class)
+    fun query(e: QueryException): ResponseEntity<ProblemDetail> {
+        val answer = problem(HttpStatusCode.valueOf(e.status), e.key)
+        e.path?.let { answer.body!!.setProperty("path", it) }
+        e.problem?.let { answer.body!!.setProperty("problem", it.key) }
+        return answer
     }
 
     @ExceptionHandler(RequestException::class)

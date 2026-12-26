@@ -8,6 +8,7 @@ import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.query.internal.JdbcWorkItemSearch
 import org.protrack.query.internal.SearchLimits
+import org.protrack.query.internal.SearchSlots
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.workitem.Fields
 import org.springframework.beans.factory.annotation.Autowired
@@ -35,7 +36,16 @@ abstract class SearchTestBase : PostgresTestBase() {
         fields: Fields = this.fields,
         access: ProjectAccess = this.access,
     ): WorkItemSearch =
-        JdbcWorkItemSearch(JdbcTemplate(dataSource), access, projects, fields, Clock.fixed(now, ZoneOffset.UTC), limits, transactions)
+        JdbcWorkItemSearch(
+            JdbcTemplate(dataSource),
+            access,
+            projects,
+            fields,
+            Clock.fixed(now, ZoneOffset.UTC),
+            limits,
+            SearchSlots(limits),
+            transactions,
+        )
 
     protected fun WorkItemSearch.run(
         user: UUID,

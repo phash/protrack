@@ -46,9 +46,9 @@ class JdbcWorkItemSearch(
     private val fields: Fields,
     private val clock: Clock,
     private val limits: SearchLimits,
+    private val slots: SearchSlots,
     transactions: PlatformTransactionManager,
 ) : WorkItemSearch {
-    private val slots = SearchSlots(limits)
     private val snapshot =
         TransactionTemplate(transactions).apply {
             isReadOnly = true
