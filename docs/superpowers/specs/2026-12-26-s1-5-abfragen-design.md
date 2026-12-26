@@ -145,9 +145,10 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - Die Rechtebedingung steht als `AND` außen um den ganzen Baum, nie in einem Zweig von `or`. Projektübergreifend
   grenzt zusätzlich die Liste der sichtbaren Projekte aus derselben Transaktion ein; sie ersetzt die Rechtebedingung nicht. Ohne sie liest
   PostgreSQL auch fremde Projekte, und die Dauer hängt von deren Größe ab.
-- `text` ist `IN` über die Vereinigung der Quellen, nicht `EXISTS … OR EXISTS …`. Die Quellen grenzen selbst auf das
-  Projekt oder die sichtbaren Projekte ein, und Rang und Bedingung nutzen dieselbe, einmal gelesene Trefferliste. Sonst hinge die Dauer an
-  fremden Tickets, bis zur Zeitgrenze. `changed` ist `EXISTS` oder `IN`, je nach Planform.
+- `text` liest die Vereinigung der Quellen vorab, eingegrenzt auf das Projekt oder die sichtbaren Projekte, sonst hinge die Dauer an fremden
+  Tickets. Bis 5 000 Treffer stehen sie als Liste von IDs in Seite und Zahl, mehr als Hash-Unterabfrage. So trägt der Plan auch, wenn
+  PostgreSQL ein neues Projekt noch nicht in der Statistik hat; dazu erneuert Autovacuum die Statistik der vier Tabellen früher.
+  `changed` ist `EXISTS` oder `IN`, je nach Planform.
 - Felder, Zeilen und Zahl liest eine Transaktion `READ ONLY, REPEATABLE READ`. Zahlen werden als `jsonb` verglichen, nicht umgewandelt.
 - Keine serverseitig vorbereitete Anweisung, wie bei `board.load` (ADR 0008). Der Übersetzer liefert Bedingung und Hauptabfrage getrennt, damit das
   Board (S1-6b) den Baum wiederverwenden kann.
@@ -195,3 +196,5 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - Betrieb: Nach einem Wechsel der Hauptversion von PostgreSQL ist der Volltext neu zu füllen.
 - S1-12: Kein Endpunkt begrenzt die Größe eines JSON-Körpers. Mit der Ratenbegrenzung festzulegen.
 - Betrieb: Während V0027 warten Schreibzugriffe auf Tickets und Kommentare (3,5 bis 8,8 s bei 100 000 Tickets).
+- Beobachten: Die erste Suche nach Relevanz über rund 95 000 Tickets braucht bei kaltem Speicher 3,7 s und kann unter Last die Zeitgrenze
+  erreichen. Mit den Performance-Gates (E-G3-16) auf manuelcachyPC zu messen.
