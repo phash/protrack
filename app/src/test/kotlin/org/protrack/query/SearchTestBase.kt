@@ -33,6 +33,7 @@ abstract class SearchTestBase : PostgresTestBase() {
         now: Instant = WORLD_NOW,
         limits: SearchLimits = SearchLimits((dataSource as HikariDataSource).maximumPoolSize / 2),
         fields: Fields = this.fields,
+        access: ProjectAccess = this.access,
     ): WorkItemSearch =
         JdbcWorkItemSearch(JdbcTemplate(dataSource), access, projects, fields, Clock.fixed(now, ZoneOffset.UTC), limits, transactions)
 

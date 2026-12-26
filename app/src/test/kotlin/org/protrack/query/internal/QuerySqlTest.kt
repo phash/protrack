@@ -1,6 +1,7 @@
 package org.protrack.query.internal
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
@@ -28,6 +29,7 @@ import java.util.UUID
 class QuerySqlTest {
     private val caller = UUID.randomUUID()
     private val today = LocalDate.of(2026, 12, 26)
+    private val visible = List(2) { UUID.randomUUID() }
 
     /** Werte einer Anfrage; zwei Sätze unterscheiden sich in jedem Wert, auch in der ID des Felds. */
     private inner class Values(
@@ -85,7 +87,42 @@ class QuerySqlTest {
     }
 
     private fun sql(projectId: UUID? = UUID.randomUUID()) =
-        QuerySql(caller, projectId) { listOf(LocalToday(today, if (projectId == null) listOf(UUID.randomUUID()) else null)) }
+        QuerySql(caller, projectId, if (projectId == null) visible else null) {
+            listOf(LocalToday(today, if (projectId == null) listOf(UUID.randomUUID()) else null))
+        }
+
+    @Test
+    fun `across projects the visible ones stand once as a parameter, and the access condition stays outside`() {
+        val values = Values(1)
+        val open = QueryNode.Condition(Fixed.STATUS_CATEGORY, QueryOp.EQ, QueryValue.Text("open"))
+        val access = AccessPredicate.workItem("w", caller)
+        for (where in listOf(null, open, QueryNode.Not(QueryNode.Or(listOf(open, open))))) {
+            val query = values.check(where)
+            val across = sql(null)
+            for (statement in listOf(across.condition(query), across.page(query), across.count(query))) {
+                val names = Regex("w\\.project_id = ANY\\(:(p\\d+)\\)").findAll(statement.sql).map { it.groupValues[1] }.toList()
+                assertThat(names).hasSize(1)
+                assertThat(
+                    statement.params.values.filterIsInstance<SqlArray>(),
+                ).containsExactly(statement.params[names.single()] as SqlArray)
+                assertThat(statement.sql).contains(access.sql)
+            }
+            assertThat(across.condition(query).sql).startsWith("w.project_id = ANY(").endsWith("\n   AND " + access.sql)
+            assertThat(sql().page(query).sql).doesNotContain("ANY(")
+        }
+    }
+
+    @Test
+    fun `a statement across projects cannot forget the visible ones`() {
+        assertThatThrownBy { QuerySql(caller, null, null) { emptyList() } }.isInstanceOf(IllegalArgumentException::class.java)
+        assertThatThrownBy {
+            QuerySql(
+                caller,
+                UUID.randomUUID(),
+                visible,
+            ) { emptyList() }
+        }.isInstanceOf(IllegalArgumentException::class.java)
+    }
 
     @Test
     fun `the text of the statement does not depend on any value of the request`() {

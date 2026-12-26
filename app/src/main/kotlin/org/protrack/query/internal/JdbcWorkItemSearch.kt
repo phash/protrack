@@ -5,6 +5,7 @@ import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.common.isEmptyText
 import org.protrack.project.PermissionAction
+import org.protrack.project.Project
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.query.Person
@@ -60,20 +61,20 @@ class JdbcWorkItemSearch(
         query: WorkItemQuery,
     ): SearchPage {
         val userId = userOf(actor)
-        return slots.use(userId) {
-            reading(userId, projectId) { time ->
-                val checked = QueryRules.check(query, fixedFields() + customFields(projectId))
-                val sql = QuerySql(userId, projectId, today(userId, projectId))
-                refuseEmptyTexts(sql, checked, time)
-                val columns = sql.columns(checked)
-                val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
-                val rows = found.take(checked.limit)
-                SearchPage(
-                    rows = rows.map { it.first },
-                    next = if (found.size > rows.size) SearchCursor.encode(checked, projectId, rows.last().second) else null,
-                    count = if (checked.count) count(time.read(sql.count(checked)) { it.getInt(1) }.single()) else null,
-                )
-            }
+        return reading(userId, projectId) { time ->
+            val checked = QueryRules.check(query, fixedFields() + customFields(projectId))
+            val scope by lazy { scope(userId, projectId, time) }
+            val visible = if (projectId == null) scope.map { it.id } else null
+            val sql = QuerySql(userId, projectId, visible, today(projectId) { scope })
+            refuseEmptyTexts(sql, checked, time)
+            val columns = sql.columns(checked)
+            val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
+            val rows = found.take(checked.limit)
+            SearchPage(
+                rows = rows.map { it.first },
+                next = if (found.size > rows.size) SearchCursor.encode(checked, projectId, rows.last().second) else null,
+                count = if (checked.count) count(time.read(sql.count(checked)) { it.getInt(1) }.single()) else null,
+            )
         }
     }
 
@@ -83,7 +84,7 @@ class JdbcWorkItemSearch(
     ): List<QueryFieldInfo> {
         val userId = userOf(actor)
         return reading(userId, projectId) { time ->
-            val scope = scope(userId, projectId)
+            val scope = scope(userId, projectId, time)
             val options =
                 mapOf(
                     Fixed.PROJECT to scope.map { QueryOption(it.id, it.name) },
@@ -117,7 +118,7 @@ class JdbcWorkItemSearch(
                  ORDER BY lower(u.display_name), u.id
                  LIMIT $MAX_PEOPLE
                 """.trimIndent()
-            val scope = scope(userId, projectId).map { it.id }
+            val scope = scope(userId, projectId, time).map { it.id }
             val params = mapOf("action" to PermissionAction.VIEW.key, "projects" to SqlArray("uuid", scope), "text" to part)
             time.read(SqlFragment(sql, params)) { Person(it.getObject("id", UUID::class.java), it.getString("display_name")) }
         }
@@ -128,8 +129,8 @@ class JdbcWorkItemSearch(
         actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN } ?: throw QueryException("auth.forbidden", 403)
 
     /**
-     * Liest in einer eigenen Transaktion mit einem Stand und einer Zeitgrenze für alles zusammen. In einer fremden Transaktion bliebe
-     * die Zeitgrenze stehen, und der Platz käme zu spät.
+     * Liest mit einem Platz in einer eigenen Transaktion mit einem Stand und einer Zeitgrenze für alles zusammen. In einer fremden
+     * Transaktion bliebe die Zeitgrenze stehen, und der Platz käme zu spät.
      */
     private fun <T : Any> reading(
         userId: UUID,
@@ -137,18 +138,20 @@ class JdbcWorkItemSearch(
         block: (Time) -> T,
     ): T {
         check(!TransactionSynchronizationManager.isActualTransactionActive()) { "WorkItemSearch needs its own transaction" }
-        val time = Time()
-        try {
-            return snapshot.execute {
-                time.limit()
-                if (projectId != null && !access.can(userId, projectId, PermissionAction.VIEW)) {
-                    throw QueryException("project.notFound", 404)
+        return slots.use(userId) {
+            val time = Time()
+            try {
+                snapshot.execute {
+                    time.limit()
+                    if (projectId != null && !access.can(userId, projectId, PermissionAction.VIEW)) {
+                        throw QueryException("project.notFound", 404)
+                    }
+                    block(time)
                 }
-                block(time)
+            } catch (e: Exception) {
+                if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == QUERY_CANCELED }) throw tooSlow()
+                throw e
             }
-        } catch (e: Exception) {
-            if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == QUERY_CANCELED }) throw tooSlow()
-            throw e
         }
     }
 
@@ -184,19 +187,24 @@ class JdbcWorkItemSearch(
         if (first >= 0) throw QueryException("query.textEmpty", 400, paths[first])
     }
 
+    /** Das Projekt der Abfrage oder alle sichtbaren, gelesen mit demselben Stand wie die Tickets. */
     private fun scope(
         userId: UUID,
         projectId: UUID?,
-    ) = if (projectId == null) access.visibleProjects(userId) else listOf(projects.find(projectId))
+        time: Time,
+    ): List<Project> {
+        time.limit()
+        return if (projectId == null) access.visibleProjects(userId) else listOf(projects.find(projectId))
+    }
 
     /** Erst gelesen, wenn eine Bedingung `today` nennt, und für Zeilen und Zahl derselbe Zeitpunkt. */
     private fun today(
-        userId: UUID,
         projectId: UUID?,
+        scope: () -> List<Project>,
     ): () -> List<LocalToday> {
         val days by lazy {
             val now = clock.instant()
-            scope(userId, projectId)
+            scope()
                 .groupBy({ LocalDate.ofInstant(now, ZoneId.of(it.timeZone)) }, { it.id })
                 .map { (date, ids) -> LocalToday(date, ids.takeIf { projectId == null }) }
         }

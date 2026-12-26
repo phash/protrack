@@ -642,6 +642,48 @@ class WorkItemSearchIT : SearchTestBase() {
         }
     }
 
+    @Test
+    fun `fields and people take the same places as a search and always free them`() {
+        item()
+        val actor = Actor.human(anna)
+        val limited = searchAt(limits = SearchLimits(perServer = 1, perAccount = 1, wait = Duration.ZERO, time = Duration.ofSeconds(30)))
+        val calls: Map<String, (WorkItemSearch, UUID?) -> Any> =
+            mapOf(
+                "search" to { target, project -> target.run(anna, project, null) },
+                "fields" to { target, project -> target.fields(actor, project) },
+                "people" to { target, project -> target.people(actor, project, null) },
+            )
+        Executors.newVirtualThreadPerTaskExecutor().use { threads ->
+            for ((name, call) in calls) {
+                // Die Sperre trifft Tickets, Typen und Konten; so hält jeder der drei Aufrufe seinen Platz, bis sie fällt.
+                val running =
+                    whileLocked("work_item, work_item_type, app_user") {
+                        val first = threads.submit(Callable { call(limited, null) })
+                        awaitWaiting(1)
+                        for ((other, refused) in calls) {
+                            val e = failure { refused(limited, null) }
+                            assertThat(e.key to e.status).describedAs("$other neben $name").isEqualTo("query.tooMany" to 429)
+                        }
+                        first
+                    }
+                running.get(20, TimeUnit.SECONDS)
+            }
+        }
+
+        val short = searchAt(limits = SearchLimits(perServer = 1, perAccount = 1, wait = Duration.ZERO, time = Duration.ofMillis(300)))
+        for (call in calls.values) {
+            repeat(2) { call(short, null) }
+            repeat(2) { assertThat(failure { call(short, UUID.randomUUID()) }.key).isEqualTo("project.notFound") }
+            repeat(2) {
+                whileLocked("work_item, work_item_type, app_user") {
+                    assertThat(failure { call(short, null) }.key).isEqualTo("query.tooSlow")
+                }
+            }
+        }
+        repeat(2) { assertThat(failure { short.people(actor, null, "\u0000") }.key).isEqualTo("query.invalid") }
+        assertThat(short.run(anna, null, null).rows).hasSize(1)
+    }
+
     /** Eine Uhr, die bei jeder Frage um [step] weitergeht: Jede Anweisung kostet damit gleich viel, ohne dass der Test wartet. */
     @Test
     fun `rows and count share one time limit`() {

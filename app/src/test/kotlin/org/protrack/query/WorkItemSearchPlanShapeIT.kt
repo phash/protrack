@@ -21,6 +21,7 @@ import java.util.UUID
 class WorkItemSearchPlanShapeIT : SearchTestBase() {
     private lateinit var user: UUID
     private lateinit var project: TestData.ProjectIds
+    private val both = mutableListOf<UUID>()
     private lateinit var color: UUID
     private lateinit var red: UUID
 
@@ -40,6 +41,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         data.binding(type, color)
         for (key in listOf("PT", "QQ")) {
             project = data.project(key, permissions, security)
+            both += project.id
             data.member(project.id, role, group)
             jdbc
                 .sql(
@@ -81,7 +83,14 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         projectId: UUID? = null,
         sort: List<QuerySort> = emptyList(),
     ): String {
-        val sql = QuerySql(user, projectId) { emptyList() }.page(QueryRules.check(WorkItemQuery(where, sort), infos))
+        val sql =
+            QuerySql(
+                user,
+                projectId,
+                both.takeIf {
+                    projectId == null
+                },
+            ) { emptyList() }.page(QueryRules.check(WorkItemQuery(where, sort), infos))
         return JdbcTemplate(
             dataSource,
         ).queryUnprepared(SqlFragment("EXPLAIN ${sql.sql}", sql.params)) { rs, _ -> rs.getString(1) }.joinToString("\n")
@@ -96,6 +105,42 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 plan(where, project.id).substringBefore("CTE Scan on page"),
             ).contains("work_item_project_id_number_key").doesNotContain("Seq Scan on work_item")
         }
+    }
+
+    /** Von Projekten, die der Nutzer nicht sieht, liest PostgreSQL keine Tickets: Die Dauer hängt nicht von ihrer Größe ab. */
+    @Test
+    fun `a member of a small project reads only its tickets across projects`() {
+        val (permissions, security) =
+            jdbc
+                .sql("SELECT permission_scheme_id, security_scheme_id FROM project WHERE id = :id")
+                .param("id", project.id)
+                .query { rs, _ -> rs.getObject(1, UUID::class.java) to rs.getObject(2, UUID::class.java) }
+                .single()
+        val small = data.project("SMALL", permissions, security)
+        val ben = data.user("ben")
+        val group = data.group("ben")
+        data.groupMember(group, ben)
+        data.member(small.id, jdbc.sql("SELECT id FROM role").query(UUID::class.java).single(), group)
+        listOf(
+            "INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id) " +
+                "SELECT gen_random_uuid(), '${small.id}', number, type_id, title, CAST(number::text AS ltree), " +
+                "'${small.securityLevelIds[0]}' FROM work_item WHERE project_id = '${project.id}' AND number <= 300",
+            "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
+                "SELECT i.id, i.project_id, w.status_id, w.definition_version_id FROM work_item i " +
+                "CROSS JOIN (SELECT status_id, definition_version_id FROM work_item_workflow LIMIT 1) w WHERE i.project_id = '${small.id}'",
+            "ANALYZE",
+        ).forEach { jdbc.sql(it).update() }
+        val query = QueryRules.check(WorkItemQuery(), infos)
+        val sql = QuerySql(ben, null, listOf(small.id)) { emptyList() }
+
+        for (statement in listOf(sql.page(query), sql.count(query))) {
+            val plan =
+                JdbcTemplate(dataSource)
+                    .queryUnprepared(SqlFragment("EXPLAIN ${statement.sql}", statement.params)) { rs, _ -> rs.getString(1) }
+                    .joinToString("\n")
+            assertThat(plan).containsPattern("Index Cond: \\(+project_id = ANY").doesNotContain("Seq Scan on work_item ")
+        }
+        assertThat(searchAt().run(ben, null, null).count).isEqualTo(SearchCount(300, false))
     }
 
     @Test

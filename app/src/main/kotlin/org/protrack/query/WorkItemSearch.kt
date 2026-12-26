@@ -58,13 +58,11 @@ data class SearchPage(
  * Rechte stehen in derselben Anweisung wie Bedingung, Sortierung und Zahl; ein unsichtbares Ticket ändert keine Antwort.
  *
  * Fehler sind [QueryException]: `auth.forbidden` 403 für Agenten und das System (bis S1-7), `project.notFound` 404 ohne „ansehen“,
- * `query.tooSlow` 422 nach 5 Sekunden. Kein Aufruf darf in einer Transaktion stehen.
+ * `query.tooSlow` 422 nach 5 Sekunden und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird. Kein Aufruf darf in einer
+ * Transaktion stehen.
  */
 interface WorkItemSearch {
-    /**
-     * Eine Seite der Treffer. Dazu `query.invalid`, `query.fieldUnknown`, `query.textEmpty` und `query.cursorInvalid`, je 400 mit Pfad,
-     * und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird.
-     */
+    /** Eine Seite der Treffer. Dazu `query.invalid`, `query.fieldUnknown`, `query.textEmpty` und `query.cursorInvalid`, je 400 mit Pfad. */
     fun search(
         actor: Actor,
         projectId: UUID?,

@@ -38,19 +38,27 @@ internal enum class SortColumn(
 
 /**
  * Übersetzt geprüfte Abfragen in SQL (Spec S1-5 6.3) für den Benutzer [callerId] im Geltungsbereich [projectId], null = alle
- * sichtbaren Projekte. Feld, Vergleich und Sortierung wählen feste Stücke aus; jeder Wert und jede Feld-ID ist ein Parameter.
+ * sichtbaren Projekte; nur dann, und dann immer, nennt [visibleProjects] sie. Feld, Vergleich und Sortierung wählen feste Stücke aus; jeder Wert und jede Feld-ID ist ein Parameter.
  *
  * Alle Stücke meinen `w` = `v_workitem_item_v1` und `wf` = `v_workflow_item_v2` desselben Tickets.
  */
 internal class QuerySql(
     private val callerId: UUID,
     private val projectId: UUID?,
+    private val visibleProjects: List<UUID>?,
     private val today: () -> List<LocalToday>,
 ) {
+    init {
+        require((projectId == null) == (visibleProjects != null)) { "Visible projects belong to queries across projects, and only there" }
+    }
+
     /**
      * Bedingung für WHERE: der Geltungsbereich, der Baum und die Rechte, mit AND verbunden. Die Rechte lassen sich nicht weglassen;
      * der Baum steht als Ganzes in Klammern, kein `or` und kein `not` darin erreicht sie. Sie stehen am Ende, weil PostgreSQL nur
      * acht Tabellen zusammen umordnet (`join_collapse_limit`): Stünden sie vor dem Baum, läse es zu wenigen Treffern alle Tickets.
+     *
+     * Die Liste der sichtbaren Projekte ersetzt die Rechte nicht. Sie lässt PostgreSQL über den Index nur diese Projekte lesen; aus den
+     * Rechten allein kennt es die Projekte beim Planen nicht.
      */
     fun condition(query: CheckedQuery): SqlFragment = Statement().run { fragment(where(query)) }
 
@@ -171,6 +179,7 @@ internal class QuerySql(
         fun where(query: CheckedQuery): String =
             listOfNotNull(
                 projectId?.let { "w.project_id = ${bind(it)}\n   AND wf.project_id = w.project_id" },
+                visibleProjects?.let { "w.project_id = ANY(${bind(SqlArray("uuid", it))})" },
                 query.where?.let { "(${node(it)})" },
                 access.sql,
             ).joinToString("\n   AND ")

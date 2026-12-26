@@ -4,7 +4,12 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
+import org.protrack.project.Project
+import org.protrack.project.ProjectAccess
 import org.protrack.query.QueryField.Fixed
+import org.protrack.workitem.FieldType
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.UUID
 
 /** Wer ein Ticket nicht sehen darf, erfährt es auch nicht über Zahl, Seitengrenze, Cursor, Relevanz, `not` oder eine Fehlermeldung. */
@@ -159,6 +164,51 @@ class WorkItemSearchAccessIT : SearchTestBase() {
             .containsExactlyInAnyOrder(world.users[0], world.users[1])
         assertThat(failure { search.people(Actor.human(low), world.projects[2].id, null) }.key).isEqualTo("project.notFound")
         assertThat(search.people(Actor.human(world.users[4]), null, null)).isEmpty()
+    }
+
+    /** Rechte, deren Liste sichtbarer Projekte [change] fälscht; [reads] zählt, wie oft die Suche sie liest. */
+    private inner class ForgedList(
+        private val change: (List<Project>) -> List<Project>,
+    ) : ProjectAccess by access {
+        var reads = 0
+
+        override fun visibleProjects(userId: UUID): List<Project> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue()
+            assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
+                .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ)
+            reads++
+            return change(access.visibleProjects(userId))
+        }
+    }
+
+    @Test
+    fun `the list of visible projects only narrows, the access condition decides`() {
+        val due = world.fields.first { it.type == FieldType.DATE }.id
+        val cases =
+            listOf(
+                null,
+                matching("alpha"),
+                QueryNode.Not(matching("alpha")),
+                condition(QueryField.Custom(due), QueryOp.NE, QueryValue.Today(0)),
+            )
+        for (where in cases) {
+            val expected = search.run(low, null, where)
+
+            // Auch mit allen Projekten in der Liste erscheint nur, was die Rechtebedingung erlaubt.
+            val wide = ForgedList { world.projects.map { projects.find(it.id) } }
+            assertThat(searchAt(access = wide).run(low, null, where)).isEqualTo(expected)
+            assertThat(wide.reads).isEqualTo(1)
+
+            val narrow = ForgedList { it.take(1) }
+            assertThat(searchAt(access = narrow).run(low, null, where).rows)
+                .isEqualTo(expected.rows.filter { it.projectKey == "P1" })
+
+            val none = ForgedList { emptyList() }
+            assertThat(searchAt(access = none).run(low, null, where)).isEqualTo(SearchPage(emptyList(), null, SearchCount(0, false)))
+        }
+        // Im Projekt liest die Suche die Liste nicht.
+        val unread = ForgedList { error("read") }
+        assertThat(searchAt(access = unread).run(low, world.projects[0].id, null).rows).isNotEmpty()
     }
 
     @Test
