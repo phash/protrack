@@ -120,7 +120,7 @@ Das gilt ebenso für `query-fields` und `query-people`.
 ### 6.1 Module
 
 - `query` übersetzt und liest, wie bisher nur über Views. `WorkItemQueries` aus Stufe 0 bleibt unverändert (Messweg).
-- `workitem` liefert neue Views `v_workitem_activity_v1`, `v_workitem_comment_search_v1`, `v_workitem_search_v1`, `v_workitem_field_v1`,
+- `workitem` liefert neue Views `v_workitem_activity_v1`, `v_workitem_comment_search_v1`, `v_workitem_search_v1`,
   `v_workitem_field_binding_v1` und `v_workitem_type_v2` (mit Name, Projekt), `workflow` liefert
   `v_workflow_status_v1` (mit Name, Definition, Projekt). Vorhandene Views ändern sich nicht. Freie Felder werden für die Prüfung über `workitem.Fields` gelesen.
 
@@ -194,7 +194,8 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - S1-7: Abfragen durch Tokens mit Zuschnitt und Agentengrenze, Plätze je Token; `POST …/query` schreibt nicht und braucht keinen
   Idempotenzschlüssel. „Durch Agent X“ braucht den Namen des Tokens. Vorher trifft „Durch Agenten geändert“ nichts.
 - Betrieb: Nach einem Wechsel der Hauptversion von PostgreSQL ist der Volltext neu zu füllen.
-- S1-12: Kein Endpunkt begrenzt die Größe eines JSON-Körpers. Mit der Ratenbegrenzung festzulegen.
+- Vor S1-7: Kein Endpunkt begrenzt die Größe eines JSON-Körpers (steht schon als offener Punkt nach S1-2b in der Roadmap).
 - Betrieb: Während V0027 warten Schreibzugriffe auf Tickets und Kommentare (3,5 bis 8,8 s bei 100 000 Tickets).
 - Beobachten: Die erste Suche nach Relevanz über rund 95 000 Tickets braucht bei kaltem Speicher 3,7 s und kann unter Last die Zeitgrenze
-  erreichen. Mit den Performance-Gates (E-G3-16) auf manuelcachyPC zu messen.
+  erreichen. Die Oberfläche sortiert
+  Textsuchen von selbst nach Relevanz und liest dafür alle Treffer, auch neben einem engen Filter. Mit den Performance-Gates (E-G3-16) auf manuelcachyPC zu messen.

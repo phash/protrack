@@ -645,7 +645,9 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
   Paginierung. Ein Übersetzer erzeugt parametrisiertes SQL über die Leseviews. Rechte sind immer Teil
   der Abfrage.
 - **Filter-Baukasten** in der Oberfläche erzeugt diesen Baum. Boards, GANTT-Filter und API nutzen ihn.
-- **Limits:** Ergebnismenge, Tiefe und Laufzeit sind begrenzt. Keyset-Paginierung.
+- **Limits:** Ergebnismenge, Tiefe und Laufzeit sind begrenzt. Keyset-Paginierung. Werte: Entwurf S1-5, Abschnitt 5.
+- **Leere Felder:** „ist nicht“ trifft auch leere Felder; `not` ist die genaue Umkehr (S1-5).
+- **Volltext:** Titel, Beschreibung und Kommentare, deutscher Wortstamm, in eigenen Tabellen des Moduls `workitem` (S1-5).
 - **Nach 1.0:** PQL als Textsprache über demselben Baum, an JQL angelehnt.
 
 ## 9. Benutzer, Gruppen, Rechte
