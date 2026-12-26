@@ -157,7 +157,9 @@ deshalb **physisch geteilt**:
 | `agile` | `work_item_agile` | Rang, Sprint, Release | Boards, Sprints, Releases, Versionen |
 
 Weitere Module: `identity`, `project` (Projekte, Rollen, Schemata, Sichtbarkeitsstufen), `query`
-(liest nur), `notification`, `plugin-host`, `attachment`.
+(liest nur), `notification`, `plugin-host`, `attachment`, `platform` (Technik, die jedes Fachmodul nutzen darf:
+Idempotenzschlüssel, mit S1-7 Teil 2 die Outbox; kennt selbst nur `common`; Nachtrag 2026-12-26).
+Tokens im Auftrag gehören `project`, weil ihr Zuschnitt Projekte und Aktionen nennt.
 
 Warum die Teilung nötig ist:
 
@@ -178,7 +180,9 @@ Benachrichtigungen, Planungsaufträge, Ist-Daten und Echtzeit-Invalidierung.
 
 - Schreibende API-Aufrufe senden `If-Match` mit der Revision der betroffenen Teilressource (Inhalt,
   Plan, Ablauf, Rang). Bei Konflikt antwortet der Server mit `412`.
-- Wiederholbare Kommandos tragen einen Idempotenzschlüssel.
+- Wiederholbare Kommandos tragen einen Idempotenzschlüssel: Ticket und Kommentar anlegen, Übergang, Wiedereröffnen
+  (Nachtrag 2026-12-26, S1-7). Für Tokens ist er Pflicht, für Sitzungen freiwillig; er gilt 24 Stunden. Eine
+  Wiederholung wirkt nicht noch einmal und antwortet mit dem heutigen Stand und den heutigen Rechten.
 - Webhooks: mindestens einmal, stabile Zustell-ID, keine globale Reihenfolgegarantie.
 - Eine Status-Transition nimmt nie eine Planungssperre und schreibt nie in `work_item_schedule`.
 
@@ -696,6 +700,10 @@ die zweite Gruppe und hängt das Ziel zusätzlich als Meilenstein in den GANTT.
     sein Entwickler.
   - Agenten schreiben nur in bestehende Objekte (Kommentare, Felder, Links, Anhänge, neue Tickets,
     Transitionen). Verlauf, Filter und Benachrichtigungen zeigen „Agent X im Auftrag von Y“.
+  - Nachtrag 2026-12-26 (S1-7): Das Admin-Kennzeichen des Entwicklers gilt für seine Tokens nie. Der
+    Projektverwalter sieht jeden Token, der sein Projekt gelesen oder durchsucht hat, und sperrt ihn dort. Wird ein
+    Konto gesperrt oder sein Passwort über einen Link gesetzt, sind alle seine Tokens endgültig widerrufen. Ein Agent
+    ändert und löscht nur Kommentare desselben Tokens.
 - **Projektprofile** (Software, Klassisches Projekt, Hybrid, Einfach) sind Vorlagen für Navigation,
   Typen, Workflows und Standardansichten. Jeder Bereich ist je Projekt schaltbar.
 
@@ -714,6 +722,10 @@ mit Signatur, Zustell-ID, Wiederholung, Protokoll. `/api/v1`.
   harte Sperre stehen in 9.
 - Eine Ablehnung wegen fehlender Rechte nennt, ob Entwickler, Token oder Agentengrenze das Recht nicht
   enthält, ohne verborgene Objekte preiszugeben. `GET /api/v1/me` liefert die wirksamen Rechte.
+- **Regeln für jeden Aufruf** (Nachtrag 2026-12-26, S1-7): Jeder Endpunkt ist für Tokens geschlossen, bis er im Code
+  mit seiner Aktion gekennzeichnet ist. Ein Körper hat höchstens 2 MiB. Listen kommen in Seiten von 50, höchstens 100
+  Einträgen, die Suche höchstens 200. `GET /api/v1/openapi.json` liefert die Beschreibung (`docs/api/openapi.json`);
+  ein Test vergleicht sie mit dem Code.
 - **MCP-Server:** ProTrack liefert einen MCP-Server für lokale Agenten mit. Er läuft auf dem Rechner
   des Entwicklers und übersetzt Werkzeuge auf Aufrufe dieser API, ohne eigene Logik und ohne eigene
   Rechteprüfung.
@@ -983,6 +995,7 @@ Migration, konkrete Zahlen der Lastbudgets und des Netzlimits nach Messung.
 | 2026-12-18 | Konten und Sitzung (S1-1a): Konten entstehen per Einladungslink des Administrators (einmal nutzbar, 7 Tage gültig). Bis S1-1b gilt ein globales Admin-Kennzeichen, danach das Recht „verwalten“ auf Systemebene. Die Sitzung der Oberfläche liegt in PostgreSQL; Sperre und Passwort über Link beenden alle Sitzungen des Kontos, das eigene Passwort zu ändern beendet die anderen (die eigene erhält eine neue ID) |
 | 2026-12-19 | Rechte und Sichtbarkeit (S1-1b): Rollen sind global. Zwei wiederverwendbare Schemata, das Rechteschema (Rolle → Aktionen, Vorgabewert der Agentengrenze) und das Sichtbarkeitsschema (geordnete Stufen, je Rolle die strengste sichtbare Stufe, Rang 0 sieht jede Rolle); ein Projekt nutzt je eines. Mitglieder sind Gruppen in Rollen je Projekt. Die Ordnung bestehender Stufen ändert sich nie |
 | 2026-12-25 | Arbeitspakete (S1-2a): Geltungsbereich und Regeln freier Typen (4.2), Handelnder und Auslöser in der Historie (4.4), eine Stufe je Baum (9), Markdown mit bereinigtem HTML (12), Prüfung nach dem Merge (15.1, E-S1-1), Lizenz bpmn-js (13, E8) |
+| 2026-12-26 | Tokens im Auftrag (S1-7 Teil 1): Modul `platform` und Besitz der Tokens (3.2), Umfang des Idempotenzschlüssels (3.3), Admin-Kennzeichen, Projektsperre und Widerruf (9), geschlossene Endpunkte, Grenzen und OpenAPI (10.1) |
 
 ## 20. Offene Punkte und nächster Schritt
 
