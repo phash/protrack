@@ -167,3 +167,10 @@ stehen dort als ID ohne Fremdschlüssel. Konzept 3.2, arc42 und die Architekturt
 - Idempotenz unter Gleichzeitigkeit, nach Abbruch, nach Rechteverlust und mit anderem Körper.
 - Menschliche Wege: gleiche Ergebnisse, Planform-Tests unverändert grün; dazu Planform für Agenten bei Suche und Ticketliste.
 - Rauchtest über REST und Browser gegen einen echten Server, samt Aktualisierung vom Stand `main`.
+
+## 7. Offene Punkte aus Teil 1
+
+- Zu Beginn von Teil 2: Scheitert das Laden der eigenen Tokenliste und wird danach ein Token angelegt, gilt die Liste als geladen. Geht dann beim nächsten
+  Anlegen die Antwort verloren, kann der Dialog einen älteren Token gleichen Namens als neu nennen (`TokenManager.tsx`, `closeCreate`). Eine nicht geladene
+  Liste muss nicht geladen bleiben, mit Test für diese Folge.
+- S1-12: Die Projektliste der Tokens zeigt höchstens 100 Einträge. 100 gültige gesperrte Tokens können einen gültigen ungesperrten verdrängen; mit Seiten zu lösen.
