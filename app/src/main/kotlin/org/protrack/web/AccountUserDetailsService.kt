@@ -1,8 +1,8 @@
 package org.protrack.web
 
+import org.protrack.identity.AccountPrincipal
 import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
-import org.springframework.security.core.userdetails.User
 import org.springframework.security.core.userdetails.UserDetails
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
@@ -26,12 +26,13 @@ internal class AccountUserDetailsService(
 
     override fun loadUserByUsername(username: String): UserDetails {
         val account = accounts.findByLogin(username) ?: throw UsernameNotFoundException("unknown")
-        return User
-            .withUsername(account.id.toString())
-            .password(accounts.passwordHash(account.id) ?: unusableHash)
-            .disabled(account.status != AccountStatus.ACTIVE)
-            .authorities(emptyList())
-            .build()
+        val credentials = accounts.credentials(account.id) ?: throw UsernameNotFoundException("unknown")
+        return AccountPrincipal(
+            account.id,
+            credentials.passwordHash ?: unusableHash,
+            isActive = credentials.status == AccountStatus.ACTIVE,
+            credentials.version,
+        )
     }
 
     private companion object {

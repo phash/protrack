@@ -3,11 +3,13 @@ package org.protrack.identity.http
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.protrack.identity.Account
+import org.protrack.identity.AccountPrincipal
 import org.protrack.identity.Accounts
 import org.protrack.identity.CurrentAccount
 import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
 import org.springframework.security.web.context.SecurityContextRepository
@@ -64,11 +66,7 @@ class SessionController(
             authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(body.login, body.password))
         // Neue Sitzungs-ID (Schutz vor Fixierung) und neues CSRF-Token, dann den Kontext in der Sitzung speichern.
         sessionStrategy.onAuthentication(authentication, request, response)
-        val holder = SecurityContextHolder.getContextHolderStrategy()
-        val context = holder.createEmptyContext()
-        context.authentication = authentication
-        holder.context = context
-        contextRepository.saveContext(context, request, response)
+        save(authentication, request, response)
         return SessionAccount.of(currentAccount.require())
     }
 
@@ -80,9 +78,27 @@ class SessionController(
     fun changePassword(
         @RequestBody body: ChangePasswordRequest,
         request: HttpServletRequest,
+        response: HttpServletResponse,
     ) {
         val account = currentAccount.require()
-        accounts.changePassword(account.id, body.oldPassword, body.newPassword)
-        request.getSession(false)?.let { request.changeSessionId() }
+        val version = accounts.changePassword(account.id, body.oldPassword, body.newPassword)
+        if (request.getSession(false) == null) return
+        // Diese Sitzung bleibt und hat das neue Passwort gerade gesetzt: Sie bekommt den neuen Stand der Anmeldedaten.
+        val principal = AccountPrincipal(account.id, passwordHash = "", isActive = true, version)
+        val authorities = SecurityContextHolder.getContext().authentication!!.authorities
+        save(UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities), request, response)
+        request.changeSessionId()
+    }
+
+    private fun save(
+        authentication: Authentication,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        val holder = SecurityContextHolder.getContextHolderStrategy()
+        val context = holder.createEmptyContext()
+        context.authentication = authentication
+        holder.context = context
+        contextRepository.saveContext(context, request, response)
     }
 }

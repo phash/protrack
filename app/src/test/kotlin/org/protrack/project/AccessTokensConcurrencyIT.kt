@@ -1,12 +1,19 @@
 package org.protrack.project
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.protrack.identity.AccountSecured
 import org.protrack.identity.AccountStatus
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationEvent
+import org.springframework.context.ApplicationListener
+import org.springframework.context.PayloadApplicationEvent
+import org.springframework.context.event.ApplicationEventMulticaster
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -15,6 +22,8 @@ import java.util.concurrent.TimeUnit
 /** [whileOpen] schreibt die erste Transaktion erst fest, wenn die zweite nachweislich auf sie wartet. */
 class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     @Autowired lateinit var transactions: PlatformTransactionManager
+
+    @Autowired lateinit var multicaster: ApplicationEventMulticaster
 
     private val ended = "auth.required" to 401
 
@@ -26,13 +35,20 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     private fun validTokens() =
         jdbc.sql("SELECT count(*) FROM access_token WHERE revoked_at IS NULL AND expires_at > now()").query(Int::class.java).single()
 
+    private fun <T> elsewhere(block: () -> T): T =
+        Executors.newSingleThreadExecutor().use { it.submit(Callable { block() }).get(20, TimeUnit.SECONDS) }
+
+    /** Läuft ab, nachdem die offene Transaktion des Tests begonnen hat. */
+    private fun expireNow(tokenId: UUID) =
+        jdbc.sql("UPDATE access_token SET expires_at = clock_timestamp() WHERE id = :id").param("id", tokenId).update()
+
     private fun lock() = accounts.update(anna.id, null, AccountStatus.LOCKED, null)
 
     @Test
     fun `the last free place goes to one of two`() {
         repeat(49) { data.token(anna.id) }
 
-        val second = whileOpen({ tokens.create(anna, everything) }) { failure { tokens.create(anna, everything) } }
+        val second = whileOpen({ tokens.create(caller(anna), everything) }) { failure { tokens.create(caller(anna), everything) } }
 
         assertThat(second).isEqualTo("token.limitReached" to 409)
         assertThat(validTokens()).isEqualTo(50)
@@ -50,7 +66,7 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
                         pool.submit(
                             Callable {
                                 start.await()
-                                failure { tokens.create(anna, everything) }
+                                failure { tokens.create(caller(anna), everything) }
                             },
                         )
                     }
@@ -65,12 +81,12 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
 
     @Test
     fun `a token does not survive a lock of the account at the same moment`() {
-        whileOpen({ tokens.create(anna, everything) }) { lock() }
+        whileOpen({ tokens.create(caller(anna), everything) }) { lock() }
         assertThat(tokenCount()).isEqualTo(1)
         assertThat(validTokens()).isZero()
 
         accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
-        val refused = whileOpen({ lock() }) { failure { tokens.create(anna, everything) } }
+        val refused = whileOpen({ lock() }) { failure { tokens.create(caller(anna), everything) } }
         assertThat(refused).isEqualTo(ended)
         assertThat(validTokens()).isZero()
     }
@@ -79,21 +95,21 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     @Test
     fun `a token does not survive a redeemed link at the same moment`() {
         val link = links.issue(anna.id, null)
-        whileOpen({ tokens.create(anna, everything) }) { links.redeem(link.token, "correct horse battery") }
+        whileOpen({ tokens.create(caller(anna), everything) }) { links.redeem(link.token, "correct horse battery") }
         assertThat(tokenCount()).isEqualTo(1)
         assertThat(validTokens()).isZero()
 
         val next = links.issue(anna.id, null)
         val refused =
-            whileOpen({ links.redeem(next.token, "correct horse battery 2") }) { failure { tokens.create(anna, everything) } }
+            whileOpen({ links.redeem(next.token, "correct horse battery 2") }) { failure { tokens.create(caller(anna), everything) } }
         assertThat(refused).isEqualTo(ended)
         assertThat(validTokens()).isZero()
-        assertThat(failure { tokens.create(anna, everything) }).isNull()
+        assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
     }
 
     @Test
     fun `if the lock fails, the tokens stay`() {
-        val token = tokens.create(anna, everything).token
+        val token = tokens.create(caller(anna), everything).token
         TransactionTemplate(transactions).execute {
             lock()
             assertThat(token.canView()).isFalse()
@@ -102,27 +118,143 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         assertThat(token.canView()).isTrue()
     }
 
-    /** Review Focus 2: Die nächste Rechteprüfung desselben Aufrufs sieht Widerruf, Projektsperre, Grenze und verlorenes Recht. */
+    /** Review Focus 2: Die nächste Rechteprüfung desselben Aufrufs sieht Widerruf, Projektsperre, Ablauf, Grenze und verlorenes Recht. */
     @Test
     fun `a running call loses its rights at the next check`() {
         val endings =
             mapOf<String, (AccessToken) -> Unit>(
                 "revoked" to { tokens.revoke(caller(anna), it.id) },
                 "blocked" to { tokens.block(bert, project.id, it.id) },
+                "expired" to { expireNow(it.id) },
                 "limit" to { data.agentLimit(project.id, AgentLimitMode.OFF) },
                 "membership" to { jdbc.sql("DELETE FROM group_member").update() },
             )
         for ((name, end) in endings) {
-            val token = tokens.create(anna, everything).token
+            val token = tokens.create(caller(anna), everything).token
             data.tokenUse(project.id, token.id)
             val seen =
                 TransactionTemplate(transactions).execute {
                     val before = token.canView()
-                    Executors.newSingleThreadExecutor().use { it.submit { end(token) }.get(20, TimeUnit.SECONDS) }
+                    elsewhere { end(token) }
                     before to token.canView()
                 }
             assertThat(seen).describedAs(name).isEqualTo(true to false)
             data.agentLimit(project.id)
         }
+    }
+
+    /** Auch außerhalb der View zählt die Uhr und nicht der Beginn der Transaktion. */
+    @Test
+    fun `an expired token ends inside a running transaction everywhere`() {
+        val created = tokens.create(caller(anna), everything)
+        repeat(49) { data.token(anna.id) }
+        TransactionTemplate(transactions).execute {
+            assertThat(tokens.authenticate(created.secret) != null).isTrue()
+            elsewhere { expireNow(created.token.id) }
+            assertThat(tokens.authenticate(created.secret) != null).isFalse()
+            assertThat(tokens.list(caller(anna), anna.id).last().id).isEqualTo(created.token.id)
+            assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
+        }
+    }
+
+    /** Spec S1-7 4.1: Eine Sitzung von vor der Änderung legt keinen Token mehr an, auch wenn sie noch nicht gelöscht ist. */
+    @Test
+    fun `an older session creates no token after the credentials changed`() {
+        val changes =
+            mapOf(
+                "redeemed link" to { links.redeem(links.issue(anna.id, null).token, PASSWORD) },
+                "own password change" to { accounts.changePassword(anna.id, PASSWORD, PASSWORD) },
+                "lock and unlock" to {
+                    lock()
+                    accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
+                },
+            )
+        for ((name, change) in changes) {
+            val session = caller(anna)
+            change()
+            assertThat(failure { tokens.create(session, everything) }).describedAs(name).isEqualTo(ended)
+            assertThat(tokenCount()).describedAs(name).isZero()
+        }
+        accounts.update(anna.id, "Anna", null, null)
+        val before = caller(anna)
+        accounts.update(anna.id, "Anna B.", null, true)
+        assertThat(failure { tokens.create(before, everything) }).isNull()
+    }
+
+    @Test
+    fun `the version of an own password change is the one of that change`() {
+        val version = accounts.changePassword(anna.id, PASSWORD, PASSWORD)
+        assertThat(failure { tokens.create(CurrentActor.Caller(anna, false, version), everything) }).isNull()
+        lock()
+        accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
+        assertThat(failure { tokens.create(CurrentActor.Caller(anna, false, version), everything) }).isEqualTo(ended)
+    }
+
+    @Test
+    fun `a session without a version creates no token but still lists and revokes`() {
+        val token = tokens.create(caller(anna), everything).token
+        val old = CurrentActor.Caller(anna, isAdmin = false)
+        assertThat(failure { tokens.create(old, everything) }).isEqualTo(ended)
+        assertThat(tokens.list(old, anna.id)).containsExactly(token)
+        tokens.revoke(old, token.id)
+        assertThat(token.canView()).isFalse()
+    }
+
+    /** Sperre und Einlösen treffen sich in echter Zeit, zu verschiedenen Zeitpunkten der bcrypt-Rechnung. */
+    @Test
+    fun `a lock beside a redeemed link always wins`() {
+        for (delay in listOf(0L, 5, 15, 30, 60, 90)) {
+            tokens.create(caller(anna), everything)
+            val link = links.issue(anna.id, null)
+            val redeemed =
+                Executors.newSingleThreadExecutor().use { pool ->
+                    val redeeming = pool.submit(Callable { failure { links.redeem(link.token, "correct horse battery") } })
+                    Thread.sleep(delay)
+                    lock()
+                    redeeming.get(20, TimeUnit.SECONDS)
+                }
+            assertThat(redeemed).describedAs("$delay ms").isIn(null, "link.invalid" to 410)
+            assertThat(accounts.find(anna.id)!!.status).describedAs("$delay ms").isEqualTo(AccountStatus.LOCKED)
+            assertThat(validTokens()).describedAs("$delay ms").isZero()
+            accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
+        }
+    }
+
+    @Test
+    fun `lock and link wait for each other, whoever comes first`() {
+        val link = links.issue(anna.id, null)
+        whileOpen({ links.redeem(link.token, "correct horse battery") }) { lock() }
+        assertThat(accounts.find(anna.id)!!.status).isEqualTo(AccountStatus.LOCKED)
+
+        accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
+        val next = links.issue(anna.id, null)
+        val refused = whileOpen({ lock() }) { failure { links.redeem(next.token, "correct horse battery 2") } }
+        assertThat(refused).isEqualTo("link.invalid" to 410)
+        assertThat(accounts.find(anna.id)!!.status).isEqualTo(AccountStatus.LOCKED)
+    }
+
+    /** Scheitert ein Zuhörer von `AccountSecured`, bleibt alles, wie es war: Konto, Passwort, Link und Tokens. */
+    @Test
+    fun `a failing listener rolls back the lock and the redeemed link`() {
+        val token = tokens.create(caller(anna), everything).token
+        val link = links.issue(anna.id, null)
+        val before = accounts.credentials(anna.id)!!
+        val failing =
+            ApplicationListener<ApplicationEvent> { event ->
+                if ((event as? PayloadApplicationEvent<*>)?.payload is AccountSecured) error("listener failed")
+            }
+        multicaster.addApplicationListener(failing)
+        try {
+            assertThatThrownBy { lock() }.hasMessage("listener failed")
+            assertThatThrownBy { links.redeem(link.token, "correct horse battery") }.hasMessage("listener failed")
+        } finally {
+            multicaster.removeApplicationListener(failing)
+        }
+        val after = accounts.credentials(anna.id)!!
+        assertThat(after.status).isEqualTo(AccountStatus.ACTIVE)
+        assertThat(after.passwordHash).isEqualTo(before.passwordHash)
+        assertThat(after.version).isEqualTo(before.version)
+        assertThat(token.canView()).isTrue()
+        assertThat(links.inspect(link.token).login).isEqualTo("anna")
     }
 }

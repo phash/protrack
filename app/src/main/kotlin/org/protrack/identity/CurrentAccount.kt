@@ -24,5 +24,8 @@ class CurrentAccount(
         return account
     }
 
+    /** Stand der Anmeldedaten, mit denen die Sitzung entstand; null ohne Anmeldung und bei Sitzungen von vor V0031. */
+    fun credentialVersion(): Long? = (SecurityContextHolder.getContext().authentication?.principal as? AccountPrincipal)?.credentialVersion
+
     private fun required() = IdentityException("auth.required", 401)
 }

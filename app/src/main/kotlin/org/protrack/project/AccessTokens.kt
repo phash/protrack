@@ -4,7 +4,10 @@ import org.protrack.common.Actor
 import java.time.Instant
 import java.util.UUID
 
-/** Projekte, in denen ein Token wirken kann. Eine leere Liste gibt es nicht; „alle“ ist immer eine eigene Angabe. */
+/**
+ * Projekte, in denen ein Token wirken kann; „alle“ ist immer eine eigene Angabe. Beim Anlegen ist eine leere Liste ein Fehler
+ * (`token.projectsInvalid`). In einem gespeicherten Token kommt sie vor, wenn alle seine Projekte gelöscht sind; er wirkt dann nirgends.
+ */
 sealed interface TokenScope {
     /** Alle Projekte, in denen der Mensch Rechte hat, ausgewertet bei jedem Aufruf. */
     data object AllProjects : TokenScope
@@ -66,10 +69,10 @@ interface AccessTokens {
      * Legt einen Token für den Handelnden selbst an; für andere geht das nie. `token.nameInvalid` 400 (1 bis 80 Zeichen),
      * `token.validityInvalid` 400 (1 bis 90 Tage), `token.projectsInvalid` 400 (1 bis 100 Projekte), `token.actionBlocked` 400 (harte
      * Sperre), `project.notFound` 404 (er sieht ein Projekt nicht), `token.limitReached` 409 (höchstens 50 gültige). `auth.required` 401,
-     * wenn das Konto nicht `ACTIVE` ist oder sein Passwort sich gerade geändert hat.
+     * wenn das Konto nicht `ACTIVE` ist oder sich seine Anmeldedaten seit der Anmeldung geändert haben ([CurrentActor.Caller.credentialVersion]).
      */
     fun create(
-        actor: Actor,
+        caller: CurrentActor.Caller,
         token: NewToken,
     ): CreatedToken
 
@@ -94,7 +97,10 @@ interface AccessTokens {
     /** Prüft den Klartext eines Tokens. Unbekannt, falsch geformt, abgelaufen, widerrufen, Konto nicht `ACTIVE`: immer null. */
     fun authenticate(secret: String): TokenPrincipal?
 
-    /** Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100. */
+    /**
+     * Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.
+     * Projektrechte prüft sie nicht; das macht der Aufrufer (`ProjectGuard`), wie bei [block].
+     */
     fun usedIn(projectId: UUID): List<UsedToken>
 
     /**

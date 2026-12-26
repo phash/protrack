@@ -50,14 +50,15 @@ CREATE TABLE project_token_use (
 -- Eine Zeile je Token, Projekt und Aktion, die Zuschnitt, Agentengrenze, Projektsperre, Widerruf, Ablauf und harte Sperre erlauben. Was der
 -- Mensch user_id darf, steht hier nicht: Wer diese View liest, prüft es in derselben Anweisung. all_projects ergibt deshalb auch Projekte, die
 -- der Mensch nicht sieht. „Ansehen“ gilt bei „nur lesen“ und „lesen und schreiben“ immer, auch wenn die Aktionsliste es nicht nennt.
--- Ohne Zeile in project_agent_limit gibt es nichts. now() ist der Beginn der Transaktion.
+-- Ohne Zeile in project_agent_limit gibt es nichts. Der Ablauf zählt ab der laufenden
+-- Anweisung: now() bliebe beim Beginn der Transaktion stehen, und ein laufender Aufruf behielte seine Rechte.
 CREATE VIEW v_project_token_grant_v1 AS
 SELECT t.id AS token_id, t.user_id, l.project_id, a.action
   FROM access_token t
   JOIN access_token_action a ON a.token_id = t.id
  CROSS JOIN project_agent_limit l
  WHERE t.revoked_at IS NULL
-   AND t.expires_at > now()
+   AND t.expires_at > statement_timestamp()
    AND (t.all_projects OR EXISTS (
            SELECT 1 FROM access_token_project tp WHERE tp.token_id = t.id AND tp.project_id = l.project_id))
    AND NOT EXISTS (SELECT 1 FROM project_token_block b WHERE b.project_id = l.project_id AND b.token_id = t.id)

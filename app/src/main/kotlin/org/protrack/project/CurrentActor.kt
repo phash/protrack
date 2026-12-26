@@ -13,10 +13,14 @@ import org.springframework.stereotype.Component
 class CurrentActor(
     private val currentAccount: CurrentAccount,
 ) {
-    /** [isAdmin] ist das Admin-Kennzeichen, frisch aus der Datenbank; es zählt nur, wenn der Mensch selbst handelt. */
+    /**
+     * [isAdmin] ist das Admin-Kennzeichen, frisch aus der Datenbank; es zählt nur, wenn der Mensch selbst handelt. [credentialVersion] ist der
+     * Stand der Anmeldedaten, mit denen die Sitzung entstand (`identity.Credentials.version`); ohne ihn entsteht kein Token.
+     */
     data class Caller(
         val actor: Actor,
         val isAdmin: Boolean,
+        val credentialVersion: Long? = null,
     ) {
         init {
             require(!isAdmin || actor.kind == ActorKind.HUMAN) { "The admin flag counts for humans only" }
@@ -27,5 +31,5 @@ class CurrentActor(
     fun require(): Actor = caller().actor
 
     /** Wie [require], für die Wege, auf denen auch das Admin-Kennzeichen zählt. */
-    fun caller(): Caller = currentAccount.require().let { Caller(Actor.human(it.id), it.isAdmin) }
+    fun caller(): Caller = currentAccount.require().let { Caller(Actor.human(it.id), it.isAdmin, currentAccount.credentialVersion()) }
 }

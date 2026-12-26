@@ -33,7 +33,7 @@ import java.util.UUID
  * Tokens im Auftrag (Spec S1-7 4.1). Der Klartext verlässt [create] nur im Ergebnis; in SQL, Ausnahmen und Protokoll steht höchstens sein
  * Hash. Gültigkeit misst überall die Uhr der Datenbank, wie in der View, die sagt, was ein Token darf.
  *
- * Sperren: Wer einen Token anlegt oder widerruft, sperrt zuerst das Konto ([Accounts.holdActive]), wie `identity` vor
+ * Sperren: Wer einen Token anlegt oder widerruft, sperrt zuerst das Konto ([Accounts.holdActive], [Accounts.hold]), wie `identity` vor
  * `AccountSecured`. So zählt [create] die gültigen Tokens allein, und keiner entsteht neben einer Sperre des Kontos.
  */
 @Repository
@@ -46,18 +46,18 @@ class JdbcAccessTokens(
     private val random = SecureRandom()
 
     override fun create(
-        actor: Actor,
+        caller: CurrentActor.Caller,
         token: NewToken,
     ): CreatedToken {
-        val userId = humanId(actor)
+        val userId = humanId(caller.actor)
         val name = checkedName(token.name)
         if (token.validDays !in 1..MAX_DAYS) throw ProjectException("token.validityInvalid", 400)
         if (token.actions.any { it.agentBlocked }) throw ProjectException("token.actionBlocked", 400)
         val projectIds = (token.scope as? TokenScope.Only)?.projectIds
         if (projectIds != null && projectIds.size !in 1..MAX_PROJECTS) throw ProjectException("token.projectsInvalid", 400)
 
-        if (!accounts.holdActive(userId)) throw IdentityException("auth.required", 401)
-        if (projectIds != null && !access.visibleProjects(actor).map { it.id }.containsAll(projectIds)) {
+        if (!accounts.holdActive(userId, caller.credentialVersion)) throw IdentityException("auth.required", 401)
+        if (projectIds != null && !access.visibleProjects(caller.actor).map { it.id }.containsAll(projectIds)) {
             throw ProjectException("project.notFound", 404)
         }
         if (validTokens(userId) >= MAX_VALID) throw ProjectException("token.limitReached", 409)
@@ -67,8 +67,9 @@ class JdbcAccessTokens(
         jdbc
             .sql(
                 """
-                INSERT INTO access_token (id, user_id, name, token_hash, all_projects, expires_at)
-                VALUES (:id, :userId, :name, :hash, :allProjects, now() + make_interval(hours => :hours))
+                INSERT INTO access_token (id, user_id, name, token_hash, all_projects, created_at, expires_at)
+                VALUES (:id, :userId, :name, :hash, :allProjects, statement_timestamp(),
+                        statement_timestamp() + make_interval(hours => :hours))
                 """.trimIndent(),
             ).param("id", id)
             .param("userId", userId)
@@ -127,8 +128,7 @@ class JdbcAccessTokens(
                 .optional()
                 .orElse(null)
         if (owner == null || (owner != userId && !caller.isAdmin)) throw notFound()
-        // Nur die Sperre zählt: Widerrufen geht auch bei einem Konto, das nicht mehr aktiv ist.
-        accounts.holdActive(owner)
+        accounts.hold(owner)
         jdbc
             .sql("UPDATE access_token SET revoked_at = clock_timestamp() WHERE id = :id AND revoked_at IS NULL")
             .param("id", id)
@@ -280,7 +280,8 @@ class JdbcAccessTokens(
         /** 32 Byte in Base64url sind 43 Zeichen. */
         val FORM = Regex("$PREFIX[A-Za-z0-9_-]{43}")
 
-        const val VALID = "t.revoked_at IS NULL AND t.expires_at > now()"
+        /** Nicht `now()`: Das bliebe in einem laufenden Aufruf beim Beginn seiner Transaktion stehen. */
+        const val VALID = "t.revoked_at IS NULL AND t.expires_at > statement_timestamp()"
 
         const val SELECT =
             "SELECT t.id, t.user_id, t.name, t.all_projects, t.created_at, t.expires_at, t.revoked_at, " +

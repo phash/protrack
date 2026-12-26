@@ -61,10 +61,11 @@ abstract class AccessTokensTestBase : PostgresTestBase() {
 
     protected val Actor.id: UUID get() = principalId!!
 
+    /** Eine Sitzung, die gerade eben entstand. Wer eine ältere braucht, hebt sie vor der Änderung am Konto auf. */
     protected fun caller(
         actor: Actor,
         isAdmin: Boolean = false,
-    ) = CurrentActor.Caller(actor, isAdmin)
+    ) = CurrentActor.Caller(actor, isAdmin, actor.principalId?.let(accounts::credentials)?.version)
 
     protected fun AccessToken.actor() = Actor.agent(userId, id)
 

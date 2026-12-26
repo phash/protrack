@@ -5,6 +5,7 @@ import org.protrack.identity.Account
 import org.protrack.identity.AccountSecured
 import org.protrack.identity.AccountStatus
 import org.protrack.identity.Accounts
+import org.protrack.identity.Credentials
 import org.protrack.identity.IdentityException
 import org.protrack.identity.SessionsRevoked
 import org.springframework.context.ApplicationEventPublisher
@@ -68,18 +69,36 @@ class JdbcAccounts(
     @Transactional(readOnly = true)
     override fun passwordHash(id: UUID): String? = hashOf("SELECT password_hash FROM app_user WHERE id = :id", id)
 
+    @Transactional(readOnly = true)
+    override fun credentials(id: UUID): Credentials? = credentials(id, lock = "")
+
     @Transactional(propagation = Propagation.MANDATORY)
-    override fun holdActive(id: UUID): Boolean {
-        fun credentials(lock: String) =
-            jdbc
-                .sql("SELECT status, password_hash FROM app_user WHERE id = :id $lock")
-                .param("id", id)
-                .query { rs, _ -> toStatus(rs.getString("status")) to rs.getString("password_hash") }
-                .optional()
-                .orElse(null)
-        val before = credentials("")
-        val now = credentials("FOR NO KEY UPDATE")
-        return now?.first == AccountStatus.ACTIVE && now.second == before?.second
+    override fun hold(id: UUID) {
+        credentials(id, FOR_UPDATE)
+    }
+
+    private fun credentials(
+        id: UUID,
+        lock: String,
+    ): Credentials? =
+        jdbc
+            .sql("SELECT status, password_hash, credential_version FROM app_user WHERE id = :id $lock")
+            .param("id", id)
+            .query {
+                rs,
+                _,
+                ->
+                Credentials(toStatus(rs.getString("status")), rs.getString("password_hash"), rs.getLong("credential_version"))
+            }.optional()
+            .orElse(null)
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    override fun holdActive(
+        id: UUID,
+        credentialVersion: Long?,
+    ): Boolean {
+        val now = credentials(id, FOR_UPDATE)
+        return now?.status == AccountStatus.ACTIVE && now.version == credentialVersion
     }
 
     override fun update(
@@ -105,6 +124,7 @@ class JdbcAccounts(
         val (oldStatus, oldAdmin, hasPassword) = row
         val newStatus = status ?: oldStatus
         val newAdmin = isAdmin ?: oldAdmin
+        val getsLocked = newStatus == AccountStatus.LOCKED && oldStatus != AccountStatus.LOCKED
         if (newStatus != oldStatus) checkTransition(oldStatus, newStatus, hasPassword)
         val wasActiveAdmin = id in activeAdmins
         val staysActiveAdmin = newStatus == AccountStatus.ACTIVE && newAdmin
@@ -114,15 +134,17 @@ class JdbcAccounts(
             .sql(
                 """
                 UPDATE app_user
-                SET display_name = COALESCE(:displayName, display_name), status = :status, is_admin = :admin, updated_at = now()
+                SET display_name = COALESCE(:displayName, display_name), status = :status, is_admin = :admin, updated_at = now(),
+                    credential_version = credential_version + :versionStep
                 WHERE id = :id
                 """.trimIndent(),
             ).param("displayName", displayName)
             .param("status", newStatus.name.lowercase())
             .param("admin", newAdmin)
+            .param("versionStep", if (getsLocked) 1 else 0)
             .param("id", id)
             .update()
-        if (newStatus == AccountStatus.LOCKED && oldStatus != AccountStatus.LOCKED) {
+        if (getsLocked) {
             invalidateOpenLinks(id)
             events.publishEvent(AccountSecured(id))
             events.publishEvent(SessionsRevoked(id))
@@ -134,21 +156,39 @@ class JdbcAccounts(
         id: UUID,
         oldPassword: String,
         newPassword: String,
-    ) {
-        val hash =
-            hashOf("SELECT password_hash FROM app_user WHERE id = :id FOR NO KEY UPDATE", id)
+        revokeTokens: Boolean,
+    ): Long {
+        // bcrypt rechnet vor der ersten Sperre: So wartet eine Kontosperre nie darauf.
+        val before = credentials(id) ?: throw notFound()
         // Über 72 Byte kann kein gespeichertes Passwort liegen; bcrypt bekommt solche Eingaben nie zu sehen.
         val tooLong = oldPassword.toByteArray(Charsets.UTF_8).size > PasswordPolicy.MAX_BYTES
-        if (hash == null || tooLong || !encoder.matches(oldPassword, hash)) throw IdentityException("password.wrongOld", 400)
+        if (before.passwordHash == null || tooLong || !encoder.matches(oldPassword, before.passwordHash)) throw wrongOld()
         PasswordPolicy.check(newPassword)
-        jdbc
-            .sql("UPDATE app_user SET password_hash = :hash, updated_at = now() WHERE id = :id")
-            .param("hash", encoder.encode(newPassword))
-            .param("id", id)
-            .update()
+        val newHash = encoder.encode(newPassword)
+
+        val now = credentials(id, FOR_UPDATE) ?: throw notFound()
+        if (now.status != AccountStatus.ACTIVE) throw IdentityException("auth.required", 401)
+        // Inzwischen neu gesetzt: Geprüft wurde ein Passwort, das nicht mehr gilt.
+        if (now.passwordHash != before.passwordHash) throw wrongOld()
+        val version =
+            jdbc
+                .sql(
+                    """
+                    UPDATE app_user SET password_hash = :hash, credential_version = credential_version + 1, updated_at = now()
+                    WHERE id = :id
+                    RETURNING credential_version
+                    """.trimIndent(),
+                ).param("hash", newHash)
+                .param("id", id)
+                .query(Long::class.java)
+                .single()
         invalidateOpenLinks(id)
+        if (revokeTokens) events.publishEvent(AccountSecured(id))
         events.publishEvent(SessionsRevoked(id, keepCurrentSession = true))
+        return version
     }
+
+    private fun wrongOld() = IdentityException("password.wrongOld", 400)
 
     /** Offene Einladungs-/Rücksetzlinks dürfen eine Sperre oder einen Passwortwechsel nicht überleben. */
     private fun invalidateOpenLinks(id: UUID) {
@@ -201,6 +241,9 @@ class JdbcAccounts(
     private fun toStatus(value: String) = AccountStatus.valueOf(value.uppercase())
 
     private companion object {
+        /** Schließt andere Änderungen am Konto aus, wartet aber nicht auf Fremdschlüssel (Historie, Tickets). */
+        const val FOR_UPDATE = "FOR NO KEY UPDATE"
+
         const val SELECT = "SELECT id, login, display_name, status, is_admin FROM app_user"
     }
 }

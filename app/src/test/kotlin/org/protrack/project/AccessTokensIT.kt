@@ -27,7 +27,11 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `a new token has the wanted form and is stored as a hash only`() {
-        val created = tokens.create(anna, NewToken("  Mein Agent ", TokenScope.Only(setOf(project.id)), setOf(EDIT), validDays = 90))
+        val created =
+            tokens.create(
+                caller(anna),
+                NewToken("  Mein Agent ", TokenScope.Only(setOf(project.id)), setOf(EDIT), validDays = 90),
+            )
 
         assertThat(Regex("ptk_[A-Za-z0-9_-]{43}").matches(created.secret)).isTrue()
         val token = created.token
@@ -45,13 +49,13 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `without further wishes a token only views and lasts 30 days`() {
-        val token = tokens.create(anna, NewToken("Vorgabe", TokenScope.AllProjects)).token
+        val token = tokens.create(caller(anna), NewToken("Vorgabe", TokenScope.AllProjects)).token
 
         assertThat(token.scope).isEqualTo(TokenScope.AllProjects)
         assertThat(token.actions).containsExactly(VIEW)
         assertThat(Duration.between(token.createdAt, token.expiresAt)).isEqualTo(Duration.ofDays(30))
-        assertThat(tokens.create(anna, NewToken("Leer", TokenScope.AllProjects, emptySet())).token.actions).containsExactly(VIEW)
-        val secrets = List(20) { tokens.create(anna, everything).secret }
+        assertThat(tokens.create(caller(anna), NewToken("Leer", TokenScope.AllProjects, emptySet())).token.actions).containsExactly(VIEW)
+        val secrets = List(20) { tokens.create(caller(anna), everything).secret }
         assertThat(secrets.toSet().size).isEqualTo(20)
     }
 
@@ -60,7 +64,7 @@ class AccessTokensIT : AccessTokensTestBase() {
         val hidden = data.projectWithLevels("QQ")
         data.agentLimit(hidden.id)
 
-        fun refused(token: NewToken) = failure { tokens.create(anna, token) }
+        fun refused(token: NewToken) = failure { tokens.create(caller(anna), token) }
         for (name in listOf("", " \t", "x".repeat(81), "a\u0000b", "a\uD800", "a\nb")) {
             assertThat(refused(everything.copy(name = name))).describedAs("name of ${name.length}").isEqualTo("token.nameInvalid" to 400)
         }
@@ -78,13 +82,13 @@ class AccessTokensIT : AccessTokensTestBase() {
         }
         assertThat(tokenCount()).isZero()
 
-        assertThat(failure { tokens.create(anna, everything.copy(name = "\uD83D\uDE00".repeat(80), validDays = 1)) }).isNull()
+        assertThat(failure { tokens.create(caller(anna), everything.copy(name = "\uD83D\uDE00".repeat(80), validDays = 1)) }).isNull()
     }
 
     /** Was der Dienst abweist, nimmt auch die Tabelle nicht. */
     @Test
     fun `the tables refuse blocked actions, long validity and short hashes`() {
-        val token = tokens.create(anna, everything).token
+        val token = tokens.create(caller(anna), everything).token
         for (action in PermissionAction.entries.filter { it.agentBlocked }.map { it.key } + "other") {
             assertSqlState("23514") {
                 jdbc
@@ -110,20 +114,20 @@ class AccessTokensIT : AccessTokensTestBase() {
         val ids = List(50) { data.token(anna.id) }
         data.token(bert.id)
         val full = "token.limitReached" to 409
-        assertThat(failure { tokens.create(anna, everything) }).isEqualTo(full)
+        assertThat(failure { tokens.create(caller(anna), everything) }).isEqualTo(full)
 
         expire(ids[0])
-        assertThat(failure { tokens.create(anna, everything) }).isNull()
-        assertThat(failure { tokens.create(anna, everything) }).isEqualTo(full)
+        assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
+        assertThat(failure { tokens.create(caller(anna), everything) }).isEqualTo(full)
         tokens.revoke(caller(anna), ids[1])
-        assertThat(failure { tokens.create(anna, everything) }).isNull()
-        assertThat(failure { tokens.create(anna, everything) }).isEqualTo(full)
-        assertThat(failure { tokens.create(bert, everything) }).isNull()
+        assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
+        assertThat(failure { tokens.create(caller(anna), everything) }).isEqualTo(full)
+        assertThat(failure { tokens.create(caller(bert), everything) }).isNull()
     }
 
     @Test
     fun `an unusable token is null, whatever the reason`() {
-        val created = tokens.create(anna, everything)
+        val created = tokens.create(caller(anna), everything)
         val id = created.token.id
         assertThat(tokens.authenticate(created.secret)).isEqualTo(TokenPrincipal(id, anna.id))
 
@@ -133,23 +137,23 @@ class AccessTokensIT : AccessTokensTestBase() {
         wrong.forEachIndexed { i, secret -> assertThat(tokens.authenticate(secret)).describedAs("wrong form $i").isNull() }
         assertThat(tokens.authenticate("ptk_\u0000$body")).isNull()
 
-        val revoked = tokens.create(anna, everything)
+        val revoked = tokens.create(caller(anna), everything)
         tokens.revoke(caller(anna), revoked.token.id)
         assertThat(tokens.authenticate(revoked.secret)).isNull()
-        val expired = tokens.create(anna, everything)
+        val expired = tokens.create(caller(anna), everything)
         expire(expired.token.id)
         assertThat(tokens.authenticate(expired.secret)).isNull()
 
         // Auch wenn der Status einmal ohne das Ereignis wechselte.
         jdbc.sql("UPDATE app_user SET status = 'locked' WHERE id = :id").param("id", anna.id).update()
         assertThat(tokens.authenticate(created.secret)).isNull()
-        assertThat(failure { tokens.create(anna, everything) }).isEqualTo("auth.required" to 401)
-        assertThat(failure { tokens.create(Actor.human(UUID.randomUUID()), everything) }).isEqualTo("auth.required" to 401)
+        assertThat(failure { tokens.create(caller(anna), everything) }).isEqualTo("auth.required" to 401)
+        assertThat(failure { tokens.create(caller(Actor.human(UUID.randomUUID())), everything) }).isEqualTo("auth.required" to 401)
     }
 
     @Test
     fun `another person's token is like a missing one, except for administrators`() {
-        val own = tokens.create(anna, everything).token
+        val own = tokens.create(caller(anna), everything).token
         val missing = "token.notFound" to 404
 
         assertThat(failure { tokens.revoke(caller(bert), own.id) }).isEqualTo(missing)
@@ -168,7 +172,7 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `revoking is immediate and final`() {
-        val (first, second) = List(2) { tokens.create(anna, everything).token }
+        val (first, second) = List(2) { tokens.create(caller(anna), everything).token }
         assertThat(first.canView()).isTrue()
 
         tokens.revoke(caller(anna), first.id)
@@ -196,12 +200,12 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `agents and the system manage no tokens`() {
-        val token = tokens.create(anna, everything).token
+        val token = tokens.create(caller(anna), everything).token
         data.tokenUse(project.id, token.id)
         for (actor in listOf(token.actor(), Actor.SYSTEM)) {
             val calls =
                 listOf<() -> Unit>(
-                    { tokens.create(actor, everything) },
+                    { tokens.create(caller(actor), everything) },
                     { tokens.list(caller(actor), anna.id) },
                     { tokens.revoke(caller(actor), token.id) },
                     { tokens.block(actor, project.id, token.id) },
@@ -214,8 +218,8 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `locking the account revokes its tokens for good`() {
-        val created = tokens.create(anna, everything)
-        val other = tokens.create(bert, everything)
+        val created = tokens.create(caller(anna), everything)
+        val other = tokens.create(caller(bert), everything)
         accounts.update(anna.id, null, AccountStatus.LOCKED, null)
         accounts.update(anna.id, null, AccountStatus.ACTIVE, null)
 
@@ -227,8 +231,8 @@ class AccessTokensIT : AccessTokensTestBase() {
 
     @Test
     fun `a redeemed password link revokes the tokens, issuing one or changing the own password does not`() {
-        val created = tokens.create(anna, everything)
-        val other = tokens.create(bert, everything)
+        val created = tokens.create(caller(anna), everything)
+        val other = tokens.create(caller(bert), everything)
         accounts.changePassword(anna.id, PASSWORD, "another password 456")
         accounts.update(anna.id, "Anna", null, null)
         val link = links.issue(anna.id, null)
@@ -240,12 +244,28 @@ class AccessTokensIT : AccessTokensTestBase() {
         assertThat(tokens.authenticate(other.secret)).isNotNull()
     }
 
+    /** Spec S1-7 4.1: Der Mensch entscheidet beim eigenen Passwortwechsel selbst. */
+    @Test
+    fun `an own password change revokes the tokens on request only`() {
+        val created = tokens.create(caller(anna), everything)
+        val other = tokens.create(caller(bert), everything)
+        val wrong = failure { accounts.changePassword(anna.id, "not the password", "another password 456", revokeTokens = true) }
+        assertThat(wrong).isEqualTo("password.wrongOld" to 400)
+        assertThat(tokens.authenticate(created.secret)).isNotNull()
+
+        accounts.changePassword(anna.id, PASSWORD, "another password 456", revokeTokens = true)
+
+        assertThat(tokens.authenticate(created.secret)).isNull()
+        assertThat(created.token.canView()).isFalse()
+        assertThat(tokens.authenticate(other.secret)).isNotNull()
+    }
+
     @Test
     fun `a project blocks single tokens that acted in it`() {
         val far = data.project("QQ", schemeOf("permission_scheme_id"), schemeOf("security_scheme_id")).id
         data.agentLimit(far)
         jdbc.sql("INSERT INTO project_member SELECT :far, role_id, group_id FROM project_member").param("far", far).update()
-        val (first, second, unused) = List(3) { tokens.create(anna, everything.copy(name = "T$it")).token }
+        val (first, second, unused) = List(3) { tokens.create(caller(anna), everything.copy(name = "T$it")).token }
         val at = Instant.parse("2026-12-26T08:00:00Z")
         data.tokenUse(project.id, first.id, at)
         data.tokenUse(project.id, second.id, at.plusSeconds(60))
@@ -287,11 +307,11 @@ class AccessTokensIT : AccessTokensTestBase() {
         val created =
             try {
                 loud.forEach { logging.setLogLevel(it, LogLevel.TRACE) }
-                tokens.create(anna, everything).also {
+                tokens.create(caller(anna), everything).also {
                     tokens.authenticate(it.secret)
                     tokens.revoke(caller(anna), it.token.id)
                     tokens.authenticate(it.secret)
-                    failure { tokens.create(anna, everything.copy(validDays = 0)) }
+                    failure { tokens.create(caller(anna), everything.copy(validDays = 0)) }
                 }
             } finally {
                 loud.forEach { logging.setLogLevel(it, null) }
