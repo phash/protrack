@@ -5,6 +5,9 @@
     "forbidden": "Dafür fehlt die Berechtigung."
   },
   "request": {
+    "idempotencyKeyInProgress": "Dieselbe Anfrage läuft noch. Bitte versuchen Sie es gleich noch einmal.",
+    "idempotencyKeyRequired": "Der Anfrage fehlt der Schlüssel für Wiederholungen (Idempotency-Key).",
+    "idempotencyKeyReused": "Der Schlüssel für Wiederholungen (Idempotency-Key) gehört schon zu einer anderen Anfrage.",
     "ifMatchMissing": "Der Anfrage fehlt der Bearbeitungsstand (If-Match). Bitte laden Sie die Seite neu.",
     "invalid": "Die Eingabe ist ungültig."
   },

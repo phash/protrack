@@ -1,6 +1,7 @@
 package org.protrack.query
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.catchThrowable
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
@@ -143,8 +144,8 @@ class WorkItemSearchTokenIT : SearchTestBase() {
             cases.map { (project, where, sort) ->
                 val first = search.run(narrow, project?.id, where, sort, limit = 3)
                 first to first.next?.let { search.run(narrow, project?.id, where, sort, limit = 3, after = it) }
-            } + search.fields(narrow, null).map { listOf(it.field, it.name, it.ops, it.options) } + search.people(narrow, null, null) +
-                search.agents(narrow, null, null)
+            } + search.fields(narrow, null) {}.map { listOf(it.field, it.name, it.ops, it.options) } +
+                search.people(narrow, null, null) {} + search.agents(narrow, null, null) {}
         val before = answers()
         assertThat(before.count { it is Pair<*, *> && it.second != null }).isGreaterThan(30)
 
@@ -168,8 +169,8 @@ class WorkItemSearchTokenIT : SearchTestBase() {
 
         assertThat(answers()).isEqualTo(before)
         val wide = Actor.agent(world.users[0], data.token(world.users[0]))
-        assertThat(search.people(wide, null, "nur-dort")).hasSize(1)
-        assertThat(search.agents(wide, null, null).map { it.id }).contains(label)
+        assertThat(search.people(wide, null, "nur-dort") {}).hasSize(1)
+        assertThat(search.agents(wide, null, null) {}.map { it.id }).contains(label)
     }
 
     @Test
@@ -183,18 +184,18 @@ class WorkItemSearchTokenIT : SearchTestBase() {
         val token = Actor.agent(all, data.token(all, setOf(p1.id, p3.id)))
         jdbc.sql("INSERT INTO project_token_block (project_id, token_id) VALUES ('${p3.id}', '${token.tokenId}')").update()
 
-        val fields = search.fields(token, null)
+        val fields = search.fields(token, null) {}
         assertThat(fields.single { it.field == Fixed.PROJECT }.options.map { it.id }).containsExactly(p1.id)
         assertThat(fields.flatMap { it.options }.mapNotNull { it.project }).isEmpty()
         assertThat(search.fields(Actor.human(all), null).flatMap { it.options }.mapNotNull { it.project }).contains("P2")
         assertThat(search.fields(token, p1.id).map { it.field }).doesNotContain(QueryField.Custom(field))
 
         // users[1] sieht P1 und P2, users[2] und users[3] sehen P1, users[4] nichts.
-        val seen = search.people(token, null, null).map { it.id }
+        val seen = search.people(token, null, null) {}.map { it.id }
         assertThat(seen).containsExactlyInAnyOrderElementsOf(world.users.take(4))
         jdbc.sql("INSERT INTO project_token_block (project_id, token_id) VALUES ('${p1.id}', '${token.tokenId}')").update()
-        assertThat(search.people(token, null, null)).isEmpty()
-        assertThat(search.agents(token, null, null)).isEmpty()
+        assertThat(search.people(token, null, null) {}).isEmpty()
+        assertThat(search.agents(token, null, null) {}).isEmpty()
         assertThat(search.run(token, null, null)).isEqualTo(SearchPage(emptyList(), null, SearchCount(0, false)))
 
         val calls =
@@ -276,21 +277,41 @@ class WorkItemSearchTokenIT : SearchTestBase() {
 
         for (scope in listOf(null, project.id)) {
             for (actor in listOf(Actor.human(low), reader)) {
-                val seen = search.agents(actor, scope, null)
+                val seen = search.agents(actor, scope, null) {}
                 assertThat(seen.map { it.id }).containsExactly(revoked, open)
                 assertThat(seen.first()).isEqualTo(AgentToken(revoked, "alt 100%", lowName))
-                assertThat(search.agents(actor, scope, "GEHEIM")).isEmpty()
-                assertThat(search.agents(actor, scope, " riAG ").map { it.id }).containsExactly(open)
-                assertThat(search.agents(actor, scope, "%").map { it.id }).containsExactly(revoked)
+                assertThat(search.agents(actor, scope, "GEHEIM") {}).isEmpty()
+                assertThat(search.agents(actor, scope, " riAG ") {}.map { it.id }).containsExactly(open)
+                assertThat(search.agents(actor, scope, "%") {}.map { it.id }).containsExactly(revoked)
             }
             assertThat(search.agents(Actor.human(all), scope, null).map { it.name }).containsExactly("alt 100%", "Geheim", "Triage")
         }
-        assertThat(search.agents(elsewhere, null, null)).isEmpty()
+        assertThat(search.agents(elsewhere, null, null) {}).isEmpty()
         assertThat(search.agents(Actor.human(world.users[4]), null, null)).isEmpty()
-        assertThat(failure { search.agents(reader, null, "x".repeat(201)) }.path).isEqualTo("text")
+        assertThat(failure { search.agents(reader, null, "x".repeat(201)) {} }.path).isEqualTo("text")
 
         repeat(60) { data.activity(ticket(0), all, token("viele $it")) }
-        assertThat(search.agents(reader, null, "viele")).hasSize(50)
+        assertThat(search.agents(reader, null, "viele") {}).hasSize(50)
+    }
+
+    /** Sonst läse er in Projekten, die davon nie erfahren und ihn nicht sperren könnten (Spec S1-7 4.9). */
+    @Test
+    fun `an agent cannot search all projects without saying who records its use`() {
+        val world = SearchWorld(data, jdbc, 3, tickets = 6)
+        world.projects.forEach { data.agentLimit(it.id) }
+        val agent = Actor.agent(world.users[0], data.token(world.users[0]))
+        val calls =
+            listOf<(Actor, UUID?) -> Any>(
+                { actor, project -> search.search(actor, project, WorkItemQuery()) },
+                { actor, project -> search.fields(actor, project) },
+                { actor, project -> search.people(actor, project, null) },
+                { actor, project -> search.agents(actor, project, null) },
+            )
+        for (call in calls) {
+            assertThatThrownBy { call(agent, null) }.isInstanceOf(IllegalArgumentException::class.java).hasMessageContaining("onScope")
+            call(agent, world.projects[0].id)
+            call(Actor.human(world.users[0]), null)
+        }
     }
 
     /** Ohne die Prüfung am Ende hielte der Agent eine abgeschnittene Antwort für vollständig. */

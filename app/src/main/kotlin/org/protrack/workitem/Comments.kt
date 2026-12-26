@@ -41,6 +41,14 @@ interface Comments {
         number: Long,
     ): List<Comment>
 
+    /** Ein nicht gelöschter Kommentar des Tickets, sonst `comment.notFound` 404; braucht „ansehen“ am Ticket. */
+    fun find(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        id: UUID,
+    ): Comment
+
     /** Braucht „bearbeiten“ am Ticket. Die Revision des Tickets bleibt. */
     fun add(
         actor: Actor,

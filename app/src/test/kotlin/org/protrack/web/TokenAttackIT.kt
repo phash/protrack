@@ -147,6 +147,9 @@ class TokenAttackIT : PostgresTestBase() {
     ) {
         /** Die Suche öffnet ihre eigene Transaktion und lehnt eine fremde ab. Sie liest nur (`READ ONLY`). */
         val isSearch = "/query" in endpoint
+
+        /** Was etwas anlegt oder auslöst, braucht einen Schlüssel; hier bekommt jeder Aufruf einen neuen. */
+        val needsKey = endpoint.startsWith("POST ") && !isSearch
     }
 
     private fun expected(
@@ -455,6 +458,7 @@ class TokenAttackIT : PostgresTestBase() {
     ): Sent {
         val builder = request(HttpMethod.valueOf(probe.endpoint.substringBefore(' ')), probe.path)
         builder.header("Authorization", "Bearer ${token.secret}")
+        if (probe.needsKey) builder.header("Idempotency-Key", "${UUID.randomUUID()}")
         ifMatch?.let { builder.header("If-Match", "\"$it\"") }
         probe.body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
         val response = mvc.perform(builder).andReturn().response

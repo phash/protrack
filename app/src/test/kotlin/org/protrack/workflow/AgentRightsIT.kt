@@ -107,9 +107,9 @@ class AgentRightsIT : TicketWorkflowTestBase() {
         val searching =
             mapOf<String, (Actor) -> Unit>(
                 "search" to { search.search(it, project.id, WorkItemQuery()) },
-                "search everywhere" to { search.search(it, null, WorkItemQuery()) },
-                "fields" to { search.fields(it, null) },
-                "people" to { search.people(it, null, null) },
+                "search everywhere" to { search.search(it, null, WorkItemQuery()) {} },
+                "fields" to { search.fields(it, null) {} },
+                "people" to { search.people(it, null, null) {} },
             )
         // Das Projekt lässt Agenten zu; es liegt also am Token.
         val valid = lead.agent()

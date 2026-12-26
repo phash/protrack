@@ -91,8 +91,8 @@ class TableOwnershipTest {
     }
 
     @Test
-    fun `every migration folder is a stage 0 module and versions are unique and four digits`() {
-        val modules = setOf("identity", "project", "workitem", "workflow", "planning", "agile", "query")
+    fun `every migration folder is a module with tables and versions are unique and four digits`() {
+        val modules = setOf("platform", "identity", "project", "workitem", "workflow", "planning", "agile", "query")
         val pattern = Regex("""^V(\d{4})__([a-z]+)_[a-z0-9_]+\.sql$""")
         val files =
             Files.walk(productionMigrations).use { paths ->

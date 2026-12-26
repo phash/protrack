@@ -51,6 +51,31 @@ class JdbcComments(
             .list()
     }
 
+    @Transactional(readOnly = true)
+    override fun find(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        id: UUID,
+    ): Comment {
+        val visible = tickets.visibleLevels(actor, projectId)
+        val ticket = tickets.visibleItem(projectId, number, visible)
+        // Die Stufe zählt noch einmal wie in `list`.
+        return jdbc
+            .sql(
+                """
+                $SELECT
+                 WHERE id = :id AND deleted_at IS NULL
+                   AND work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                """.trimIndent(),
+            ).param("id", id)
+            .param("workItemId", ticket.id)
+            .param("visible", visible)
+            .query { rs, _ -> comment(rs) }
+            .optional()
+            .orElseThrow { notFound() }
+    }
+
     override fun add(
         actor: Actor,
         projectId: UUID,
@@ -222,7 +247,9 @@ class JdbcComments(
             .param("workItemId", ticketId)
             .query { rs, _ -> comment(rs) }
             .optional()
-            .orElseThrow { WorkItemException("comment.notFound", 404) }
+            .orElseThrow { notFound() }
+
+    private fun notFound() = WorkItemException("comment.notFound", 404)
 
     private fun checkRevision(
         current: Comment,

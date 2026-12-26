@@ -7,8 +7,11 @@ import org.protrack.common.http.PlainNumber
 import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
+import org.protrack.platform.Idempotency
+import org.protrack.platform.PostRequest
 import org.protrack.workitem.Comment
 import org.protrack.workitem.Comments
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -74,6 +77,7 @@ class CommentController(
     private val scope: ProjectScope,
     private val comments: Comments,
     private val agents: AgentNames,
+    private val idempotency: Idempotency,
 ) {
     /** Alle Kommentare, die ältesten zuerst. */
     @TokenAccess("view")
@@ -83,14 +87,25 @@ class CommentController(
         @PathVariable number: PlainNumber,
     ): List<CommentResponse> = scope.tickets(key) { actor, projectId -> responses(comments.list(actor, projectId, number.value)) }
 
+    /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
     @TokenAccess("edit")
     @PostMapping
     fun add(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
+        @RequestHeader headers: HttpHeaders,
         @RequestBody node: JsonNode,
     ): ResponseEntity<CommentResponse> =
-        scope.tickets(key) { actor, projectId -> answer(comments.add(actor, projectId, number.value, text(node)), HttpStatus.CREATED) }
+        scope.tickets(key) { actor, projectId ->
+            idempotency
+                .post(
+                    PostRequest(actor, projectId, "/work-items/${number.value}/comments", headers, node),
+                    HttpStatus.CREATED,
+                    perform = { comments.add(actor, projectId, number.value, text(node)) },
+                    reference = { "${it.id}" },
+                    reread = { comments.find(actor, projectId, number.value, UUID.fromString(it)) },
+                ).answer(::answer)
+        }
 
     @TokenAccess("edit")
     @PatchMapping("/{id}")

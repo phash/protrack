@@ -94,7 +94,11 @@ class ProblemHandler {
     }
 
     @ExceptionHandler(RequestException::class)
-    fun request(e: RequestException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
+    fun request(e: RequestException): ResponseEntity<ProblemDetail> {
+        val headers = HttpHeaders()
+        e.retryAfterSeconds?.let { headers.set(HttpHeaders.RETRY_AFTER, "$it") }
+        return problem(HttpStatusCode.valueOf(e.status), e.key, headers)
+    }
 
     /** Jede fehlgeschlagene Anmeldung gleich: verrät nicht, ob der Anmeldename existiert. */
     @ExceptionHandler(AuthenticationException::class)

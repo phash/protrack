@@ -62,10 +62,10 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         query: WorkItemQuery,
-        onScope: (Set<UUID>) -> Unit,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): SearchPage {
         val userId = userOf(actor)
-        return reading(actor, userId, projectId) { time ->
+        return reading(actor, userId, projectId, onScope) { time ->
             val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
             val scope by lazy { scope(actor, projectId, time, onScope) }
             val visible = if (projectId == null) scope.map { it.id } else null
@@ -85,10 +85,10 @@ class JdbcWorkItemSearch(
     override fun fields(
         actor: Actor,
         projectId: UUID?,
-        onScope: (Set<UUID>) -> Unit,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<QueryFieldInfo> {
         val userId = userOf(actor)
-        return reading(actor, userId, projectId) { time ->
+        return reading(actor, userId, projectId, onScope) { time ->
             val scope = scope(actor, projectId, time, onScope)
             val options =
                 mapOf(
@@ -104,11 +104,11 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         text: String?,
-        onScope: (Set<UUID>) -> Unit,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<Person> {
         val userId = userOf(actor)
         val part = part(text)
-        return reading(actor, userId, projectId) { time ->
+        return reading(actor, userId, projectId, onScope) { time ->
             val sql =
                 """
                 SELECT u.id, u.display_name
@@ -133,11 +133,11 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         text: String?,
-        onScope: (Set<UUID>) -> Unit,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<AgentToken> {
         val userId = userOf(actor)
         val part = part(text)
-        return reading(actor, userId, projectId) { time ->
+        return reading(actor, userId, projectId, onScope) { time ->
             val visible = if (projectId == null) scope(actor, null, time, onScope).map { it.id } else null
             time.read(QuerySql(actor, projectId, visible, { emptyList() }, { _, _ -> null }).agents(part, MAX_PEOPLE)) {
                 AgentToken(it.getObject("id", UUID::class.java), it.getString("name"), it.getString("display_name"))
@@ -159,8 +159,10 @@ class JdbcWorkItemSearch(
         actor: Actor,
         userId: UUID,
         projectId: UUID?,
+        onScope: ((Set<UUID>) -> Unit)?,
         block: (Time) -> T,
     ): T {
+        require(projectId != null || onScope != null || actor.kind != ActorKind.AGENT) { "An agent needs a project or onScope" }
         check(!TransactionSynchronizationManager.isActualTransactionActive()) { "WorkItemSearch needs its own transaction" }
         return slots.use(userId, byToken = actor.kind == ActorKind.AGENT) {
             val time = Time()
@@ -229,11 +231,11 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         time: Time,
-        onScope: (Set<UUID>) -> Unit,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<Project> {
         if (projectId == null) {
             time.limit()
-            return access.visibleProjects(actor).also { onScope(it.map(Project::id).toSet()) }
+            return access.visibleProjects(actor).also { onScope?.invoke(it.map(Project::id).toSet()) }
         }
         // Eine Anweisung prüft, ob es das Projekt gibt, eine liest es.
         time.limit(statements = 2)

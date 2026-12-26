@@ -57,6 +57,7 @@ class TokenApiIT : WorkflowApiTestBase() {
         ifMatch: String? = null,
     ): MvcResult {
         val builder = request(method, path).header("Authorization", "Bearer ${token.second}")
+        if (method == POST) builder.header("Idempotency-Key", "${UUID.randomUUID()}")
         ifMatch?.let { builder.header("If-Match", it) }
         body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
         return mvc.perform(builder).andReturn()

@@ -3,16 +3,22 @@ package org.protrack.project
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.protrack.common.Actor
 import org.protrack.identity.AccountSecured
 import org.protrack.identity.AccountStatus
+import org.protrack.project.internal.JdbcAccessTokens
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.context.ApplicationEvent
 import org.springframework.context.ApplicationListener
 import org.springframework.context.PayloadApplicationEvent
 import org.springframework.context.event.ApplicationEventMulticaster
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.SQLException
 import java.util.UUID
@@ -20,8 +26,10 @@ import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** [whileOpen] schreibt die erste Transaktion erst fest, wenn die zweite nachweislich auf sie wartet. */
+@ExtendWith(OutputCaptureExtension::class)
 class AccessTokensConcurrencyIT : AccessTokensTestBase() {
     @Autowired lateinit var transactions: PlatformTransactionManager
 
@@ -249,6 +257,25 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
                 generateSequence(error) { it.cause }.filterIsInstance<SQLException>().firstOrNull()?.sqlState
             }
         assertThat(state).isEqualTo("55P03")
+    }
+
+    /** Was der erste Versuch ausließ, meldet der Aufrufer ohne Grund; den Fehler eines späteren nennt nur das Protokoll. */
+    @Test
+    fun `a failing further attempt is logged with the token`(output: CapturedOutput) {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        val begun = AtomicInteger()
+        val failing =
+            object : PlatformTransactionManager by transactions {
+                override fun getTransaction(definition: TransactionDefinition?): TransactionStatus =
+                    if (begun.incrementAndGet() == 2) error("second attempt broken") else transactions.getTransaction(definition)
+            }
+        TransactionTemplate(transactions).execute {
+            jdbc.sql("SELECT id FROM project FOR UPDATE").query(UUID::class.java).list()
+            val left = elsewhere { JdbcAccessTokens(jdbc, accounts, access, failing).recordUse(agent, setOf(project.id)) }
+            assertThat(left).containsExactly(project.id)
+        }
+        assertThat(output.all.lines().filter { "WARN" in it && "${agent.tokenId}" in it }).hasSize(1)
+        assertThat(output.all).contains("second attempt broken")
     }
 
     @Test

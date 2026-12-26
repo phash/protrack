@@ -5,10 +5,14 @@ import org.protrack.common.isStorable
 import tools.jackson.databind.JsonNode
 import java.util.UUID
 
-/** Fehler in Pfad, Kopfzeilen oder Körper einer Anfrage, bevor ein Dienst sie sieht; [key] und [status] wie bei den Fehlern der Module. */
+/**
+ * Fehler in Pfad, Kopfzeilen oder Körper einer Anfrage, bevor ein Dienst sie sieht; [key] und [status] wie bei den Fehlern der Module.
+ * [retryAfterSeconds] steht als `Retry-After` in der Antwort.
+ */
 class RequestException(
     val key: String,
     val status: Int,
+    val retryAfterSeconds: Int? = null,
 ) : RuntimeException(key)
 
 private val NUMBER = Regex("0|[1-9]\\d*")

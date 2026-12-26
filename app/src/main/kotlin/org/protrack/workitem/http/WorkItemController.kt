@@ -8,6 +8,8 @@ import org.protrack.common.http.PlainNumber
 import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
+import org.protrack.platform.Idempotency
+import org.protrack.platform.PostRequest
 import org.protrack.project.Projects
 import org.protrack.workitem.ActivityEntry
 import org.protrack.workitem.NewWorkItem
@@ -15,6 +17,7 @@ import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemChange
 import org.protrack.workitem.WorkItems
 import org.protrack.workitem.internal.ActivityField
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -137,6 +140,7 @@ class WorkItemController(
     private val items: WorkItems,
     private val projects: Projects,
     private val agents: AgentNames,
+    private val idempotency: Idempotency,
 ) {
     /** Oberste Tickets nach Nummer; die nächste Seite beginnt nach [afterNumber]. */
     @TokenAccess("view")
@@ -148,26 +152,37 @@ class WorkItemController(
     ): List<WorkItemResponse> =
         scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
 
+    /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
     @TokenAccess("create")
     @PostMapping
     fun create(
         @PathVariable key: String,
+        @RequestHeader headers: HttpHeaders,
         @RequestBody node: JsonNode,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
-            val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority", "fields"))
-            val new =
-                NewWorkItem(
-                    typeId = body.uuid("typeId"),
-                    title = body.text("title"),
-                    description = body.optionalText("description"),
-                    parentNumber = body.optionalLong("parentNumber"),
-                    ownerId = body.optionalUuid("ownerId"),
-                    priority = body.optionalInt("priority"),
-                    fields = body.values("fields"),
-                )
-            answer(items.create(actor, projectId, new), HttpStatus.CREATED)
+            idempotency
+                .post(
+                    PostRequest(actor, projectId, "/work-items", headers, node),
+                    HttpStatus.CREATED,
+                    perform = { items.create(actor, projectId, newItem(node)) },
+                    reference = { "${it.number}" },
+                    reread = { items.find(actor, projectId, it.toLong()) },
+                ).answer(::answer)
         }
+
+    private fun newItem(node: JsonNode): NewWorkItem {
+        val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority", "fields"))
+        return NewWorkItem(
+            typeId = body.uuid("typeId"),
+            title = body.text("title"),
+            description = body.optionalText("description"),
+            parentNumber = body.optionalLong("parentNumber"),
+            ownerId = body.optionalUuid("ownerId"),
+            priority = body.optionalInt("priority"),
+            fields = body.values("fields"),
+        )
+    }
 
     @TokenAccess("view")
     @GetMapping("/{number}")

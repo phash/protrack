@@ -249,7 +249,7 @@ class WorkItemSearchTokenPlanShapeIT : SearchTestBase() {
                 val looked = if (name == "unter") 1.0 else 0.0
                 assertThat(ticketRows(plan)).describedAs("$name, $part\n$plan").allMatch { it <= looked }
             }
-            assertThat(searchAt().search(none, null, query.copy(count = true)))
+            assertThat(searchAt().search(none, null, query.copy(count = true)) {})
                 .describedAs(name)
                 .isEqualTo(SearchPage(emptyList(), null, SearchCount(0, false)))
         }
@@ -266,8 +266,8 @@ class WorkItemSearchTokenPlanShapeIT : SearchTestBase() {
                 assertThat(ticketRows(plan)).describedAs(plan).allMatch { it <= 2_000 }
             }
         }
-        assertThat(searchAt().agents(wide, null, null).map { it.id }).containsExactly(marker)
-        assertThat(searchAt().agents(none, null, null)).isEmpty()
+        assertThat(searchAt().agents(wide, null, null) {}.map { it.id }).containsExactly(marker)
+        assertThat(searchAt().agents(none, null, null) {}).isEmpty()
     }
 
     private companion object {

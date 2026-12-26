@@ -20,6 +20,7 @@ import org.protrack.project.TokenInvalidException
 import org.protrack.project.TokenPrincipal
 import org.protrack.project.TokenScope
 import org.protrack.project.UsedToken
+import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.PlatformTransactionManager
@@ -50,6 +51,7 @@ class JdbcAccessTokens(
 ) : AccessTokens {
     private val useTransaction = TransactionTemplate(transactions).apply { timeout = USE_TIMEOUT_SECONDS }
     private val random = SecureRandom()
+    private val log = LoggerFactory.getLogger(javaClass)
 
     override fun create(
         caller: CurrentActor.Caller,
@@ -190,6 +192,7 @@ class JdbcAccessTokens(
             } catch (e: RuntimeException) {
                 // Der erste Versuch steht schon fest; nur was er ausließ, fehlt weiter.
                 if (attempt == 1) throw e
+                log.warn("Attempt {} to record the use of token {} failed", attempt, actor.tokenId, e)
                 break
             }
             if (left.isEmpty()) break

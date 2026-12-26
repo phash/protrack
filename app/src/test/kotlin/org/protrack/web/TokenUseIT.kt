@@ -70,6 +70,7 @@ class TokenUseIT : AccessTokensTestBase() {
                 .header("Content-Type", "application/json")
                 .header("Accept", accept)
                 .method(method, body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
+        if (method == "POST") request.header("Idempotency-Key", "${UUID.randomUUID()}")
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 

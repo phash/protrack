@@ -69,7 +69,7 @@ abstract class SearchTestBase : PostgresTestBase() {
         sort: List<QuerySort> = emptyList(),
         limit: Int = QueryLimits.PAGE,
         after: String? = null,
-    ): SearchPage = search(actor, project, WorkItemQuery(where, sort, limit, after, count = true))
+    ): SearchPage = search(actor, project, WorkItemQuery(where, sort, limit, after, count = true)) {}
 
     protected fun WorkItemSearch.pages(
         user: UUID,
