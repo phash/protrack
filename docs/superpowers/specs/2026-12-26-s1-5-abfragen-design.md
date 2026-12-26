@@ -126,7 +126,7 @@ Das gilt ebenso für `query-fields` und `query-people`.
 
 ### 6.2 Volltext in der Datenbank
 
-- Eigene Tabelle `work_item_search` (Ticket, `tsvector`), gefüllt durch Trigger beim Anlegen und nur, wenn sich Titel oder Beschreibung
+- Eigene Tabelle `work_item_search` (Ticket, Projekt, `tsvector`), gefüllt durch Trigger beim Anlegen und nur, wenn sich Titel oder Beschreibung
   wirklich ändern. Eine Spalte an `work_item` würde jede Zeile der gemessenen Wege vergrößern. Für Kommentare gilt
   dasselbe Vorgehen.
 - Eigene Suchkonfiguration `protrack_german`: deutscher Wortstamm ohne Füllwortliste.
@@ -145,7 +145,9 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - Die Rechtebedingung steht als `AND` außen um den ganzen Baum, nie in einem Zweig von `or`. Projektübergreifend
   grenzt zusätzlich die Liste der sichtbaren Projekte aus derselben Transaktion ein; sie ersetzt die Rechtebedingung nicht. Ohne sie liest
   PostgreSQL auch fremde Projekte, und die Dauer hängt von deren Größe ab.
-- `text` ist `IN` über die Vereinigung der Quellen, nicht `EXISTS … OR EXISTS …`. `changed` ist `EXISTS` oder `IN`, je nach Planform.
+- `text` ist `IN` über die Vereinigung der Quellen, nicht `EXISTS … OR EXISTS …`. Die Quellen grenzen selbst auf das
+  Projekt oder die sichtbaren Projekte ein, und Rang und Bedingung nutzen dieselbe, einmal gelesene Trefferliste. Sonst hinge die Dauer an
+  fremden Tickets, bis zur Zeitgrenze. `changed` ist `EXISTS` oder `IN`, je nach Planform.
 - Felder, Zeilen und Zahl liest eine Transaktion `READ ONLY, REPEATABLE READ`. Zahlen werden als `jsonb` verglichen, nicht umgewandelt.
 - Keine serverseitig vorbereitete Anweisung, wie bei `board.load` (ADR 0008). Der Übersetzer liefert Bedingung und Hauptabfrage getrennt, damit das
   Board (S1-6b) den Baum wiederverwenden kann.
@@ -189,3 +191,5 @@ Das gilt ebenso für `query-fields` und `query-people`.
 - S1-7: Abfragen durch Tokens mit Zuschnitt und Agentengrenze, Plätze je Token; `POST …/query` schreibt nicht und braucht keinen
   Idempotenzschlüssel. „Durch Agent X“ braucht den Namen des Tokens. Vorher trifft „Durch Agenten geändert“ nichts.
 - Betrieb: Nach einem Wechsel der Hauptversion von PostgreSQL ist der Volltext neu zu füllen.
+- S1-7: Kein Endpunkt begrenzt die Größe eines JSON-Körpers. Mit den Grenzen für Tokens festzulegen.
+- Betrieb: Während V0027 warten Schreibzugriffe auf Tickets und Kommentare (3,5 bis 8,8 s bei 100 000 Tickets).
