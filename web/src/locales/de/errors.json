@@ -104,6 +104,8 @@
   },
   "token": {
     "actionBlocked": "Diese Aktion ist für Tokens gesperrt.",
+    "forbidden": "Mit diesem Token ist das nicht erlaubt.",
+    "invalid": "Der Token ist ungültig, abgelaufen oder widerrufen.",
     "limitReached": "Mehr als 50 gültige Tokens je Konto sind nicht möglich. Bitte widerrufen Sie zuerst einen.",
     "nameInvalid": "Der Name des Tokens ist ungültig (1 bis 80 Zeichen).",
     "notFound": "Der Token wurde nicht gefunden.",

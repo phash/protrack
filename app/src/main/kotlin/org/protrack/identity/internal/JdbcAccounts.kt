@@ -67,9 +67,6 @@ class JdbcAccounts(
     override fun list(): List<Account> = jdbc.sql("$SELECT ORDER BY lower(login), id").query(::map).list()
 
     @Transactional(readOnly = true)
-    override fun passwordHash(id: UUID): String? = hashOf("SELECT password_hash FROM app_user WHERE id = :id", id)
-
-    @Transactional(readOnly = true)
     override fun credentials(id: UUID): Credentials? = credentials(id, lock = "")
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -208,21 +205,6 @@ class JdbcAccounts(
                 else -> false
             }
         if (!allowed) throw IdentityException("user.invalidTransition", 409)
-    }
-
-    /** Das Ergebnis kann NULL sein (kein Passwort); [Optional] taugt dafür nicht, daher Liste. */
-    private fun hashOf(
-        sql: String,
-        id: UUID,
-    ): String? {
-        val rows =
-            jdbc
-                .sql(sql)
-                .param("id", id)
-                .query { rs, _ -> rs.getString(1) }
-                .list()
-        if (rows.isEmpty()) throw notFound()
-        return rows.single()
     }
 
     private fun notFound() = IdentityException("user.notFound", 404)

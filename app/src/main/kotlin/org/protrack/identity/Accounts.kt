@@ -49,8 +49,6 @@ interface Accounts {
         isAdmin: Boolean?,
     ): Account
 
-    fun passwordHash(id: UUID): String?
-
     /** Alles, was die Anmeldung prüft, aus einer Anweisung: Der Stand gehört sicher zu diesem Passwort und diesem Status. */
     fun credentials(id: UUID): Credentials?
 
@@ -71,12 +69,10 @@ interface Accounts {
 
     /**
      * Veröffentlicht [SessionsRevoked] mit `keepCurrentSession = true`: andere Sitzungen des Kontos enden, die der
-     * laufenden Anfrage bleibt, und der Aufrufer erneuert danach ihre ID (`changeSessionId()`).
+     * laufenden Anfrage bleibt, und der Aufrufer ersetzt sie danach durch eine neue mit dem neuen Stand.
      *
-     * Die Ausnahme setzt voraus, dass der Listener im Modul `web` nach dem Commit dieser Methode und noch vor
-     * `changeSessionId()` läuft, solange die Sitzung ihre alte, in der Datenbank stehende ID trägt. Deshalb nicht in eine
-     * äußere Transaktion einbetten: sonst käme das Ereignis erst nach dem ID-Wechsel und die laufende Sitzung würde mit
-     * gelöscht.
+     * Der Listener im Modul `web` läuft nach dem Commit dieser Methode. Deshalb nicht in eine äußere Transaktion einbetten: sonst käme das
+     * Ereignis erst, wenn die neue Sitzung schon da ist.
      *
      * Tokens im Auftrag bleiben gültig, außer mit [revokeTokens]: Dann enden sie in derselben Transaktion ([AccountSecured]).
      * Ist das Konto nicht mehr `ACTIVE`, `auth.required` (401).

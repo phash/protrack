@@ -1,6 +1,7 @@
 package org.protrack.project
 
 import org.protrack.common.Actor
+import java.security.Principal
 import java.time.Instant
 import java.util.UUID
 
@@ -45,11 +46,16 @@ class CreatedToken(
     override fun toString() = "CreatedToken(token=$token)"
 }
 
-/** Ergebnis einer gelungenen Prüfung: der Token und der Mensch, in dessen Auftrag er handelt. */
+/**
+ * Ergebnis einer gelungenen Prüfung: der Token und der Mensch, in dessen Auftrag er handelt. Zugleich Prinzipal der Anfrage; sein Name ist
+ * absichtlich keine Konto-ID, damit `CurrentAccount` ihn nie für den Menschen hält.
+ */
 data class TokenPrincipal(
     val tokenId: UUID,
     val userId: UUID,
-)
+) : Principal {
+    override fun getName() = "token:$tokenId"
+}
 
 /** Token, der im Projekt gewirkt hat. */
 data class UsedToken(

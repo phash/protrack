@@ -60,13 +60,38 @@ class CurrentActorTest {
     fun `without an active account nobody acts`() {
         val required = "auth.required" to 401
         assertThat(refusal()).isEqualTo(required)
-        // Die Anmeldung eines Tokens trägt später einen Namen, der keine Konto-ID ist.
         signIn("token")
         assertThat(refusal()).isEqualTo(required)
         signIn("$id")
         assertThat(refusal()).isEqualTo(required)
         account(status = AccountStatus.LOCKED)
         assertThat(refusal()).isEqualTo(required)
+    }
+
+    /** Auch ein Administrator handelt mit einem Token nur als Agent; als Konto gilt die Anmeldung nirgends. */
+    @Test
+    fun `a token acts as an agent of its human and is not an account`() {
+        account(isAdmin = true)
+        val token = TokenPrincipal(UUID.randomUUID(), id)
+        SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken.authenticated(token, null, emptyList())
+
+        val caller = current.caller()
+
+        assertThat(
+            Triple(caller.actor.kind, caller.actor.principalId, caller.actor.tokenId),
+        ).isEqualTo(Triple(ActorKind.AGENT, id, token.tokenId))
+        assertThat(caller.isAdmin).isFalse()
+        assertThat(caller.credentialVersion).isNull()
+        val refused = catchThrowableOfType(IdentityException::class.java) { CurrentAccount(accounts).require() }
+        assertThat(refused.key to refused.status).isEqualTo("auth.required" to 401)
+    }
+
+    @Test
+    fun `an unauthenticated token acts for nobody`() {
+        val token = TokenPrincipal(UUID.randomUUID(), id)
+        SecurityContextHolder.getContext().authentication = UsernamePasswordAuthenticationToken.unauthenticated(token, null)
+
+        assertThat(refusal()).isEqualTo("auth.required" to 401)
     }
 
     @Test

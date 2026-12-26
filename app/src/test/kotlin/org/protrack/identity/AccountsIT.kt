@@ -57,7 +57,7 @@ class AccountsIT : PostgresTestBase() {
         assertThat(a.status).isEqualTo(AccountStatus.INVITED)
         assertThat(a.isAdmin).isFalse()
         assertThat(accounts.find(a.id)).isEqualTo(a)
-        assertThat(accounts.passwordHash(a.id)).isNull()
+        assertThat(accounts.credentials(a.id)!!.passwordHash).isNull()
     }
 
     @Test
@@ -229,8 +229,8 @@ class AccountsIT : PostgresTestBase() {
     fun `changePassword stores a hash, ends other sessions and checks the old password`() {
         val u = activeUser("ada", "old password 123")
         accounts.changePassword(u.id, "old password 123", "new password 4567")
-        assertThat(encoder.matches("new password 4567", accounts.passwordHash(u.id))).isTrue()
-        assertThat(accounts.passwordHash(u.id)).startsWith("{bcrypt}")
+        assertThat(encoder.matches("new password 4567", accounts.credentials(u.id)!!.passwordHash)).isTrue()
+        assertThat(accounts.credentials(u.id)!!.passwordHash).startsWith("{bcrypt}")
         assertThat(events.stream(SessionsRevoked::class.java)).containsExactly(SessionsRevoked(u.id, keepCurrentSession = true))
     }
 
@@ -240,7 +240,7 @@ class AccountsIT : PostgresTestBase() {
         val e = failure { accounts.changePassword(u.id, "not the password", "new password 4567") }
         assertThat(e.key).isEqualTo("password.wrongOld")
         assertThat(e.status).isEqualTo(400)
-        assertThat(encoder.matches("old password 123", accounts.passwordHash(u.id))).isTrue()
+        assertThat(encoder.matches("old password 123", accounts.credentials(u.id)!!.passwordHash)).isTrue()
         assertThat(events.stream(SessionsRevoked::class.java).count()).isZero()
     }
 

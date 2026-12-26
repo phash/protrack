@@ -17,6 +17,14 @@ spring:
     datatype:
       json-node:
         use-big-decimal-for-floats: true
+  # Kein Körper wird gelesen, bevor feststeht, wer fragt und ob er darf (TokenGate). Formulare in PUT, PATCH und DELETE nimmt kein Endpunkt.
+  mvc:
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      resolve-lazily: true
   session:
     timeout: 8h
     jdbc:
@@ -29,6 +37,11 @@ server:
         http-only: true
         same-site: lax
         secure: ${protrack.cookie-secure}
+
+logging:
+  level:
+    # Eine unlesbare Kopfzeile (`Authorization : Bearer …`) schriebe Tomcat auf INFO samt Inhalt ins Protokoll, also auch einen Token.
+    org.apache.coyote.http11: warn
 
 protrack:
   cookie-secure: true

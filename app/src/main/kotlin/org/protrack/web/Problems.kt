@@ -10,6 +10,8 @@ internal object Problems {
     const val AUTH_FORBIDDEN = "auth.forbidden"
     const val AUTH_INVALID = "auth.invalid"
     const val REQUEST_INVALID = "request.invalid"
+    const val TOKEN_FORBIDDEN = "token.forbidden"
+    const val TOKEN_INVALID = "token.invalid"
 
     private val KEY = Regex("[a-zA-Z.]+")
 
@@ -17,12 +19,14 @@ internal object Problems {
         response: HttpServletResponse,
         status: HttpStatus,
         key: String,
+        cause: String? = null,
     ) {
-        require(KEY.matches(key)) { "unexpected problem key" }
+        require(KEY.matches(key) && (cause == null || KEY.matches(cause))) { "unexpected problem key" }
+        val more = cause?.let { ""","cause":"$it"""" }.orEmpty()
         response.status = status.value()
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         response.writer.write(
-            """{"type":"about:blank","title":"${status.reasonPhrase}","status":${status.value()},"key":"$key"}""",
+            """{"type":"about:blank","title":"${status.reasonPhrase}","status":${status.value()},"key":"$key"$more}""",
         )
     }
 }

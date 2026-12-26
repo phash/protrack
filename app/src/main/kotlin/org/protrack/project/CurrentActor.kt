@@ -30,6 +30,10 @@ class CurrentActor(
     /** Fehlt die Anmeldung, das Konto oder ist es nicht `ACTIVE`: `auth.required` (401). */
     fun require(): Actor = caller().actor
 
-    /** Wie [require], für die Wege, auf denen auch das Admin-Kennzeichen zählt. */
-    fun caller(): Caller = currentAccount.require().let { Caller(Actor.human(it.id), it.isAdmin, currentAccount.credentialVersion()) }
+    /** Wie [require], für die Wege, auf denen auch das Admin-Kennzeichen zählt. Mit einem Token handelt immer der Agent, nie sein Mensch. */
+    fun caller(): Caller {
+        val token = currentAccount.principal() as? TokenPrincipal
+        if (token != null) return Caller(Actor.agent(token.userId, token.tokenId), isAdmin = false)
+        return currentAccount.require().let { Caller(Actor.human(it.id), it.isAdmin, currentAccount.credentialVersion()) }
+    }
 }

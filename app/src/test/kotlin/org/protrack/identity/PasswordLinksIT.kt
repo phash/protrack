@@ -96,7 +96,7 @@ class PasswordLinksIT : PostgresTestBase() {
         val link = links.issue(u.id, null)
         val acc = links.redeem(link.token, "correct horse battery")
         assertThat(acc.status).isEqualTo(AccountStatus.ACTIVE)
-        assertThat(encoder.matches("correct horse battery", accounts.passwordHash(u.id))).isTrue()
+        assertThat(encoder.matches("correct horse battery", accounts.credentials(u.id)!!.passwordHash)).isTrue()
     }
 
     @Test
@@ -164,7 +164,7 @@ class PasswordLinksIT : PostgresTestBase() {
         assertThat(links.inspect(link.token).purpose).isEqualTo(LinkPurpose.RESET)
         val acc = links.redeem(link.token, "brand new password")
         assertThat(acc.status).isEqualTo(AccountStatus.ACTIVE)
-        assertThat(encoder.matches("brand new password", accounts.passwordHash(u.id))).isTrue()
+        assertThat(encoder.matches("brand new password", accounts.credentials(u.id)!!.passwordHash)).isTrue()
         assertThat(events.stream(SessionsRevoked::class.java)).containsExactly(SessionsRevoked(u.id))
     }
 
