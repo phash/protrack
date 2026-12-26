@@ -39,7 +39,7 @@ GANTT und Agenten nutzen später dieselbe Abfrage.
 - Knoten: `{"and": […]}`, `{"or": […]}`, `{"not": …}`, `{"field": …, "op": …, "value": …}`. Eine leere Abfrage liefert alle sichtbaren Tickets.
 - Höchstens 5 Ebenen, 50 Bedingungen, 100 Werte je Liste, höchstens 5 Bedingungen `text` und `changed` zusammen. Ein Text hat höchstens 200 Zeichen.
 - Eine Bedingung zählt als Ebene. Leere Gruppen, leere Listen und leere Texte sind Fehler. Eine Sortierung ist `{"field": …, "direction": "asc"}`,
-  Vorgabe `asc`. Ein Cursor hat höchstens 4 000 Zeichen.
+  Vorgabe `asc`, bei `relevance` `desc`. Ein Cursor hat höchstens 4 000 Zeichen.
 - E10 (kein `and`, `or`, `not`) betrifft nur Bedingungen an Übergängen, nicht Filter.
 - Ein leeres Feld erfüllt `empty`, `ne`, `notIn` und `hasNone`, sonst nichts, denn „nicht Rot“ meint auch „keine Farbe“. Der Baukasten
   sagt das („ist nicht (oder leer)“). `not` ist
@@ -81,7 +81,7 @@ GANTT und Agenten nutzen später dieselbe Abfrage.
 
 `changed` nennt mindestens eines von `by` (`human`, `agent`, `system`), `principal` (ID oder `me`), `token` (ID), `from`, `to` (Zeitpunkte).
 `from` gehört dazu, `to`
-nicht; beide nennen den Abstand zu UTC, Jahr 1 bis 9999. Es trifft Tickets mit mindestens einem Historieneintrag, auf den alle Angaben zugleich passen. „Durch Agenten“ heißt `{"by": "agent"}`.
+nicht; beide nennen den Abstand zu UTC, Jahr 1 bis 9999, `from` vor `to`. Es trifft Tickets mit mindestens einem Historieneintrag, auf den alle Angaben zugleich passen. „Durch Agenten“ heißt `{"by": "agent"}`.
 Anlegen und Kommentare zählen als Änderung, wie sie in der Historie stehen, ebenso Folgeänderungen: Wer einen
 Baum umhängt, hat alle Tickets darin geändert.
 
