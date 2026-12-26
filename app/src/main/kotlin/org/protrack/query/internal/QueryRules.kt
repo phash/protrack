@@ -1,7 +1,10 @@
 package org.protrack.query.internal
 
+import org.protrack.common.dateOf
 import org.protrack.common.idOf
 import org.protrack.common.isEmptyText
+import org.protrack.common.isStorable
+import org.protrack.common.normalized
 import org.protrack.query.QueryDataType
 import org.protrack.query.QueryException
 import org.protrack.query.QueryField
@@ -19,12 +22,8 @@ import org.protrack.workflow.StatusCategory
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 import java.util.UUID
 
-private const val MAX_DIGITS = 15
-private const val MAX_FRACTION_DIGITS = 6
-private val DATE = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 private val CATEGORIES = StatusCategory.entries.associateBy { it.name.lowercase() }
 
 /** Zeitpunkte, die PostgreSQL sicher fasst: Jahre 1 bis 9999. */
@@ -54,7 +53,7 @@ class CheckedQuery private constructor(
         ): CheckedQuery {
             val where = query.where?.let { TreeChecker(fields).node(it, "where", 1) }
             if (query.limit !in 1..QueryLimits.PAGE) throw invalid("limit", QueryProblem.OUT_OF_RANGE)
-            if (query.after != null && query.after.length !in 1..QueryLimits.CURSOR) {
+            if (query.after != null && (query.after.length !in 1..QueryLimits.CURSOR || !isStorable(query.after))) {
                 throw QueryException("query.cursorInvalid", 400, "after")
             }
             return CheckedQuery(where, checkedSort(query.sort, where), query.limit, query.after, query.count)
@@ -294,32 +293,9 @@ private fun dayOf(
         }
     }
 
-/** Tag wie am Ticket: `JJJJ-MM-TT` ab dem Jahr 1. */
-private fun dateOf(text: String): LocalDate? {
-    if (!DATE.matches(text)) return null
-    return try {
-        LocalDate.parse(text).takeIf { it.year > 0 }
-    } catch (e: DateTimeParseException) {
-        null
-    }
-}
-
 /** Ganzzahl ohne Nachkommastelle in der Schreibweise; `1.0` ist wie sonst in der API keine. */
 private fun longOf(number: BigDecimal): Long? =
     number.takeIf { it.scale() == 0 && it.unscaledValue().bitLength() < Long.SIZE_BITS }?.longValueExact()
-
-/**
- * Zahl wie am Ticket (`workitem.internal.normalized`): höchstens [MAX_DIGITS] Stellen, davon [MAX_FRACTION_DIGITS] nach dem Komma,
- * ohne Nullen am Ende. Die Größenordnung zählt zuerst: `1e999999999` ausgeschrieben hätte eine Milliarde Ziffern.
- */
-private fun normalized(number: BigDecimal): BigDecimal? {
-    if (number.signum() == 0) return BigDecimal.ZERO
-    val integerDigits = number.precision().toLong() - number.scale()
-    if (integerDigits > MAX_DIGITS || integerDigits <= -MAX_FRACTION_DIGITS) return null
-    val stripped = number.stripTrailingZeros()
-    val plain = if (stripped.scale() < 0) stripped.setScale(0) else stripped
-    return plain.takeIf { it.precision() <= MAX_DIGITS && it.scale() <= MAX_FRACTION_DIGITS }
-}
 
 private fun checkChange(
     change: QueryValue.Change,

@@ -43,7 +43,7 @@ object QueryParser {
             where = body.given("where")?.let { TreeReader().node(it, "where", 1) },
             sort = body.given("sort")?.let(::sorts).orEmpty(),
             limit = body.given("limit")?.let { int(it, "limit") } ?: QueryLimits.DEFAULT_PAGE,
-            after = body.given("after")?.let { storable(string(it, "after"), "after") },
+            after = body.given("after")?.let { string(it, "after") },
             count = body.given("count")?.let { boolean(it, "count") } ?: false,
         )
     }

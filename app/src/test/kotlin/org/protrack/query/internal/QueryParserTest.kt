@@ -333,7 +333,13 @@ class QueryParserTest {
     fun `text PostgreSQL cannot store is refused`(text: String) {
         invalid("""{"where":{"field":"title","op":"eq","value":"$text"}}""", "where.value", "invalidCharacters")
         invalid("""{"where":{"field":"changed","op":"matches","value":{"by":"$text"}}}""", "where.value.by", "invalidCharacters")
-        invalid("""{"after":"$text"}""", "after", "invalidCharacters")
+    }
+
+    @Test
+    fun `a cursor is passed on unread, the rules judge it`() {
+        listOf("\\u0000" to "\u0000", "a\\uD83D" to "a\uD83D", "" to "").forEach { (json, text) ->
+            assertThat(parse("""{"after":"$json"}""").after).isEqualTo(text)
+        }
     }
 
     @Test

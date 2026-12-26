@@ -389,7 +389,7 @@ class QueryRulesTest {
     @Test
     fun `a cursor that no page ever returned is invalid`() {
         assertThat(check(WorkItemQuery(after = "a".repeat(4000))).after).hasSize(4000)
-        listOf("", "a".repeat(4001)).forEach {
+        listOf("", "a".repeat(4001), "\u0000", "a\u0000b", "a\uD83D", "\uDE00a").forEach {
             val e = failure(WorkItemQuery(after = it))
             assertThat(listOf(e.key, e.status, e.path, e.problem)).containsExactly("query.cursorInvalid", 400, "after", null)
         }

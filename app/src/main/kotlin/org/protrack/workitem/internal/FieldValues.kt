@@ -1,8 +1,10 @@
 package org.protrack.workitem.internal
 
+import org.protrack.common.dateOf
 import org.protrack.common.idOf
 import org.protrack.common.isEmptyText
 import org.protrack.common.isStorable
+import org.protrack.common.normalized
 import org.protrack.workitem.FieldType
 import org.protrack.workitem.FieldValidation
 import org.protrack.workitem.OptionRef
@@ -11,13 +13,9 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.node.JsonNodeFactory
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.format.DateTimeParseException
 import java.util.UUID
 
 private const val MAX_TEXT = 2_000
-private const val MAX_DIGITS = 15
-private const val MAX_FRACTION_DIGITS = 6
-private val DATE = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 private val NODES = JsonNodeFactory.instance
 
 /** Reihenfolge der Auswahlwerte; die ID entscheidet bei gleicher Position, damit derselbe Wert immer gleich aussieht. */
@@ -227,19 +225,6 @@ internal fun textNode(text: String): JsonNode? =
 internal fun numberOf(node: JsonNode): BigDecimal? =
     node.takeIf { it.isIntegralNumber || it.isBigDecimal }?.decimalValue()?.let(::normalized)
 
-/**
- * Normalform von [number] oder null bei mehr als [MAX_DIGITS] Stellen oder [MAX_FRACTION_DIGITS] Nachkommastellen. Zuerst zählt
- * die Größenordnung: `1e999999999` hat nur eine gespeicherte Ziffer, ausgeschrieben aber eine Milliarde.
- */
-internal fun normalized(number: BigDecimal): BigDecimal? {
-    if (number.signum() == 0) return BigDecimal.ZERO
-    val integerDigits = number.precision().toLong() - number.scale()
-    if (integerDigits > MAX_DIGITS || integerDigits <= -MAX_FRACTION_DIGITS) return null
-    val stripped = number.stripTrailingZeros()
-    val plain = if (stripped.scale() < 0) stripped.setScale(0) else stripped
-    return plain.takeIf { it.precision() <= MAX_DIGITS && it.scale() <= MAX_FRACTION_DIGITS }
-}
-
 /** Knoten zu einer Zahl in Normalform, von derselben Art wie nach dem Lesen aus JSON. */
 internal fun numberNode(number: BigDecimal): JsonNode {
     if (number.scale() > 0) return NODES.numberNode(number)
@@ -247,15 +232,8 @@ internal fun numberNode(number: BigDecimal): JsonNode {
     return if (long in Int.MIN_VALUE..Int.MAX_VALUE) NODES.numberNode(long.toInt()) else NODES.numberNode(long)
 }
 
-/** Tag in der Form `JJJJ-MM-TT` ab dem Jahr 1 (PostgreSQL kennt kein Jahr 0), sonst null. */
-internal fun dateOf(node: JsonNode): LocalDate? {
-    val text = node.takeIf { it.isString }?.stringValue()?.takeIf(DATE::matches) ?: return null
-    return try {
-        LocalDate.parse(text).takeIf { it.year > 0 }
-    } catch (e: DateTimeParseException) {
-        null
-    }
-}
+/** Tag wie bei [org.protrack.common.dateOf]; null, wenn der Knoten kein Text ist. */
+internal fun dateOf(node: JsonNode): LocalDate? = node.takeIf { it.isString }?.stringValue()?.let(::dateOf)
 
 internal fun uuidOf(node: JsonNode): UUID? = node.takeIf { it.isString }?.stringValue()?.let(::idOf)
 

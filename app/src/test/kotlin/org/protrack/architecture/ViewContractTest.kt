@@ -37,7 +37,7 @@ class ViewContractTest : PostgresTestBase() {
             .filterNotNull()
 
     @Test
-    fun `the thirteen views of stage 0 exist and nothing else`() {
+    fun `exactly the listed views exist`() {
         assertThat(viewsInDatabase()).containsExactlyInAnyOrder(
             "v_identity_user_v1",
             "v_identity_group_member_v1",

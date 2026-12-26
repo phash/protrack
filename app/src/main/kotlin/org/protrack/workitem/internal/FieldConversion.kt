@@ -1,6 +1,7 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.isEmptyText
+import org.protrack.common.normalized
 import org.protrack.workitem.FieldType
 import org.protrack.workitem.OptionRef
 import tools.jackson.databind.JsonNode
