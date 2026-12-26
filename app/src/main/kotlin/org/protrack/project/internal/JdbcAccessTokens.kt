@@ -168,26 +168,30 @@ class JdbcAccessTokens(
             .list()
             .toMap()
 
-    /** Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. */
+    /**
+     * Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. Auf Sperren
+     * wartet sie kurz, denn sie hält eine Verbindung. Die Fristen beginnen erst mit dieser: Ist der Pool leer, wartet der Aufruf auf eine wie
+     * jede Anfrage. Darauf zu verzichten hieße, dass ein Agent den Pool füllen und so der Aufzeichnung entgehen könnte.
+     */
     @Transactional(timeout = USE_TIMEOUT_SECONDS)
     override fun recordUse(
         actor: Actor,
-        projectKey: String,
+        projectId: UUID,
     ) {
+        jdbc.sql("SELECT set_config('lock_timeout', '$USE_LOCK_TIMEOUT', true)").query(String::class.java).single()
         jdbc
             .sql(
                 """
                 INSERT INTO project_token_use (project_id, token_id, last_used_at)
-                SELECT p.id, CAST(:tokenId AS uuid), statement_timestamp()
-                  FROM project p
-                 WHERE p.key = :key
-                   AND NOT EXISTS (SELECT 1 FROM project_token_use u
-                                    WHERE u.project_id = p.id AND u.token_id = CAST(:tokenId AS uuid) AND ${recent("u")})
+                SELECT CAST(:projectId AS uuid), CAST(:tokenId AS uuid), statement_timestamp()
+                 WHERE NOT EXISTS (SELECT 1 FROM project_token_use u
+                                    WHERE u.project_id = CAST(:projectId AS uuid) AND u.token_id = CAST(:tokenId AS uuid)
+                                      AND ${recent("u")})
                 ON CONFLICT (project_id, token_id) DO UPDATE SET last_used_at = excluded.last_used_at
                  WHERE NOT (${recent("project_token_use")})
                 """.trimIndent(),
             ).param("tokenId", actor.tokenId)
-            .param("key", projectKey)
+            .param("projectId", projectId)
             .update()
     }
 
@@ -319,8 +323,9 @@ class JdbcAccessTokens(
         const val MAX_PROJECTS = 100
         const val MAX_VALID = 50
 
-        /** Frist für [recordUse]: Danach gibt es die Verbindung zurück, statt auf eine Sperre zu warten. */
-        const val USE_TIMEOUT_SECONDS = 3
+        /** Fristen für [recordUse] ab dem Erhalt der Verbindung: für die ganze Transaktion und für das Warten auf eine Sperre. */
+        const val USE_TIMEOUT_SECONDS = 1
+        const val USE_LOCK_TIMEOUT = "300ms"
 
         /** Größer als [MAX_VALID]: Ein gültiger Token fällt nie aus der Liste seines Kontos. */
         const val MAX_LISTED = 100

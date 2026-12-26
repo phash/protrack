@@ -110,12 +110,12 @@ interface AccessTokens {
     fun names(ids: Set<UUID>): Map<UUID, String>
 
     /**
-     * Hält fest, dass der Token von [actor] im Projekt [projectKey] gewirkt hat, höchstens einmal je Minute. Der Aufrufer ruft es nach der
-     * Anfrage auf, außerhalb jeder Transaktion.
+     * Hält fest, dass der Token von [actor] im Projekt gewirkt hat, höchstens einmal je Minute. Der Aufrufer ruft es nach der Anfrage auf,
+     * außerhalb jeder Transaktion.
      */
     fun recordUse(
         actor: Actor,
-        projectKey: String,
+        projectId: UUID,
     )
 
     /**

@@ -3,6 +3,7 @@ package org.protrack.project
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.identity.AccountSecured
 import org.protrack.identity.AccountStatus
 import org.protrack.testsupport.whileOpen
@@ -13,6 +14,7 @@ import org.springframework.context.PayloadApplicationEvent
 import org.springframework.context.event.ApplicationEventMulticaster
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.sql.SQLException
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
@@ -105,6 +107,64 @@ class AccessTokensConcurrencyIT : AccessTokensTestBase() {
         assertThat(refused).isEqualTo(ended)
         assertThat(validTokens()).isZero()
         assertThat(failure { tokens.create(caller(anna), everything) }).isNull()
+    }
+
+    /** Ein Trigger zählt die Schreibungen; am Ergebnis sähe man eine zweite nicht. Wer zu lange auf die Zeile wartet, darf aufgeben. */
+    @Test
+    fun `many uses at once are one write a minute`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+
+        fun writes() = jdbc.sql("SELECT count(*) FROM test_use_write").query(Int::class.java).single()
+
+        fun useAtOnce() {
+            val start = CountDownLatch(1)
+            Executors.newFixedThreadPool(8).use { pool ->
+                val calls = List(16) { pool.submit { start.await().also { runCatching { tokens.recordUse(agent, project.id) } } } }
+                start.countDown()
+                calls.forEach { it.get(60, TimeUnit.SECONDS) }
+            }
+        }
+        jdbc.sql("CREATE TABLE test_use_write (at timestamptz)").update()
+        jdbc
+            .sql(
+                """
+                CREATE FUNCTION test_use_write() RETURNS trigger LANGUAGE plpgsql AS
+                'BEGIN INSERT INTO test_use_write VALUES (now()); PERFORM pg_sleep(0.05); RETURN NULL; END'
+                """.trimIndent(),
+            ).update()
+        try {
+            jdbc
+                .sql(
+                    """
+                    CREATE TRIGGER test_use_write AFTER INSERT OR UPDATE ON project_token_use
+                    FOR EACH ROW EXECUTE FUNCTION test_use_write()
+                    """.trimIndent(),
+                ).update()
+            useAtOnce()
+            assertThat(writes()).isEqualTo(1)
+
+            jdbc.sql("ALTER TABLE project_token_use DISABLE TRIGGER test_use_write").update()
+            jdbc.sql("UPDATE project_token_use SET last_used_at = now() - interval '61 seconds'").update()
+            jdbc.sql("ALTER TABLE project_token_use ENABLE TRIGGER test_use_write").update()
+            useAtOnce()
+            assertThat(writes()).isEqualTo(2)
+        } finally {
+            jdbc.sql("DROP FUNCTION test_use_write() CASCADE").update()
+            jdbc.sql("DROP TABLE test_use_write").update()
+        }
+    }
+
+    /** 55P03 heißt: Es gab beim Warten auf die Sperre auf, nicht erst an der Frist der Transaktion (57014). */
+    @Test
+    fun `recording a use gives up soon while the table is locked`() {
+        val agent = Actor.agent(anna.id, data.token(anna.id))
+        val state =
+            TransactionTemplate(transactions).execute {
+                jdbc.sql("LOCK TABLE project_token_use IN ACCESS EXCLUSIVE MODE").update()
+                val error = elsewhere { runCatching { tokens.recordUse(agent, project.id) } }.exceptionOrNull()
+                generateSequence(error) { it.cause }.filterIsInstance<SQLException>().firstOrNull()?.sqlState
+            }
+        assertThat(state).isEqualTo("55P03")
     }
 
     @Test

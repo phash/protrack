@@ -34,6 +34,7 @@ class WorkflowScope(
         val actor = actor()
         val id = projects.findByKey(key)?.id ?: throw notFound()
         if (!can(actor, id, PermissionAction.VIEW)) throw access.refusal(actor, id, PermissionAction.VIEW) ?: notFound()
+        currentActor.entered(actor, id)
         return InProject(actor, id)
     }
 

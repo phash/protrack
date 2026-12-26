@@ -4,6 +4,19 @@ import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.identity.CurrentAccount
 import org.springframework.stereotype.Component
+import org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST
+import org.springframework.web.context.request.RequestContextHolder
+import java.util.UUID
+
+/** Dieser Agent wirkte in diesem Projekt; steht nach [CurrentActor.entered] unter [ATTRIBUTE] an der Anfrage. */
+data class TokenUse(
+    val actor: Actor,
+    val projectId: UUID,
+) {
+    companion object {
+        val ATTRIBUTE: String = TokenUse::class.java.name
+    }
+}
 
 /**
  * Der Handelnde der laufenden Anfrage (Spec S1-7 4.2, 4.3). Nur hier wird aus der Anmeldung ein [Actor]; wer ihn anderswo aus einer
@@ -29,6 +42,18 @@ class CurrentActor(
 
     /** Fehlt die Anmeldung, das Konto oder ist es nicht `ACTIVE`: `auth.required` (401). */
     fun require(): Actor = caller().actor
+
+    /**
+     * Der Handelnde darf im Projekt „ansehen“; jeder Weg in ein Projekt ruft es nach dieser Prüfung auf. Für einen Agenten zählt das als
+     * Nutzung, gleich wie die Anfrage endet: Sonst könnte er schreiben, ohne dass das Projekt ihn kennt und sperren kann (Spec S1-7 4.9).
+     */
+    fun entered(
+        actor: Actor,
+        projectId: UUID,
+    ) {
+        if (actor.kind != ActorKind.AGENT) return
+        RequestContextHolder.getRequestAttributes()?.setAttribute(TokenUse.ATTRIBUTE, TokenUse(actor, projectId), SCOPE_REQUEST)
+    }
 
     /** Wie [require], für die Wege, auf denen auch das Admin-Kennzeichen zählt. Mit einem Token handelt immer der Agent, nie sein Mensch. */
     fun caller(): Caller {

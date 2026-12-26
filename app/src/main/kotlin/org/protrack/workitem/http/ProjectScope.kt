@@ -53,6 +53,7 @@ class ProjectScope(
     ): UUID {
         val id = projects.findByKey(key)?.id ?: throw notFound()
         if (!visible(id)) throw access.refusal(actor, id, PermissionAction.VIEW) ?: notFound()
+        currentActor.entered(actor, id)
         return id
     }
 

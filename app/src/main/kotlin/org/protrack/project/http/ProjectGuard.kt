@@ -30,6 +30,7 @@ class ProjectGuard(
         if (!caller.isAdmin && !access.can(caller.actor, project.id, PermissionAction.VIEW)) {
             throw access.refusal(caller.actor, project.id, PermissionAction.VIEW) ?: notFound()
         }
+        currentActor.entered(caller.actor, project.id)
         return project to administers(caller, project.id)
     }
 

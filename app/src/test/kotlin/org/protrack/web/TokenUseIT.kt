@@ -56,6 +56,7 @@ class TokenUseIT : AccessTokensTestBase() {
         method: String = "GET",
         body: String? = null,
         secret: String = token.second,
+        accept: String = "*/*",
     ): HttpResponse<String> {
         val request =
             HttpRequest
@@ -63,6 +64,7 @@ class TokenUseIT : AccessTokensTestBase() {
                 .timeout(Duration.ofSeconds(20))
                 .header("Authorization", "Bearer $secret")
                 .header("Content-Type", "application/json")
+                .header("Accept", accept)
                 .method(method, body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
@@ -76,13 +78,16 @@ class TokenUseIT : AccessTokensTestBase() {
             .toMap()
 
     /** Die Antwort kommt vor dem Schreiben an. */
-    private fun awaitUse(isDone: (Instant?) -> Boolean = { it != null }): Instant {
+    private fun awaitUse(
+        id: UUID = token.first,
+        isDone: (Instant?) -> Boolean = { it != null },
+    ): Instant {
         val deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos()
-        while (!isDone(uses()[token.first])) {
+        while (!isDone(uses()[id])) {
             check(System.nanoTime() < deadline) { "no use recorded" }
             Thread.sleep(10)
         }
-        return uses().getValue(token.first)
+        return uses().getValue(id)
     }
 
     /** Wartet, bis eine weitere Anfrage ganz durch ist; danach hätte die vorige geschrieben. */
@@ -104,24 +109,58 @@ class TokenUseIT : AccessTokensTestBase() {
         awaitUse()
     }
 
+    /** Gelesen hat er dort in jedem Fall; auch wer nichts ändern durfte, soll sperrbar sein (Spec S1-7 4.9). */
     @Test
-    fun `failures, paths without a project and people leave no trace`() {
-        val reader = data.usableToken(anna.id, null, setOf(VIEW)).second
+    fun `whoever was let into the project is recorded, whatever the answer is`() {
+        val reader = data.usableToken(anna.id, null, setOf(VIEW))
+        val calls =
+            listOf(
+                token to 404 to { send("/projects/PT/work-items/999") },
+                token to 400 to { send("/projects/PT/work-items", "POST", "{}") },
+                reader to 403 to { send("/projects/PT/work-items", "POST", NEW.format(UUID.randomUUID()), reader.second) },
+            )
+        for ((case, call) in calls) {
+            jdbc.sql("DELETE FROM project_token_use").update()
+            assertThat(call().statusCode()).isEqualTo(case.second)
+            awaitUse(case.first.first)
+        }
+    }
+
+    /** Das Ticket ist festgeschrieben, bevor sich zeigt, dass niemand die Antwort schreiben kann; der Token muss trotzdem sperrbar sein. */
+    @Test
+    fun `a write whose answer fails is recorded and the token can be blocked`() {
+        val type = data.type("task")
+        for ((i, charset) in listOf("ISO-8859-1", "windows-1252").withIndex()) {
+            val agent = data.usableToken(anna.id)
+            val body = NEW.format(type)
+            val accept = "application/json;charset=$charset"
+            assertThat(send("/projects/PT/work-items", "POST", body, agent.second, accept).statusCode()).isEqualTo(500)
+            assertThat(jdbc.sql("SELECT count(*) FROM work_item").query(Int::class.java).single()).isEqualTo(i + 1)
+            awaitUse(agent.first)
+
+            tokens.block(bert, project.id, agent.first)
+            val next = send("/projects/PT/work-items", "POST", body, agent.second)
+            assertThat(next.statusCode()).isEqualTo(403)
+            assertThat(next.body()).contains(""""cause":"project"""")
+        }
+    }
+
+    @Test
+    fun `who was not let in, paths without a project and people leave no trace`() {
         val outsider = data.usableToken(bert.id).second
+        val nowhere = data.usableToken(anna.id, emptySet()).second
         val answers =
             listOf(
                 send("/me"),
                 send("/projects"),
-                send("/projects/PT/work-items/999"),
                 send("/projects/PT/work-items?limit=x"),
                 send("/projects/PT/fails"),
                 send("/projects/PT/members"),
-                send("/projects/PT/work-items", "POST", "{}"),
-                send("/projects/PT/work-items", "POST", """{"typeId":"${UUID.randomUUID()}","title":"x"}""", reader),
                 send("/projects/PT", secret = outsider),
+                send("/projects/PT/work-items", secret = nowhere),
                 send("/projects/NOPE"),
             ).map { it.statusCode() }
-        assertThat(answers).containsExactly(200, 200, 404, 400, 500, 403, 400, 403, 404, 404)
+        assertThat(answers).containsExactly(200, 200, 400, 500, 403, 404, 403, 404)
         settle()
         assertThat(uses()).isEmpty()
     }
@@ -172,12 +211,17 @@ class TokenUseIT : AccessTokensTestBase() {
             val took = Duration.ofNanos(System.nanoTime() - start)
             assertThat(answer.statusCode() to answer.body().contains(large)).isEqualTo(200 to true)
             assertThat(took).isLessThan(Duration.ofSeconds(2))
-            // Nach Ablauf der Frist gibt das Schreiben seine Verbindung zurück, obwohl die Sperre noch steht.
+            // Bald gibt das Schreiben seine Verbindung zurück, obwohl die Sperre noch steht.
             assertThat(send("/me").statusCode()).isEqualTo(200)
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2))
             blocker.rollback()
         }
         assertThat(uses()).isEmpty()
         assertThat(send("/projects/PT").statusCode()).isEqualTo(200)
         awaitUse()
+    }
+
+    private companion object {
+        const val NEW = """{"typeId":"%s","title":"neu"}"""
     }
 }

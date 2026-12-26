@@ -398,7 +398,7 @@ class TokenApiIT : WorkflowApiTestBase() {
                 ),
             )
 
-        fun rows() = rowsOf("work_item", "work_item_comment", "activity", "work_item_workflow", "project_token_use")
+        fun rows() = rowsOf("work_item", "work_item_comment", "activity", "work_item_workflow")
         val before = rows()
         for ((name, write) in writes) {
             for ((lose, restore, expected) in losses) {
@@ -423,6 +423,75 @@ class TokenApiIT : WorkflowApiTestBase() {
             val answer = send(write.method, ITEMS + write.path, body = write.body, ifMatch = revision)
             assertThat(answer.status).describedAs(name).isBetween(200, 204)
         }
+    }
+
+    // Zwei Projekte in einem Aufruf
+
+    /** Der Token darf in beiden Projekten alles; trotzdem wirkt nichts aus dem einen im anderen, und die Antwort verrät es nicht. */
+    @Test
+    fun `what belongs to another project or ticket answers like something unknown`() {
+        val scheme = jdbc.sql("SELECT permission_scheme_id FROM project WHERE key = 'PT'").query(UUID::class.java).single()
+        val role = jdbc.sql("SELECT id FROM role WHERE key = 'member'").query(UUID::class.java).single()
+        val group = jdbc.sql("SELECT id FROM user_group WHERE key = 'mia-g'").query(UUID::class.java).single()
+        val other = data.project("OTHER", scheme, s.security.id).id
+        data.member(other, role, group)
+        data.agentLimit(other)
+        val foreignType = data.type("own", projectId = other)
+        val foreignItems = "/api/v1/projects/OTHER/work-items"
+
+        fun created(
+            path: String,
+            body: String,
+        ) = send(POST, path, body = body).ok(201).tree
+
+        val number = s.ticket()
+        val story = s.ticket(s.story, number)
+        val foreign = List(4) { created(foreignItems, """{"typeId":"${s.epic}","title":"fremd"}""")["number"].longValue() }.last()
+        created(foreignItems, """{"typeId":"$foreignType","title":"eigener Typ"}""")
+
+        fun comment(path: String) = created("$path/comments", """{"body":"x"}""")["id"].stringValue()
+        val comments = listOf(comment("$ITEMS/$story"), comment("$foreignItems/$foreign"))
+
+        fun entry(path: String) = send(GET, "$path/activity").ok().tree[0]["id"].stringValue()
+        val entries = listOf(entry("$ITEMS/$story"), entry("$foreignItems/$foreign"))
+
+        fun rows() = rowsOf("work_item", "work_item_comment", "activity", "work_item_workflow")
+        val before = rows()
+
+        /** [call] bekommt erst Fremdes, dann Unbekanntes; gleich heißt: gleicher Status und Körper. */
+        fun same(
+            status: Int,
+            key: String?,
+            foreignIds: List<Any>,
+            unknown: Any,
+            call: (Any) -> MvcResult,
+        ) {
+            val missing = call(unknown)
+            assertThat(missing.status to missing.key).isEqualTo(status to key)
+            for (id in foreignIds) assertThat(call(id).visible(ITEMS)).isEqualTo(missing.visible(ITEMS))
+        }
+        val nobody = UUID.randomUUID()
+        val unknownType = send(POST, ITEMS, body = """{"typeId":"$nobody","title":"x"}""")
+        assertThat(unknownType.status).isBetween(400, 422)
+        same(unknownType.status, unknownType.key, listOf(foreignType), nobody) {
+            send(POST, ITEMS, body = """{"typeId":"$it","title":"x"}""")
+        }
+        val noFields = send(GET, "$PROJECT/work-item-types/$nobody/fields")
+        assertThat(noFields.status).isEqualTo(404)
+        same(404, noFields.key, listOf(foreignType), nobody) { send(GET, "$PROJECT/work-item-types/$it/fields") }
+        same(404, "workItem.notFound", listOf(foreign), 999) {
+            send(POST, ITEMS, body = """{"typeId":"${s.story}","title":"x","parentNumber":$it}""")
+        }
+        same(404, "workItem.notFound", listOf(foreign), 999) {
+            send(PUT, "$ITEMS/$story/parent", body = """{"parentNumber":$it}""", ifMatch = REV1)
+        }
+        same(404, "comment.notFound", comments, nobody) {
+            send(PATCH, "$ITEMS/$number/comments/$it", body = """{"body":"neu"}""", ifMatch = REV1)
+        }
+        same(404, "comment.notFound", comments, nobody) { send(DELETE, "$ITEMS/$number/comments/$it", ifMatch = REV1) }
+        same(200, null, entries, nobody) { send(GET, "$ITEMS/$number/activity?before=$it") }
+        assertThat(send(GET, "$ITEMS/$number/activity?before=${entries.last()}").ok().tree.isEmpty).isTrue()
+        assertThat(rows()).isEqualTo(before)
     }
 
     /** Dieselbe Antwort wie bei der Anmeldung, auch wenn der Token erst mitten im Aufruf endet. */

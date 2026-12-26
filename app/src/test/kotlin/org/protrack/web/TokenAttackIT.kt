@@ -27,6 +27,7 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -131,7 +132,7 @@ class TokenAttackIT : PostgresTestBase() {
         val action: PermissionAction,
     ) : Need
 
-    /** [endpoint] steht so in `token-endpoints.txt`. [locks]: Die Ablehnung kann erst unter den Sperren feststehen. */
+    /** [endpoint] steht so in `token-endpoints.txt`. Der Dienst prüft die ersten [beforeLocks] von [needs] schon vor jeder Sperre. */
     private class Probe(
         val endpoint: String,
         val path: String,
@@ -140,19 +141,20 @@ class TokenAttackIT : PostgresTestBase() {
         val success: Int = 200,
         val body: String? = null,
         val ifMatch: Long? = null,
-        val locks: Boolean = false,
+        val beforeLocks: Int = needs.size,
     )
 
     private fun expected(
         token: Token,
         project: Project,
         probe: Probe,
+        needs: List<Need> = probe.needs,
     ): Answer {
         val person = token.person
         if (!person.may(VIEW, 0)) return Answer(404, "project.notFound")
         if (!token.covers(project)) return refused(RefusalCause.TOKEN, VIEW)
         if (!project.limit.isOn || project.isBlocked) return refused(RefusalCause.PROJECT, VIEW)
-        for (need in probe.needs) {
+        for (need in needs) {
             when (need) {
                 is Sees -> if (need.rank == null || !person.may(VIEW, need.rank)) return Answer(404, "workItem.notFound")
                 is May -> missing(token, project, need)?.let { return refused(it, need.action) }
@@ -161,6 +163,14 @@ class TokenAttackIT : PostgresTestBase() {
         }
         return Answer(probe.success)
     }
+
+    /** Diese Ablehnung steht erst unter den Sperren fest. */
+    private fun isRefusedUnderLocks(
+        token: Token,
+        project: Project,
+        probe: Probe,
+    ) = expected(token, project, probe).status >= 400 &&
+        expected(token, project, probe, probe.needs.take(probe.beforeLocks)).status < 400
 
     private fun missing(
         token: Token,
@@ -343,7 +353,7 @@ class TokenAttackIT : PostgresTestBase() {
                 val parent = rank?.let { project.target[it].number } ?: MISSING
                 // Erst das Recht überhaupt, dann das Elternteil, dann das Recht an dessen Stufe.
                 val needs = listOfNotNull(May(CREATE, 0), Sees(rank), rank?.let { May(CREATE, it) })
-                Probe("POST $inPath/work-items", "$base/work-items", CREATE, needs, 201, create(parent), locks = true)
+                Probe("POST $inPath/work-items", "$base/work-items", CREATE, needs, 201, create(parent), beforeLocks = 1)
             }
     }
 
@@ -365,7 +375,7 @@ class TokenAttackIT : PostgresTestBase() {
             val levels = if (to == rank) emptyList() else listOf(Never(RefusalCause.TOKEN, ADMINISTER))
             val body = """{"parentNumber":${project.target[to].number}}"""
             val all = needs(EDIT) + target + levels
-            return Probe("PUT $inPath/parent", "$moved/parent", EDIT, all, 200, body, revision, locks = to != rank)
+            return Probe("PUT $inPath/parent", "$moved/parent", EDIT, all, 200, body, revision, beforeLocks = all.size - levels.size)
         }
         val read = needs(VIEW)
         return listOf(
@@ -424,29 +434,55 @@ class TokenAttackIT : PostgresTestBase() {
     private class Sent(
         val answer: Answer,
         val body: String,
-        val wrote: Boolean,
+        val locked: Boolean = false,
+        val changed: Boolean = false,
     )
 
+    private fun perform(
+        token: Token,
+        probe: Probe,
+        ifMatch: Long? = probe.ifMatch,
+    ): Sent {
+        val builder = request(HttpMethod.valueOf(probe.endpoint.substringBefore(' ')), probe.path)
+        builder.header("Authorization", "Bearer ${token.secret}")
+        ifMatch?.let { builder.header("If-Match", "\"$it\"") }
+        probe.body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
+        val response = mvc.perform(builder).andReturn().response
+        val body = response.contentAsString
+        val problem = if (response.status < 400) null else mapper.readTree(body)
+
+        fun text(field: String) = problem?.get(field)?.stringValue()
+        return Sent(Answer(response.status, text("key"), text("cause"), text("action")), body)
+    }
+
+    private fun <T> rolledBack(block: () -> T): T =
+        TransactionTemplate(transactions).execute {
+            it.setRollbackOnly()
+            block()
+        }
+
+    /** In einer Transaktion, die danach zurückgerollt wird; [countRows] zählt mit, ob der Aufruf darin Zeilen schrieb. */
     private fun send(
         token: Token,
         probe: Probe,
+        countRows: Boolean = false,
     ): Sent =
-        TransactionTemplate(transactions).execute { transaction ->
-            transaction.setRollbackOnly()
-            val builder = request(HttpMethod.valueOf(probe.endpoint.substringBefore(' ')), probe.path)
-            builder.header("Authorization", "Bearer ${token.secret}")
-            probe.ifMatch?.let { builder.header("If-Match", "\"$it\"") }
-            probe.body?.let { builder.contentType(MediaType.APPLICATION_JSON).content(it) }
-            val response = mvc.perform(builder).andReturn().response
-            val body = response.contentAsString
-            val problem = if (response.status < 400) null else mapper.readTree(body)
-
-            fun text(field: String) = problem?.get(field)?.stringValue()
+        rolledBack {
+            val before = if (countRows) writtenRows() else 0
+            val sent = perform(token, probe)
             // Auch eine Sperre auf eine Zeile verlangt eine Nummer für die Transaktion.
-            val wrote =
-                jdbc.sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").query(Boolean::class.java).single()
-            Sent(Answer(response.status, text("key"), text("cause"), text("action")), body, wrote)
+            val locked = jdbc.sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").query(Boolean::class.java).single()
+            Sent(sent.answer, sent.body, locked, countRows && writtenRows() != before)
         }
+
+    /** Zählt je Verbindung und auch noch nicht verbuchte frühere Transaktionen, darum gilt nur der Unterschied innerhalb einer. */
+    private fun writtenRows(): Long =
+        jdbc.sql("SELECT sum(n_tup_ins + n_tup_upd + n_tup_del) FROM pg_stat_xact_user_tables").query(Long::class.java).single()
+
+    /** Als hätte jeder Token gerade überall gewirkt: Dann schreibt die Aufzeichnung der Nutzung nichts, was hier als Schreiben zählte. */
+    private fun allUsed() {
+        for (project in projects) for (token in tokens) data.tokenUse(project.id, token.id, Instant.now().plusSeconds(3_600))
+    }
 
     private fun listed(
         token: Token,
@@ -456,21 +492,26 @@ class TokenAttackIT : PostgresTestBase() {
     @Test
     fun `every open endpoint gives a token exactly the intersection and names the first cause`() {
         world()
+        allUsed()
         val wrong = ConcurrentLinkedQueue<String>()
         val reached = ConcurrentLinkedQueue<Answer>()
         val calls = AtomicInteger()
+        val refusedUnderLocks = AtomicInteger()
 
         fun attack(project: Project) {
             for (token in tokens) {
                 val probes = projectProbes(project) + listOf(0, 1, null).flatMap { ticketProbes(project, token, it) }
                 for (probe in probes) {
                     val expected = expected(token, project, probe)
-                    val sent = send(token, probe)
+                    val underLocks = isRefusedUnderLocks(token, project, probe)
+                    val sent = send(token, probe, countRows = underLocks)
+                    if (underLocks) refusedUnderLocks.incrementAndGet()
                     calls.incrementAndGet()
                     reached += expected
                     val where = "${probe.endpoint} [${probe.path}] ${project.limit.name}, blocked ${project.isBlocked}, ${token.label}"
                     if (sent.answer != expected) wrong += "$where: expected $expected but was ${sent.answer}"
-                    if (sent.answer.status >= 400 && sent.wrote && !probe.locks) wrong += "$where: locked or wrote before it refused"
+                    if (sent.answer.status >= 400 && sent.locked && !underLocks) wrong += "$where: locked or wrote before it refused"
+                    if (sent.changed) wrong += "$where: wrote before it refused"
                     if (SECRET in sent.body && !token.person.may(VIEW, 1)) wrong += "$where: shows a hidden ticket"
                 }
             }
@@ -485,7 +526,93 @@ class TokenAttackIT : PostgresTestBase() {
         }
         assertThat(refusals).containsKeys("token" to "view", "project" to "view", "token" to "administer")
         assertThat(reached.count { it.status < 300 }).isGreaterThan(1_000)
+        assertThat(refusedUnderLocks.get()).isBetween(1, calls.get() / 10)
     }
+
+    /** Hier schreibt und verwirft der Server selbst; in der Matrix entscheidet darüber die Transaktion des Tests. */
+    @Test
+    fun `every writing endpoint commits what is allowed and leaves nothing behind when it refuses`() {
+        world()
+        val project = projects.single { it.limit.name == "write" && !it.isBlocked }
+        val lead = tokens.filter { it.person.name == "lead" && it.covers(project) }
+        val writer = lead.first { it.actions == grantable }
+        val reader = lead.first { it.actions == setOf(VIEW) }
+
+        fun rows() =
+            listOf("work_item", "work_item_comment", "work_item_workflow", "activity", "work_item_number_seq")
+                .map {
+                    jdbc
+                        .sql("SELECT * FROM $it ORDER BY 1, 2")
+                        .query()
+                        .listOfRows()
+                        .toString()
+                }
+        val probes = (projectProbes(project) + ticketProbes(project, writer, 0)).filterNot { it.endpoint.startsWith("GET ") }
+        val changes = mutableMapOf<String, Long>()
+        val allowed = probes.filter { expected(writer, project, it).status < 300 }.distinctBy { it.endpoint }
+        assertThat(allowed.map { it.endpoint }).containsExactlyInAnyOrderElementsOf(probes.map { it.endpoint }.toSet())
+        // Danach gibt es den Kommentar nicht mehr.
+        for (probe in allowed.sortedBy { it.endpoint.startsWith("DELETE ") }) {
+            val before = rows()
+            assertThat(perform(reader, probe).answer).describedAs(probe.endpoint).isEqualTo(refused(RefusalCause.TOKEN, probe.action))
+            assertThat(rows()).describedAs(probe.endpoint).isEqualTo(before)
+
+            // Frühere Aufrufe dieser Schleife haben die Revision erhöht.
+            val resource = probe.path.removeSuffix("/parent")
+            val done = changes.merge(resource, 1, Long::plus)!! - 1
+            val answer = perform(writer, probe, probe.ifMatch?.plus(done)).answer
+            assertThat(answer).describedAs(probe.endpoint).isEqualTo(Answer(probe.success))
+            assertThat(rows()).describedAs(probe.endpoint).isNotEqualTo(before)
+        }
+        // Erst unter den Sperren abgelehnt: Der Dienst rollt selbst zurück.
+        val late = (projectProbes(project) + ticketProbes(project, writer, 0)).filter { isRefusedUnderLocks(writer, project, it) }
+        assertThat(late.map { it.endpoint }.toSet()).hasSize(2)
+        for (probe in late) {
+            val before = rows()
+            val done = changes[probe.path.removeSuffix("/parent")] ?: 0
+            assertThat(perform(writer, probe, probe.ifMatch?.plus(done)).answer).isEqualTo(expected(writer, project, probe))
+            assertThat(rows()).describedAs(probe.endpoint).isEqualTo(before)
+        }
+    }
+
+    /** Ohne die Aufzeichnung könnte das Projekt den Token nicht sperren (Spec S1-7 4.9). */
+    @Test
+    fun `every open endpoint of a project records the use once the token is let in`() {
+        world()
+
+        /** Zu jedem Endpunkt, ob seine Aufrufe die Nutzung aufzeichneten. */
+        fun recorded(project: Project): Map<String, Set<Boolean>> {
+            val token = tokens.first { it.person.name == "lead" && it.covers(project) && it.actions == setOf(VIEW) }
+            val probes = listOf(0, null).flatMap { ticketProbes(project, token, it) } + projectProbes(project)
+            return probes.groupBy({ it.endpoint }, { recordsUse(token, project, it) }).mapValues { it.value.toSet() }
+        }
+
+        fun project(
+            limit: String,
+            isBlocked: Boolean,
+        ) = projects.single { it.limit.name == limit && it.isBlocked == isBlocked }
+        val open = endpoints(mappings).filter { it.action != null && "{key}" in it.path }.map { "${it.method} ${it.path}" }
+
+        assertThat(recorded(project("write", false))).isEqualTo(open.associateWith { setOf(true) })
+        for (closed in listOf(project("write", true), project("off", false))) {
+            assertThat(recorded(closed)).isEqualTo(open.associateWith { setOf(false) })
+        }
+    }
+
+    private fun recordsUse(
+        token: Token,
+        project: Project,
+        probe: Probe,
+    ): Boolean =
+        rolledBack {
+            perform(token, probe)
+            jdbc
+                .sql("SELECT EXISTS (SELECT 1 FROM project_token_use WHERE project_id = :project AND token_id = :token)")
+                .param("project", project.id)
+                .param("token", token.id)
+                .query(Boolean::class.java)
+                .single()
+        }
 
     @Test
     fun `me and the project list name exactly the projects of the scope the person sees`() {
