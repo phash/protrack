@@ -8,17 +8,25 @@ CREATE TEXT SEARCH DICTIONARY protrack_german_stem (TEMPLATE = snowball, LANGUAG
 CREATE TEXT SEARCH CONFIGURATION protrack_german (COPY = pg_catalog.german);
 ALTER TEXT SEARCH CONFIGURATION protrack_german ALTER MAPPING REPLACE german_stem WITH protrack_german_stem;
 
--- Wörter eines Texts. Der Zerleger von PostgreSQL braucht für lange Ketten ohne Leerraum (a_a_a…, b1@b1@…) und für viele offene
--- HTML-Kommentare quadratisch viel Zeit, bei 100 000 Zeichen bis zu Minuten. Deshalb beginnt nach 200 Zeichen ohne Leerraum ein
--- neues Wort (länger ist auch kein Suchtext), und <!-- zählt als Leerraum; der Text in HTML-Kommentaren wird damit gefunden.
+-- Wörter eines Texts. Vorher ändert sich, was der Zerleger von PostgreSQL falsch oder zu langsam läse:
+--   * < wird Leerraum. Der Zerleger verwirft sonst HTML-Tags und nach einem offenen <script> oder <style> den ganzen Rest.
+--   * Lange Ketten ohne Leerraum (a_a_a…, b1@b1@…) kosten quadratisch viel Zeit, bei 100 000 Zeichen bis zu Minuten. Eine Kette ab
+--     200 Zeichen, länger als jeder Suchtext, endet deshalb am letzten Satzzeichen vor dieser Grenze; ohne ein solches wird sie nach
+--     250 Zeichen geteilt.
+--   * Satzzeichen am Ende eines Worts stehen für sich. Sonst gehörten Punkt und Klammer zur Adresse in [Text](https://…/login).
 CREATE FUNCTION work_item_search_words(body text) RETURNS tsvector
     LANGUAGE sql STABLE
 AS $$
-    SELECT to_tsvector('protrack_german', regexp_replace(replace(coalesce(body, ''), '<!--', ' '), '(\S{200})', '\1 ', 'g'));
+    SELECT to_tsvector('protrack_german', regexp_replace(
+               CASE WHEN t ~ '\S{200}'
+                    THEN regexp_replace(regexp_replace(t, '(\S{150,199}[[:punct:]])(\S{50})', '\1 \2', 'g'), '(\S{250})', '\1 ', 'g')
+                    ELSE t END,
+               '([.,;:!?)]{1,5})(\s|$)', ' \1\2', 'g'))
+      FROM replace(coalesce(body, ''), '<', ' ') AS t;
 $$;
 
 -- Volltext aus Titel (Gewicht A) und Text (body_weight). Er darf das Speichern nie verhindern: Ist er für einen tsvector zu groß
--- (1 MB), zählen nur der Titel und die ersten 20 000 Zeichen des Texts. Wörter über 2 kB übergeht PostgreSQL mit einem Hinweis.
+-- (1 MB), zählen nur der Titel und die ersten 20 000 Zeichen des Texts.
 CREATE FUNCTION work_item_search_document(title text, body text, body_weight "char") RETURNS tsvector
     LANGUAGE plpgsql STABLE
 AS $$
@@ -109,6 +117,7 @@ CREATE VIEW v_workitem_comment_search_v1 AS SELECT work_item_id, document FROM w
 CREATE VIEW v_workitem_activity_v1 AS
 SELECT work_item_id, created_at, actor_kind, principal_id, token_id FROM activity;
 
+-- Ersetzt v_workitem_type_v1 nicht: key und capabilities stehen nur dort.
 CREATE VIEW v_workitem_type_v2 AS SELECT id, project_id, name FROM work_item_type;
 
 CREATE VIEW v_workitem_field_v1 AS SELECT id, project_id, name, data_type FROM field_definition;

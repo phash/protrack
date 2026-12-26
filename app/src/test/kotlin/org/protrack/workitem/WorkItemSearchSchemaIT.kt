@@ -157,7 +157,7 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
     @Test
     fun `no text of allowed length holds up saving`() {
         val ticket = create("Ketten")
-        for (unit in listOf("b1@", "a_", "~/", "./", "<!--", "<!-- ")) {
+        for (unit in listOf("b1@", "a_", "~/", "./", "<!--", "<!-- ", "<", "<a ", "<script>", ")", "x".repeat(199) + " ")) {
             val body = "Anfang " + unit.repeat(MAX_DESCRIPTION).take(MAX_DESCRIPTION - 15) + " Schluss"
             TransactionTemplate(transactions).executeWithoutResult {
                 jdbc.sql("SET LOCAL statement_timeout = '10s'").update()
@@ -176,6 +176,37 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
         val ticket = create("Titel", "davor ${"x".repeat(5_000)} danach")
 
         assertThat(found("davor danach")).containsExactly(ticket.id)
+    }
+
+    @Test
+    fun `text in angle brackets and after an open script or style tag is found`() {
+        val script = create("Titel", "Ein <script> im Titel wird ausgeführt, Drucker und Toner betroffen")
+        val style = create("Der Block <style> fehlt. Scanner klemmt")
+        val login = create("<Login> hakt")
+        val config = create("Titel", "<config><server name=\"drucker01\">lpd</server></config>")
+        val list = create("Ergebnis ist List<String>")
+
+        assertThat(found("drucker toner")).containsExactly(script.id)
+        assertThat(found("script")).containsExactly(script.id)
+        assertThat(found("scanner")).containsExactly(style.id)
+        assertThat(found("login")).containsExactly(login.id)
+        assertThat(found("drucker01")).containsExactly(config.id)
+        assertThat(found("string")).containsExactly(list.id)
+        assertThat(found("List<String>")).containsExactly(list.id)
+        for (ticket in listOf(script, style)) comments.add(lead, project.id, ticket.number, "erst <script> dann <!-- ganz ${ticket.title}")
+        assertThat(found("dann ganz titel", COMMENTS)).containsExactly(script.id)
+    }
+
+    @Test
+    fun `a long chain is cut at a punctuation mark, so that its words stay whole`() {
+        val words = (100..399).map { "toner$it" }
+        val ticket = create("Titel", words.joinToString(","))
+
+        for (word in words) assertThat(found(word)).describedAs(word).containsExactly(ticket.id)
+        // So lang wie der längste Suchtext: bleibt ganz.
+        val name = "a".repeat(180) + "." + "b".repeat(18)
+        val whole = create(name)
+        assertThat(found(name)).containsExactly(whole.id)
     }
 
     @Test
@@ -230,6 +261,11 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
         val edited = comments.edit(lead, project.id, ticket.number, first.id, first.revision, "Papier bestellt")
         assertThat(found("toner", COMMENTS)).hasSize(1)
         assertThat(found("papier", COMMENTS)).containsExactly(ticket.id)
+
+        fun rows() = jdbc.sql("SELECT comment_id, ctid::text, xmin::text FROM work_item_comment_search ORDER BY 1").query().listOfRows()
+        val before = rows()
+        jdbc.sql("UPDATE work_item_comment SET body = body").update()
+        assertThat(rows()).hasSize(2).isEqualTo(before)
 
         comments.delete(lead, project.id, ticket.number, first.id, edited.revision)
         assertThat(found("papier or bestellt", COMMENTS)).isEmpty()
