@@ -113,6 +113,7 @@ Baum umhängt, hat alle Tickets darin geändert.
 Eine Anfrage hat zusammen 5 Sekunden für Zeilen und Zahl (`SET LOCAL statement_timeout`), danach 422 `query.tooSlow`. Je Konto laufen höchstens 3
 Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen hat; wer nach 1 Sekunde keinen Platz hat, bekommt 429
 `query.tooMany`. Beide Plätze sind vor der Transaktion belegt und werden immer wieder frei.
+Das gilt ebenso für `query-fields` und `query-people`.
 
 ## 6. Umsetzung
 
@@ -131,7 +132,7 @@ Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen
 - Eigene Suchkonfiguration `protrack_german`: deutscher Wortstamm ohne Füllwortliste.
 - Überschreitet ein Text die Grenze eines `tsvector` (1 MB), nimmt der Trigger Titel und die ersten 20 000 Zeichen.
 - Der Textzerleger von PostgreSQL braucht für manche Texte quadratische Zeit (100 000 Zeichen `a_a_a…`: 69 s). Der Trigger teilt deshalb Folgen
-  ab 200 Zeichen ohne Leerraum und liest `<` als Leerraum. Sonst verwirft der Zerleger auch Text in spitzen Klammern und alles nach einem
+  ab 200 Zeichen ohne Leerraum, möglichst am letzten Satzzeichen davor, sonst nach 250 Zeichen, trennt Satzzeichen am Wortende ab und liest `<` als Leerraum. Sonst verwirft der Zerleger auch Text in spitzen Klammern und alles nach einem
   nicht geschlossenen `<script>`.
 - Je ein GIN-Index, dazu ein Teilindex auf `activity` für Einträge von Agenten. `V0027` füllt vorhandene Tickets nach.
 - Titel wiegt mehr als Beschreibung, diese mehr als Kommentare. `relevance` ist `ts_rank`, auf 6 Stellen gerundet.
@@ -141,7 +142,9 @@ Abfragen zugleich, je Server höchstens halb so viele, wie der Pool Verbindungen
 - Feld, Vergleich und Sortierung wählen feste SQL-Stücke aus; Werte sind immer Parameter. Kein Teil der Anfrage wird in SQL eingesetzt, auch
   keine Feld-ID.
 - Bedingungen stehen ohne Zusatz, damit Indizes wirken. Nur `not` wird zu `(…) IS NOT TRUE`, `ne` zu `IS DISTINCT FROM`; so kehrt `not` genau um.
-- Die Rechtebedingung steht als `AND` außen um den ganzen Baum, nie in einem Zweig von `or`.
+- Die Rechtebedingung steht als `AND` außen um den ganzen Baum, nie in einem Zweig von `or`. Projektübergreifend
+  grenzt zusätzlich die Liste der sichtbaren Projekte aus derselben Transaktion ein; sie ersetzt die Rechtebedingung nicht. Ohne sie liest
+  PostgreSQL auch fremde Projekte, und die Dauer hängt von deren Größe ab.
 - `text` ist `IN` über die Vereinigung der Quellen, nicht `EXISTS … OR EXISTS …`. `changed` ist `EXISTS` oder `IN`, je nach Planform.
 - Felder, Zeilen und Zahl liest eine Transaktion `READ ONLY, REPEATABLE READ`. Zahlen werden als `jsonb` verglichen, nicht umgewandelt.
 - Keine serverseitig vorbereitete Anweisung, wie bei `board.load` (ADR 0008). Der Übersetzer liefert Bedingung und Hauptabfrage getrennt, damit das
