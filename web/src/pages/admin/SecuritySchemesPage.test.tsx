@@ -25,12 +25,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function setup(failDeleteLevel = false) {
+function setup(failDeleteLevel = false, scheme = SCHEME) {
   return mockFetch((call) => {
     if (call.path === '/api/v1/session') return { json: ROOT };
     if (call.path === '/api/v1/admin/roles') return { json: ROLES };
     if (call.path === '/api/v1/admin/security-schemes' && call.method === 'GET')
-      return { json: [SCHEME] };
+      return { json: [scheme] };
     if (failDeleteLevel && call.method === 'DELETE') return problem(409, 'level.inUse');
     return { json: SCHEME };
   });
@@ -93,4 +93,14 @@ test('Freigabe-Matrix: Klick setzt die Freigabe', async () => {
     path: '/api/v1/admin/security-schemes/s1/clearances/r1',
     body: { levelId: 'l1' },
   });
+});
+
+test('Freigabe-Matrix: eine gelöschte Freigabe geht ausdrücklich als null an den Server', async () => {
+  const { calls } = setup(false, { ...SCHEME, clearances: { r1: 'l0' } });
+  await renderApp(page(), '/verwaltung/sichtbarkeitsschemata');
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('checkbox', { name: 'Entwickler sieht Öffentlich (Standard)' }),
+  );
+  expect(calls.find((c) => c.method === 'PUT')?.body).toStrictEqual({ levelId: null });
 });

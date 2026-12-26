@@ -24,7 +24,10 @@ interface TokenListState {
 }
 
 type Phase =
-  { kind: 'form' } | { kind: 'secret'; token: AccessToken; secret: string } | { kind: 'lost' };
+  | { kind: 'form' }
+  | { kind: 'secret'; token: AccessToken; secret: string }
+  /** `knownIds`: Tokens, die beim Absenden in der Liste standen; null, wenn sie nicht geladen war. */
+  | { kind: 'lost'; knownIds: ReadonlySet<string> | null };
 
 function toggled(set: ReadonlySet<string>, key: string): Set<string> {
   const next = new Set(set);
@@ -33,9 +36,14 @@ function toggled(set: ReadonlySet<string>, key: string): Set<string> {
 }
 
 /** Nach einer verlorenen Antwort: Ob der Token entstanden ist, weiß nur die Liste, und auch die erst nach einem Moment. */
-function LostDialog(props: { name: string; list: TokenListState; onClose(): void }): JSX.Element {
+function LostDialog(props: {
+  name: string;
+  knownIds: ReadonlySet<string> | null;
+  list: TokenListState;
+  onClose(): void;
+}): JSX.Element {
   const { t } = useTranslation(['token']);
-  const { list } = props;
+  const { knownIds, list } = props;
   const name = props.name.trim();
   const [hasReloaded, setHasReloaded] = useState(false);
 
@@ -44,11 +52,17 @@ function LostDialog(props: { name: string; list: TokenListState; onClose(): void
     if (list.tokens === null) return t('token:list.loading');
     const newest = list.tokens
       .filter((token) => token.name === name && token.revokedAt === null)
+      // Namen sind nicht eindeutig, und die Uhr des Geräts kann falsch gehen: Neu ist, was vorher nicht dastand.
+      .filter((token) => knownIds?.has(token.id) !== true)
       .map((token) => token.createdAt)
       .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
-    return newest === undefined
-      ? t('token:lost.missing', { name })
-      : t('token:lost.found', { name, date: formatCreated(newest) });
+    if (newest === undefined) {
+      return t(knownIds === null ? 'token:lost.missingUnsure' : 'token:lost.missing', { name });
+    }
+    return t(knownIds === null ? 'token:lost.foundUnsure' : 'token:lost.found', {
+      name,
+      date: formatCreated(newest),
+    });
   }
 
   return (
@@ -117,6 +131,8 @@ export function CreateToken(props: {
     }
     setError(null);
     setBusy(true);
+    const known = props.list.tokens;
+    const knownIds = known === null ? null : new Set(known.map((token) => token.id));
     guard.arm();
     const result = await createToken({
       name,
@@ -131,7 +147,7 @@ export function CreateToken(props: {
     }
     guard.release();
     if (result.kind === 'lost') {
-      setPhase({ kind: 'lost' });
+      setPhase({ kind: 'lost', knownIds });
       return;
     }
     const { key } = result.error;
@@ -172,7 +188,14 @@ export function CreateToken(props: {
   }
 
   if (phase.kind === 'lost') {
-    return <LostDialog name={name} list={props.list} onClose={() => props.onClose('lost')} />;
+    return (
+      <LostDialog
+        name={name}
+        knownIds={phase.knownIds}
+        list={props.list}
+        onClose={() => props.onClose('lost')}
+      />
+    );
   }
 
   const hasChanges =

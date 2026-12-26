@@ -246,6 +246,47 @@ class AdminProjectApiIT : ApiTestBase() {
         }
     }
 
+    /** Sonst löschte ein Schreibfehler die Freigabe, oder der Server antwortete 200 und änderte nichts. */
+    @Test
+    fun `a misspelt or repeated field changes neither clearances nor projects`() {
+        active("root", isAdmin = true)
+        val admin = loggedIn("root")
+        val role = roles.create("dev", "Dev")
+        val ps = permissionSchemes.create("std", "Standard")
+        val ss = securitySchemes.create("std", "Standard", "public", "Öffentlich")
+        val level = ss.levels.single().id
+        val scheme = securitySchemes.setClearance(ss.id, role.id, level)
+        val project = projects.create(NewProject("PT", "ProTrack", "UTC", ps.id, ss.id, null))
+        val clearance = "/api/v1/admin/security-schemes/${ss.id}/clearances/${role.id}"
+        val create = projectJson("QQ", ps.id, ss.id).removeSuffix("}")
+        val lead = """{"roleId":"${role.id}","groupId":"${data.group("team")}"}"""
+
+        for ((method, path, body) in listOf(
+            Triple(PUT, clearance, "{}"),
+            Triple(PUT, clearance, """{"levelid":"$level"}"""),
+            Triple(PUT, clearance, """{"levelId":null,"reason":"x"}"""),
+            Triple(PUT, clearance, """{"levelId":"$level","levelId":null}"""),
+            Triple(PATCH, "/api/v1/admin/projects/PT", """{"timezone":"Europe/Berlin"}"""),
+            Triple(PATCH, "/api/v1/admin/projects/PT", """{"name":"Neu","key":"NEU"}"""),
+            Triple(PATCH, "/api/v1/admin/projects/PT", """{"name":"Neu","name":"Neuer"}"""),
+            Triple(POST, "/api/v1/admin/projects", """$create,"Lead":$lead}"""),
+            Triple(POST, "/api/v1/admin/projects", """$create,"name":"Zwei"}"""),
+            Triple(POST, "/api/v1/admin/projects", """$create,"lead":{"roleId":"${role.id}"}}"""),
+            Triple(POST, "/api/v1/admin/projects", """$create,"lead":${lead.removeSuffix("}")},"isLead":true}}"""),
+        )) {
+            val answer = call(method, path, admin, body)
+            assertThat(answer.status to answer.key).describedAs(body).isEqualTo(400 to "request.invalid")
+            assertThat(securitySchemes.find(ss.id)).describedAs(body).isEqualTo(scheme)
+            assertThat(projects.list()).describedAs(body).containsExactly(project)
+        }
+
+        for (body in listOf("{}", """{"name":null,"timeZone":null}""")) {
+            assertThat(call(PATCH, "/api/v1/admin/projects/PT", admin, body).status).describedAs(body).isEqualTo(200)
+            assertThat(projects.list()).describedAs(body).containsExactly(project)
+        }
+        assertThat(call(POST, "/api/v1/admin/projects", admin, """$create,"lead":null}""").status).isEqualTo(201)
+    }
+
     @Test
     fun `unknown action or mode is an invalid request`() {
         active("root", isAdmin = true)

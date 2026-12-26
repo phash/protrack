@@ -2,6 +2,7 @@ package org.protrack.project.http
 
 import org.protrack.common.http.ApiDoc
 import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.project.SecurityScheme
 import org.protrack.project.SecuritySchemes
 import org.springframework.http.HttpStatus
@@ -29,11 +30,6 @@ data class AddLevelRequest(
     val key: String,
     val name: String,
     val afterLevelId: UUID,
-)
-
-/** [levelId] null löscht die Freigabe; die Rolle sieht dann genau Rang 0. */
-data class ClearanceRequest(
-    val levelId: UUID? = null,
 )
 
 /** Sichtbarkeitsschemata mit Stufen und Freigaben verwalten (nur Administratoren, Modul `web`). */
@@ -106,6 +102,6 @@ class AdminSecuritySchemeController(
     fun setClearance(
         @PathVariable id: UUID,
         @PathVariable roleId: UUID,
-        @RequestBody body: ClearanceRequest,
-    ): SecurityScheme = schemes.setClearance(id, roleId, body.levelId)
+        @RequestBody body: UnreadBody<ClearanceBody>,
+    ): SecurityScheme = schemes.setClearance(id, roleId, body.read(ClearanceBody)[ClearanceBody.levelId])
 }

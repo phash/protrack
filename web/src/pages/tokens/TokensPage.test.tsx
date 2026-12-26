@@ -482,14 +482,61 @@ test('nach verlorener Antwort lädt der Dialog die Liste neu und sagt, ob der To
   const dialog = await screen.findByRole('alertdialog', { name: /^Unklar/ });
   expect(dialog).toHaveTextContent('Warten Sie einen Moment');
   await press(user, 'Liste neu laden');
-  expect(
-    await within(dialog).findByText(/„Bericht-Skript“ steht nicht in der Liste/),
-  ).toBeVisible();
+  expect(await within(dialog).findByText(/kein Token „Bericht-Skript“ dazugekommen/)).toBeVisible();
   await press(user, 'Liste neu laden');
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('Fehler');
   await press(user, 'Liste neu laden');
-  expect(await within(dialog).findByText(/„Bericht-Skript“ steht in der Liste/)).toBeVisible();
+  expect(await within(dialog).findByText(/„Bericht-Skript“ ist neu in der Liste/)).toBeVisible();
   expect(within(dialog).queryByRole('alert')).toBeNull();
+});
+
+test('nach verlorener Antwort zählt ein älterer Token gleichen Namens nicht als der neue', async () => {
+  const older = { ...VALID, id: 'k0', name: 'Bericht-Skript', createdAt: '2030-01-01T00:00:00Z' };
+  let list = [older];
+  const { user } = await open((call) => {
+    if (call.method === 'POST') return { status: 504 };
+    return call.path === TOKENS ? { json: list } : undefined;
+  });
+  await screen.findByText('Bericht-Skript');
+  await submit(user);
+  const dialog = await screen.findByRole('alertdialog', { name: /^Unklar/ });
+  await press(user, 'Liste neu laden');
+  expect(await within(dialog).findByText(/kein Token „Bericht-Skript“ dazugekommen/)).toBeVisible();
+  // Auch wenn die Uhr des Geräts oder der ältere Token ein späteres Datum nennt.
+  list = [older, CREATED];
+  await press(user, 'Liste neu laden');
+  const found = await within(dialog).findByText(/„Bericht-Skript“ ist neu in der Liste/);
+  expect(found).not.toHaveTextContent('2030');
+});
+
+test('war die Liste beim Absenden nicht geladen, verweist der Dialog auf das Anlagedatum', async () => {
+  let isLost = false;
+  let list: unknown[] = [];
+  const { user } = await open((call) => {
+    if (call.method === 'POST') {
+      isLost = true;
+      return { status: 504 };
+    }
+    if (call.path !== TOKENS) return undefined;
+    return isLost ? { json: list } : problem(500, 'server.error');
+  });
+  await submit(user);
+  const dialog = await screen.findByRole('alertdialog', { name: /^Unklar/ });
+  await press(user, 'Liste neu laden');
+  expect(await within(dialog).findByText(/kein Token „Bericht-Skript“\./)).toBeVisible();
+  list = [CREATED];
+  await press(user, 'Liste neu laden');
+  expect(
+    await within(dialog).findByText(/beim Absenden nicht geladen.*angelegt am .*Anlagedatum/),
+  ).toBeVisible();
+});
+
+test('die Rückfrage zu einem abgelaufenen Token droht nicht mit verlorenem Zugang', async () => {
+  const { user } = await open();
+  await user.click(await screen.findByRole('button', { name: /^Widerrufen: Alt/ }));
+  const question = screen.getByRole('alertdialog', { name: 'Zugangstoken widerrufen?' });
+  expect(question).toHaveAccessibleDescription(/„Alt“.*ist schon abgelaufen.*nicht rückgängig/);
+  expect(question).not.toHaveTextContent('sofort ungültig');
 });
 
 test('ein Widerruf gilt auch, wenn das Neuladen danach scheitert, ohne ein Datum zu erfinden', async () => {

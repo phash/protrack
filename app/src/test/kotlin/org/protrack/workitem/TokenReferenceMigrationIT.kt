@@ -8,7 +8,12 @@ import org.protrack.testsupport.FreshDatabase
 import org.protrack.testsupport.PostgresTestBase
 import org.protrack.testsupport.TestData
 import org.protrack.testsupport.assertSqlState
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.SingleConnectionDataSource
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /** V0030 auf einer gefüllten Datenbank: Historie und Kommentare verweisen danach auf Tokens. */
 class TokenReferenceMigrationIT : PostgresTestBase() {
@@ -64,6 +69,54 @@ class TokenReferenceMigrationIT : PostgresTestBase() {
         }
     }
 
+    /**
+     * Beim Umstieg läuft der alte Server noch: Er schreibt einen Kommentar und danach dessen Eintrag in der Historie. Sperrte die Migration
+     * zuerst die Historie, warteten beide aufeinander, und PostgreSQL bräche einen ab.
+     */
+    @Test
+    fun `a comment being written does not deadlock with the migration`() {
+        filled {
+            db.migrate("0029")
+            db.connect().use { open ->
+                open.autoCommit = false
+                val server = TestData(JdbcClient.create(SingleConnectionDataSource(open, true)))
+                server.comment(item, user, "Während des Umstiegs")
+                Executors.newSingleThreadExecutor().use { pool ->
+                    val migration = pool.submit { db.migrate("0030") }
+                    try {
+                        awaitBlocked(migration)
+                        server.activity(item, user)
+                        open.commit()
+                    } finally {
+                        // Sonst wartete die Migration nach einem Fehler weiter auf diese Verbindung.
+                        open.rollback()
+                    }
+                    migration.get(WAIT_SECONDS, TimeUnit.SECONDS)
+                }
+            }
+            assertThat(rows().map { it.size }).isEqualTo(listOf(3, 3))
+            val added = "SELECT count(*) FROM pg_constraint WHERE conname IN ('activity_token_fk', 'work_item_comment_token_fk')"
+            assertThat(count(added)).isEqualTo(2)
+        }
+    }
+
+    private fun Before.count(sql: String) =
+        db.jdbc
+            .sql(sql)
+            .query(Int::class.java)
+            .single()
+
+    /** Wartet, bis die Migration an einer Sperre des offenen Schreibens hängt; dieser Zustand hält an, bis der Test weitermacht. */
+    private fun Before.awaitBlocked(migration: Future<*>) {
+        val waiting = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
+        while (count(waiting) == 0) {
+            check(!migration.isDone) { "the migration did not wait for the open comment" }
+            check(System.nanoTime() < deadline) { "the migration did not reach the lock" }
+            Thread.sleep(20)
+        }
+    }
+
     /** Solche Zeilen hat der Server nie geschrieben. Stünden sie da, bricht die Migration ab, statt sie zu ändern. */
     @Test
     fun `an entry with an unknown token stops the migration and nothing is lost`() {
@@ -74,5 +127,10 @@ class TokenReferenceMigrationIT : PostgresTestBase() {
             assertThat("$thrown").contains("activity_token_fk")
             assertThat(rows()).isEqualTo(before)
         }
+    }
+
+    private companion object {
+        /** Nur für den Fehlerfall und weit über dem, was ein ausgelasteter Rechner braucht. */
+        const val WAIT_SECONDS = 120L
     }
 }

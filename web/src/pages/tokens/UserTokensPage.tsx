@@ -8,30 +8,36 @@ import { TokenManager } from './TokenManager';
 export function UserTokensPage(): JSX.Element {
   const { t } = useTranslation(['token']);
   const { id = '' } = useParams();
-  const [users, setUsers] = useState<{ id: string; login: string }[]>([]);
+  /** Die Konten und die Seite, für die sie zuletzt geladen wurden, auch wenn das Laden scheiterte. */
+  const [loaded, setLoaded] = useState<{ pageId: string; users: { id: string; login: string }[] }>({
+    pageId: '',
+    users: [],
+  });
   // Erst hier zugeordnet: Beim Wechsel des Kontos liegt noch die vorige Liste vor, und ein Name gehört immer zur ID der Seite.
-  const login = users.find((user) => user.id === id)?.login;
+  const login = loaded.users.find((user) => user.id === id)?.login;
+  const isLoading = login === undefined && loaded.pageId !== id;
 
   useEffect(() => {
     let active = true;
     apiFetch<{ id: string; login: string }[]>('GET', '/api/v1/admin/users')
-      .then((loaded) => active && setUsers(loaded))
+      .then((users) => active && setLoaded({ pageId: id, users }))
       // Dann heißt das Konto „unbekannt“; ob es fehlt, sagt die Liste der Tokens.
-      .catch(() => undefined);
+      .catch(() => active && setLoaded((old) => ({ ...old, pageId: id })));
     return () => {
       active = false;
     };
   }, [id]);
 
+  function text(kind: 'title' | 'account'): string {
+    if (login !== undefined) return t(`token:page.${kind}For`, { login });
+    return t(isLoading ? `token:page.${kind}Loading` : `token:page.${kind}Unknown`);
+  }
+
   return (
     <TokenManager
       key={id}
-      title={
-        login === undefined ? t('token:page.titleUnknown') : t('token:page.titleFor', { login })
-      }
-      account={
-        login === undefined ? t('token:page.accountUnknown') : t('token:page.account', { login })
-      }
+      title={text('title')}
+      account={text('account')}
       back={{ to: '/verwaltung/konten', label: t('token:page.backToUsers') }}
       isOwn={false}
       listPath={`/api/v1/admin/users/${encodeURIComponent(id)}/tokens`}

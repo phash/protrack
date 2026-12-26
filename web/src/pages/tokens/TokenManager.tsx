@@ -22,7 +22,10 @@ function RevokeDialog(props: {
   const { t } = useTranslation(['token', 'project']);
   const { token, account, busy } = props;
   // Namen sind nicht eindeutig; das Datum unterscheidet zwei gleiche.
-  const text = t('token:revoke.text', { name: token.name, date: formatCreated(token.createdAt) });
+  const text = t(token.valid ? 'token:revoke.text' : 'token:revoke.textExpired', {
+    name: token.name,
+    date: formatCreated(token.createdAt),
+  });
   return (
     <Dialog
       title={t('token:revoke.title')}

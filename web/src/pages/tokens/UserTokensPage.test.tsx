@@ -24,7 +24,7 @@ async function open(
     if (call.path === '/api/v1/admin/users/u1/tokens') return { json: [VALID, EXPIRED] };
     return { status: 204 };
   });
-  await renderApp(
+  const { unmount } = await renderApp(
     <>
       <Link to="/verwaltung/konten/u2/tokens">Zu Bob</Link>
       <Routes>
@@ -33,7 +33,7 @@ async function open(
     </>,
     '/verwaltung/konten/u1/tokens',
   );
-  return { calls, user: userEvent.setup() };
+  return { calls, unmount, user: userEvent.setup() };
 }
 
 test('zeigt die Tokens des Kontos ohne Anlegen und widerruft über den Pfad der Verwaltung', async () => {
@@ -60,6 +60,27 @@ test('unbekanntes Konto zeigt den Fehler', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Das Konto wurde nicht gefunden.');
 });
 
+test('„Konto unbekannt“ steht erst da, wenn der Name nicht zu laden ist', async () => {
+  for (const reply of [{ json: [] }, problem(500, 'server.error')]) {
+    let answer: (reply: MockReply) => void = () => undefined;
+    const { unmount } = await open((call) =>
+      call.path === '/api/v1/admin/users'
+        ? new Promise((resolve) => (answer = resolve))
+        : undefined,
+    );
+    await screen.findByRole('list', { name: 'Gültig' });
+    expect(
+      screen.getByRole('heading', { name: 'Zugangstokens: Name des Kontos wird geladen …' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/unbekannt/)).toBeNull();
+    await act(async () => answer(reply));
+    expect(
+      await screen.findByRole('heading', { name: 'Zugangstokens: Konto unbekannt' }),
+    ).toBeInTheDocument();
+    unmount();
+  }
+});
+
 test('beim Wechsel zum nächsten Konto steht nie der Name des vorigen da', async () => {
   const BOB = { ...ADA, id: 'u2', login: 'bob' };
   let isSlow = false;
@@ -74,10 +95,12 @@ test('beim Wechsel zum nächsten Konto steht nie der Name des vorigen da', async
   isSlow = true;
   await user.click(screen.getByRole('link', { name: 'Zu Bob' }));
   expect(
-    screen.getByRole('heading', { name: 'Zugangstokens: Konto unbekannt' }),
+    screen.getByRole('heading', { name: 'Zugangstokens: Name des Kontos wird geladen …' }),
   ).toBeInTheDocument();
   await user.click(await screen.findByRole('button', { name: 'Widerrufen: Nachtlauf' }));
-  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/Konto unbekannt/);
+  expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+    /Name des Kontos wird geladen/,
+  );
   await act(async () => answer({ json: [ADA, BOB] }));
   expect(await screen.findByRole('heading', { name: 'Zugangstokens von bob' })).toBeInTheDocument();
   expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/Konto bob/);

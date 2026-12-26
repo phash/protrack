@@ -1644,7 +1644,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CreateProjectRequest"
+                "$ref" : "#/components/schemas/NewProject"
               }
             }
           }
@@ -1737,7 +1737,7 @@
         "operationId" : "adminProjectUpdate",
         "tags" : [ "project" ],
         "summary" : "Name und Zeitzone eines Projekts ändern",
-        "description" : "Ein fehlendes Feld bleibt, wie es ist.",
+        "description" : "Ein fehlendes Feld und `null` ändern nichts.",
         "x-token-access" : {
           "open" : false
         },
@@ -1758,7 +1758,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/UpdateProjectRequest"
+                "$ref" : "#/components/schemas/ProjectChange"
               }
             }
           }
@@ -2595,7 +2595,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ClearanceRequest"
+                "$ref" : "#/components/schemas/ClearanceChange"
               }
             }
           }
@@ -6406,7 +6406,7 @@
         "operationId" : "projectTokenList",
         "tags" : [ "project" ],
         "summary" : "Tokens, die im Projekt gewirkt haben",
-        "description" : "Gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.",
+        "description" : "Gültige zuerst, dann beendete; in beiden Gruppen gesperrte zuerst, dann nach letzter Nutzung. Höchstens 100.",
         "x-token-access" : {
           "open" : false
         },
@@ -10853,7 +10853,7 @@
           "lastUsedAt" : {
             "type" : [ "string", "null" ],
             "format" : "date-time",
-            "description" : "Späteste Nutzung über alle Projekte, auf eine Minute genau; `null` ohne Nutzung. Aufrufe ohne Projekt (`me`, `openapi.json`) zählen nicht."
+            "description" : "Späteste Nutzung über alle Projekte, auf eine Minute genau; `null` ohne Nutzung. Die Liste der Projekte (`GET /projects`) und Aufrufe ohne Projekt (`me`, `openapi.json`) zählen nicht."
           },
           "valid" : {
             "type" : "boolean",
@@ -11043,12 +11043,15 @@
           }
         }
       },
-      "ClearanceRequest" : {
+      "ClearanceChange" : {
         "type" : "object",
+        "required" : [ "levelId" ],
+        "additionalProperties" : false,
         "properties" : {
           "levelId" : {
             "type" : [ "string", "null" ],
-            "format" : "uuid"
+            "format" : "uuid",
+            "description" : "`null` löscht die Freigabe."
           }
         }
       },
@@ -11135,36 +11138,6 @@
           },
           "name" : {
             "type" : "string"
-          }
-        }
-      },
-      "CreateProjectRequest" : {
-        "type" : "object",
-        "required" : [ "key", "name", "timeZone", "permissionSchemeId", "securitySchemeId" ],
-        "properties" : {
-          "key" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "timeZone" : {
-            "type" : "string"
-          },
-          "permissionSchemeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "securitySchemeId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "lead" : {
-            "oneOf" : [ {
-              "$ref" : "#/components/schemas/Membership"
-            }, {
-              "type" : "null"
-            } ]
           }
         }
       },
@@ -11784,6 +11757,38 @@
           }
         }
       },
+      "NewProject" : {
+        "type" : "object",
+        "required" : [ "key", "name", "timeZone", "permissionSchemeId", "securitySchemeId" ],
+        "additionalProperties" : false,
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "permissionSchemeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "securitySchemeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lead" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/ProjectLead"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Erstes Mitglied; seine Rolle muss im Rechteschema „verwalten“ haben."
+          }
+        }
+      },
       "NewToken" : {
         "type" : "object",
         "description" : "Entweder `allProjects: true` oder `projectIds`.",
@@ -12102,6 +12107,33 @@
             "format" : "uuid"
           },
           "defaultLevelId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "ProjectChange" : {
+        "type" : "object",
+        "additionalProperties" : false,
+        "properties" : {
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "timeZone" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
+      "ProjectLead" : {
+        "type" : "object",
+        "required" : [ "roleId", "groupId" ],
+        "additionalProperties" : false,
+        "properties" : {
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "groupId" : {
             "type" : "string",
             "format" : "uuid"
           }
@@ -12743,17 +12775,6 @@
             "type" : "string",
             "pattern" : "^[a-z][a-z0-9_]{0,39}$",
             "description" : "`key` eines Übergangs aus `GET …/workflow`."
-          }
-        }
-      },
-      "UpdateProjectRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : [ "string", "null" ]
-          },
-          "timeZone" : {
-            "type" : [ "string", "null" ]
           }
         }
       },

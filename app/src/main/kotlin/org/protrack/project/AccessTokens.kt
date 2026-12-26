@@ -142,8 +142,8 @@ interface AccessTokens {
     ): Set<UUID>
 
     /**
-     * Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.
-     * Projektrechte prüft sie nicht; das macht der Aufrufer (`ProjectGuard`), wie bei [block].
+     * Tokens, die im Projekt gewirkt haben: gültige zuerst, dann beendete, in beiden Gruppen gesperrte zuerst, dann nach letzter
+     * Nutzung; höchstens 100. Projektrechte prüft sie nicht; das macht der Aufrufer (`ProjectGuard`), wie bei [block].
      */
     fun usedIn(projectId: UUID): List<UsedToken>
 

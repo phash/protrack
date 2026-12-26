@@ -51,10 +51,10 @@ class ProjectTokenController(
     private val guard: ProjectGuard,
     private val currentActor: CurrentActor,
 ) {
-    /** Gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100. */
+    /** Gültige zuerst, dann beendete; in beiden Gruppen gesperrte zuerst, dann nach letzter Nutzung. Höchstens 100. */
     @ApiDoc(
         "Tokens, die im Projekt gewirkt haben",
-        description = "Gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.",
+        description = "Gültige zuerst, dann beendete; in beiden Gruppen gesperrte zuerst, dann nach letzter Nutzung. Höchstens 100.",
     )
     @ApiErrors("auth.forbidden")
     @GetMapping

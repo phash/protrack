@@ -177,7 +177,7 @@ class OpenApiTest : AccessTokensTestBase() {
         assertThat(overview).contains(repeatable.map { "`${it.id}`" }).contains("höchstens 100", "Suche höchstens 200", "`server.error`")
         assertThat(overview).contains("`request.invalid`", "`query.invalid`", "`field.validationInvalid`")
         val used = field("AccessTokenResponse", "lastUsedAt")["description"].stringValue()
-        assertThat(used).contains("eine Minute", "`me`", "`openapi.json`")
+        assertThat(used).contains("eine Minute", "`me`", "`openapi.json`", "`GET /projects`")
     }
 
     /** Das Repository ist öffentlich, und die Datei soll auf jedem Rechner gleich entstehen. */

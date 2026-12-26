@@ -256,7 +256,7 @@ class JdbcAccessTokens(
                   JOIN access_token t ON t.id = u.token_id
                   LEFT JOIN project_token_block b ON b.project_id = u.project_id AND b.token_id = u.token_id
                  WHERE u.project_id = :projectId
-                 ORDER BY (b.token_id IS NOT NULL AND $VALID) DESC, u.last_used_at DESC, t.id
+                 ORDER BY ($VALID) DESC, (b.token_id IS NOT NULL) DESC, u.last_used_at DESC, t.id
                  LIMIT $MAX_LISTED
                 """.trimIndent(),
             ).param("projectId", projectId)

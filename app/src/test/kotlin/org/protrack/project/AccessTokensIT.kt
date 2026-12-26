@@ -335,6 +335,22 @@ class AccessTokensIT : AccessTokensTestBase() {
         assertThat(tokens.usedIn(project.id).associate { it.tokenId to it.isValid }).isEqualTo(expected)
     }
 
+    /** Sonst verdrängten beendete Tokens einen gültigen aus der Liste, und niemand könnte ihn sperren. */
+    @Test
+    fun `a project lists valid tokens first, then blocked ones, then by latest use`() {
+        val at = Instant.parse("2026-12-26T08:00:00Z")
+        val ended = List(101) { data.token(anna.id) }
+        ended.forEachIndexed { i, id -> data.tokenUse(project.id, id, at.plusSeconds(i.toLong())) }
+        jdbc.sql("UPDATE access_token SET revoked_at = now()").update()
+        val (blocked, older, newer) = List(3) { tokens.create(caller(anna), everything).token.id }
+        listOf(blocked, older, newer).forEachIndexed { i, id -> data.tokenUse(project.id, id, at.minusSeconds(60L - i)) }
+        for (id in listOf(blocked, ended.first())) tokens.block(bert, project.id, id)
+
+        val listed = tokens.usedIn(project.id).map { it.tokenId }
+
+        assertThat(listed).isEqualTo(listOf(blocked, newer, older, ended.first()) + ended.drop(5).reversed())
+    }
+
     private fun schemeOf(column: String) =
         jdbc
             .sql("SELECT $column FROM project WHERE id = :id")

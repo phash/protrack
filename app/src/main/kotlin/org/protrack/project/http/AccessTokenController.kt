@@ -40,8 +40,8 @@ data class AccessTokenResponse(
     val expiresAt: Instant,
     val revokedAt: Instant?,
     @Described(
-        "Späteste Nutzung über alle Projekte, auf eine Minute genau; `null` ohne Nutzung. Aufrufe ohne Projekt (`me`, `openapi.json`) " +
-            "zählen nicht.",
+        "Späteste Nutzung über alle Projekte, auf eine Minute genau; `null` ohne Nutzung. Die Liste der Projekte (`GET /projects`) und " +
+            "Aufrufe ohne Projekt (`me`, `openapi.json`) zählen nicht.",
     )
     val lastUsedAt: Instant?,
     @Described("Weder abgelaufen noch widerrufen, gemessen mit der Uhr des Servers.")
