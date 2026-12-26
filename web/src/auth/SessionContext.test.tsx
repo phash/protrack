@@ -160,8 +160,8 @@ test('ein abgelehntes Schreiben zeigt seinen Fehler, wird nicht wiederholt, und 
   const s = server([{ json: ADA }], () => REQUIRED);
   const user = await openPage();
   await click(user, 'Schreiben');
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('401 auth.required'));
-  await waitFor(() => expect(s.checks()).toBe(1));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('401 client.notSaved'));
+  expect(s.checks()).toBe(1);
   expectSamePage();
   expect(s.count('/a')).toBe(1);
 });

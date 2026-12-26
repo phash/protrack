@@ -133,5 +133,11 @@ export const API_ERROR_KEYS = [
   'workflow.transitionUnknown',
 ] as const;
 
-/** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */
+/** Netzfehler oder Antwort ohne `problem+json`. */
 export const UNKNOWN_ERROR_KEY = 'client.unknown';
+
+/** Der Server hat ein Schreiben mit 401 abgelehnt, aber die Sitzung lebt weiter; ein neuer Versuch gelingt. */
+export const NOT_SAVED_KEY = 'client.notSaved';
+
+/** Schlüssel, die nur die Oberfläche erzeugt. */
+export const CLIENT_ERROR_KEYS = [UNKNOWN_ERROR_KEY, NOT_SAVED_KEY] as const;

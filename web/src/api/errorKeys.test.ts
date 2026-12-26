@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import errors from '../locales/de/errors.json';
-import { API_ERROR_KEYS } from './errorKeys';
+import { API_ERROR_KEYS, CLIENT_ERROR_KEYS } from './errorKeys';
 
 test('every error key used by the API exists in errors.json', () => {
   const catalog = errors as Record<string, Record<string, string>>;
-  for (const key of API_ERROR_KEYS) {
+  for (const key of [...API_ERROR_KEYS, ...CLIENT_ERROR_KEYS]) {
     const [area, name] = key.split('.') as [string, string];
     expect(catalog[area]?.[name], key).toEqual(expect.any(String));
   }

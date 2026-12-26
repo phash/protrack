@@ -62,7 +62,7 @@ function LinkDialog(props: { link: IssuedLink; onClose(): void }): JSX.Element {
 }
 
 export function UsersPage(): JSX.Element {
-  const { t } = useTranslation(['admin']);
+  const { t } = useTranslation(['admin', 'token']);
   const errorText = useErrorText();
   const [users, setUsers] = useState<ManagedAccount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -259,7 +259,13 @@ export function UsersPage(): JSX.Element {
                     >
                       {t('admin:users.issueLink')}
                     </button>
-                  )}
+                  )}{' '}
+                  <Link
+                    to={`/verwaltung/konten/${account.id}/tokens`}
+                    aria-label={label(t('token:page.manage'), account)}
+                  >
+                    {t('token:page.manage')}
+                  </Link>
                 </td>
               </tr>
             ))}

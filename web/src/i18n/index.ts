@@ -6,6 +6,7 @@ import errors from '../locales/de/errors.json';
 import gantt from '../locales/de/gantt.json';
 import project from '../locales/de/project.json';
 import search from '../locales/de/search.json';
+import token from '../locales/de/token.json';
 import workflow from '../locales/de/workflow.json';
 import workitem from '../locales/de/workitem.json';
 
@@ -19,10 +20,11 @@ export const NAMESPACES = [
   'workitem',
   'workflow',
   'search',
+  'token',
 ] as const;
 
 const resources = {
-  de: { common, gantt, auth, errors, admin, project, workitem, workflow, search },
+  de: { common, gantt, auth, errors, admin, project, workitem, workflow, search, token },
 };
 
 function onMissingKey(_lngs: readonly string[], ns: string, key: string): void {

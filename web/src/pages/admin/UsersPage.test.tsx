@@ -182,3 +182,12 @@ test('Link erzeugen sendet bei zweitem Klick während der Anfrage keinen zweiten
   expect(await screen.findByRole('dialog', { name: 'Link für ada' })).toBeInTheDocument();
   expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1);
 });
+
+test('jedes Konto führt zu seinen Zugangstokens', async () => {
+  api(() => undefined);
+  await renderApp(page(), '/verwaltung/konten');
+  expect(await screen.findByRole('link', { name: 'Zugangstokens: bob' })).toHaveAttribute(
+    'href',
+    '/verwaltung/konten/u2/tokens',
+  );
+});

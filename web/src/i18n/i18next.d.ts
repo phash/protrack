@@ -6,6 +6,7 @@ import type errors from '../locales/de/errors.json';
 import type gantt from '../locales/de/gantt.json';
 import type project from '../locales/de/project.json';
 import type search from '../locales/de/search.json';
+import type token from '../locales/de/token.json';
 import type workflow from '../locales/de/workflow.json';
 import type workitem from '../locales/de/workitem.json';
 
@@ -22,6 +23,7 @@ declare module 'i18next' {
       workitem: typeof workitem;
       workflow: typeof workflow;
       search: typeof search;
+      token: typeof token;
     };
   }
 }

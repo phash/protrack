@@ -32,6 +32,7 @@
     "notFound": "Die Gruppe wurde nicht gefunden."
   },
   "client": {
+    "notSaved": "Nicht gespeichert. Bitte noch einmal versuchen.",
     "unknown": "Es ist ein unerwarteter Fehler aufgetreten. Bitte versuchen Sie es erneut."
   },
   "agentLimit": {

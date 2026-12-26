@@ -1,4 +1,4 @@
-import { apiFetch } from '../../api/client';
+import { apiFetch, apiQuery } from '../../api/client';
 import type { Filter } from './queryUrl';
 
 export interface QueryOption {
@@ -120,7 +120,7 @@ export function queryApi(projectKey: string | null): QueryApi {
         signal,
       ),
     search: (filter, page, signal) =>
-      enqueue(() => apiFetch('POST', `${base}/query`, { ...filter, ...page }), signal),
+      enqueue(() => apiQuery(`${base}/query`, { ...filter, ...page }), signal),
   };
 }
 

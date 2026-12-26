@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ApiError, apiFetch, onSessionRequired } from './client';
+import { ApiError, apiFetch, apiQuery, onSessionRequired } from './client';
 import { Decimal } from './decimal';
 import { mockFetch, problem } from '../test/mockFetch';
 
@@ -120,6 +120,39 @@ test('onSessionRequired meldet 401 auth.required, nicht andere Fehler, und läss
   unsubscribe();
   await expect(apiFetch('GET', '/required')).rejects.toMatchObject({ status: 401 });
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test('lebt die Sitzung nach 401 weiter, wird nur eine Abfrage wiederholt, mit dem neuen CSRF-Token', async () => {
+  document.cookie = 'XSRF-TOKEN=alt; path=/';
+  const unsubscribe = onSessionRequired(() => {
+    document.cookie = 'XSRF-TOKEN=neu; path=/';
+    return Promise.resolve(true);
+  });
+  const { calls } = mockFetch((call) =>
+    call.headers['X-XSRF-TOKEN'] === 'neu' ? { json: { rows: [] } } : problem(401, 'auth.required'),
+  );
+  await expect(apiQuery('/query', { count: true })).resolves.toEqual({ rows: [] });
+  expect(calls.map((c) => [c.method, c.body])).toEqual([
+    ['POST', { count: true }],
+    ['POST', { count: true }],
+  ]);
+  document.cookie = 'XSRF-TOKEN=alt; path=/';
+  await expect(apiFetch('POST', '/x', {})).rejects.toMatchObject({
+    status: 401,
+    key: 'client.notSaved',
+  });
+  expect(calls).toHaveLength(3);
+  unsubscribe();
+});
+
+test('ist die Sitzung zu Ende, behält auch eine Abfrage ihr 401 und wird nicht wiederholt', async () => {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  const unsubscribe = onSessionRequired(() => Promise.resolve(false));
+  const { calls } = mockFetch(() => problem(401, 'auth.required'));
+  await expect(apiQuery('/query', {})).rejects.toMatchObject({ key: 'auth.required' });
+  await expect(apiFetch('PUT', '/x', {})).rejects.toMatchObject({ key: 'auth.required' });
+  expect(calls).toHaveLength(2);
+  unsubscribe();
 });
 
 test('If-Match und Dezimalzahlen gehen unverändert hinaus', async () => {

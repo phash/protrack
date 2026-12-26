@@ -1,12 +1,13 @@
-import { useState, type FormEvent, type JSX } from 'react';
+import { useEffect, useState, type FormEvent, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useSession } from '../auth/SessionContext';
+import { loadTokens, OWN_TOKENS } from './tokens/tokenApi';
 
 export function AccountPage(): JSX.Element | null {
-  const { t } = useTranslation(['auth', 'search']);
+  const { t } = useTranslation(['auth', 'search', 'token']);
   const errorText = useErrorText();
   const { account, logout } = useSession();
   const navigate = useNavigate();
@@ -15,25 +16,58 @@ export function AccountPage(): JSX.Element | null {
   const [confirmation, setConfirmation] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [changed, setChanged] = useState(false);
+  /** Was nach dem Wechsel mit den Zugangstokens gilt; null: nichts geändert. */
+  const [changed, setChanged] = useState<'plain' | 'revoked' | 'kept' | null>(null);
+  /** null, solange die Zahl der gültigen Tokens unbekannt ist. */
+  const [validTokens, setValidTokens] = useState<number | null>(null);
+  const [isCountFailed, setIsCountFailed] = useState(false);
+  const [revokeTokens, setRevokeTokens] = useState(false);
+  const [countRequest, setCountRequest] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    loadTokens(OWN_TOKENS)
+      .then(({ valid }) => {
+        if (!active) return;
+        setValidTokens(valid.length);
+        setIsCountFailed(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setValidTokens(null);
+        setIsCountFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [countRequest]);
 
   if (account === null) return null;
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     setError(null);
-    setChanged(false);
+    setChanged(null);
     if (newPassword !== confirmation) {
       setError(t('auth:account.mismatch'));
       return;
     }
     setSubmitting(true);
     try {
-      await apiFetch<void>('PUT', '/api/v1/session/password', { oldPassword, newPassword });
+      // Ohne gültige Tokens steht kein Kästchen da; ein früherer Haken gilt dann nicht.
+      const isRevoking = revokeTokens && validTokens !== 0;
+      await apiFetch<void>('PUT', '/api/v1/session/password', {
+        oldPassword,
+        newPassword,
+        revokeTokens: isRevoking,
+      });
       setOldPassword('');
       setNewPassword('');
       setConfirmation('');
-      setChanged(true);
+      setRevokeTokens(false);
+      setChanged(isRevoking ? 'revoked' : (validTokens ?? 0) > 0 ? 'kept' : 'plain');
+      if (isRevoking) setValidTokens(0);
+      setCountRequest((n) => n + 1);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -61,7 +95,8 @@ export function AccountPage(): JSX.Element | null {
       </dl>
       <nav aria-label={t('auth:account.mainNav')}>
         <Link to="/projekte">{t('auth:account.projects')}</Link>{' '}
-        <Link to="/suche">{t('search:page.nav')}</Link>
+        <Link to="/suche">{t('search:page.nav')}</Link>{' '}
+        <Link to="/konto/tokens">{t('token:page.manage')}</Link>
       </nav>
       {account.isAdmin && (
         <nav aria-label={t('auth:account.adminNav')}>
@@ -119,8 +154,36 @@ export function AccountPage(): JSX.Element | null {
             />
           </label>
         </p>
+        {validTokens === 0 ? (
+          <p>{t('token:password.none')}</p>
+        ) : (
+          <>
+            <p>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-describedby="revoke-tokens-hint"
+                  checked={revokeTokens}
+                  onChange={(e) => setRevokeTokens(e.target.checked)}
+                />
+                {validTokens === null
+                  ? t('token:password.revoke')
+                  : t('token:password.revokeCount', { count: validTokens })}
+              </label>
+            </p>
+            <p id="revoke-tokens-hint">
+              {t('token:password.hint')}
+              {isCountFailed && <> {t('token:password.countFailed')}</>}
+            </p>
+          </>
+        )}
         {error !== null && <p role="alert">{error}</p>}
-        {changed && <p role="status">{t('auth:account.changed')}</p>}
+        {changed !== null && (
+          <p role="status">
+            {t('auth:account.changed')}
+            {changed !== 'plain' && <> {t(`token:password.${changed}`)}</>}
+          </p>
+        )}
         <button type="submit" disabled={submitting}>
           {submitting ? t('auth:account.submitting') : t('auth:account.submit')}
         </button>

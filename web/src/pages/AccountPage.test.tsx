@@ -2,8 +2,9 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Route, Routes } from 'react-router';
-import { mockFetch, problem } from '../test/mockFetch';
+import { mockFetch, problem, type MockReply } from '../test/mockFetch';
 import { renderApp } from '../test/renderApp';
+import { EXPIRED, REVOKED, token } from '../test/tokens';
 import { AccountPage } from './AccountPage';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -106,4 +107,67 @@ test('account page verlinkt die Suche für jeden Angemeldeten', async () => {
   mockFetch(() => ({ json: ADA }));
   await renderApp(page(), '/konto');
   expect(await screen.findByRole('link', { name: 'Suche' })).toHaveAttribute('href', '/suche');
+});
+
+/** Konto mit zwei gültigen, einem abgelaufenen und einem widerrufenen Token. */
+function withTokens(tokens: () => MockReply) {
+  document.cookie = 'XSRF-TOKEN=t; path=/';
+  return mockFetch((call) => {
+    if (call.method === 'PUT') return { status: 204 };
+    return call.path === '/api/v1/tokens' ? tokens() : { json: ADA };
+  });
+}
+const TWO_VALID = [token({ id: 'a' }), token({ id: 'b' }), EXPIRED, REVOKED];
+
+async function changePassword(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText('Bisheriges Passwort'), 'altes-passwort-12');
+  await user.type(screen.getByLabelText('Neues Passwort'), 'neues-passwort-123');
+  await user.type(screen.getByLabelText('Neues Passwort wiederholen'), 'neues-passwort-123');
+  await user.click(screen.getByRole('button', { name: 'Passwort ändern' }));
+}
+
+test('account page verlinkt die Zugangstokens', async () => {
+  withTokens(() => ({ json: [] }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Zugangstokens' })).toHaveAttribute(
+    'href',
+    '/konto/tokens',
+  );
+});
+
+test('Passwortwechsel zählt die gültigen Tokens und behält sie ohne Haken', async () => {
+  const { calls } = withTokens(() => ({ json: TWO_VALID }));
+  await renderApp(page(), '/konto');
+  const box = await screen.findByRole('checkbox', { name: /Zugangstokens widerrufen.*gültig: 2/ });
+  expect(box).not.toBeChecked();
+  await changePassword(userEvent.setup());
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Das Passwort wurde geändert. Ihre Zugangstokens gelten weiter.',
+  );
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ revokeTokens: false });
+});
+
+test('Passwortwechsel mit Haken widerruft alle, sagt es und zählt neu', async () => {
+  let isRevoked = false;
+  const { calls } = withTokens(() => ({ json: isRevoked ? [REVOKED] : TWO_VALID }));
+  await renderApp(page(), '/konto');
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('checkbox', { name: /gültig: 2/ }));
+  isRevoked = true;
+  await changePassword(user);
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Alle Ihre Zugangstokens sind widerrufen.',
+  );
+  expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({ revokeTokens: true });
+  expect(await screen.findByText('Sie haben zurzeit keine gültigen Zugangstokens.')).toBeVisible();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+test('lässt sich die Zahl nicht laden, bleibt die Wahl', async () => {
+  withTokens(() => problem(500, 'server.error'));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByText(/Zahl der gültigen Tokens ließ sich nicht laden/)).toBeVisible();
+  expect(
+    screen.getByRole('checkbox', { name: 'Auch alle Zugangstokens widerrufen' }),
+  ).toBeEnabled();
 });

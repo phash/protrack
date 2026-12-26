@@ -229,3 +229,12 @@ test('Suche: ein langer Filter aus dem Verlauf übersteht die Anmeldung', async 
     expect(calls.find((c) => c.path === '/api/v1/work-items/query')?.body).toMatchObject({ where }),
   );
 });
+
+test('Zugangstokens: eigene für jeden Angemeldeten, die eines Kontos nur für Administratoren', async () => {
+  mockFetch((call) => ({ json: call.path === '/api/v1/session' ? ADA : [] }));
+  const { unmount } = await renderAt('/konto/tokens');
+  expect(await screen.findByRole('heading', { name: 'Zugangstokens' })).toBeInTheDocument();
+  unmount();
+  await renderAt('/verwaltung/konten/u1/tokens');
+  expect(await screen.findByRole('heading', { name: 'Kein Zugriff' })).toBeInTheDocument();
+});

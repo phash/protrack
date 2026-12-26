@@ -5,6 +5,7 @@ import { Link, Route, Routes } from 'react-router';
 import { mockFetch, problem, type MockCall, type MockReply } from '../test/mockFetch';
 import { renderApp } from '../test/renderApp';
 import { COLOR, CUSTOMER } from '../test/fields';
+import { usedToken } from '../test/tokens';
 import { CHANGE, RISK } from '../test/workItemTypes';
 import { DEFAULT, OWN, workflowBinding } from '../test/workflows';
 import { AGENT_BLOCKED_ACTIONS } from './agentLimit';
@@ -71,6 +72,8 @@ function api(
         return { json: [DEFAULT, OWN] };
       case '/api/v1/projects/PT/workflow-bindings':
         return { json: [workflowBinding('t-change', { otherTickets: 0 })] };
+      case '/api/v1/projects/PT/tokens':
+        return { json: [] };
       default:
         return { status: 404 };
     }
@@ -402,4 +405,61 @@ test('wer sich das Verwalten selbst nimmt, sieht danach die Einstellungen nicht 
   expect(await screen.findByText('Dafür fehlt die Berechtigung.')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+});
+
+const TOKENS = '/api/v1/projects/PT/tokens';
+
+test('Tokens im Projekt: sperren und freigeben, mit Hinweis auf Suchen und Reichweite', async () => {
+  let isBlocked = false;
+  const { calls } = api({}, (call) => {
+    if (call.path === `${TOKENS}/k1/block`) isBlocked = call.method === 'PUT';
+    return call.path === TOKENS ? { json: [usedToken({ isBlocked })] } : undefined;
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const user = userEvent.setup();
+  const section = await screen.findByRole('region', { name: 'Zugangstokens in diesem Projekt' });
+  expect(section).toHaveTextContent('Auch reine Suchen zählen');
+  expect(section).toHaveTextContent('nur für dieses Projekt');
+  const block = await within(section).findByRole('button', {
+    name: 'Sperren: Nachtlauf (Ada Lovelace)',
+  });
+  await user.click(block);
+  expect(await within(section).findByText('„Nachtlauf“ ist hier gesperrt.')).toBeInTheDocument();
+  const allow = await within(section).findByRole('button', {
+    name: 'Freigeben: Nachtlauf (Ada Lovelace)',
+  });
+  expect(allow).toHaveFocus();
+  await user.click(allow);
+  expect(await within(section).findByText('„Nachtlauf“ ist hier freigegeben.')).toBeInTheDocument();
+  expect(calls.filter((c) => c.path.endsWith('/block')).map((c) => c.method)).toEqual([
+    'PUT',
+    'DELETE',
+  ]);
+});
+
+test('Tokens im Projekt: leer, und ein Fehler lässt die übrigen Einstellungen stehen', async () => {
+  let fails = false;
+  api({}, (call) => (call.path === TOKENS && fails ? problem(500, 'server.error') : undefined));
+  const { unmount } = await renderApp(page(), '/projekte/PT/einstellungen');
+  expect(await screen.findByText(/hat noch kein Zugangstoken/)).toBeInTheDocument();
+  unmount();
+  fails = true;
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const section = await screen.findByRole('region', { name: 'Zugangstokens in diesem Projekt' });
+  expect(await within(section).findByRole('alert')).toHaveTextContent('Fehler');
+  expect(within(section).queryByText(/hat noch kein Zugangstoken/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Agentengrenze speichern' })).toBeEnabled();
+});
+
+test('Tokens im Projekt: scheitert das Sperren, bleibt der Stand und der Fehler steht dort', async () => {
+  api({}, (call) => {
+    if (call.method === 'PUT' && call.path.endsWith('/block'))
+      return problem(404, 'token.notFound');
+    return call.path === TOKENS ? { json: [usedToken({})] } : undefined;
+  });
+  await renderApp(page(), '/projekte/PT/einstellungen');
+  const section = await screen.findByRole('region', { name: 'Zugangstokens in diesem Projekt' });
+  await userEvent.setup().click(await within(section).findByRole('button', { name: /^Sperren/ }));
+  expect(await within(section).findByRole('alert')).toHaveTextContent('nicht gefunden');
+  expect(within(section).queryByText(/ist hier gesperrt/)).toBeNull();
 });
