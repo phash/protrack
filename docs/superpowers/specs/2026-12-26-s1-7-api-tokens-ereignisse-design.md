@@ -138,7 +138,8 @@ Tokens prüft, ergibt keinen Zyklus. Tabellen: `access_token`,
 `access_token_project`, `access_token_action`, `project_token_block`, `project_token_use` (höchstens eine Schreibung je Minute, nach
 der Anfrage in eigener Transaktion). Als Wirken in einem Projekt zählt jeder Aufruf, der dort „ansehen“ durfte, gleich mit welchem Status er endet;
 sonst könnte ein Token der Aufzeichnung und damit der Projektsperre ausweichen. Eine Suche über alle Projekte zählt, wie
-`query-fields` und `query-people` ohne Projekt, in jedem Projekt, das der Token dabei lesen durfte, auch ohne Treffer: Schon die Trefferzahl verrät Inhalte. `activity.token_id`
+`query-fields` und `query-people` ohne Projekt, in jedem Projekt, das der Token dabei lesen durfte, auch ohne Treffer: Schon die Trefferzahl verrät Inhalte.
+Nicht gezählt werden `me`, `GET /projects` und `openapi.json`: Sie nennen nur Stammdaten der Projekte, keine Tickets. `activity.token_id`
 und Kommentare bekommen einen Fremdschlüssel mit `ON DELETE RESTRICT`.
 
 Neues Modul `platform`: kennt nur `common`, darf von allen Fachmodulen benutzt werden und besitzt `idempotency_key`, in Teil 2 die Outbox. Token und Konto
