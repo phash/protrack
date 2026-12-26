@@ -10,9 +10,13 @@ import org.protrack.identity.http.xsrf
 import org.protrack.project.AgentLimitMode
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
+import org.protrack.workflow.WorkflowModelRegistry
+import org.protrack.workflow.WorkflowTestModels
 import org.protrack.workflow.http.PROJECT
 import org.protrack.workflow.http.REV1
 import org.protrack.workflow.http.WorkflowApiTestBase
+import org.protrack.workflow.internal.BpmnGenerator
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.http.HttpMethod
@@ -32,6 +36,8 @@ import java.util.UUID
 /** Schlüssel für die vier Aufrufe, die etwas anlegen oder auslösen (Spec S1-7 4.5). Gleichzeitiges prüft [IdempotencyConcurrencyIT]. */
 @ExtendWith(OutputCaptureExtension::class)
 class IdempotencyIT : WorkflowApiTestBase() {
+    @Autowired lateinit var registry: WorkflowModelRegistry
+
     private lateinit var s: Setup
     private lateinit var miaToken: Pair<UUID, String>
     private lateinit var agent: Caller
@@ -384,6 +390,40 @@ class IdempotencyIT : WorkflowApiTestBase() {
         assertThat(output.all).doesNotContain(secret)
         // PostgreSQL schreibt Bytes als Hexziffern.
         assertThat(rows().toString()).doesNotContain(secret, secret.toByteArray().toHexString())
+    }
+
+    /** Mit einer Frist hält die Engine je Ticket eine Prozessinstanz; sie muss mit dem Ticket verschwinden. */
+    @Test
+    fun `a ticket with a deadline is created once, and a failure leaves no process behind`() {
+        val timed = WorkflowTestModels.withTimer(WorkflowTestModels.simple())
+        registry.register(timed, BpmnGenerator.toBpmnXml(timed))
+        data.workflowBinding(s.epic, timed.definitionId)
+        val instances = { count("act_ru_execution WHERE parent_id_ IS NULL") }
+        val others = instances()
+
+        val first = create().send(agent, "k").fresh()
+        assertThat(count("work_item_workflow WHERE process_instance_id IS NOT NULL")).isEqualTo(1)
+        assertThat(instances()).isEqualTo(others + 1)
+        assertThat(create().send(agent, "k").replay().tree).isEqualTo(first.tree)
+        assertThat(instances()).isEqualTo(others + 1)
+
+        val before = rows()
+        run("ALTER TABLE idempotency_key ADD CONSTRAINT test_fail CHECK (false) NOT VALID")
+        val error =
+            try {
+                catchThrowable { create().send(agent, "k2") }
+            } finally {
+                run("ALTER TABLE idempotency_key DROP CONSTRAINT test_fail")
+            }
+        assertThat(error).hasStackTraceContaining("test_fail")
+        assertThat(rows()).isEqualTo(before)
+        assertThat(instances()).isEqualTo(others + 1)
+
+        val second = create().send(agent, "k2").fresh()
+        assertThat(second.tree["number"]).isNotEqualTo(first.tree["number"])
+        assertThat(create().send(agent, "k2").replay().tree).isEqualTo(second.tree)
+        assertThat(instances()).isEqualTo(others + 2)
+        assertThat(count("work_item")).isEqualTo(2)
     }
 
     @Test

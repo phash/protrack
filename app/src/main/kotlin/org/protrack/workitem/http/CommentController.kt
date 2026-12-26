@@ -2,6 +2,7 @@ package org.protrack.workitem.http
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import org.protrack.common.http.JsonBody
+import org.protrack.common.http.PageLimit
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
 import org.protrack.common.http.TokenAccess
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
@@ -79,13 +81,18 @@ class CommentController(
     private val agents: AgentNames,
     private val idempotency: Idempotency,
 ) {
-    /** Alle Kommentare, die ältesten zuerst. */
+    /** Kommentare, die ältesten zuerst; [after] ist die ID des letzten Kommentars der vorigen Seite. */
     @TokenAccess("view")
     @GetMapping
     fun list(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
-    ): List<CommentResponse> = scope.tickets(key) { actor, projectId -> responses(comments.list(actor, projectId, number.value)) }
+        @RequestParam(required = false) after: PlainId?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
+    ): List<CommentResponse> =
+        scope.tickets(key) { actor, projectId ->
+            responses(comments.list(actor, projectId, number.value, after?.value, limit.value))
+        }
 
     /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
     @TokenAccess("edit")

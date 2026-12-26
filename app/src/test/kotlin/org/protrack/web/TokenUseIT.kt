@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.protrack.common.http.TokenAccess
 import org.protrack.project.AccessTokensTestBase
 import org.protrack.project.PermissionAction.VIEW
+import org.protrack.testsupport.LostAnswer
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
@@ -33,7 +34,7 @@ import java.util.UUID
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["spring.datasource.hikari.maximum-pool-size=1", "spring.datasource.hikari.connection-timeout=10000"],
 )
-@Import(TokenUseIT.Failing::class)
+@Import(TokenUseIT.Failing::class, LostAnswer::class)
 @ExtendWith(OutputCaptureExtension::class)
 class TokenUseIT : AccessTokensTestBase() {
     @RestController
@@ -60,7 +61,7 @@ class TokenUseIT : AccessTokensTestBase() {
         method: String = "GET",
         body: String? = null,
         secret: String = token.second,
-        accept: String = "*/*",
+        losesAnswer: Boolean = false,
     ): HttpResponse<String> {
         val request =
             HttpRequest
@@ -68,8 +69,8 @@ class TokenUseIT : AccessTokensTestBase() {
                 .timeout(Duration.ofSeconds(20))
                 .header("Authorization", "Bearer $secret")
                 .header("Content-Type", "application/json")
-                .header("Accept", accept)
                 .method(method, body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
+        if (losesAnswer) request.header(LostAnswer.HEADER, "1")
         if (method == "POST") request.header("Idempotency-Key", "${UUID.randomUUID()}")
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
@@ -131,23 +132,19 @@ class TokenUseIT : AccessTokensTestBase() {
         }
     }
 
-    /** Das Ticket ist festgeschrieben, bevor sich zeigt, dass niemand die Antwort schreiben kann; der Token muss trotzdem sperrbar sein. */
+    /** Das Ticket ist festgeschrieben, bevor das Schreiben der Antwort scheitert; der Token muss trotzdem sperrbar sein. */
     @Test
     fun `a write whose answer fails is recorded and the token can be blocked`() {
         val type = data.type("task")
-        for ((i, charset) in listOf("ISO-8859-1", "windows-1252").withIndex()) {
-            val agent = data.usableToken(anna.id)
-            val body = NEW.format(type)
-            val accept = "application/json;charset=$charset"
-            assertThat(send("/projects/PT/work-items", "POST", body, agent.second, accept).statusCode()).isEqualTo(500)
-            assertThat(jdbc.sql("SELECT count(*) FROM work_item").query(Int::class.java).single()).isEqualTo(i + 1)
-            awaitUse(agent.first)
+        val body = NEW.format(type)
+        assertThat(send("/projects/PT/work-items", "POST", body, losesAnswer = true).statusCode()).isEqualTo(500)
+        assertThat(jdbc.sql("SELECT count(*) FROM work_item").query(Int::class.java).single()).isEqualTo(1)
+        awaitUse()
 
-            tokens.block(bert, project.id, agent.first)
-            val next = send("/projects/PT/work-items", "POST", body, agent.second)
-            assertThat(next.statusCode()).isEqualTo(403)
-            assertThat(next.body()).contains(""""cause":"project"""")
-        }
+        tokens.block(bert, project.id, token.first)
+        val next = send("/projects/PT/work-items", "POST", body)
+        assertThat(next.statusCode()).isEqualTo(403)
+        assertThat(next.body()).contains(""""cause":"project"""")
     }
 
     @Test
@@ -241,7 +238,7 @@ class TokenUseIT : AccessTokensTestBase() {
         }
         jdbc.sql("DELETE FROM project_token_use").update()
         // Die Antwort lässt sich nicht schreiben; gelesen hat er trotzdem.
-        assertThat(send("/work-items/query", "POST", "{}", accept = "application/json;charset=ISO-8859-1").statusCode()).isEqualTo(500)
+        assertThat(send("/work-items/query", "POST", "{}", losesAnswer = true).statusCode()).isEqualTo(500)
         awaitUse()
     }
 

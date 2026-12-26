@@ -519,7 +519,7 @@ class WorkflowApiIT : WorkflowApiTestBase() {
         // Weit darüber, auch mehr, als eine Zeile der Datenbank fasste.
         refused(chain(3_000))
         refused(chain(2, 10_000))
-        refused(chain(2, name = "x".repeat(1_000_000)))
+        refused(chain(2, name = "x".repeat(600_000)))
         refused(chain(2, condition = condition(1_000_000)))
         val longName = call(POST, "$PROJECT/workflows", s.lea, draft("long", name = "x".repeat(101)))
         assertThat(longName.answer).isEqualTo(400 to "workflow.nameInvalid")

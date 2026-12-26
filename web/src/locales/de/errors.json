@@ -9,7 +9,8 @@
     "idempotencyKeyRequired": "Der Anfrage fehlt der Schlüssel für Wiederholungen (Idempotency-Key).",
     "idempotencyKeyReused": "Der Schlüssel für Wiederholungen (Idempotency-Key) gehört schon zu einer anderen Anfrage.",
     "ifMatchMissing": "Der Anfrage fehlt der Bearbeitungsstand (If-Match). Bitte laden Sie die Seite neu.",
-    "invalid": "Die Eingabe ist ungültig."
+    "invalid": "Die Eingabe ist ungültig.",
+    "tooLarge": "Die Anfrage ist zu groß (höchstens 2 MiB)."
   },
   "link": {
     "invalid": "Der Link ist ungültig, abgelaufen oder schon benutzt."
@@ -74,7 +75,8 @@
     "notAllowed": "Dieser Wechsel des Datentyps ist nicht vorgesehen.",
     "reportOutdated": "Die Werte haben sich seit dem Probelauf geändert. Bitte starten Sie den Probelauf erneut.",
     "tooLarge": "Zu viele Tickets tragen einen Wert zu diesem Feld (höchstens 100.000).",
-    "tooManyOptions": "Das Feld hätte mehr als 200 Auswahlwerte."
+    "tooManyOptions": "Das Feld hätte mehr als 200 Auswahlwerte.",
+    "tooSlow": "Die Umwandlung hat zu lange gedauert (über 5 Minuten). Es wurde nichts geändert."
   },
   "project": {
     "hasWorkItems": "Das Projekt hat noch Arbeitspakete.",

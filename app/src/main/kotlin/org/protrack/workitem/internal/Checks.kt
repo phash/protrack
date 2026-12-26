@@ -8,6 +8,13 @@ internal fun checkStorable(text: String) {
     if (!isStorable(text)) throw requestInvalid()
 }
 
+/** Einträge je Seite, für jede Liste. */
+private const val MAX_PAGE = 100
+
+internal fun checkPage(limit: Int) {
+    if (limit !in 1..MAX_PAGE) throw requestInvalid()
+}
+
 /** Zeichen wie `char_length` in PostgreSQL, nicht UTF-16-Einheiten. */
 internal fun codePoints(text: String) = text.codePointCount(0, text.length)
 

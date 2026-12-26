@@ -17,10 +17,12 @@ import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.TransactionTimedOutException
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.sql.SQLException
 import java.util.UUID
 
 /**
@@ -91,7 +93,31 @@ class JdbcFieldMigrations(
         return count(actor, fieldId, valuesOf(fieldId), Conversion(source.type, request.target, options(fieldId)), request).report()
     }
 
+    /**
+     * Spring gibt jeder Anweisung den Rest der Zeit mit; danach bricht PostgreSQL sie ab, auch beim Warten auf eine Sperre. Beginnt nach
+     * Ablauf noch eine, wirft Spring selbst. In beiden Fällen macht die Transaktion alles rückgängig.
+     */
+    @Transactional(timeoutString = "\${protrack.field-migration-seconds}")
     override fun run(
+        actor: Actor,
+        projectId: UUID?,
+        fieldId: UUID,
+        expectedRevision: Long,
+        request: MigrationRequest,
+        onImpossible: OnImpossible,
+        expectedImpossible: Long,
+        expectedClearedDefaults: Int,
+    ): MigrationReport =
+        try {
+            migrate(actor, projectId, fieldId, expectedRevision, request, onImpossible, expectedImpossible, expectedClearedDefaults)
+        } catch (e: Exception) {
+            if (generateSequence<Throwable>(e) { it.cause }.none(::isOutOfTime)) throw e
+            throw WorkItemException("fieldMigration.tooSlow", 422)
+        }
+
+    private fun isOutOfTime(e: Throwable) = e is TransactionTimedOutException || (e as? SQLException)?.sqlState == QUERY_CANCELED
+
+    private fun migrate(
         actor: Actor,
         projectId: UUID?,
         fieldId: UUID,
@@ -440,6 +466,9 @@ class JdbcFieldMigrations(
 
     companion object {
         private const val BLOCK = 1_000
+
+        /** SQLSTATE `query_canceled`: Der Treiber hat die Anweisung nach Ablauf der Zeit abgebrochen. */
+        private const val QUERY_CANCELED = "57014"
         private const val MAX_TICKETS = 100_000
         private const val MAX_EXAMPLES = 20
         private const val MAX_OPTIONS = 200

@@ -447,21 +447,22 @@ class WorkItemSearchApiIT : WorkItemApiTestBase() {
         }
     }
 
-    /** Nichts begrenzt die Größe eines Körpers; ein großer kostet das Lesen, endet aber an den Grenzen des Baums. */
+    /** Bis knapp unter 2 MiB kostet ein Körper das Lesen und endet an den Grenzen des Baums, darüber ist er 413. */
     @Test
     fun `a very large body is read once and refused at its limit`() {
         val s = Setup()
         val leaf = condition("number", "eq", "1")
-        val wide = """{"where":{"or":[${List(150_000) { leaf }.joinToString(",")}]}}"""
-        assertThat(wide.length).isGreaterThan(4_000_000)
+        val wide = """{"where":{"or":[${List(40_000) { leaf }.joinToString(",")}]}}"""
+        assertThat(wide.length).isGreaterThan(1_400_000)
         assertThat(query(wide, s.mia).refusal).isEqualTo(listOf(400, "query.invalid", "where.or[50]", "tooMany"))
         val list = """{"where":${condition("number", "in", "[${"1,".repeat(1_000_000)}1]")}}"""
         assertThat(query(list, s.mia).refusal).isEqualTo(listOf(400, "query.invalid", "where.value", "tooMany"))
-        assertThat(query(matching("x".repeat(5_000_000)), s.mia).refusal)
+        assertThat(query(matching("x".repeat(2_000_000)), s.mia).refusal)
             .isEqualTo(listOf(400, "query.invalid", "where.value", "tooLong"))
-        assertThat(query("""{"after":"${"A".repeat(5_000_000)}"}""", s.mia).refusal)
+        assertThat(query("""{"after":"${"A".repeat(2_000_000)}"}""", s.mia).refusal)
             .isEqualTo(listOf(400, "query.cursorInvalid", "after", null))
-        query("{${" ".repeat(5_000_000)}}", s.mia).ok()
+        query("{${" ".repeat(2_000_000)}}", s.mia).ok()
+        assertThat(query("{${" ".repeat(5_000_000)}}", s.mia).refusal).isEqualTo(listOf(413, "request.tooLarge", null, null))
     }
 
     /** Review Focus 4: ein Suchtext, wie Menschen ihn eintippen oder einfügen. */

@@ -4,8 +4,10 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.project.AccessTokensTestBase
+import org.protrack.testsupport.LostAnswer
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
 import tools.jackson.databind.json.JsonMapper
 import java.net.Socket
 import java.net.URI
@@ -28,6 +30,7 @@ import java.util.concurrent.TimeUnit
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = ["spring.datasource.hikari.maximum-pool-size=2", "spring.datasource.hikari.connection-timeout=8000"],
 )
+@Import(LostAnswer::class)
 class IdempotencyConcurrencyIT : AccessTokensTestBase() {
     @LocalServerPort private var port = 0
 
@@ -52,25 +55,26 @@ class IdempotencyConcurrencyIT : AccessTokensTestBase() {
         body: String? = null,
         key: String? = null,
         ifMatch: String? = null,
-        accept: String = "application/json",
+        by: String = secret,
+        losesAnswer: Boolean = false,
     ): HttpResponse<String> {
         val request =
             HttpRequest
                 .newBuilder(URI("http://127.0.0.1:$port/api/v1$path"))
                 .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer $secret")
+                .header("Authorization", "Bearer $by")
                 .header("Content-Type", "application/json")
-                .header("Accept", accept)
         key?.let { request.header("Idempotency-Key", it) }
         ifMatch?.let { request.header("If-Match", it) }
+        if (losesAnswer) request.header(LostAnswer.HEADER, "1")
         if (body != null) request.POST(HttpRequest.BodyPublishers.ofString(body))
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 
     private fun create(
         key: String,
-        accept: String = "application/json",
-    ) = send(ITEMS, body, key, accept = accept)
+        losesAnswer: Boolean = false,
+    ) = send(ITEMS, body, key, losesAnswer = losesAnswer)
 
     private fun HttpResponse<String>.header(name: String): String? = headers().firstValue(name).orElse(null)
 
@@ -151,6 +155,22 @@ class IdempotencyConcurrencyIT : AccessTokensTestBase() {
         assertThat(count("work_item")).isEqualTo(2)
     }
 
+    /** Kommentar statt Ticket, denn ein zweites Ticket wartete am Zähler des Projekts, gleich mit welchem Schlüssel. */
+    @Test
+    fun `another token of the same account is not held up by the same key`() {
+        val sibling = data.usableToken(anna.id).second
+        val first =
+            stopped({ create("k") }) {
+                val start = System.nanoTime()
+                val answer = send("$ITEMS/1/comments", """{"body":"x"}""", "k", by = sibling)
+                assertThat(answer.statusCode() to answer.isReplay).describedAs(answer.body()).isEqualTo(201 to false)
+                assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5))
+            }
+        assertThat(first.statusCode() to first.isReplay).isEqualTo(201 to false)
+        assertThat(count("work_item") to count("work_item_comment")).isEqualTo(2 to 1)
+        assertThat(count("idempotency_key WHERE key_hash = sha256('k')")).isEqualTo(2)
+    }
+
     @Test
     fun `ten simultaneous calls with one key have one effect`() {
         repeat(10) { round ->
@@ -201,8 +221,7 @@ class IdempotencyConcurrencyIT : AccessTokensTestBase() {
 
     @Test
     fun `a call whose answer is lost after the commit is answered by its repeat`() {
-        // Niemand kann die Antwort in diesem Zeichensatz schreiben; das zeigt sich erst nach dem Commit.
-        assertThat(create("k", "application/json;charset=ISO-8859-1").statusCode()).isEqualTo(500)
+        assertThat(create("k", losesAnswer = true).statusCode()).isEqualTo(500)
         assertThat(count("work_item")).isEqualTo(2)
         val again = create("k")
         assertThat(Triple(again.statusCode(), again.isReplay, again.text("number"))).isEqualTo(Triple(201, true, "2"))

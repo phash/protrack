@@ -5,6 +5,7 @@ import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemException
+import org.protrack.workitem.WorkItemSummary
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -112,14 +113,35 @@ class TicketAccess(
 
     /** Ticket aus einer Zeile von [SELECT]. */
     fun workItem(rs: ResultSet) =
-        WorkItem(
+        with(summary(rs)) {
+            WorkItem(
+                id = id,
+                projectId = projectId,
+                number = number,
+                typeId = typeId,
+                title = title,
+                description = rs.getString("description"),
+                descriptionHtml = rs.getString("description_html"),
+                parentId = parentId,
+                parentNumber = parentNumber,
+                path = path,
+                ownerId = ownerId,
+                reporterId = reporterId,
+                priority = priority,
+                securityLevelId = securityLevelId,
+                revision = revision,
+                fields = fields,
+            )
+        }
+
+    /** Ticket aus einer Zeile von [SELECT_SUMMARY]. */
+    fun summary(rs: ResultSet) =
+        WorkItemSummary(
             id = rs.getObject("id", UUID::class.java),
             projectId = rs.getObject("project_id", UUID::class.java),
             number = rs.getLong("number"),
             typeId = rs.getObject("type_id", UUID::class.java),
             title = rs.getString("title"),
-            description = rs.getString("description"),
-            descriptionHtml = rs.getString("description_html"),
             parentId = rs.getObject("parent_id", UUID::class.java),
             parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
             path = rs.getString("path"),
@@ -136,6 +158,18 @@ class TicketAccess(
 
     companion object {
         /** `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
+        const val SELECT_SUMMARY =
+            """
+            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.parent_id, p.number AS parent_number, w.path::text AS path,
+                   w.owner_id, w.reporter_id, w.priority, w.security_level_id, w.revision,
+                   (SELECT jsonb_object_agg(v.key, v.value)
+                      FROM jsonb_each(w.custom) v
+                      JOIN field_binding b ON b.type_id = w.type_id AND b.field_id::text = v.key
+                     WHERE b.project_id IS NULL OR b.project_id = w.project_id)::text AS fields
+              FROM work_item w
+              LEFT JOIN work_item p ON p.id = w.parent_id
+            """
+
         const val SELECT =
             """
             SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,

@@ -139,7 +139,22 @@ internal class TokenGateConfig {
      * Als [MappedInterceptor] ohne Muster findet jedes `HandlerMapping` von Spring das Tor selbst, auch ein eigenes. `WebMvcConfigurer` erreichte
      * nur die, die Spring MVC und Spring Boot anlegen. Nicht erfasst sind eigene Servlets und Filter, die selbst antworten: Vor ihnen steht für
      * Tokens nur die Filterkette, und die lässt jeden gültigen durch.
+     *
+     * [AcceptCheck] steckt mit darin, weil es erst nach dem Tor fragen darf: Ein gesperrter Endpunkt antwortet einem Token auf alles mit 403.
      */
     @Bean
-    fun tokenGateEverywhere(gate: TokenGate) = MappedInterceptor(null, null, gate)
+    fun tokenGateEverywhere(
+        gate: TokenGate,
+        accept: AcceptCheck,
+    ): MappedInterceptor {
+        val both =
+            object : HandlerInterceptor {
+                override fun preHandle(
+                    request: HttpServletRequest,
+                    response: HttpServletResponse,
+                    handler: Any,
+                ) = gate.preHandle(request, response, handler) && accept.preHandle(request, response, handler)
+            }
+        return MappedInterceptor(null, null, both)
+    }
 }

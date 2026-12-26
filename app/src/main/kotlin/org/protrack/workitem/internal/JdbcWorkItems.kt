@@ -14,6 +14,7 @@ import org.protrack.workitem.WorkItemChange
 import org.protrack.workitem.WorkItemCreated
 import org.protrack.workitem.WorkItemException
 import org.protrack.workitem.WorkItemNumbers
+import org.protrack.workitem.WorkItemSummary
 import org.protrack.workitem.WorkItems
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -129,13 +130,13 @@ class JdbcWorkItems(
         projectId: UUID,
         afterNumber: Long?,
         limit: Int,
-    ): List<WorkItem> {
-        if (limit !in 1..MAX_PAGE) throw requestInvalid()
+    ): List<WorkItemSummary> {
+        checkPage(limit)
         val visible = tickets.visibleLevels(actor, projectId)
         return jdbc
             .sql(
                 """
-                ${TicketAccess.SELECT}
+                ${TicketAccess.SELECT_SUMMARY}
                  WHERE w.project_id = :projectId AND w.parent_id IS NULL AND w.number > :afterNumber
                    AND w.security_level_id IN (:visible)
                  ORDER BY w.number
@@ -145,7 +146,7 @@ class JdbcWorkItems(
             .param("afterNumber", afterNumber ?: 0)
             .param("visible", visible)
             .param("limit", limit)
-            .query { rs, _ -> tickets.workItem(rs) }
+            .query { rs, _ -> tickets.summary(rs) }
             .list()
     }
 
@@ -154,14 +155,25 @@ class JdbcWorkItems(
         actor: Actor,
         projectId: UUID,
         number: Long,
-    ): List<WorkItem> {
+        afterNumber: Long?,
+        limit: Int,
+    ): List<WorkItemSummary> {
+        checkPage(limit)
         val visible = tickets.visibleLevels(actor, projectId)
         val parent = tickets.visibleItem(projectId, number, visible)
         return jdbc
-            .sql("${TicketAccess.SELECT} WHERE w.parent_id = :parentId AND w.security_level_id IN (:visible) ORDER BY w.number")
-            .param("parentId", parent.id)
+            .sql(
+                """
+                ${TicketAccess.SELECT_SUMMARY}
+                 WHERE w.parent_id = :parentId AND w.number > :afterNumber AND w.security_level_id IN (:visible)
+                 ORDER BY w.number
+                 LIMIT :limit
+                """.trimIndent(),
+            ).param("parentId", parent.id)
+            .param("afterNumber", afterNumber ?: 0)
             .param("visible", visible)
-            .query { rs, _ -> tickets.workItem(rs) }
+            .param("limit", limit)
+            .query { rs, _ -> tickets.summary(rs) }
             .list()
     }
 
@@ -278,7 +290,7 @@ class JdbcWorkItems(
         before: UUID?,
         limit: Int,
     ): List<ActivityEntry> {
-        if (limit !in 1..MAX_PAGE) throw requestInvalid()
+        checkPage(limit)
         val visible = tickets.visibleLevels(actor, projectId)
         return activity.entries(tickets.visibleItem(projectId, number, visible).id, visible, before, limit)
     }
@@ -466,7 +478,6 @@ class JdbcWorkItems(
         const val MAX_TITLE = 255
         const val MAX_DESCRIPTION = 100_000
         const val LOWEST_PRIORITY = 5
-        const val MAX_PAGE = 100
 
         /** Ebenen eines Baums, die Wurzel eingeschlossen; gleich dem CHECK `work_item_path_depth_check` (V0024). */
         const val MAX_DEPTH = 50

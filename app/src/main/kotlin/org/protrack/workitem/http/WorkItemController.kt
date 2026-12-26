@@ -15,6 +15,7 @@ import org.protrack.workitem.ActivityEntry
 import org.protrack.workitem.NewWorkItem
 import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemChange
+import org.protrack.workitem.WorkItemSummary
 import org.protrack.workitem.WorkItems
 import org.protrack.workitem.internal.ActivityField
 import org.springframework.http.HttpHeaders
@@ -84,9 +85,48 @@ data class WorkItemResponse(
     }
 }
 
+/** Ticket in einer Liste: [WorkItemResponse] ohne die Felder der Beschreibung (Spec S1-7 4.6). Den ganzen Stand liefert `GET …/{number}`. */
+data class WorkItemSummaryResponse(
+    val id: UUID,
+    val number: Long,
+    val typeId: UUID,
+    val title: String,
+    val parentId: UUID?,
+    val parentNumber: Long?,
+    val path: String,
+    val ownerId: UUID?,
+    val reporterId: UUID?,
+    val priority: Int?,
+    val levelId: UUID?,
+    val revision: Long,
+    val fields: Map<UUID, JsonNode>,
+) {
+    companion object {
+        fun of(
+            w: WorkItemSummary,
+            schemeLevelIds: Map<UUID, UUID>,
+        ) = WorkItemSummaryResponse(
+            w.id,
+            w.number,
+            w.typeId,
+            w.title,
+            w.parentId,
+            w.parentNumber,
+            w.path,
+            w.ownerId,
+            w.reporterId,
+            w.priority,
+            schemeLevelIds[w.securityLevelId],
+            w.revision,
+            w.fields,
+        )
+    }
+}
+
 /**
  * Eintrag der Historie in der API. Beim Feld `security_level` sind die Werte Stufen des Schemas wie [WorkItemResponse.levelId];
- * null steht dort für eine inzwischen gelöschte Stufe. Bei einem Agenten nennt [agent] die Namen.
+ * null steht dort für eine inzwischen gelöschte Stufe. Bei einem Agenten nennt [agent] die Namen. [truncated] sagt, dass mindestens einer
+ * der beiden Werte ein Text über 1 000 Zeichen ist und hier nur mit den ersten 1 000 steht.
  */
 data class ActivityResponse(
     val id: UUID,
@@ -100,6 +140,7 @@ data class ActivityResponse(
     val causeKind: String,
     val causeWorkItemId: UUID?,
     val commentId: UUID?,
+    val truncated: Boolean,
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     val agent: AgentResponse?,
 ) {
@@ -122,6 +163,7 @@ data class ActivityResponse(
                 e.causeKind,
                 e.causeWorkItemId,
                 e.commentId,
+                e.truncated,
                 e.tokenId?.let(agents::get),
             )
         }
@@ -149,8 +191,8 @@ class WorkItemController(
         @PathVariable key: String,
         @RequestParam(required = false) afterNumber: PlainNumber?,
         @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
-    ): List<WorkItemResponse> =
-        scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
+    ): List<WorkItemSummaryResponse> =
+        scope.tickets(key) { actor, projectId -> summaries(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
 
     /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
     @TokenAccess("create")
@@ -217,13 +259,18 @@ class WorkItemController(
             answer(items.update(actor, projectId, number.value, revision, change))
         }
 
+    /** Direkte Kinder, in Seiten wie [roots]. */
     @TokenAccess("view")
     @GetMapping("/{number}/children")
     fun children(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
-    ): List<WorkItemResponse> =
-        scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number.value)) }
+        @RequestParam(required = false) afterNumber: PlainNumber?,
+        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
+    ): List<WorkItemSummaryResponse> =
+        scope.tickets(key) { actor, projectId ->
+            summaries(projectId, items.children(actor, projectId, number.value, afterNumber?.value, limit.value))
+        }
 
     /** `{"parentNumber": 12}` hängt unter Ticket 12, `{"parentNumber": null}` nach oben. */
     @TokenAccess("edit")
@@ -270,18 +317,18 @@ class WorkItemController(
             entries.map { ActivityResponse.of(it, levels, names) }
         }
 
-    /** Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */
-    private fun responses(
+    /** Hier wie in [answer] die Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */
+    private fun summaries(
         projectId: UUID,
-        found: List<WorkItem>,
-    ): List<WorkItemResponse> {
+        found: List<WorkItemSummary>,
+    ): List<WorkItemSummaryResponse> {
         val levels = projects.schemeLevelIds(projectId)
-        return found.map { WorkItemResponse.of(it, levels) }
+        return found.map { WorkItemSummaryResponse.of(it, levels) }
     }
 
     private fun answer(
         item: WorkItem,
         status: HttpStatus = HttpStatus.OK,
     ): ResponseEntity<WorkItemResponse> =
-        ResponseEntity.status(status).eTag(etag(item.revision)).body(responses(item.projectId, listOf(item)).single())
+        ResponseEntity.status(status).eTag(etag(item.revision)).body(WorkItemResponse.of(item, projects.schemeLevelIds(item.projectId)))
 }

@@ -25,12 +25,20 @@ spring:
   servlet:
     multipart:
       resolve-lazily: true
+      # Wie protrack.max-body-size: Formulare mit Teilen liest Tomcat an BodyLimit vorbei.
+      max-file-size: ${protrack.max-body-size}
+      max-request-size: ${protrack.max-body-size}
   session:
     timeout: 8h
     jdbc:
       initialize-schema: never
 
 server:
+  tomcat:
+    # Auch einfache Formulare liest Tomcat selbst.
+    max-http-form-post-size: ${protrack.max-body-size}
+    # So viel eines abgelehnten Körpers nimmt der Server noch an, damit ein Client, der erst alles schickt, die Antwort 413 liest.
+    max-swallow-size: 32MB
   servlet:
     session:
       cookie:
@@ -45,6 +53,10 @@ logging:
 
 protrack:
   cookie-secure: true
+  # Größter Körper einer Anfrage (web.BodyLimit), darüber 413.
+  max-body-size: 2MB
+  # Längster Lauf eines Wechsels des Datentyps, danach 422 `fieldMigration.tooSlow`.
+  field-migration-seconds: 300
   base-url: ${PROTRACK_BASE_URL:http://localhost:5173}
   workflow:
     runtime: ${PROTRACK_WORKFLOW_RUNTIME:b}

@@ -28,7 +28,9 @@ class CommentsIT : WorkItemTreeTestBase() {
     private fun list(
         item: WorkItem,
         actor: Actor = lead,
-    ) = comments.list(actor, project.id, item.number)
+        after: UUID? = null,
+        limit: Int = 100,
+    ) = comments.list(actor, project.id, item.number, after, limit)
 
     private fun add(
         item: WorkItem,
@@ -106,6 +108,7 @@ class CommentsIT : WorkItemTreeTestBase() {
                 causeKind = "direct",
                 causeWorkItemId = null,
                 commentId = first.id,
+                truncated = false,
             ),
         )
     }
@@ -382,6 +385,76 @@ class CommentsIT : WorkItemTreeTestBase() {
         assertThat(activity(ticket, before = first.last().id, limit = 2)).isEqualTo(all.subList(2, 4))
         assertThat(activity(ticket, before = all.last().id)).isEmpty()
         listOf(0, 101).forEach { assertThat(failure { activity(ticket, limit = it) }).isEqualTo("request.invalid" to 400) }
+    }
+
+    @Test
+    fun `comments are paged by time, then by id, across deleted ones`() {
+        val ticket = item(epic)
+        val other = item(epic)
+        val ids = List(9) { add(ticket, "K$it").id }
+        val foreign = add(other).id
+        // Je drei tragen denselben Zeitpunkt; die Zeit läuft gegen die IDs.
+        // Der fremde liegt vor allen: Zählte seine Stelle, käme nach ihm die ganze Liste.
+        (ids + foreign).forEachIndexed { i, id ->
+            jdbc
+                .sql("UPDATE work_item_comment SET created_at = timestamptz '2026-01-01Z' + make_interval(secs => :s) WHERE id = :id")
+                .param("s", 3 - i / 3)
+                .param("id", id)
+                .update()
+        }
+        val expected = ids.chunked(3).reversed().flatMap { it.sorted() }
+        for (gone in listOf(expected[0], expected[4])) comments.delete(lead, project.id, ticket.number, gone, 1)
+
+        assertThat(list(ticket).map { it.id }).isEqualTo(expected)
+        for (limit in 1..10) {
+            fun page(after: UUID?) = list(ticket, after = after, limit = limit)
+            val pages = generateSequence(page(null)) { p -> page(p.last().id).ifEmpty { null } }.take(20).toList()
+            assertThat(pages.dropLast(1)).`as`("Seiten zu $limit").allMatch { it.size == limit }
+            assertThat(pages.flatten().map { it.id }).`as`("Seiten zu $limit").isEqualTo(expected)
+        }
+        for (unknown in listOf(foreign, UUID.randomUUID())) assertThat(list(ticket, after = unknown)).isEmpty()
+        listOf(0, 101).forEach { assertThat(failure { list(ticket, limit = it) }).isEqualTo("request.invalid" to 400) }
+    }
+
+    /** Zeichen sind Codepunkte: Jedes Bild hier sind zwei in UTF-16 und darf nicht halbiert werden. */
+    @Test
+    fun `history cuts long texts and says so, the stored text stays whole`() {
+        val pair = "\uD83D\uDE00"
+        val texts = listOf("x".repeat(1_000), "x".repeat(1_001), "x" + pair.repeat(1_000), pair.repeat(1_000), pair.repeat(50_000))
+        val ticket = item(epic)
+        texts.forEachIndexed { i, text ->
+            items.update(lead, project.id, ticket.number, i + 1L, WorkItemChange(description = Change.Set(text)))
+        }
+
+        val entries = activity(ticket, guest).reversed()
+        assertThat(entries.map { it.newValue }).isEqualTo(
+            listOf("x".repeat(1_000), "x".repeat(1_000), "x" + pair.repeat(999), pair.repeat(1_000), pair.repeat(1_000)),
+        )
+        assertThat(entries.map { it.oldValue }).isEqualTo(listOf(null) + entries.dropLast(1).map { it.newValue })
+        // Der vierte Eintrag kürzt nur den alten Wert.
+        assertThat(entries.map { it.truncated }).containsExactly(false, true, true, true, true)
+        val stored =
+            jdbc
+                .sql("SELECT new_value #>> '{}' FROM activity WHERE work_item_id = :id ORDER BY created_at, id")
+                .param("id", ticket.id)
+                .query(String::class.java)
+                .list()
+        assertThat(stored).isEqualTo(texts)
+        assertThat(reload(ticket).description).isEqualTo(texts.last())
+    }
+
+    /** Sonst verriete das Kennzeichen, dass der gelöschte Text lang war. */
+    @Test
+    fun `a deleted comment does not even show that its text was long`() {
+        val ticket = item(epic)
+        val comment = add(ticket, "x".repeat(2_000))
+        val edited = edit(ticket, comment, "y".repeat(2_000))
+        assertThat(activity(ticket).first().let { Triple(it.oldValue, it.newValue, it.truncated) })
+            .isEqualTo(Triple("x".repeat(1_000), "y".repeat(1_000), true))
+
+        comments.delete(member, project.id, ticket.number, edited.id, edited.revision)
+
+        assertThat(activity(ticket)).hasSize(3).allMatch { it.oldValue == null && it.newValue == null && !it.truncated }
     }
 
     /** Der Leser hat das Ticket schon gesehen und wartet vor dem Lesen des Inhalts, während es vertraulich wird. */

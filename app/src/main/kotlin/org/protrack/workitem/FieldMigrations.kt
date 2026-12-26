@@ -70,7 +70,8 @@ interface FieldMigrations {
      * Wechselt den Datentyp ganz oder gar nicht. `field.revisionConflict` 412; `fieldMigration.reportOutdated` 409, wenn jetzt
      * nicht genau [expectedImpossible] Werte unwandelbar und [expectedClearedDefaults] Standardwerte zu leeren sind;
      * `fieldMigration.impossibleValues` 409, wenn es unwandelbare Werte gibt und [onImpossible] sie nicht leert. Standardwerte leert
-     * auch [OnImpossible.ABORT].
+     * auch [OnImpossible.ABORT]. Dauert der Lauf länger als `protrack.field-migration-seconds`, Warten auf Sperren eingeschlossen, endet er
+     * mit `fieldMigration.tooSlow` 422 und ändert nichts.
      *
      * Jedes Ticket, dessen Wert sich ändert, bekommt einen Eintrag der Historie und eine um 1 höhere Revision; ein Wert, der in
      * beiden Datentypen gleich aussieht (Text und Datum), ändert sein Ticket nicht. Die Prüfung des Felds entfällt, seine

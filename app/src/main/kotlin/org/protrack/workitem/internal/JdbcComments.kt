@@ -34,7 +34,10 @@ class JdbcComments(
         actor: Actor,
         projectId: UUID,
         number: Long,
+        after: UUID?,
+        limit: Int,
     ): List<Comment> {
+        checkPage(limit)
         val visible = tickets.visibleLevels(actor, projectId)
         val ticket = tickets.visibleItem(projectId, number, visible)
         // Die Stufe zählt noch einmal in derselben Anweisung wie der Text, damit ein Stufenwechsel nicht dazwischenkommt.
@@ -43,10 +46,16 @@ class JdbcComments(
                 """
                 $SELECT
                  WHERE work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                   AND (CAST(:after AS uuid) IS NULL
+                        OR (created_at, id) > (SELECT a.created_at, a.id FROM work_item_comment a
+                                                WHERE a.id = CAST(:after AS uuid) AND a.work_item_id = :workItemId))
                  ORDER BY created_at, id
+                 LIMIT :limit
                 """.trimIndent(),
             ).param("workItemId", ticket.id)
             .param("visible", visible)
+            .param("after", after)
+            .param("limit", limit)
             .query { rs, _ -> comment(rs) }
             .list()
     }

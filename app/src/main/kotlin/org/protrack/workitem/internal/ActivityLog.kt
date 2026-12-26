@@ -171,7 +171,7 @@ class ActivityLog(
      * Einträge des Tickets, neueste zuerst, ältere als der Eintrag [before] dieses Tickets; keine, wenn das Ticket selbst eine
      * Stufe außerhalb von [visible] hat (dieselbe Anweisung, damit ein Stufenwechsel nicht dazwischenkommt). Texte eines
      * gelöschten Kommentars und IDs von Tickets mit einer Stufe außerhalb von [visible] bleiben weg: Beides steht in der Zeile,
-     * darf aber niemand mehr lesen.
+     * darf aber niemand mehr lesen. Gekürzt wird erst, was danach übrig ist: So verrät `truncated` nicht, wie lang ein verborgener Text war.
      */
     fun entries(
         workItemId: UUID,
@@ -182,19 +182,25 @@ class ActivityLog(
         jdbc
             .sql(
                 """
-                SELECT a.id, a.created_at, a.actor_kind, a.principal_id, a.token_id, a.field, a.cause_kind, a.comment_id,
-                       CASE WHEN ${readable("old_value")} THEN a.old_value END::text AS old_value,
-                       CASE WHEN ${readable("new_value")} THEN a.new_value END::text AS new_value,
-                       (SELECT w.id FROM work_item w WHERE w.id = a.cause_work_item_id AND w.security_level_id IN (:visible))
-                           AS cause_work_item_id
-                  FROM activity a
-                  LEFT JOIN work_item_comment c ON c.id = a.comment_id
-                 WHERE a.work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
-                   AND (CAST(:before AS uuid) IS NULL
-                        OR (a.created_at, a.id) < (SELECT b.created_at, b.id FROM activity b
-                                                    WHERE b.id = CAST(:before AS uuid) AND b.work_item_id = :workItemId))
-                 ORDER BY a.created_at DESC, a.id DESC
-                 LIMIT :limit
+                SELECT e.id, e.created_at, e.actor_kind, e.principal_id, e.token_id, e.field, e.cause_kind, e.comment_id, e.cause_work_item_id,
+                       ${shortened("e.old_value")}::text AS old_value, ${shortened("e.new_value")}::text AS new_value,
+                       coalesce(${isLong("e.old_value")}, false) OR coalesce(${isLong("e.new_value")}, false) AS truncated
+                  FROM (
+                    SELECT a.id, a.created_at, a.actor_kind, a.principal_id, a.token_id, a.field, a.cause_kind, a.comment_id,
+                           CASE WHEN ${readable("old_value")} THEN a.old_value END AS old_value,
+                           CASE WHEN ${readable("new_value")} THEN a.new_value END AS new_value,
+                           (SELECT w.id FROM work_item w WHERE w.id = a.cause_work_item_id AND w.security_level_id IN (:visible))
+                               AS cause_work_item_id
+                      FROM activity a
+                      LEFT JOIN work_item_comment c ON c.id = a.comment_id
+                     WHERE a.work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                       AND (CAST(:before AS uuid) IS NULL
+                            OR (a.created_at, a.id) < (SELECT b.created_at, b.id FROM activity b
+                                                        WHERE b.id = CAST(:before AS uuid) AND b.work_item_id = :workItemId))
+                     ORDER BY a.created_at DESC, a.id DESC
+                     LIMIT :limit
+                  ) e
+                 ORDER BY e.created_at DESC, e.id DESC
                 """.trimIndent(),
             ).param("visible", visible)
             .param("workItemId", workItemId)
@@ -213,6 +219,7 @@ class ActivityLog(
                     causeKind = rs.getString("cause_kind"),
                     causeWorkItemId = rs.getObject("cause_work_item_id", UUID::class.java),
                     commentId = rs.getObject("comment_id", UUID::class.java),
+                    truncated = rs.getBoolean("truncated"),
                 )
             }.list()
 
@@ -225,7 +232,18 @@ class ActivityLog(
              ELSE c.deleted_at IS NULL END
         """.trimIndent()
 
+    /**
+     * SQL-Bedingung: [value] ist ein Text über [MAX_TEXT] Zeichen. PostgreSQL zählt und schneidet Codepunkte, halbiert also kein Zeichen.
+     * Andere Werte sind klein: Zahlen, IDs und Listen aus höchstens 200 IDs.
+     */
+    private fun isLong(value: String) = "(jsonb_typeof($value) = 'string' AND char_length($value #>> '{}') > $MAX_TEXT)"
+
+    private fun shortened(value: String) = "CASE WHEN ${isLong(value)} THEN to_jsonb(left($value #>> '{}', $MAX_TEXT)) ELSE $value END"
+
     private companion object {
+        /** Zeichen je Wert in der Ausgabe (Spec S1-7 4.6); gespeichert ist er ganz. */
+        const val MAX_TEXT = 1_000
+
         /** Vor der ID eines freien Felds in `activity.field`. */
         const val CUSTOM_PREFIX = "custom:"
     }
