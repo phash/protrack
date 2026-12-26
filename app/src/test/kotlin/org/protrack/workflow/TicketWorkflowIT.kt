@@ -10,7 +10,9 @@ import org.protrack.identity.Accounts
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
+import org.protrack.project.RefusalCause
 import org.protrack.project.Roles
+import org.protrack.testsupport.tokenRefusal
 import org.protrack.workflow.expression.ExpressionChecker
 import org.protrack.workflow.expression.ExpressionEvaluator
 import org.protrack.workflow.internal.BpmnGenerator
@@ -267,7 +269,8 @@ class TicketWorkflowIT : TicketWorkflowTestBase() {
 
         val entry = items.activity(lead, project.id, item.number, null, 1).single()
         assertThat(listOf(entry.actorKind.key, entry.principalId, entry.tokenId)).containsExactly("agent", member.id, agent.tokenId)
-        assertThat(refusal { fire(item, "finish", actor = guest.agent()) }).isEqualTo(forbidden)
+        assertThat(tokenRefusal { fire(item, "finish", actor = guest.agent()) })
+            .isEqualTo(RefusalCause.USER to PermissionAction.TRANSITION)
     }
 
     @Test

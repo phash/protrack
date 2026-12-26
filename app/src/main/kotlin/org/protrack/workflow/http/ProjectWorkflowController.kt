@@ -1,6 +1,7 @@
 package org.protrack.workflow.http
 
 import org.protrack.common.http.PlainId
+import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.expectedRevision
 import org.protrack.workflow.WorkflowTemplates
 import org.protrack.workflow.Workflows
@@ -119,6 +120,7 @@ class ProjectWorkflowController(
     }
 
     /** Alle Status aller im Projekt nutzbaren Workflows, auch frühere; Grundlage für Filter, Board und Anzeige. */
+    @TokenAccess("view")
     @GetMapping("/workflow-statuses")
     fun statuses(
         @PathVariable key: String,

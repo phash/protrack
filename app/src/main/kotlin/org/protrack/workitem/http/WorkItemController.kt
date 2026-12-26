@@ -1,9 +1,11 @@
 package org.protrack.workitem.http
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import org.protrack.common.http.JsonBody
 import org.protrack.common.http.PageLimit
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.project.Projects
@@ -81,7 +83,7 @@ data class WorkItemResponse(
 
 /**
  * Eintrag der Historie in der API. Beim Feld `security_level` sind die Werte Stufen des Schemas wie [WorkItemResponse.levelId];
- * null steht dort für eine inzwischen gelöschte Stufe.
+ * null steht dort für eine inzwischen gelöschte Stufe. Bei einem Agenten nennt [agent] die Namen.
  */
 data class ActivityResponse(
     val id: UUID,
@@ -95,11 +97,14 @@ data class ActivityResponse(
     val causeKind: String,
     val causeWorkItemId: UUID?,
     val commentId: UUID?,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val agent: AgentResponse?,
 ) {
     companion object {
         fun of(
             e: ActivityEntry,
             schemeLevelIds: Map<UUID, UUID>,
+            agents: Map<UUID, AgentResponse>,
         ): ActivityResponse {
             fun value(raw: Any?) = if (e.field == ActivityField.SECURITY_LEVEL.key) schemeLevelIds[UUID.fromString(raw as String)] else raw
             return ActivityResponse(
@@ -114,6 +119,7 @@ data class ActivityResponse(
                 e.causeKind,
                 e.causeWorkItemId,
                 e.commentId,
+                e.tokenId?.let(agents::get),
             )
         }
     }
@@ -130,8 +136,10 @@ class WorkItemController(
     private val scope: ProjectScope,
     private val items: WorkItems,
     private val projects: Projects,
+    private val agents: AgentNames,
 ) {
     /** Oberste Tickets nach Nummer; die nächste Seite beginnt nach [afterNumber]. */
+    @TokenAccess("view")
     @GetMapping
     fun roots(
         @PathVariable key: String,
@@ -140,6 +148,7 @@ class WorkItemController(
     ): List<WorkItemResponse> =
         scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
 
+    @TokenAccess("create")
     @PostMapping
     fun create(
         @PathVariable key: String,
@@ -160,6 +169,7 @@ class WorkItemController(
             answer(items.create(actor, projectId, new), HttpStatus.CREATED)
         }
 
+    @TokenAccess("view")
     @GetMapping("/{number}")
     fun get(
         @PathVariable key: String,
@@ -170,6 +180,7 @@ class WorkItemController(
      * Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. Für jedes freie Feld in `fields` gilt
      * dasselbe, `fields` selbst darf fehlen, aber nicht `null` sein.
      */
+    @TokenAccess("edit")
     @PatchMapping("/{number}")
     fun update(
         @PathVariable key: String,
@@ -191,6 +202,7 @@ class WorkItemController(
             answer(items.update(actor, projectId, number.value, revision, change))
         }
 
+    @TokenAccess("view")
     @GetMapping("/{number}/children")
     fun children(
         @PathVariable key: String,
@@ -199,6 +211,7 @@ class WorkItemController(
         scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number.value)) }
 
     /** `{"parentNumber": 12}` hängt unter Ticket 12, `{"parentNumber": null}` nach oben. */
+    @TokenAccess("edit")
     @PutMapping("/{number}/parent")
     fun move(
         @PathVariable key: String,
@@ -227,6 +240,7 @@ class WorkItemController(
         }
 
     /** Historie, neueste zuerst; [before] ist die ID des letzten Eintrags der vorigen Seite. */
+    @TokenAccess("view")
     @GetMapping("/{number}/activity")
     fun activity(
         @PathVariable key: String,
@@ -237,7 +251,8 @@ class WorkItemController(
         scope.tickets(key) { actor, projectId ->
             val entries = items.activity(actor, projectId, number.value, before?.value, limit.value)
             val levels = projects.schemeLevelIds(projectId)
-            entries.map { ActivityResponse.of(it, levels) }
+            val names = agents.of(entries.map { it.tokenId to it.principalId })
+            entries.map { ActivityResponse.of(it, levels, names) }
         }
 
     /** Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */

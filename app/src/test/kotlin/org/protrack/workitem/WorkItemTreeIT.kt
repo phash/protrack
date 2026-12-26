@@ -5,10 +5,13 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
+import org.protrack.project.PermissionAction.ADMINISTER
+import org.protrack.project.RefusalCause
 import org.protrack.query.KeysetPage
 import org.protrack.query.WorkItemFilter
 import org.protrack.query.WorkItemQueries
 import org.protrack.query.WorkItemSort
+import org.protrack.testsupport.tokenRefusal
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import java.util.UUID
@@ -193,8 +196,11 @@ class WorkItemTreeIT : WorkItemTreeTestBase() {
         val target = item(phase)
         val agent = lead.agent()
 
-        assertRefused("auth.forbidden" to 403) { setLevel(root, 2, actor = agent) }
-        assertRefused("auth.forbidden" to 403) { move(child, internal, actor = agent) }
+        val before = snapshot()
+        assertThat(tokenRefusal { setLevel(root, 2, actor = agent) }).isEqualTo(RefusalCause.TOKEN to ADMINISTER)
+        assertThat(tokenRefusal { move(child, internal, actor = agent) }).isEqualTo(RefusalCause.TOKEN to ADMINISTER)
+        assertThat(snapshot()).isEqualTo(before)
+        assertThat(historySize()).isZero()
 
         move(child, target, actor = agent)
         val recorded =

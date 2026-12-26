@@ -6,6 +6,10 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
+import org.protrack.project.PermissionAction.ADMINISTER
+import org.protrack.project.PermissionAction.EDIT
+import org.protrack.project.RefusalCause
+import org.protrack.testsupport.tokenRefusal
 import org.protrack.testsupport.whileOpen
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
@@ -197,7 +201,7 @@ class CommentsIT : WorkItemTreeTestBase() {
     }
 
     @Test
-    fun `the author is the principal, also through an agent`() {
+    fun `an agent is the author together with its person, but only its own token may change the comment`() {
         val ticket = item(epic)
         val agent = member.agent()
         val token = agent.tokenId
@@ -205,13 +209,27 @@ class CommentsIT : WorkItemTreeTestBase() {
         val comment = add(ticket, "vom Agenten", agent)
         assertThat(Triple(comment.actorKind, comment.principalId, comment.tokenId)).isEqualTo(Triple(ActorKind.AGENT, member.id, token))
         val edited = edit(ticket, comment, "vom Menschen", member)
-        val again = edit(ticket, edited, "anderer Token", member.agent())
-        assertThat(failure { edit(ticket, again, "x", lead.agent()) }).isEqualTo("auth.forbidden" to 403)
+        val again = edit(ticket, edited, "wieder der Agent", agent)
+        val human = add(ticket, "vom Menschen")
+
+        // Ein anderer Token desselben Menschen und der Agent am Kommentar seines Menschen: Es liegt am Token.
+        for ((by, target) in listOf(member.agent() to again, agent to human)) {
+            for (revision in listOf(target.revision, 77)) {
+                assertThat(tokenRefusal { edit(ticket, target, "x", by, revision) }).isEqualTo(RefusalCause.TOKEN to EDIT)
+                assertThat(tokenRefusal { delete(ticket, target, by, revision) }).isEqualTo(RefusalCause.TOKEN to EDIT)
+            }
+        }
+        // Fremde Kommentare bearbeitet auch der Mensch nicht; „verwalten“ hilft einem Agenten nie.
+        assertThat(tokenRefusal { edit(ticket, again, "x", lead.agent()) }).isEqualTo(RefusalCause.USER to EDIT)
+        assertThat(tokenRefusal { delete(ticket, again, lead.agent()) }).isEqualTo(RefusalCause.TOKEN to ADMINISTER)
 
         // Der Kommentar behält seinen Urheber, die Historie nennt den Handelnden jeder Änderung.
         assertThat(again.actorKind to again.tokenId).isEqualTo(ActorKind.AGENT to token)
-        assertThat(activity(ticket).map { it.actorKind }).containsExactly(ActorKind.AGENT, ActorKind.HUMAN, ActorKind.AGENT)
+        assertThat(activity(ticket).filter { it.commentId == comment.id }.map { it.actorKind })
+            .containsExactly(ActorKind.AGENT, ActorKind.HUMAN, ActorKind.AGENT)
         assertThat(activity(ticket).last().tokenId).isEqualTo(token)
+        delete(ticket, again, agent)
+        assertThat(list(ticket).first().deletedAt).isNotNull()
     }
 
     @Test

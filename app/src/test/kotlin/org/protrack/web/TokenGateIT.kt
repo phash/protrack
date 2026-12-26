@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit
  * Keine Meldung nennt den Klartext eines Tokens, auch wenn ein Test scheitert.
  *
  * Anmeldung mit Token und das Tor vor den Endpunkten (Spec S1-7 4.3, 4.4). Gegen einen echten Server: Kopfzeilen, Fehlerpfad und ungelesene
- * Körper verhalten sich in MockMvc anders. Fachlich ist noch kein Endpunkt offen, darum gibt es hier eigene.
+ * Körper verhalten sich in MockMvc anders. Die fachlichen Endpunkte prüfen [TokenAttackIT] und [TokenApiIT]; hier gibt es eigene.
  */
 @ExtendWith(OutputCaptureExtension::class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -434,7 +434,7 @@ class TokenGateIT : AccessTokensTestBase() {
             // Bei OPTIONS ergänzt Spring immer dieselbe Liste aller Methoden, gleich was es am Pfad gibt.
             if (method != "OPTIONS") assertThat(answer.header("Allow")).describedAs("$method $path").isEmpty()
         }
-        assertThat(send("HEAD", "/api/v1/projects", bearer).status).isEqualTo(403)
+        assertThat(send("HEAD", "/api/v1/tokens", bearer).status).isEqualTo(403)
         assertThat(send("HEAD", "/api/v1/probe/open", bearer).status).isEqualTo(200)
         val preflight = arrayOf("Origin: http://a", "Access-Control-Request-Method: GET")
         assertThat(send("OPTIONS", "/api/v1/probe/open", bearer, *preflight).status).isEqualTo(403)

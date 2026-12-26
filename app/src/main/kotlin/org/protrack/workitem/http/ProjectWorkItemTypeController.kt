@@ -1,6 +1,7 @@
 package org.protrack.workitem.http
 
 import org.protrack.common.http.PlainId
+import org.protrack.common.http.TokenAccess
 import org.protrack.workitem.WorkItemTypes
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -26,6 +27,7 @@ class ProjectWorkItemTypeController(
     private val scope: ProjectScope,
     private val types: WorkItemTypes,
 ) {
+    @TokenAccess("view")
     @GetMapping
     fun list(
         @PathVariable key: String,

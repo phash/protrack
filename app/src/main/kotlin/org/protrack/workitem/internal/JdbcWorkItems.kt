@@ -79,7 +79,7 @@ class JdbcWorkItems(
         checkPlacement(new.typeId, mayBeRoot, parent)
         val levelId = parent?.securityLevelId ?: checkNotNull(defaultLevelId)
         if (levelId !in visible) throw WorkItemException("workItem.levelNotVisible", 409)
-        if (levelId !in creatable) throw forbidden()
+        if (levelId !in creatable) throw tickets.refused(actor, projectId, PermissionAction.CREATE, levelId)
         checkDepth(parent, 1)
         new.ownerId?.let { checkOwner(it, projectId, levelId) }
         val fields = customValues.forNewItem(bound, new.fields) { sees(it, projectId, levelId) }
@@ -428,7 +428,10 @@ class JdbcWorkItems(
     private fun creatableLevels(
         actor: Actor,
         projectId: UUID,
-    ): Set<UUID> = tickets.clearedLevels(actor, projectId, PermissionAction.CREATE).ifEmpty { throw forbidden() }
+    ): Set<UUID> =
+        tickets.clearedLevels(actor, projectId, PermissionAction.CREATE).ifEmpty {
+            throw tickets.refused(actor, projectId, PermissionAction.CREATE)
+        }
 
     /**
      * Titel ohne Leerraum am Rand. Ein Titel nur aus Leerraum und Steuerzeichen ist leer; was davon als Leerraum gilt, sehen

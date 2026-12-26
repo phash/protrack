@@ -15,7 +15,7 @@ import java.util.UUID
  * Zugriff auf `/api/v1/projects/{key}` (Spec S1-1b 7.4, 7.6). Ohne „ansehen“ und ohne Admin-Kennzeichen antwortet ein
  * Projekt wie ein fehlendes (404 `project.notFound`); ändern braucht „verwalten“ oder das Admin-Kennzeichen (403
  * `auth.forbidden`). Das Admin-Kennzeichen kommt frisch aus der Datenbank ([CurrentActor])
- * und zählt nur für Menschen.
+ * und zählt nur für Menschen. Warum ein Token das Projekt nicht sieht, sagt [ProjectAccess.refusal].
  */
 @Component
 class ProjectGuard(
@@ -27,7 +27,9 @@ class ProjectGuard(
     fun visible(key: String): Pair<Project, Boolean> {
         val caller = currentActor.caller()
         val project = projects.findByKey(key) ?: throw notFound()
-        if (!caller.isAdmin && !access.can(caller.actor, project.id, PermissionAction.VIEW)) throw notFound()
+        if (!caller.isAdmin && !access.can(caller.actor, project.id, PermissionAction.VIEW)) {
+            throw access.refusal(caller.actor, project.id, PermissionAction.VIEW) ?: notFound()
+        }
         return project to administers(caller, project.id)
     }
 

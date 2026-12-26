@@ -13,7 +13,8 @@ import java.util.UUID
 /**
  * Handelnder und Projekt aus dem Pfad `/api/v1/projects/{key}` für Workflows (Spec S1-3 6.6). Das Admin-Kennzeichen zählt im Projekt
  * nie; deshalb antwortet es auch dem Administrator ohne „ansehen“ wie ein unbekannter Schlüssel: 404 `project.notFound`, noch vor der
- * Prüfung von Kopfzeilen und Körper. Schreibende Dienste prüfen die Rechte unter ihren Sperren noch einmal.
+ * Prüfung von Kopfzeilen und Körper. Warum ein Token das Projekt nicht sieht, sagt [ProjectAccess.refusal]. Schreibende Dienste prüfen
+ * die Rechte unter ihren Sperren noch einmal.
  */
 @Component
 class WorkflowScope(
@@ -31,9 +32,12 @@ class WorkflowScope(
 
     fun visible(key: String): InProject {
         val actor = actor()
-        val id = projects.findByKey(key)?.id?.takeIf { can(actor, it, PermissionAction.VIEW) }
-        return InProject(actor, id ?: throw ProjectException("project.notFound", 404))
+        val id = projects.findByKey(key)?.id ?: throw notFound()
+        if (!can(actor, id, PermissionAction.VIEW)) throw access.refusal(actor, id, PermissionAction.VIEW) ?: notFound()
+        return InProject(actor, id)
     }
+
+    private fun notFound() = ProjectException("project.notFound", 404)
 
     /** Projekt, in dem der angemeldete Benutzer Workflows deployen darf; sonst 403 `auth.forbidden`. */
     fun deployable(key: String): InProject = visible(key).also { if (!canDeploy(it)) throw ProjectException("auth.forbidden", 403) }

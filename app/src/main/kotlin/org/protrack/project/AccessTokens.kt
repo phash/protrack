@@ -103,6 +103,21 @@ interface AccessTokens {
     /** Prüft den Klartext eines Tokens. Unbekannt, falsch geformt, abgelaufen, widerrufen, Konto nicht `ACTIVE`: immer null. */
     fun authenticate(secret: String): TokenPrincipal?
 
+    /** Der Token, mit dem [actor] gerade handelt. Gilt er nicht mehr oder handelt kein Agent, [TokenInvalidException]. */
+    fun current(actor: Actor): AccessToken
+
+    /** Namen dieser Tokens, auch der widerrufenen; unbekannte fehlen. Wer den Eintrag sieht, der sie nennt, darf sie wissen. */
+    fun names(ids: Set<UUID>): Map<UUID, String>
+
+    /**
+     * Hält fest, dass der Token von [actor] im Projekt [projectKey] gewirkt hat, höchstens einmal je Minute. Der Aufrufer ruft es nach der
+     * Anfrage auf, außerhalb jeder Transaktion.
+     */
+    fun recordUse(
+        actor: Actor,
+        projectKey: String,
+    )
+
     /**
      * Tokens, die im Projekt gewirkt haben: gesperrte, die noch gültig sind, zuerst, dann nach letzter Nutzung; höchstens 100.
      * Projektrechte prüft sie nicht; das macht der Aufrufer (`ProjectGuard`), wie bei [block].

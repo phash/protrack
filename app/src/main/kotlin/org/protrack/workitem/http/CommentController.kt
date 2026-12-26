@@ -1,8 +1,10 @@
 package org.protrack.workitem.http
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import org.protrack.common.http.JsonBody
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.workitem.Comment
@@ -24,7 +26,10 @@ import tools.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
 
-/** Kommentar in der API; [actorKind], [principalId] und [tokenId] nennen den Autor. Gelöscht: ohne [body] und [bodyHtml]. */
+/**
+ * Kommentar in der API; [actorKind], [principalId] und [tokenId] nennen den Autor, bei einem Agenten [agent] dazu die Namen. Gelöscht: ohne
+ * [body] und [bodyHtml].
+ */
 data class CommentResponse(
     val id: UUID,
     val body: String?,
@@ -36,21 +41,26 @@ data class CommentResponse(
     val editedAt: Instant?,
     val deletedAt: Instant?,
     val revision: Long,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val agent: AgentResponse?,
 ) {
     companion object {
-        fun of(c: Comment) =
-            CommentResponse(
-                c.id,
-                c.body,
-                c.bodyHtml,
-                c.actorKind.key,
-                c.principalId,
-                c.tokenId,
-                c.createdAt,
-                c.editedAt,
-                c.deletedAt,
-                c.revision,
-            )
+        fun of(
+            c: Comment,
+            agents: Map<UUID, AgentResponse>,
+        ) = CommentResponse(
+            c.id,
+            c.body,
+            c.bodyHtml,
+            c.actorKind.key,
+            c.principalId,
+            c.tokenId,
+            c.createdAt,
+            c.editedAt,
+            c.deletedAt,
+            c.revision,
+            c.tokenId?.let(agents::get),
+        )
     }
 }
 
@@ -63,15 +73,17 @@ data class CommentResponse(
 class CommentController(
     private val scope: ProjectScope,
     private val comments: Comments,
+    private val agents: AgentNames,
 ) {
     /** Alle Kommentare, die ältesten zuerst. */
+    @TokenAccess("view")
     @GetMapping
     fun list(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
-    ): List<CommentResponse> =
-        scope.tickets(key) { actor, projectId -> comments.list(actor, projectId, number.value).map(CommentResponse::of) }
+    ): List<CommentResponse> = scope.tickets(key) { actor, projectId -> responses(comments.list(actor, projectId, number.value)) }
 
+    @TokenAccess("edit")
     @PostMapping
     fun add(
         @PathVariable key: String,
@@ -80,6 +92,7 @@ class CommentController(
     ): ResponseEntity<CommentResponse> =
         scope.tickets(key) { actor, projectId -> answer(comments.add(actor, projectId, number.value, text(node)), HttpStatus.CREATED) }
 
+    @TokenAccess("edit")
     @PatchMapping("/{id}")
     fun edit(
         @PathVariable key: String,
@@ -92,6 +105,7 @@ class CommentController(
             answer(comments.edit(actor, projectId, number.value, id.value, expectedRevision(ifMatch), text(node)))
         }
 
+    @TokenAccess("edit")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
@@ -106,5 +120,13 @@ class CommentController(
     private fun answer(
         comment: Comment,
         status: HttpStatus = HttpStatus.OK,
-    ): ResponseEntity<CommentResponse> = ResponseEntity.status(status).eTag(etag(comment.revision)).body(CommentResponse.of(comment))
+    ): ResponseEntity<CommentResponse> {
+        val body = responses(listOf(comment)).single()
+        return ResponseEntity.status(status).eTag(etag(comment.revision)).body(body)
+    }
+
+    private fun responses(found: List<Comment>): List<CommentResponse> {
+        val names = agents.of(found.map { it.tokenId to it.principalId })
+        return found.map { CommentResponse.of(it, names) }
+    }
 }

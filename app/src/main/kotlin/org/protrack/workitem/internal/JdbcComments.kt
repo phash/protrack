@@ -1,9 +1,12 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
 import org.protrack.common.isEmptyText
 import org.protrack.project.PermissionAction
+import org.protrack.project.RefusalCause
+import org.protrack.project.TokenForbiddenException
 import org.protrack.workitem.Comment
 import org.protrack.workitem.Comments
 import org.protrack.workitem.WorkItemException
@@ -169,17 +172,31 @@ class JdbcComments(
         id: UUID,
     ): Comment {
         val comment = existing(tickets.editableItem(actor, projectId, number).id, id)
-        if (!isAuthor(actor, comment)) throw forbidden()
+        if (!isAuthor(actor, comment)) {
+            if (actor.kind != ActorKind.AGENT) throw forbidden()
+            // Den Kommentar seines Menschen oder eines anderen Tokens dürfte der Mensch bearbeiten, einen fremden auch er nicht.
+            val reason = if (actor.principalId == comment.principalId) RefusalCause.TOKEN else RefusalCause.USER
+            throw TokenForbiddenException(PermissionAction.EDIT, reason)
+        }
         return comment
     }
 
-    /** Der Kommentar, wenn der Handelnde ihn löschen darf. */
+    /**
+     * Der Kommentar, wenn der Handelnde ihn löschen darf. Ein Agent braucht dasselbe wie zum Bearbeiten; einen fremden löschte nur, wer das
+     * Projekt verwaltet, und das ist Agenten verwehrt, gleich was ihr Mensch darf.
+     */
     private fun deletableComment(
         actor: Actor,
         projectId: UUID,
         number: Long,
         id: UUID,
     ): Comment {
+        if (actor.kind == ActorKind.AGENT) {
+            val comment = existing(tickets.editableItem(actor, projectId, number).id, id)
+            if (comment.principalId != actor.principalId) throw tickets.refused(actor, projectId, PermissionAction.ADMINISTER)
+            if (!isAuthor(actor, comment)) throw TokenForbiddenException(PermissionAction.EDIT, RefusalCause.TOKEN)
+            return comment
+        }
         val ticket = tickets.visibleItem(projectId, number, tickets.visibleLevels(actor, projectId))
         val comment = existing(ticket.id, id)
         val own = isAuthor(actor, comment) && ticket.securityLevelId in tickets.clearedLevels(actor, projectId, PermissionAction.EDIT)
@@ -187,10 +204,12 @@ class JdbcComments(
         return comment
     }
 
+    /** Der Mensch ist auch Autor dessen, was seine Agenten schreiben, ein Agent nur dessen, was derselbe Token schrieb (Spec S1-7 4.3). */
     private fun isAuthor(
         actor: Actor,
         comment: Comment,
-    ) = actor.principalId != null && actor.principalId == comment.principalId
+    ) = actor.principalId != null && actor.principalId == comment.principalId &&
+        (actor.kind != ActorKind.AGENT || actor.tokenId == comment.tokenId)
 
     /** Ein Kommentar eines anderen Tickets oder ein gelöschter antwortet wie ein fehlender. */
     private fun existing(

@@ -286,8 +286,12 @@ class AccessTokenApiIT : ApiTestBase() {
         try {
             levels.keys.forEach { it.level = Level.TRACE }
             secret = create(cookie).secret()
+            for (open in listOf("/api/v1/me", "/api/v1/projects")) {
+                val answer = mvc.perform(request(GET, open).header("Authorization", "Bearer $secret")).andReturn()
+                assertThat(answer.status to (secret in answer.json)).isEqualTo(200 to false)
+            }
             for (header in listOf("Bearer $secret", "Bearer ${secret}x", "Basic $secret")) {
-                for ((method, path) in listOf<Pair<HttpMethod, String>>(GET to "/api/v1/projects", DELETE to "/x", POST to "/error")) {
+                for ((method, path) in listOf<Pair<HttpMethod, String>>(GET to "/api/v1/tokens", DELETE to "/x", POST to "/error")) {
                     val answer = mvc.perform(request(method, path).header("Authorization", header)).andReturn()
                     assertThat(answer.status).isIn(401, 403)
                     assertThat(secret in answer.json).isFalse()

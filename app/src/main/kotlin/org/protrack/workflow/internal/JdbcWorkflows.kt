@@ -249,7 +249,9 @@ class JdbcWorkflows(
         actor: Actor,
         projectId: UUID,
     ): List<WorkflowStatus> {
-        if (!access.can(actor, projectId, PermissionAction.VIEW)) throw projectNotFound()
+        if (!access.can(actor, projectId, PermissionAction.VIEW)) {
+            throw access.refusal(actor, projectId, PermissionAction.VIEW) ?: projectNotFound()
+        }
         return orderedStatuses(load(USABLE, projectId))
     }
 

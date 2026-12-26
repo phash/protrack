@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
+import org.protrack.project.TokenInvalidException
 import org.protrack.query.QueryException
 import org.protrack.query.WorkItemQuery
 import org.protrack.query.WorkItemSearch
@@ -31,6 +32,8 @@ class AgentRightsIT : TicketWorkflowTestBase() {
 
     @Autowired lateinit var search: WorkItemSearch
 
+    private val tokenInvalid = "token.invalid" to 401
+
     /** Schlüssel und Status; ein anderer Fehler oder ein Erfolg steht als Text da, damit alle Aufrufe in einem Vergleich stehen. */
     private fun answer(block: () -> Unit): Any =
         when (val e = catchThrowable { block() }) {
@@ -38,6 +41,7 @@ class AgentRightsIT : TicketWorkflowTestBase() {
             is WorkItemException -> e.key to e.status
             is WorkflowException -> e.key to e.status
             is QueryException -> e.key to e.status
+            is TokenInvalidException -> tokenInvalid
             else -> "$e"
         }
 
@@ -107,10 +111,10 @@ class AgentRightsIT : TicketWorkflowTestBase() {
         val valid = lead.agent()
         val agent = Actor.agent(lead.id, UUID.randomUUID())
 
-        for (actor in listOf(agent, Actor.SYSTEM)) {
-            assertAnswers(tickets, actor, projectNotFound)
-            assertAnswers(global, actor, forbidden)
-        }
+        // Der Token gilt nicht; mehr erfährt niemand (Spec S1-7 4.4, Schritt 1).
+        assertAnswers(tickets, agent, tokenInvalid)
+        assertAnswers(tickets, Actor.SYSTEM, projectNotFound)
+        for (actor in listOf(agent, Actor.SYSTEM)) assertAnswers(global, actor, forbidden)
         // Verwaltung ist Agenten verwehrt, gleich was der Auftraggeber sieht; das System sieht das Projekt nicht.
         assertAnswers(closed, agent, forbidden)
         assertAnswers(closed, Actor.SYSTEM, projectNotFound)

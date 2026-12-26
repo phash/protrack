@@ -25,11 +25,17 @@ class TicketAccess(
     private val access: ProjectAccess,
     private val json: JsonMapper,
 ) {
-    /** Stufen, die der Handelnde sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
+    /**
+     * Stufen, die der Handelnde sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. Hier und unten erfährt ein Agent
+     * stattdessen, woran es liegt ([ProjectAccess.refusal]).
+     */
     fun visibleLevels(
         actor: Actor,
         projectId: UUID,
-    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty { throw WorkItemException("project.notFound", 404) }
+    ): Set<UUID> =
+        clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty {
+            throw access.refusal(actor, projectId, PermissionAction.VIEW) ?: WorkItemException("project.notFound", 404)
+        }
 
     fun clearedLevels(
         actor: Actor,
@@ -52,7 +58,9 @@ class TicketAccess(
         action: PermissionAction,
     ): WorkItem {
         val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
-        if (item.securityLevelId !in clearedLevels(actor, projectId, action)) throw forbidden()
+        if (item.securityLevelId !in clearedLevels(actor, projectId, action)) {
+            throw refused(actor, projectId, action, item.securityLevelId)
+        }
         return item
     }
 
@@ -71,8 +79,16 @@ class TicketAccess(
         actor: Actor,
         projectId: UUID,
     ) {
-        if (!administers(actor, projectId)) throw forbidden()
+        if (!administers(actor, projectId)) throw refused(actor, projectId, PermissionAction.ADMINISTER)
     }
+
+    /** Dem Handelnden fehlt [action], an der Stufe [levelId] oder an jeder: `auth.forbidden` 403, für Agenten mit Ursache. */
+    fun refused(
+        actor: Actor,
+        projectId: UUID,
+        action: PermissionAction,
+        levelId: UUID? = null,
+    ): RuntimeException = access.refusal(actor, projectId, action, levelId) ?: forbidden()
 
     fun administers(
         actor: Actor,

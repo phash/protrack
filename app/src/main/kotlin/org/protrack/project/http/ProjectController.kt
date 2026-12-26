@@ -1,5 +1,8 @@
 package org.protrack.project.http
 
+import org.protrack.common.Actor
+import org.protrack.common.ActorKind
+import org.protrack.common.http.TokenAccess
 import org.protrack.identity.Groups
 import org.protrack.project.CurrentActor
 import org.protrack.project.Membership
@@ -27,15 +30,16 @@ import java.util.UUID
 
 /**
  * Projekt aus Sicht des Benutzers; [canAdminister]: er darf Mitglieder, Vorgabestufe und Agentengrenze ändern. [canDeployWorkflows]: er
- * darf Workflows des Projekts ändern; anders als [canAdminister] nie allein durch das Admin-Kennzeichen (Spec S1-3 6.6).
+ * darf Workflows des Projekts ändern; anders als [canAdminister] nie allein durch das Admin-Kennzeichen (Spec S1-3 6.6). Ein Token darf
+ * beides nie und bekommt die Schemata nicht genannt: Sie gehören zur Verwaltung.
  */
 data class ProjectResponse(
     val id: UUID,
     val key: String,
     val name: String,
     val timeZone: String,
-    val permissionSchemeId: UUID,
-    val securitySchemeId: UUID,
+    val permissionSchemeId: UUID?,
+    val securitySchemeId: UUID?,
     val defaultLevelId: UUID,
     val canAdminister: Boolean,
     val canDeployWorkflows: Boolean,
@@ -43,6 +47,7 @@ data class ProjectResponse(
     companion object {
         fun of(
             p: Project,
+            actor: Actor,
             canAdminister: Boolean,
             canDeployWorkflows: Boolean,
         ) = ProjectResponse(
@@ -50,8 +55,8 @@ data class ProjectResponse(
             p.key,
             p.name,
             p.timeZone,
-            p.permissionSchemeId,
-            p.securitySchemeId,
+            p.permissionSchemeId.takeIf { actor.kind == ActorKind.HUMAN },
+            p.securitySchemeId.takeIf { actor.kind == ActorKind.HUMAN },
             p.defaultLevelId,
             canAdminister,
             canDeployWorkflows,
@@ -89,6 +94,7 @@ class ProjectController(
     private val groups: Groups,
 ) {
     /** Projekte, in denen der Benutzer „ansehen“ hat; das Admin-Kennzeichen erweitert die Liste nicht (Spec 7.4). */
+    @TokenAccess("view")
     @GetMapping
     fun list(): List<ProjectResponse> {
         val caller = currentActor.caller()
@@ -96,12 +102,14 @@ class ProjectController(
         return access.visibleProjects(caller.actor).map {
             ProjectResponse.of(
                 it,
+                caller.actor,
                 canAdminister = guard.administers(caller, it.id),
                 canDeployWorkflows = guard.deploysWorkflows(caller.actor, it.id),
             )
         }
     }
 
+    @TokenAccess("view")
     @GetMapping("/{key}")
     fun get(
         @PathVariable key: String,
@@ -148,6 +156,7 @@ class ProjectController(
     ): ProjectResponse = answer(projects.setDefaultLevel(guard.administrable(key).id, body.levelId), canAdminister = true)
 
     /** Stufen des Sichtbarkeitsschemas nach Rang; `id` ist die Schemastufe, wie sie `PUT …/default-level` erwartet. */
+    @TokenAccess("view")
     @GetMapping("/{key}/security-levels")
     fun securityLevels(
         @PathVariable key: String,
@@ -192,6 +201,6 @@ class ProjectController(
         val actor = currentActor.require()
         val canDeployWorkflows =
             guard.deploysWorkflows(actor, project.id) && access.can(actor, project.id, PermissionAction.VIEW)
-        return ProjectResponse.of(project, canAdminister, canDeployWorkflows)
+        return ProjectResponse.of(project, actor, canAdminister, canDeployWorkflows)
     }
 }

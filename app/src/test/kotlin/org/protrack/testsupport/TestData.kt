@@ -6,9 +6,11 @@ import org.protrack.project.PermissionAction
 import org.protrack.workflow.WorkflowTemplates
 import org.protrack.workflow.internal.BpmnGenerator
 import org.springframework.jdbc.core.simple.JdbcClient
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.Base64
 import java.util.UUID
 
 /** Legt Testzeilen direkt per SQL an; jede ID ist eine UUIDv7, `display_name` und `name` sind gleich dem Schlüssel. */
@@ -204,6 +206,24 @@ class TestData(
         }
         return id
     }
+
+    /** Wie [token], mit dem Klartext für Anfragen über HTTP. Er folgt aus der ID und gilt nur in Tests. */
+    fun usableToken(
+        userId: UUID,
+        projectIds: Set<UUID>? = null,
+        actions: Set<PermissionAction> = PermissionAction.entries.filterNot { it.agentBlocked }.toSet(),
+    ): Pair<UUID, String> {
+        val id = token(userId, projectIds, actions)
+        val secret = "ptk_" + Base64.getUrlEncoder().withoutPadding().encodeToString(sha256("$id"))
+        jdbc
+            .sql("UPDATE access_token SET token_hash = :hash WHERE id = :id")
+            .param("hash", sha256(secret))
+            .param("id", id)
+            .update()
+        return id to secret
+    }
+
+    private fun sha256(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
 
     /** Merkt vor, dass der Token im Projekt gewirkt hat. */
     fun tokenUse(

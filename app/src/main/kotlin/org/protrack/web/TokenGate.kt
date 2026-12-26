@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.protrack.common.http.TokenAccess
 import org.protrack.project.PermissionAction
+import org.protrack.project.RefusalCause
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -125,9 +126,12 @@ internal fun isServerError(request: HttpServletRequest): Boolean =
 
 internal fun failToken(response: HttpServletResponse) = Problems.write(response, HttpStatus.INTERNAL_SERVER_ERROR, Problems.SERVER_ERROR)
 
-/** Die Ursache `token` heißt: Der Token darf hier nichts, gleich welche Rechte sein Mensch hat. */
-internal fun forbidToken(response: HttpServletResponse) =
-    Problems.write(response, HttpStatus.FORBIDDEN, Problems.TOKEN_FORBIDDEN, cause = "token")
+/** Vom Tor: Der Token darf hier nichts, gleich welche Rechte sein Mensch hat. Eine Aktion, die ihm fehlte, gibt es dann nicht. */
+internal fun forbidToken(
+    response: HttpServletResponse,
+    reason: RefusalCause = RefusalCause.TOKEN,
+    action: String? = null,
+) = Problems.write(response, HttpStatus.FORBIDDEN, Problems.TOKEN_FORBIDDEN, reason.key, action)
 
 @Configuration(proxyBeanMethods = false)
 internal class TokenGateConfig {

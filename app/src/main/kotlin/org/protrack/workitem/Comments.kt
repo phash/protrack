@@ -26,8 +26,8 @@ data class Comment(
 
 /**
  * Kommentare (Spec S1-2a 7.5). Projekt und Ticket antworten wie in [WorkItems]: `project.notFound` und `workItem.notFound`
- * 404, `auth.forbidden` 403. Autor ist, wer denselben Auftraggeber hat; ein Agent im Auftrag und sein Auftraggeber gelten also
- * als derselbe Autor.
+ * 404, `auth.forbidden` 403. Autor ist der Auftraggeber: Ein Mensch bearbeitet und löscht auch, was seine Agenten schrieben, und sie bleiben
+ * als Verfasser stehen. Ein Agent bearbeitet und löscht nur Kommentare desselben Tokens; „verwalten“ hilft ihm nie (Spec S1-7 4.3).
  *
  * Texte: `comment.empty` 400 (nur Leerraum), `comment.tooLong` 400 (über 50 000 Zeichen), `request.invalid` 400
  * (U+0000 oder ein halbes Ersatzpaar). `comment.notFound` 404: kein Kommentar dieses Tickets oder schon gelöscht.

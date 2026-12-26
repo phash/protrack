@@ -1,6 +1,7 @@
 package org.protrack.workitem.http
 
 import org.protrack.common.http.PlainId
+import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.expectedRevision
 import org.protrack.workitem.Fields
 import org.springframework.http.HttpStatus
@@ -89,6 +90,7 @@ class ProjectFieldController(
         return fieldAnswer(fields.setOptions(projectId, id.value, expectedRevision(ifMatch), optionDrafts(node)))
     }
 
+    @TokenAccess("view")
     @GetMapping("/work-item-types/{typeId}/fields")
     fun bindings(
         @PathVariable key: String,

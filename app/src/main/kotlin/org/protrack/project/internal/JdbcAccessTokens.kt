@@ -16,6 +16,7 @@ import org.protrack.project.NewToken
 import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.project.ProjectException
+import org.protrack.project.TokenInvalidException
 import org.protrack.project.TokenPrincipal
 import org.protrack.project.TokenScope
 import org.protrack.project.UsedToken
@@ -149,6 +150,50 @@ class JdbcAccessTokens(
     }
 
     @Transactional(readOnly = true)
+    override fun current(actor: Actor): AccessToken =
+        jdbc
+            .sql("$SELECT WHERE t.id = CAST(:id AS uuid) AND t.user_id = CAST(:userId AS uuid) AND $VALID")
+            .param("id", actor.tokenId)
+            .param("userId", actor.principalId)
+            .query(::token)
+            .optional()
+            .orElseThrow { TokenInvalidException() }
+
+    @Transactional(readOnly = true)
+    override fun names(ids: Set<UUID>): Map<UUID, String> =
+        jdbc
+            .sql("SELECT id, name FROM access_token WHERE id = ANY (CAST(string_to_array(:ids, ',') AS uuid[]))")
+            .param("ids", ids.joinToString(","))
+            .query { rs, _ -> rs.getObject("id", UUID::class.java) to rs.getString("name") }
+            .list()
+            .toMap()
+
+    /** Liegt die letzte Nutzung keine Minute zurück, liest die Anweisung nur; `ON CONFLICT` allein sperrte die Zeile jedes Mal. */
+    @Transactional(timeout = USE_TIMEOUT_SECONDS)
+    override fun recordUse(
+        actor: Actor,
+        projectKey: String,
+    ) {
+        jdbc
+            .sql(
+                """
+                INSERT INTO project_token_use (project_id, token_id, last_used_at)
+                SELECT p.id, CAST(:tokenId AS uuid), statement_timestamp()
+                  FROM project p
+                 WHERE p.key = :key
+                   AND NOT EXISTS (SELECT 1 FROM project_token_use u
+                                    WHERE u.project_id = p.id AND u.token_id = CAST(:tokenId AS uuid) AND ${recent("u")})
+                ON CONFLICT (project_id, token_id) DO UPDATE SET last_used_at = excluded.last_used_at
+                 WHERE NOT (${recent("project_token_use")})
+                """.trimIndent(),
+            ).param("tokenId", actor.tokenId)
+            .param("key", projectKey)
+            .update()
+    }
+
+    private fun recent(row: String) = "$row.last_used_at > statement_timestamp() - interval '1 minute'"
+
+    @Transactional(readOnly = true)
     override fun usedIn(projectId: UUID): List<UsedToken> =
         jdbc
             .sql(
@@ -273,6 +318,9 @@ class JdbcAccessTokens(
         const val HOURS_PER_DAY = 24
         const val MAX_PROJECTS = 100
         const val MAX_VALID = 50
+
+        /** Frist für [recordUse]: Danach gibt es die Verbindung zurück, statt auf eine Sperre zu warten. */
+        const val USE_TIMEOUT_SECONDS = 3
 
         /** Größer als [MAX_VALID]: Ein gültiger Token fällt nie aus der Liste seines Kontos. */
         const val MAX_LISTED = 100

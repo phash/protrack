@@ -1,6 +1,7 @@
 package org.protrack.workflow.http
 
 import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.TokenAccess
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
 import org.protrack.workflow.TicketState
@@ -26,6 +27,7 @@ class TicketWorkflowController(
     private val scope: WorkflowScope,
     private val tickets: TicketWorkflow,
 ) {
+    @TokenAccess("view")
     @GetMapping
     fun state(
         @PathVariable key: String,
@@ -35,6 +37,7 @@ class TicketWorkflowController(
         return answer(tickets.state(actor, projectId, number.value))
     }
 
+    @TokenAccess("transition")
     @PostMapping("/transitions")
     fun fire(
         @PathVariable key: String,
@@ -47,6 +50,7 @@ class TicketWorkflowController(
     }
 
     /** `{}` führt in den letzten Status vor dem Abschluss, `{"targetStatus": "open"}` in den genannten. */
+    @TokenAccess("transition")
     @PostMapping("/reopen")
     fun reopen(
         @PathVariable key: String,

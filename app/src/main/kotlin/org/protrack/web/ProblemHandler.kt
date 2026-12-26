@@ -1,9 +1,12 @@
 package org.protrack.web
 
+import jakarta.servlet.http.HttpServletResponse
 import org.apache.tomcat.util.http.InvalidParameterException
 import org.protrack.common.http.RequestException
 import org.protrack.identity.IdentityException
 import org.protrack.project.ProjectException
+import org.protrack.project.TokenForbiddenException
+import org.protrack.project.TokenInvalidException
 import org.protrack.query.QueryException
 import org.protrack.workflow.RuleViolation
 import org.protrack.workflow.WorkflowException
@@ -35,6 +38,17 @@ class ProblemHandler {
 
     @ExceptionHandler(ProjectException::class)
     fun project(e: ProjectException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)
+
+    /** Mit Ursache und fehlender Aktion, sonst wie die Antwort des Tors ([TokenGate]). */
+    @ExceptionHandler(TokenForbiddenException::class)
+    fun tokenForbidden(
+        e: TokenForbiddenException,
+        response: HttpServletResponse,
+    ) = forbidToken(response, e.reason, e.action.key)
+
+    /** Der Token endete während der Anfrage; dieselbe Antwort wie von [TokenAuthenticationFilter]. */
+    @ExceptionHandler(TokenInvalidException::class)
+    fun tokenInvalid(response: HttpServletResponse) = refuseToken(response)
 
     @ExceptionHandler(WorkItemException::class)
     fun workItem(e: WorkItemException): ResponseEntity<ProblemDetail> = problem(HttpStatusCode.valueOf(e.status), e.key)

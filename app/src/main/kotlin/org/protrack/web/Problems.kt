@@ -14,16 +14,17 @@ internal object Problems {
     const val TOKEN_FORBIDDEN = "token.forbidden"
     const val TOKEN_INVALID = "token.invalid"
 
-    private val KEY = Regex("[a-zA-Z.]+")
+    private val KEY = Regex("[a-zA-Z._]+")
 
     fun write(
         response: HttpServletResponse,
         status: HttpStatus,
         key: String,
         cause: String? = null,
+        action: String? = null,
     ) {
-        require(KEY.matches(key) && (cause == null || KEY.matches(cause))) { "unexpected problem key" }
-        val more = cause?.let { ""","cause":"$it"""" }.orEmpty()
+        require(listOfNotNull(key, cause, action).all(KEY::matches)) { "unexpected problem key" }
+        val more = cause?.let { ""","cause":"$it"""" }.orEmpty() + action?.let { ""","action":"$it"""" }.orEmpty()
         response.status = status.value()
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         response.writer.write(
