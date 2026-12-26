@@ -1,0 +1,4 @@
+id uuid
+project_id uuid
+name text
+data_type text

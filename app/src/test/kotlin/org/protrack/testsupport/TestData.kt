@@ -242,6 +242,7 @@ class TestData(
         securityLevelId: UUID,
         parentId: UUID? = null,
         title: String = "item",
+        description: String? = null,
     ): UUID {
         val number =
             jdbc
@@ -265,18 +266,60 @@ class TestData(
         val path = if (parentPath == null) "$number" else "$parentPath.$number"
         return insert(
             """
-            INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id, parent_id)
-            VALUES (:id, :projectId, :number, :typeId, :title, CAST(:path AS ltree), :securityLevelId, :parentId)
+            INSERT INTO work_item (id, project_id, number, type_id, title, description, path, security_level_id, parent_id)
+            VALUES (:id, :projectId, :number, :typeId, :title, :description, CAST(:path AS ltree), :securityLevelId, :parentId)
             """.trimIndent(),
             "projectId" to projectId,
             "number" to number,
             "typeId" to typeId,
             "title" to title,
+            "description" to description,
             "path" to path,
             "securityLevelId" to securityLevelId,
             "parentId" to parentId,
         )
     }
+
+    /** Kommentar eines Menschen; ohne [body] ein gelöschter. */
+    fun comment(
+        workItemId: UUID,
+        principalId: UUID,
+        body: String?,
+    ): UUID =
+        insert(
+            """
+            INSERT INTO work_item_comment (id, work_item_id, body, body_html, actor_kind, principal_id, deleted_at)
+            VALUES (:id, :workItemId, CAST(:body AS text), CAST(:body AS text), 'human', :principalId,
+                    CASE WHEN CAST(:body AS text) IS NULL THEN now() END)
+            """.trimIndent(),
+            "workItemId" to workItemId,
+            "principalId" to principalId,
+            "body" to body,
+        )
+
+    /** Eintrag der Historie zum Feld `title`: mit [tokenId] von einem Agenten, sonst von einem Menschen, ohne beide vom System. */
+    fun activity(
+        workItemId: UUID,
+        principalId: UUID?,
+        tokenId: UUID? = null,
+    ): UUID =
+        insert(
+            """
+            INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, cause_kind)
+            VALUES (:id, :workItemId, :kind, CAST(:principalId AS uuid), CAST(:tokenId AS uuid), 'title', 'direct')
+            """.trimIndent(),
+            "workItemId" to workItemId,
+            "kind" to
+                if (tokenId != null) {
+                    "agent"
+                } else if (principalId != null) {
+                    "human"
+                } else {
+                    "system"
+                },
+            "principalId" to principalId,
+            "tokenId" to tokenId,
+        )
 
     /** Die Vorgabe „Einfach“ mit den festen IDs aus V0026; `WorkflowDefinitionSchemaIT` vergleicht beide. */
     fun defaultWorkflow() {
