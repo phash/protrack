@@ -14,7 +14,7 @@ interface VisibleProject {
 
 /** Die Projekte, die der Benutzer sehen darf; „Einstellungen“ nur, wenn er dort etwas ändern darf. */
 export function ProjectsPage(): JSX.Element {
-  const { t } = useTranslation(['project']);
+  const { t } = useTranslation(['project', 'search']);
   const errorText = useErrorText();
   const [projects, setProjects] = useState<VisibleProject[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,16 @@ export function ProjectsPage(): JSX.Element {
         <ul>
           {projects.map((project) => (
             <li key={project.id}>
-              {project.name} <small>({project.key})</small>
+              {project.name} <small>({project.key})</small>{' '}
+              <Link
+                to={`/projekte/${encodeURIComponent(project.key)}/suche`}
+                aria-label={t('project:common.forName', {
+                  action: t('search:page.nav'),
+                  name: project.name,
+                })}
+              >
+                {t('search:page.nav')}
+              </Link>
               {(project.canAdminister || project.canDeployWorkflows) && (
                 <>
                   {' '}

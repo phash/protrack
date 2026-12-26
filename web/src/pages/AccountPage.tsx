@@ -6,7 +6,7 @@ import { useErrorText } from '../api/errorText';
 import { useSession } from '../auth/SessionContext';
 
 export function AccountPage(): JSX.Element | null {
-  const { t } = useTranslation(['auth']);
+  const { t } = useTranslation(['auth', 'search']);
   const errorText = useErrorText();
   const { account, logout } = useSession();
   const navigate = useNavigate();
@@ -60,7 +60,8 @@ export function AccountPage(): JSX.Element | null {
         <dd>{account.login}</dd>
       </dl>
       <nav aria-label={t('auth:account.mainNav')}>
-        <Link to="/projekte">{t('auth:account.projects')}</Link>
+        <Link to="/projekte">{t('auth:account.projects')}</Link>{' '}
+        <Link to="/suche">{t('search:page.nav')}</Link>
       </nav>
       {account.isAdmin && (
         <nav aria-label={t('auth:account.adminNav')}>

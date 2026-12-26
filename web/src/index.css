@@ -10,3 +10,84 @@ label:has([aria-disabled='true']) {
   color: GrayText;
   cursor: not-allowed;
 }
+
+/* Suche: Lange Listen und die Tabelle rollen in ihrem Rahmen, damit die Seite auch schmal nicht quer rollt. */
+.search fieldset {
+  min-width: 0;
+  margin: 0.5rem 0;
+}
+
+.search label {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.search-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.search :is(input, select) {
+  max-width: 100%;
+}
+
+.search label:has(input[type='search']) {
+  width: min(100%, 45rem);
+}
+
+.search input[type='search'] {
+  box-sizing: border-box;
+  width: min(100%, 40rem);
+}
+
+.search :is(code, pre) {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.search-choices {
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.search .search-choices label {
+  display: block;
+}
+
+.search-table {
+  overflow-x: auto;
+}
+
+.search-table table {
+  border-collapse: collapse;
+}
+
+.search-table :is(th, td) {
+  padding: 0.25rem 0.75rem 0.25rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.search-table th {
+  white-space: nowrap;
+}
+
+.search-table td:nth-child(2) {
+  min-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.search-issue {
+  margin: 0.25rem 0 0;
+  font-weight: bold;
+}
+
+.search-notice {
+  margin: 0.25rem 0 0;
+}
+
+.search button[aria-pressed='true'] {
+  font-weight: bold;
+  text-decoration: underline;
+}

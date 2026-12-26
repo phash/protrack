@@ -101,3 +101,9 @@ test('account page verlinkt die Felder nur für Administratoren', async () => {
   expect(await screen.findByRole('link', { name: 'Projekte' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Felder verwalten' })).toBeNull();
 });
+
+test('account page verlinkt die Suche für jeden Angemeldeten', async () => {
+  mockFetch(() => ({ json: ADA }));
+  await renderApp(page(), '/konto');
+  expect(await screen.findByRole('link', { name: 'Suche' })).toHaveAttribute('href', '/suche');
+});

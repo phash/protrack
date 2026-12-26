@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { useErrorText } from '../api/errorText';
 import { useSession } from '../auth/SessionContext';
 
@@ -25,13 +25,17 @@ export function LoginPage(): JSX.Element {
   const errorText = useErrorText();
   const { account, loading, login } = useSession();
   const [params] = useSearchParams();
+  const { hash, state } = useLocation();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (loading) return <p role="status">{t('auth:session.loading')}</p>;
-  if (account !== null) return <Navigate to={safeTarget(params.get('weiter'))} replace />;
+  if (account !== null) {
+    const target = safeTarget(params.get('weiter'));
+    return <Navigate to={target.includes('#') ? target : target + hash} state={state} replace />;
+  }
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();

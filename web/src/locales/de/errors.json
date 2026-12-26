@@ -82,6 +82,14 @@
     "notFound": "Das Projekt wurde nicht gefunden.",
     "timeZoneInvalid": "Die Zeitzone ist ungültig."
   },
+  "query": {
+    "cursorInvalid": "Die Liste lässt sich hier nicht fortsetzen. Die Suche beginnt von vorn.",
+    "fieldUnknown": "Dieses Feld gibt es nicht, oder Sie dürfen es nicht sehen.",
+    "invalid": "Der Filter ist ungültig.",
+    "textEmpty": "Der Suchtext braucht mindestens ein gesuchtes Wort, bei „or“ auf jeder Seite. Ausschlüsse allein genügen nicht.",
+    "tooMany": "Gerade laufen zu viele Suchen. Bitte versuchen Sie es gleich noch einmal.",
+    "tooSlow": "Die Suche dauert zu lange (mehr als 5 Sekunden). Bitte fassen Sie den Filter enger, oder versuchen Sie es noch einmal."
+  },
   "role": {
     "inUse": "Die Rolle wird noch verwendet (Recht, Freigabe oder Mitgliedschaft).",
     "keyInvalid": "Der Rollenschlüssel ist ungültig.",
