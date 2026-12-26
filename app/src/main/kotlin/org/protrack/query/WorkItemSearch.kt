@@ -55,7 +55,9 @@ data class SearchPage(
 
 /**
  * Abfragen über Tickets (Spec S1-5). `projectId` ist der Geltungsbereich, null = alle Projekte, die der Handelnde ansehen darf. Die
- * Rechte stehen in derselben Anweisung wie Bedingung, Sortierung und Zahl; ein unsichtbares Ticket ändert keine Antwort.
+ * Rechte stehen in derselben Anweisung wie Bedingung, Sortierung und Zahl; ein unsichtbares Ticket ändert keine Zeile, keine Zahl
+ * und keine Reihenfolge. Auf die Dauer, und damit auf `query.tooSlow`, kann es wirken: Tickets zu hoher Stufe in einem sichtbaren
+ * Projekt liest PostgreSQL mit, und häufige Wörter fremder Projekte vergrößern den Index des Volltexts.
  *
  * Fehler sind [QueryException]: `auth.forbidden` 403 für Agenten und das System (bis S1-7), `project.notFound` 404 ohne „ansehen“,
  * `query.tooSlow` 422 nach 5 Sekunden und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird. Kein Aufruf darf in einer

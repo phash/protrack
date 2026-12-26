@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
 import org.protrack.project.PermissionAction
+import org.protrack.project.ProjectAccess
 import org.protrack.query.QueryField.Custom
 import org.protrack.query.QueryField.Fixed
 import org.protrack.query.internal.SearchLimits
@@ -705,6 +706,52 @@ class WorkItemSearchIT : SearchTestBase() {
         step = Duration.ofSeconds(5).toNanos() / rowsOnly
         limited.search(Actor.human(anna), null, WorkItemQuery(count = false))
         assertThat(failure { limited.search(Actor.human(anna), null, WorkItemQuery(count = true)) }.key).isEqualTo("query.tooSlow")
+    }
+
+    @Test
+    fun `every read gets only the time that is left`() {
+        item()
+        val given = mutableListOf<Pair<String, Int>>()
+
+        fun note(name: String) {
+            val time = jdbc.sql("SELECT setting FROM pg_settings WHERE name = 'statement_timeout'").query(Int::class.java).single()
+            // Felder und ihre Auswahl sind zwei Anweisungen; jede bekommt die Hälfte.
+            given += name to if (name == "fields") 2 * time else time
+        }
+        val watchedAccess =
+            object : ProjectAccess by access {
+                override fun can(
+                    userId: UUID,
+                    projectId: UUID,
+                    action: PermissionAction,
+                ) = note("can").let { access.can(userId, projectId, action) }
+
+                override fun visibleProjects(userId: UUID) = note("visible").let { access.visibleProjects(userId) }
+            }
+        val watchedFields =
+            object : Fields by fields {
+                override fun usableIn(
+                    projectId: UUID,
+                    withUsage: Boolean,
+                ) = note("fields").let { fields.usableIn(projectId, withUsage) }
+            }
+        var now = 0L
+        val limits = SearchLimits(perServer = 1, nanoTime = { (now + 10_000_000).also { now = it } })
+        val watched = searchAt(limits = limits, fields = watchedFields, access = watchedAccess)
+        val actor = Actor.human(anna)
+        val calls: List<Pair<List<String>, () -> Any>> =
+            listOf(
+                listOf("can", "fields") to { watched.search(actor, pt.id, WorkItemQuery(matching("item"))) },
+                listOf("fields", "visible") to { watched.search(actor, null, WorkItemQuery()) },
+                listOf("can", "fields") to { watched.fields(actor, pt.id) },
+                listOf("visible", "fields") to { watched.fields(actor, null) },
+            )
+        for ((names, call) in calls) {
+            given.clear()
+            call()
+            assertThat(given.map { it.first }).isEqualTo(names)
+            assertThat(given.map { it.second }).allMatch { it in 1..4_990 }.isSortedAccordingTo(reverseOrder()).doesNotHaveDuplicates()
+        }
     }
 
     @Test

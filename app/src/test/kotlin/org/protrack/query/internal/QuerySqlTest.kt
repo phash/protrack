@@ -113,6 +113,35 @@ class QuerySqlTest {
     }
 
     @Test
+    fun `relevance reads every source of the full text once, within the projects of the query`() {
+        val values = Values(1)
+        val text = QueryNode.Condition(Fixed.TEXT, QueryOp.MATCHES, QueryValue.Text("PT-12"))
+        val open = QueryNode.Condition(Fixed.STATUS_CATEGORY, QueryOp.EQ, QueryValue.Text("open"))
+        val access = AccessPredicate.workItem("w", caller).sql
+        for (where in listOf(text, QueryNode.And(listOf(open, text)))) {
+            for (scope in listOf(UUID.randomUUID(), null)) {
+                val ranked = values.check(where, listOf(QuerySort(QuerySortField.RELEVANCE)))
+                val statements =
+                    listOf(
+                        sql(scope).page(ranked),
+                        sql(scope).page(values.check(where)),
+                        sql(scope).count(ranked),
+                        sql(scope).condition(ranked),
+                    )
+                for (statement in statements) {
+                    val sources = statement.sql.split(Regex("(?=SELECT s\\.work_item_id)")).drop(1)
+                    assertThat(sources).hasSize(2)
+                    val limit = if (scope == null) "s.project_id = ANY(:" else "s.project_id = :"
+                    assertThat(sources).allSatisfy { assertThat(it.substringBefore("UNION ALL")).contains(limit) }
+                }
+                val page = statements.first().sql
+                assertThat(page).contains("found AS MATERIALIZED")
+                assertThat(page.substringAfter("hit.work_item_id = w.id")).contains("\n   AND $access")
+            }
+        }
+    }
+
+    @Test
     fun `a statement across projects cannot forget the visible ones`() {
         assertThatThrownBy { QuerySql(caller, null, null) { emptyList() } }.isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy {
@@ -163,7 +192,12 @@ class QuerySqlTest {
                 assertThat(tree).startsWith("\n   AND (").endsWith(")")
                 assertThat(depths(tree.substringAfter("AND ")).dropLast(1)).allMatch { it > 0 }
             }
-            listOf(sql().page(values.check(where)), sql().count(values.check(where))).forEach { assertThat(it.sql).contains(access.sql) }
+            // Seite und Zahl nennen genau diese Bedingung als ganzes WHERE; dahinter steht nur, was weiter eingrenzt.
+            listOf(sql().page(values.check(where)), sql().count(values.check(where))).forEach { statement ->
+                val (before, after) = statement.sql.split(condition.sql).also { assertThat(it).hasSize(2) }
+                assertThat(before.trimEnd()).endsWith("WHERE")
+                assertThat(after.trimStart()).matches(Regex("(?s)(AND \\(|ORDER BY |LIMIT ).*").toPattern())
+            }
         }
     }
 

@@ -257,12 +257,25 @@ class SearchWorld(
         project: WorldProject,
     ) = project.id in clearance.getValue(user)
 
-    /** Felder einer Abfrage im Bereich [project], aus der Tabelle der Spec und nicht aus der geprüften Klasse gelesen. */
-    fun fieldsIn(project: WorldProject?): List<QueryFieldInfo> =
-        Fixed.entries.map { QueryFieldInfo.fixed(it) } +
+    /** Felder einer Abfrage im Bereich [project]; ihre Vergleiche müssen genau die aus der Tabelle der Spec sein, siehe [SPEC_FIXED]. */
+    fun fieldsIn(project: WorldProject?): List<QueryFieldInfo> {
+        val fixed = Fixed.entries.map { QueryFieldInfo.fixed(it) }
+        fixed.forEach { check(it.ops == SPEC_FIXED.getValue(it.field as Fixed)) { "${it.field} hat ${it.ops}" } }
+        val custom =
             fields.filter { it.project == null || it.project == project }.map { field ->
-                QueryFieldInfo.custom(field.id, field.type, project != null, field.options.map { QueryOption(it, "$it") })
+                val info = QueryFieldInfo.custom(field.id, field.type, project != null, field.options.map { QueryOption(it, "$it") })
+                check(info.ops == specOps(field.type, project != null)) { "${field.type} hat ${info.ops}" }
+                info
             }
+        return fixed + custom
+    }
+
+    /** Name der Spec für [field]: ein festes Feld oder der Datentyp eines freien. */
+    fun nameOf(field: QueryField): String =
+        when (field) {
+            is Fixed -> field.key
+            is QueryField.Custom -> "custom:${fields.single { it.id == field.id }.type.key}"
+        }
 
     /** Baum mit höchstens [depth] Ebenen. */
     fun tree(
@@ -382,6 +395,48 @@ class SearchWorld(
 
     companion object {
         private var worlds = 0
+
+        private val CHOICE = setOf(QueryOp.EQ, QueryOp.NE, QueryOp.IN, QueryOp.NOT_IN)
+        private val RANGE = setOf(QueryOp.LT, QueryOp.LE, QueryOp.GT, QueryOp.GE)
+        private val EMPTINESS = setOf(QueryOp.EMPTY, QueryOp.NOT_EMPTY)
+        private val ORDERED = setOf(QueryOp.EQ, QueryOp.NE, QueryOp.IN) + RANGE
+
+        /** Vergleiche je festem Feld, abgeschrieben aus Spec S1-5 5.2. */
+        val SPEC_FIXED: Map<Fixed, Set<QueryOp>> =
+            mapOf(
+                Fixed.PROJECT to CHOICE,
+                Fixed.TYPE to CHOICE,
+                Fixed.STATUS to CHOICE,
+                Fixed.OWNER to CHOICE + EMPTINESS,
+                Fixed.REPORTER to CHOICE,
+                Fixed.STATUS_CATEGORY to CHOICE,
+                Fixed.NUMBER to ORDERED,
+                Fixed.PRIORITY to ORDERED + EMPTINESS,
+                Fixed.TITLE to setOf(QueryOp.CONTAINS, QueryOp.EQ),
+                Fixed.PARENT to setOf(QueryOp.EQ, QueryOp.UNDER) + EMPTINESS,
+                Fixed.TEXT to setOf(QueryOp.MATCHES),
+                Fixed.CHANGED to setOf(QueryOp.MATCHES),
+            )
+
+        /** Vergleiche freier Felder aus Spec S1-5 5.2; Bereiche und `contains` nur im Projekt. */
+        fun specOps(
+            type: FieldType,
+            inProject: Boolean,
+        ): Set<QueryOp> =
+            when (type) {
+                FieldType.TEXT -> setOf(QueryOp.EQ, QueryOp.CONTAINS)
+                FieldType.BOOLEAN -> setOf(QueryOp.EQ, QueryOp.NE)
+                FieldType.SELECT, FieldType.USER -> CHOICE
+                FieldType.MULTI_SELECT -> setOf(QueryOp.HAS_ANY, QueryOp.HAS_ALL, QueryOp.HAS_NONE)
+                FieldType.NUMBER, FieldType.DATE -> ORDERED
+            }.minus(if (inProject) emptySet() else RANGE + QueryOp.CONTAINS) + EMPTINESS
+
+        /** Jedes Paar aus Feld und Vergleich, das eine Abfrage im Projekt nennen darf. */
+        val SPEC_PAIRS: Set<Pair<String, QueryOp>> =
+            (
+                SPEC_FIXED.map { (field, ops) -> field.key to ops } +
+                    FieldType.entries.map { "custom:${it.key}" to specOps(it, inProject = true) }
+            ).flatMap { (name, ops) -> ops.map { name to it } }.toSet()
 
         /** Keine zwei haben denselben Wortstamm. */
         private val WORDS = listOf("alpha", "bravo", "delta", "echo", "golf", "hotel", "kilo", "übung", "100%")

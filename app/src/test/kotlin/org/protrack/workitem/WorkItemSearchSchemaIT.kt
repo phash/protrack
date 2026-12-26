@@ -1,6 +1,7 @@
 package org.protrack.workitem
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.protrack.testsupport.FreshDatabase
 import org.protrack.testsupport.TestData
@@ -157,7 +158,25 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
     @Test
     fun `no text of allowed length holds up saving`() {
         val ticket = create("Ketten")
-        for (unit in listOf("b1@", "a_", "~/", "./", "<!--", "<!-- ", "<", "<a ", "<script>", ")", "x".repeat(199) + " ")) {
+        for (unit in listOf(
+            "b1@",
+            "a_",
+            "~/",
+            "./",
+            "<!--",
+            "<!-- ",
+            "<",
+            "<a ",
+            "<script>",
+            ")",
+            "*",
+            "_",
+            "'",
+            "](",
+            "a]",
+            "a* ",
+            "x".repeat(199) + " ",
+        )) {
             val body = "Anfang " + unit.repeat(MAX_DESCRIPTION).take(MAX_DESCRIPTION - 15) + " Schluss"
             TransactionTemplate(transactions).executeWithoutResult {
                 jdbc.sql("SET LOCAL statement_timeout = '10s'").update()
@@ -271,6 +290,28 @@ class WorkItemSearchSchemaIT : FieldMigrationTestBase() {
         assertThat(found("papier or bestellt", COMMENTS)).isEmpty()
         val left = jdbc.sql("SELECT count(*) FROM work_item_comment_search").query(Long::class.java).single()
         assertThat(left).isEqualTo(1)
+    }
+
+    /** Darum darf project_id im Volltext stehen, ohne dass etwas es nachführt. */
+    @Test
+    fun `the full text names the project of its ticket, and a ticket cannot leave its project`() {
+        val item = create("drucker")
+        comments.add(lead, project.id, item.number, "papierstau")
+        for (table in listOf("work_item_search", "work_item_comment_search")) {
+            assertThat(
+                jdbc.sql("SELECT project_id FROM $table").query(UUID::class.java).list(),
+            ).describedAs(table).containsExactly(project.id)
+        }
+
+        val other = data.projectWithLevels("PU")
+        assertThatThrownBy {
+            jdbc
+                .sql("UPDATE work_item SET project_id = :project, security_level_id = :level WHERE id = :id")
+                .param("project", other.id)
+                .param("level", other.securityLevelIds[0])
+                .param("id", item.id)
+                .update()
+        }.hasMessageContaining("work_item_workflow")
     }
 
     @Test

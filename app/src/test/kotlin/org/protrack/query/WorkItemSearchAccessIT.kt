@@ -117,6 +117,20 @@ class WorkItemSearchAccessIT : SearchTestBase() {
             assertThat(search.run(low, null, where).rows).isEmpty()
             assertThat(search.run(world.users[0], null, where).rows.map { it.id }).contains(child)
         }
+        // Für `low` hat das Kind kein Elternteil, für users[0] schon; `not` kehrt beides um.
+        val isEmpty = condition(Fixed.PARENT, QueryOp.EMPTY)
+        val isGiven = condition(Fixed.PARENT, QueryOp.NOT_EMPTY)
+        for ((where, seenAsRoot) in listOf(
+            isEmpty to true,
+            QueryNode.Not(isGiven) to true,
+            isGiven to false,
+            QueryNode.Not(isEmpty) to false,
+        )) {
+            assertThat(child in search.run(low, project.id, where).rows.map { it.id }).describedAs("$where").isEqualTo(seenAsRoot)
+            assertThat(
+                child in search.run(world.users[0], project.id, where).rows.map { it.id },
+            ).describedAs("$where").isEqualTo(!seenAsRoot)
+        }
     }
 
     @Test

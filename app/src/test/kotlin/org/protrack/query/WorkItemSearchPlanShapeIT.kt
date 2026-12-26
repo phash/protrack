@@ -107,9 +107,8 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         }
     }
 
-    /** Von Projekten, die der Nutzer nicht sieht, liest PostgreSQL keine Tickets: Die Dauer hängt nicht von ihrer Größe ab. */
-    @Test
-    fun `a member of a small project reads only its tickets across projects`() {
+    /** Projekt `SMALL` mit [tickets] Tickets und ein Nutzer, der nur dieses sieht. */
+    private fun smallProject(tickets: Int): Pair<UUID, UUID> {
         val (permissions, security) =
             jdbc
                 .sql("SELECT permission_scheme_id, security_scheme_id FROM project WHERE id = :id")
@@ -124,24 +123,97 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         listOf(
             "INSERT INTO work_item (id, project_id, number, type_id, title, path, security_level_id) " +
                 "SELECT gen_random_uuid(), '${small.id}', number, type_id, title, CAST(number::text AS ltree), " +
-                "'${small.securityLevelIds[0]}' FROM work_item WHERE project_id = '${project.id}' AND number <= 300",
+                "'${small.securityLevelIds[0]}' FROM work_item WHERE project_id = '${project.id}' AND number <= $tickets",
             "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
                 "SELECT i.id, i.project_id, w.status_id, w.definition_version_id FROM work_item i " +
                 "CROSS JOIN (SELECT status_id, definition_version_id FROM work_item_workflow LIMIT 1) w WHERE i.project_id = '${small.id}'",
             "ANALYZE",
         ).forEach { jdbc.sql(it).update() }
+        return small.id to ben
+    }
+
+    /** Von Projekten, die der Nutzer nicht sieht, liest PostgreSQL keine Tickets: Die Dauer hängt nicht von ihrer Größe ab. */
+    @Test
+    fun `a member of a small project reads only its tickets across projects`() {
+        val (small, ben) = smallProject(300)
         val query = QueryRules.check(WorkItemQuery(), infos)
-        val sql = QuerySql(ben, null, listOf(small.id)) { emptyList() }
+        val sql = QuerySql(ben, null, listOf(small)) { emptyList() }
 
         for (statement in listOf(sql.page(query), sql.count(query))) {
-            val plan =
-                JdbcTemplate(dataSource)
-                    .queryUnprepared(SqlFragment("EXPLAIN ${statement.sql}", statement.params)) { rs, _ -> rs.getString(1) }
-                    .joinToString("\n")
-            assertThat(plan).containsPattern("Index Cond: \\(+project_id = ANY").doesNotContain("Seq Scan on work_item ")
+            assertThat(explain(statement)).containsPattern("Index Cond: \\(+project_id = ANY").doesNotContain("Seq Scan on work_item ")
         }
         assertThat(searchAt().run(ben, null, null).count).isEqualTo(SearchCount(300, false))
     }
+
+    /** 500 eigene Tickets neben 95 000 fremden mit denselben Wörtern: Keine Suche liest mehr als die eigenen. */
+    @Test
+    fun `a text search reads no ticket of a foreign project, with and without relevance`() {
+        val (small, ben) = smallProject(500)
+        val text = words("g")
+        jdbc
+            .sql(
+                """
+                INSERT INTO work_item (id, project_id, number, type_id, title, description, path, security_level_id)
+                SELECT gen_random_uuid(), :project, g, (SELECT id FROM work_item_type), 'Ticket ' || g, $text, CAST(g::text AS ltree), :level
+                  FROM generate_series(10001, 85000) g
+                """.trimIndent(),
+            ).param("project", project.id)
+            .param("level", project.securityLevelIds[0])
+            .update()
+        listOf(
+            "UPDATE work_item SET description = ${words("number")} WHERE number <= 10000",
+            "INSERT INTO work_item_workflow (work_item_id, project_id, status_id, definition_version_id) " +
+                "SELECT i.id, i.project_id, w.status_id, w.definition_version_id FROM work_item i " +
+                "CROSS JOIN (SELECT status_id, definition_version_id FROM work_item_workflow LIMIT 1) w WHERE i.number > 10000",
+            "INSERT INTO work_item_comment (id, work_item_id, body, body_html, actor_kind, principal_id) " +
+                "SELECT gen_random_uuid(), id, 'der drucker', '', 'human', '$ben' FROM work_item WHERE number > 10000 OR project_id = '$small'",
+            "VACUUM (ANALYZE)",
+        ).forEach { jdbc.sql(it).update() }
+        assertThat(jdbc.sql("SELECT count(*) FROM work_item").query(Long::class.java).single()).isEqualTo(95_500)
+
+        val texts = listOf("drucker", "drucker fehler", "drucker fehler der", "\"drucker fehler\"", "\"der drucker\"", "drucker -fehler")
+        repeat(2) {
+            for (text in texts) {
+                for (sort in listOf(emptyList(), listOf(QuerySort(QuerySortField.RELEVANCE)))) {
+                    for (scope in listOf(small, null)) {
+                        val query = QueryRules.check(WorkItemQuery(matching(text), sort), infos)
+                        val sql = QuerySql(ben, scope, listOf(small).takeIf { scope == null }) { emptyList() }
+                        for (statement in listOf(sql.page(query), sql.count(query))) {
+                            val plan = explain(statement, "ANALYZE, COSTS OFF, TIMING OFF, BUFFERS OFF")
+                            // Zeilen aller Durchläufe eines Knotens und was er wegfiltert. Ein Bitmap Index Scan liest nur Einträge
+                            // des Index, keine Tickets und keinen Volltext.
+                            val lines = plan.lines().filterNot { "Bitmap Index Scan" in it }
+                            val read =
+                                lines.mapNotNull { ROWS.find(it)?.destructured }.map { (rows, loops) ->
+                                    rows.toDouble() *
+                                        loops.toLong()
+                                }
+                            val rows = read + lines.mapNotNull { REMOVED.find(it) }.map { it.groupValues[1].toDouble() }
+                            assertThat(rows).describedAs("$text $sort $scope\n$plan").hasSizeGreaterThan(5).allMatch { it <= 5_000 }
+                            listOf("work_item_search", "work_item_comment_search").forEach { table ->
+                                assertThat(Regex(" on $table( |$)").findAll(lines.joinToString("\n")).count())
+                                    .describedAs("$table\n$plan")
+                                    .isEqualTo(1)
+                            }
+                        }
+                    }
+                }
+            }
+            jdbc.sql("ANALYZE").update()
+        }
+    }
+
+    /** Häufige Wörter in wechselnder Zusammenstellung, abhängig von der Nummer [n]. */
+    private fun words(n: String) =
+        "CASE WHEN $n % 2 = 0 THEN 'drucker ' ELSE '' END || CASE WHEN $n % 3 = 0 THEN 'fehler ' ELSE '' END || " +
+            "CASE WHEN $n % 5 = 0 THEN 'der ' ELSE '' END || 'wort' || $n % 1000"
+
+    private fun explain(
+        statement: SqlFragment,
+        options: String = "COSTS ON",
+    ) = JdbcTemplate(dataSource)
+        .queryUnprepared(SqlFragment("EXPLAIN ($options) ${statement.sql}", statement.params)) { rs, _ -> rs.getString(1) }
+        .joinToString("\n")
 
     @Test
     fun `selective conditions read their index`() {
@@ -201,5 +273,10 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         } finally {
             connections.forEach { it.close() }
         }
+    }
+
+    private companion object {
+        val ROWS = Regex("actual rows=([0-9.]+) loops=([0-9]+)")
+        val REMOVED = Regex("Rows Removed by .*: ([0-9]+)")
     }
 }

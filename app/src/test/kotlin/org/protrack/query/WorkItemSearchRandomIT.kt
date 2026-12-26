@@ -15,6 +15,7 @@ class WorkItemSearchRandomIT : SearchTestBase() {
         var trees = 0
         var found = 0
         var cut = 0
+        val pairs = mutableMapOf<Pair<String, QueryOp>, Int>()
         for (seed in WORLD_SEEDS) {
             cleanDatabase()
             val world = SearchWorld(data, jdbc, seed)
@@ -28,6 +29,7 @@ class WorkItemSearchRandomIT : SearchTestBase() {
                 val project = if (round % 2 == 0) null else world.projects[round / 2 % 3]
                 val where = world.tree(project)
                 val sort = world.sort()
+                conditions(where).forEach { pairs.merge(world.nameOf(it.field) to it.op, 1, Int::plus) }
                 world.users.forEachIndexed { i, user ->
                     val case = "Saat $seed, Runde $round, Nutzer $i, Projekt ${project?.key}, Sortierung $sort\n$where\n"
                     if (project != null && !world.sees(user, project)) {
@@ -61,7 +63,17 @@ class WorkItemSearchRandomIT : SearchTestBase() {
         assertThat(trees).isGreaterThanOrEqualTo(2_000)
         assertThat(found).isGreaterThan(10_000)
         assertThat(cut).isGreaterThan(2_000)
+        assertThat(pairs.keys).isEqualTo(SearchWorld.SPEC_PAIRS)
+        assertThat(pairs.filterValues { it < 10 }).isEmpty()
     }
+
+    private fun conditions(node: QueryNode): List<QueryNode.Condition> =
+        when (node) {
+            is QueryNode.And -> node.children.flatMap(::conditions)
+            is QueryNode.Or -> node.children.flatMap(::conditions)
+            is QueryNode.Not -> conditions(node.child)
+            is QueryNode.Condition -> listOf(node)
+        }
 
     private companion object {
         val WORLD_SEEDS = 20261226L..20261235L

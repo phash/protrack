@@ -38,7 +38,8 @@ internal enum class SortColumn(
 
 /**
  * Übersetzt geprüfte Abfragen in SQL (Spec S1-5 6.3) für den Benutzer [callerId] im Geltungsbereich [projectId], null = alle
- * sichtbaren Projekte; nur dann, und dann immer, nennt [visibleProjects] sie. Feld, Vergleich und Sortierung wählen feste Stücke aus; jeder Wert und jede Feld-ID ist ein Parameter.
+ * sichtbaren Projekte; nur dann, und dann immer, nennt [visibleProjects] sie. Feld, Vergleich und Sortierung wählen feste Stücke
+ * aus; jeder Wert und jede Feld-ID ist ein Parameter.
  *
  * Alle Stücke meinen `w` = `v_workitem_item_v1` und `wf` = `v_workflow_item_v2` desselben Tickets.
  */
@@ -66,12 +67,12 @@ internal class QuerySql(
     fun columns(query: CheckedQuery): List<SortColumn> = order(query).map { it.first }
 
     /** Eine Zeile mehr als [CheckedQuery.limit], damit der Aufrufer sieht, ob es weitergeht. `query.cursorInvalid` 400. */
-    fun page(query: CheckedQuery): SqlFragment =
-        Statement().run {
-            val order = order(query)
-            val after = SearchCursor.decode(query, projectId, order.map { it.first })
-            val ranked = order.any { it.first == SortColumn.RELEVANCE }
-            val hits = if (ranked) "JOIN (${ranks(query.where!!)}) hit ON hit.work_item_id = w.id" else ""
+    fun page(query: CheckedQuery): SqlFragment {
+        val order = order(query)
+        val after = SearchCursor.decode(query, projectId, order.map { it.first })
+        val ranked = order.any { it.first == SortColumn.RELEVANCE }
+        return Statement(ranked).run {
+            val hits = if (ranked) "CROSS JOIN (${ranks(query.where!!)}) hit" else ""
             fragment(
                 """
                 WITH page AS MATERIALIZED (
@@ -99,6 +100,7 @@ internal class QuerySql(
                 """.trimIndent(),
             )
         }
+    }
 
     /** Zahl der Treffer ohne Cursor, höchstens [COUNT_LIMIT] + 1. */
     fun count(query: CheckedQuery): SqlFragment =
@@ -163,8 +165,13 @@ internal class QuerySql(
             is CheckedNode.Condition -> if (node.dataType == QueryDataType.SEARCH) listOf(node) else emptyList()
         }
 
-    /** Eine Anweisung mit ihren Parametern. */
-    private inner class Statement {
+    /**
+     * Eine Anweisung mit ihren Parametern. [ranked] heißt: Die Trefferliste der einzigen Bedingung `text` steht als `hit` in FROM, und
+     * die Bedingung nutzt sie, statt den Volltext ein zweites Mal zu lesen.
+     */
+    private inner class Statement(
+        private val ranked: Boolean = false,
+    ) {
         private val access = AccessPredicate.workItem("w", callerId)
         private val values = mutableMapOf<String, Any?>()
         val params: Map<String, Any?> get() = values
@@ -176,10 +183,15 @@ internal class QuerySql(
 
         fun visible(alias: String) = AccessPredicate.workItem(alias, callerId).sql
 
+        private val scope by lazy { bind(projectId ?: SqlArray("uuid", visibleProjects!!)) }
+
+        /** [column] gehört zum Projekt der Abfrage oder zu den sichtbaren Projekten. */
+        private fun inScope(column: String) = if (projectId == null) "$column = ANY($scope)" else "$column = $scope"
+
         fun where(query: CheckedQuery): String =
             listOfNotNull(
-                projectId?.let { "w.project_id = ${bind(it)}\n   AND wf.project_id = w.project_id" },
-                visibleProjects?.let { "w.project_id = ANY(${bind(SqlArray("uuid", it))})" },
+                inScope("w.project_id"),
+                if (projectId == null) null else "wf.project_id = w.project_id",
                 query.where?.let { "(${node(it)})" },
                 access.sql,
             ).joinToString("\n   AND ")
@@ -207,7 +219,7 @@ internal class QuerySql(
                 Fixed.PRIORITY -> compare("w.priority", c)
                 Fixed.TITLE -> matchText("w.title", c)
                 Fixed.PARENT -> parent(c)
-                Fixed.TEXT -> "w.id IN (${hits(c, ranked = false)})"
+                Fixed.TEXT -> if (ranked) "hit.work_item_id = w.id" else "w.id IN (${hits(c, ranked = false)})"
                 Fixed.CHANGED -> changed((c.value as CheckedValue.Change).change)
                 is QueryField.Custom -> custom(field, c)
             }
@@ -306,7 +318,8 @@ internal class QuerySql(
 
         /**
          * IDs der Tickets, in denen eine Quelle den Text trifft, dazu das Ticket zu einer Eingabe wie `KEY-12`; mit [ranked] auch der
-         * Rang jeder Quelle. Hier stehen noch unsichtbare Tickets; erst die Rechte an `w` entscheiden.
+         * Rang jeder Quelle. Schon hier zählen nur Projekte der Abfrage, sonst hinge die Dauer an fremden Tickets. Tickets zu hoher
+         * Stufe stehen noch darin; erst die Rechte an `w` entscheiden.
          */
         private fun hits(
             c: CheckedNode.Condition,
@@ -316,18 +329,25 @@ internal class QuerySql(
 
             fun source(view: String) =
                 "SELECT s.work_item_id${if (ranked) ", round(CAST(ts_rank(s.document, $query) AS numeric), 6) AS rank" else ""} " +
-                    "FROM $view s WHERE s.document @@ $query"
+                    "FROM $view s WHERE ${inScope("s.project_id")} AND s.document @@ $query"
             val sources = mutableListOf(source("v_workitem_search_v1"), source("v_workitem_comment_search_v1"))
             TICKET.matchEntire((c.value as CheckedValue.Text).text.trim())?.destructured?.let { (key, number) ->
                 sources += "SELECT r.id${if (ranked) ", $TICKET_RANK" else ""} FROM v_workitem_item_v1 r " +
                     "JOIN v_project_project_v1 rp ON rp.id = r.project_id " +
-                    "WHERE rp.key = ${bind(key.uppercase())} AND r.number = ${bind(number.toLong())}"
+                    "WHERE ${inScope("r.project_id")} AND rp.key = ${bind(key.uppercase())} AND r.number = ${bind(number.toLong())}"
             }
             return sources.joinToString(" UNION ALL ")
         }
 
-        fun ranks(where: CheckedNode) =
-            "SELECT h.work_item_id, max(h.rank) AS rank FROM (${hits(texts(where).single(), ranked = true)}) h GROUP BY h.work_item_id"
+        /**
+         * Treffer der einzigen Bedingung `text` mit ihrem Rang, je Ticket einmal. MATERIALIZED, weil PostgreSQL bei mehreren Wörtern zu
+         * wenige Treffer erwartet und den Rang sonst je Zeile neu rechnen könnte.
+         */
+        fun ranks(where: CheckedNode): String {
+            val hits = hits(texts(where).single(), ranked = true)
+            return "WITH found AS MATERIALIZED (SELECT h.work_item_id, max(h.rank) AS rank FROM ($hits) h GROUP BY h.work_item_id) " +
+                "SELECT work_item_id, rank FROM found"
+        }
 
         private fun changed(change: QueryValue.Change): String {
             val conditions =

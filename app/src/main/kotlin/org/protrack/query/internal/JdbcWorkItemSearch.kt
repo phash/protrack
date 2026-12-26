@@ -62,7 +62,7 @@ class JdbcWorkItemSearch(
     ): SearchPage {
         val userId = userOf(actor)
         return reading(userId, projectId) { time ->
-            val checked = QueryRules.check(query, fixedFields() + customFields(projectId))
+            val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
             val scope by lazy { scope(userId, projectId, time) }
             val visible = if (projectId == null) scope.map { it.id } else null
             val sql = QuerySql(userId, projectId, visible, today(projectId) { scope })
@@ -91,8 +91,7 @@ class JdbcWorkItemSearch(
                     Fixed.TYPE to time.read(typeOptions(scope.map { it.id }), ::typeOption),
                     Fixed.STATUS to time.read(statusOptions(scope.map { it.id }), ::statusOption),
                 )
-            time.limit()
-            fixedFields(options) + customFields(projectId)
+            fixedFields(options) + customFields(projectId, time)
         }
     }
 
@@ -159,8 +158,9 @@ class JdbcWorkItemSearch(
     private inner class Time {
         private val start = limits.nanoTime()
 
-        fun limit() {
-            val left = (limits.time.toNanos() - (limits.nanoTime() - start)) / NANOS_PER_MILLI
+        /** Vor jedem Lesen aufzurufen; [statements] ist die Zahl seiner Anweisungen, die sich den Rest teilen. */
+        fun limit(statements: Int = 1) {
+            val left = (limits.time.toNanos() - (limits.nanoTime() - start)) / NANOS_PER_MILLI / statements
             if (left <= 0) throw tooSlow()
             jdbc.queryUnprepared(SqlFragment("SELECT set_config('statement_timeout', :left, true)", mapOf("left" to "$left"))) { _, _ -> }
         }
@@ -214,11 +214,17 @@ class JdbcWorkItemSearch(
     private fun fixedFields(options: Map<Fixed, List<QueryOption>> = emptyMap()) =
         Fixed.entries.map { QueryFieldInfo.fixed(it, options[it].orEmpty()) }
 
-    private fun customFields(projectId: UUID?): List<QueryFieldInfo> =
-        fields.usableIn(projectId ?: NO_PROJECT, withUsage = false).map { field ->
+    private fun customFields(
+        projectId: UUID?,
+        time: Time,
+    ): List<QueryFieldInfo> {
+        // Eine Anweisung für die Felder, eine für ihre Auswahl.
+        time.limit(statements = 2)
+        return fields.usableIn(projectId ?: NO_PROJECT, withUsage = false).map { field ->
             val options = field.options.map { QueryOption(it.id, it.name, it.archived) }
             QueryFieldInfo.custom(field.id, field.dataType, projectId != null, options, field.name)
         }
+    }
 
     private fun count(found: Int) = SearchCount(minOf(found, COUNT_LIMIT), found > COUNT_LIMIT)
 
