@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariDataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.protrack.common.Actor
+import org.protrack.project.AccessTokens
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
 import org.protrack.query.internal.JdbcWorkItemSearch
@@ -28,6 +29,8 @@ abstract class SearchTestBase : PostgresTestBase() {
 
     @Autowired protected lateinit var projects: Projects
 
+    @Autowired protected lateinit var accessTokens: AccessTokens
+
     @Autowired protected lateinit var transactions: PlatformTransactionManager
 
     protected fun searchAt(
@@ -43,6 +46,7 @@ abstract class SearchTestBase : PostgresTestBase() {
             access,
             projects,
             fields,
+            accessTokens,
             Clock.fixed(now, ZoneOffset.UTC),
             limits,
             SearchSlots(limits),
@@ -56,25 +60,42 @@ abstract class SearchTestBase : PostgresTestBase() {
         sort: List<QuerySort> = emptyList(),
         limit: Int = QueryLimits.PAGE,
         after: String? = null,
-    ): SearchPage = search(Actor.human(user), project, WorkItemQuery(where, sort, limit, after, count = true))
+    ): SearchPage = run(Actor.human(user), project, where, sort, limit, after)
 
-    /** Alle Seiten zu [limit] Zeilen hintereinander; jede außer der letzten ist voll, und jede nennt dieselbe Zahl. */
+    protected fun WorkItemSearch.run(
+        actor: Actor,
+        project: UUID?,
+        where: QueryNode?,
+        sort: List<QuerySort> = emptyList(),
+        limit: Int = QueryLimits.PAGE,
+        after: String? = null,
+    ): SearchPage = search(actor, project, WorkItemQuery(where, sort, limit, after, count = true)) {}
+
     protected fun WorkItemSearch.pages(
         user: UUID,
         project: UUID?,
         where: QueryNode?,
         sort: List<QuerySort> = emptyList(),
         limit: Int,
+    ): List<SearchRow> = pages(Actor.human(user), project, where, sort, limit)
+
+    /** Alle Seiten zu [limit] Zeilen hintereinander; jede außer der letzten ist voll, und jede nennt dieselbe Zahl. */
+    protected fun WorkItemSearch.pages(
+        actor: Actor,
+        project: UUID?,
+        where: QueryNode?,
+        sort: List<QuerySort> = emptyList(),
+        limit: Int,
     ): List<SearchRow> {
         val rows = mutableListOf<SearchRow>()
-        var page = run(user, project, where, sort, limit)
+        var page = run(actor, project, where, sort, limit)
         val count = page.count
         while (true) {
             assertThat(page.count).isEqualTo(count)
             rows += page.rows
             val next = page.next ?: break
             assertThat(page.rows).hasSize(limit)
-            page = run(user, project, where, sort, limit, next)
+            page = run(actor, project, where, sort, limit, next)
             assertThat(page.rows).isNotEmpty()
         }
         assertThat(count).isEqualTo(SearchCount(rows.size, false))

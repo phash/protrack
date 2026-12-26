@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import errors from '../locales/de/errors.json';
-import { API_ERROR_KEYS } from './errorKeys';
+import { API_ERROR_KEYS, CLIENT_ERROR_KEYS } from './errorKeys';
 
 test('every error key used by the API exists in errors.json', () => {
   const catalog = errors as Record<string, Record<string, string>>;
-  for (const key of API_ERROR_KEYS) {
+  for (const key of [...API_ERROR_KEYS, ...CLIENT_ERROR_KEYS]) {
     const [area, name] = key.split('.') as [string, string];
     expect(catalog[area]?.[name], key).toEqual(expect.any(String));
   }
@@ -41,6 +41,7 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'fieldMigration.reportOutdated',
       'fieldMigration.tooLarge',
       'fieldMigration.tooManyOptions',
+      'fieldMigration.tooSlow',
       'group.keyInvalid',
       'group.keyTaken',
       'group.notFound',
@@ -67,8 +68,12 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'query.textEmpty',
       'query.tooMany',
       'query.tooSlow',
+      'request.idempotencyKeyInProgress',
+      'request.idempotencyKeyRequired',
+      'request.idempotencyKeyReused',
       'request.ifMatchMissing',
       'request.invalid',
+      'request.tooLarge',
       'role.inUse',
       'role.keyInvalid',
       'role.keyTaken',
@@ -77,6 +82,16 @@ test('API_ERROR_KEYS enthält jeden Schlüssel des Servers', () => {
       'scheme.keyInvalid',
       'scheme.keyTaken',
       'scheme.notFound',
+      'server.error',
+      'token.actionBlocked',
+      'token.forbidden',
+      'token.invalid',
+      'token.limitReached',
+      'token.loginOutdated',
+      'token.nameInvalid',
+      'token.notFound',
+      'token.projectsInvalid',
+      'token.validityInvalid',
       'type.capabilitiesConflict',
       'type.fixed',
       'type.iconUnknown',

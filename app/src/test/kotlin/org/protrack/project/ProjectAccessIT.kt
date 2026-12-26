@@ -3,6 +3,7 @@ package org.protrack.project
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.identity.Groups
 import org.protrack.project.PermissionAction.ADMINISTER
 import org.protrack.project.PermissionAction.EDIT
@@ -32,7 +33,7 @@ class ProjectAccessIT : PostgresTestBase() {
 
     private fun visibleTitles(userId: UUID) =
         queries
-            .list(userId, WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200))
+            .list(Actor.human(userId), WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200))
             .rows
             .map { it.title }
 
@@ -98,16 +99,16 @@ class ProjectAccessIT : PostgresTestBase() {
         projects.addMember(s.pt.id, Membership(s.reader, readerGroup))
         projects.addMember(s.pt.id, Membership(s.editor, editorGroup))
         val qq = data.projectWithLevels("QQ")
-        assertThat(access.visibleProjects(reader)).containsExactly(s.pt)
-        assertThat(access.visibleProjects(editor)).isEmpty()
-        assertThat(access.visibleProjects(outsider)).isEmpty()
-        assertThat(access.visibleProjects(UUID.randomUUID())).isEmpty()
+        assertThat(access.visibleProjects(Actor.human(reader))).containsExactly(s.pt)
+        assertThat(access.visibleProjects(Actor.human(editor))).isEmpty()
+        assertThat(access.visibleProjects(Actor.human(outsider))).isEmpty()
+        assertThat(access.visibleProjects(Actor.human(UUID.randomUUID()))).isEmpty()
         // Zwei Rollen über zwei Gruppen: das Projekt erscheint einmal.
         val second = data.group("reader-2")
         data.groupMember(second, reader)
         projects.addMember(s.pt.id, Membership(s.admin, second))
-        assertThat(access.visibleProjects(reader)).containsExactly(s.pt)
-        assertThat(access.visibleProjects(reader).map { it.id }).doesNotContain(qq.id)
+        assertThat(access.visibleProjects(Actor.human(reader))).containsExactly(s.pt)
+        assertThat(access.visibleProjects(Actor.human(reader)).map { it.id }).doesNotContain(qq.id)
     }
 
     @Test
@@ -118,13 +119,13 @@ class ProjectAccessIT : PostgresTestBase() {
         assertThat(visibleTitles(user)).containsExactly("public", "internal")
         projects.removeMember(s.pt.id, Membership(s.reader, group))
         assertThat(visibleTitles(user)).isEmpty()
-        assertThat(access.visibleProjects(user)).isEmpty()
+        assertThat(access.visibleProjects(Actor.human(user))).isEmpty()
 
         projects.addMember(s.pt.id, Membership(s.reader, group))
         assertThat(visibleTitles(user)).containsExactly("public", "internal")
         groups.delete(group)
         assertThat(visibleTitles(user)).isEmpty()
-        assertThat(access.visibleProjects(user)).isEmpty()
+        assertThat(access.visibleProjects(Actor.human(user))).isEmpty()
         assertThat(projects.members(s.pt.id)).isEmpty()
         assertThat(groups.list().map { it.id }).doesNotContain(group)
     }
@@ -141,8 +142,8 @@ class ProjectAccessIT : PostgresTestBase() {
         assertThat(visibleTitles(user)).containsExactly("public")
         permissionSchemes.setGrants(s.permissionScheme, s.admin, emptySet())
         assertThat(visibleTitles(user)).isEmpty()
-        assertThat(access.visibleProjects(user)).isEmpty()
-        assertThat(access.can(user, s.pt.id, VIEW)).isFalse()
+        assertThat(access.visibleProjects(Actor.human(user))).isEmpty()
+        assertThat(access.can(Actor.human(user), s.pt.id, VIEW)).isFalse()
     }
 
     @Test
@@ -151,15 +152,15 @@ class ProjectAccessIT : PostgresTestBase() {
         val (user, group) = userInGroup("reader")
         projects.addMember(s.pt.id, Membership(s.reader, group))
         assertThat(visibleTitles(user)).containsExactly("public", "internal")
-        assertThat(access.visibleProjects(user)).containsExactly(s.pt)
-        assertThat(access.can(user, s.pt.id, VIEW)).isTrue()
+        assertThat(access.visibleProjects(Actor.human(user))).containsExactly(s.pt)
+        assertThat(access.can(Actor.human(user), s.pt.id, VIEW)).isTrue()
         // Im neuen Schema hat `reader` keine Aktion; die Mitgliedschaft bleibt bestehen.
         val withoutReader = data.permissionScheme("other", mapOf(s.admin to PermissionAction.entries.toSet()))
         projects.assignPermissionScheme(s.pt.id, withoutReader)
         assertThat(projects.members(s.pt.id)).contains(Membership(s.reader, group))
         assertThat(visibleTitles(user)).isEmpty()
-        assertThat(access.visibleProjects(user)).isEmpty()
-        assertThat(access.can(user, s.pt.id, VIEW)).isFalse()
+        assertThat(access.visibleProjects(Actor.human(user))).isEmpty()
+        assertThat(access.can(Actor.human(user), s.pt.id, VIEW)).isFalse()
     }
 
     @Test
@@ -170,13 +171,13 @@ class ProjectAccessIT : PostgresTestBase() {
         val (outsider, _) = userInGroup("outsider")
         projects.addMember(s.pt.id, Membership(s.admin, adminGroup))
         projects.addMember(s.pt.id, Membership(s.reader, readerGroup))
-        assertThat(access.can(admin, s.pt.id, ADMINISTER)).isTrue()
-        assertThat(access.can(reader, s.pt.id, ADMINISTER)).isFalse()
-        assertThat(access.can(reader, s.pt.id, VIEW)).isTrue()
-        assertThat(access.can(outsider, s.pt.id, ADMINISTER)).isFalse()
-        assertThat(access.can(admin, UUID.randomUUID(), ADMINISTER)).isFalse()
+        assertThat(access.can(Actor.human(admin), s.pt.id, ADMINISTER)).isTrue()
+        assertThat(access.can(Actor.human(reader), s.pt.id, ADMINISTER)).isFalse()
+        assertThat(access.can(Actor.human(reader), s.pt.id, VIEW)).isTrue()
+        assertThat(access.can(Actor.human(outsider), s.pt.id, ADMINISTER)).isFalse()
+        assertThat(access.can(Actor.human(admin), UUID.randomUUID(), ADMINISTER)).isFalse()
         val qq = data.projectWithLevels("QQ")
-        assertThat(access.can(admin, qq.id, ADMINISTER)).isFalse()
+        assertThat(access.can(Actor.human(admin), qq.id, ADMINISTER)).isFalse()
     }
 
     @Test
@@ -185,14 +186,47 @@ class ProjectAccessIT : PostgresTestBase() {
         val (reader, readerGroup) = userInGroup("reader")
         projects.addMember(s.pt.id, Membership(s.reader, readerGroup))
         val levels = s.project.securityLevelIds
-        assertThat(access.clearedLevels(reader, s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
-        assertThat(access.clearedLevels(reader, s.pt.id, EDIT)).isEmpty()
+        assertThat(access.clearedLevels(Actor.human(reader), s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
+        assertThat(access.clearedLevels(Actor.human(reader), s.pt.id, EDIT)).isEmpty()
 
         // Eine zweite Rolle gibt „bearbeiten“ nur bis Rang 0; die Freigabe von `reader` zählt dafür nicht.
         projects.addMember(s.pt.id, Membership(s.editor, readerGroup))
-        assertThat(access.clearedLevels(reader, s.pt.id, EDIT)).containsExactly(levels[0])
-        assertThat(access.clearedLevels(reader, s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
-        assertThat(access.clearedLevels(reader, UUID.randomUUID(), VIEW)).isEmpty()
+        assertThat(access.clearedLevels(Actor.human(reader), s.pt.id, EDIT)).containsExactly(levels[0])
+        assertThat(access.clearedLevels(Actor.human(reader), s.pt.id, VIEW)).containsExactlyInAnyOrder(levels[0], levels[1])
+        assertThat(access.clearedLevels(Actor.human(reader), UUID.randomUUID(), VIEW)).isEmpty()
+    }
+
+    @Test
+    fun `an unknown token and the system have no rights, whatever the principal may do`() {
+        val s = Scenario()
+        val (admin, group) = userInGroup("admin")
+        projects.addMember(s.pt.id, Membership(s.admin, group))
+        assertThat(access.can(Actor.human(admin), s.pt.id, ADMINISTER)).isTrue()
+        data.agentLimit(s.pt.id)
+
+        for (actor in listOf(Actor.agent(admin, UUID.randomUUID()), Actor.SYSTEM)) {
+            assertThat(access.visibleProjects(actor)).isEmpty()
+            for (action in PermissionAction.entries) {
+                assertThat(access.can(actor, s.pt.id, action)).describedAs("${actor.kind} ${action.key}").isFalse()
+                assertThat(access.clearedLevels(actor, s.pt.id, action)).describedAs("${actor.kind} ${action.key}").isEmpty()
+            }
+            assertThat(queries.list(actor, WorkItemFilter(), WorkItemSort.NUMBER_ASC, KeysetPage(200)).rows).isEmpty()
+            assertThat(queries.count(actor, WorkItemFilter())).isZero()
+        }
+    }
+
+    @Test
+    fun `the levels a third account sees are those of its own view`() {
+        val s = Scenario()
+        val (reader, readerGroup) = userInGroup("reader")
+        val (editor, editorGroup) = userInGroup("editor")
+        projects.addMember(s.pt.id, Membership(s.reader, readerGroup))
+        projects.addMember(s.pt.id, Membership(s.editor, editorGroup))
+        val levels = s.project.securityLevelIds
+
+        assertThat(access.levelsVisibleTo(reader, s.pt.id)).containsExactlyInAnyOrder(levels[0], levels[1])
+        assertThat(access.levelsVisibleTo(editor, s.pt.id)).isEmpty()
+        assertThat(access.levelsVisibleTo(UUID.randomUUID(), s.pt.id)).isEmpty()
     }
 
     @Test
@@ -253,7 +287,7 @@ class ProjectAccessIT : PostgresTestBase() {
             val (users, projectIds) = randomWorld(seed.toLong())
             for (user in users) {
                 for (action in PermissionAction.entries) {
-                    val predicate = AccessPredicate.workItem("w", user, action)
+                    val predicate = AccessPredicate.workItem("w", Actor.human(user), action)
                     val expected =
                         jdbc
                             .sql("SELECT w.project_id, w.security_level_id FROM v_workitem_item_v1 w WHERE ${predicate.sql}")
@@ -263,7 +297,7 @@ class ProjectAccessIT : PostgresTestBase() {
                             .groupBy({ it.first }, { it.second })
                     for (projectId in projectIds) {
                         val levels = expected[projectId].orEmpty().toSet()
-                        assertThat(access.clearedLevels(user, projectId, action))
+                        assertThat(access.clearedLevels(Actor.human(user), projectId, action))
                             .describedAs("seed $seed, user $user, project $projectId, action ${action.key}")
                             .isEqualTo(levels)
                         if (levels.size > 1) partial++

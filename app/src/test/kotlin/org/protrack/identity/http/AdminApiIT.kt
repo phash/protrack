@@ -158,6 +158,64 @@ class AdminApiIT : PostgresTestBase() {
         assertThat(accounts.find(bob.id)!!.status).isEqualTo(AccountStatus.LOCKED)
     }
 
+    /** Sonst antwortete der Server 200, und das Konto bliebe trotz Sperre aktiv. */
+    @Test
+    fun `a misspelt or repeated field changes nothing in the account`() {
+        active("root", isAdmin = true)
+        val bob = active("bob", isAdmin = true)
+        val admin = loggedIn("root")
+        loggedIn("bob")
+        val token = data.token(bob.id)
+        val before = accounts.find(bob.id)
+        val path = "/api/v1/admin/users/${bob.id}"
+
+        for (body in listOf(
+            """{"Status":"LOCKED"}""",
+            """{"isadmin":false}""",
+            """{"status":"LOCKED","reason":"x"}""",
+            """{"status":"ACTIVE","status":"LOCKED"}""",
+            """{"displayName":"Robert","status":"locked"}""",
+            """{"displayName":" ","status":"LOCKED"}""",
+            """{"isAdmin":"false"}""",
+            "[]",
+            "null",
+        )) {
+            val answer = call(HttpMethod.PATCH, path, admin, body)
+            assertThat(answer.response.status).describedAs(body).isEqualTo(400)
+            assertThat(answer.json()).describedAs(body).contains("\"key\":\"request.invalid\"")
+            assertThat(accounts.find(bob.id)).describedAs(body).isEqualTo(before)
+            assertThat(sessionRows(bob.id)).describedAs(body).isEqualTo(1)
+            assertThat(isRevoked(token)).describedAs(body).isFalse()
+        }
+
+        for (body in listOf("{}", """{"displayName":null,"status":null,"isAdmin":null}""")) {
+            assertThat(call(HttpMethod.PATCH, path, admin, body).response.status).describedAs(body).isEqualTo(200)
+            assertThat(accounts.find(bob.id)).describedAs(body).isEqualTo(before)
+        }
+        assertThat(call(HttpMethod.PATCH, path, admin, """{"status":"LOCKED"}""").response.status).isEqualTo(200)
+        assertThat(sessionRows(bob.id)).isZero()
+        assertThat(isRevoked(token)).isTrue()
+    }
+
+    private fun isRevoked(token: UUID) =
+        jdbc
+            .sql("SELECT revoked_at IS NOT NULL FROM access_token WHERE id = :id")
+            .param("id", token)
+            .query(Boolean::class.java)
+            .single()
+
+    /** Was die Übersicht der Beschreibung über Körper ohne eigenes Schema sagt. */
+    @Test
+    fun `a body without a schema of its own ignores unknown fields and takes the last of repeated ones`() {
+        active("root", isAdmin = true)
+        val body = """{"login":"eve","login":"root","displayName":"Eve","isAdmin":false,"nope":1}"""
+
+        val answer = call(HttpMethod.POST, "/api/v1/admin/users", loggedIn("root"), body)
+
+        assertThat(answer.response.status).isEqualTo(409)
+        assertThat(answer.json()).contains("\"key\":\"user.loginTaken\"")
+    }
+
     @Test
     fun `admin errors are problem json with key`() {
         val root = active("root", isAdmin = true)

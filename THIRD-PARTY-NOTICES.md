@@ -1,6 +1,6 @@
 # Drittkomponenten und Lizenzen
 
-Stand: 2026-12-06, ergänzt 2026-12-25 (commonmark-java, OWASP Java HTML Sanitizer, jsoup). Erhoben aus `:app` und `:perf` (`runtimeClasspath`, Lizenzangaben der POM-Dateien) und `web/` (`pnpm licenses list`). Vor jedem Release neu erheben.
+Stand: 2026-12-06, ergänzt 2026-12-25 (commonmark-java, OWASP Java HTML Sanitizer, jsoup) und 2026-12-26 (springdoc-openapi, json-schema-validator). Erhoben aus `:app` und `:perf` (`runtimeClasspath`, Lizenzangaben der POM-Dateien) und `web/` (`pnpm licenses list`). Vor jedem Release neu erheben.
 
 ## Laufzeit Server (`runtimeClasspath`)
 
@@ -21,7 +21,7 @@ Alle 32 Pakete stehen unter MIT, darunter React, react-dom, react-router, i18nex
 
 ## Nur Build und Test (wird nicht verteilt)
 
-- Server: JUnit 6 (EPL-2.0), AssertJ, Testcontainers, jsoup (MIT), ArchUnit, Kotest (Apache-2.0), ktlint (MIT).
+- Server: JUnit 6 (EPL-2.0), AssertJ, Testcontainers, jsoup (MIT), ArchUnit, Kotest (Apache-2.0), springdoc-openapi mit Swagger Core (`org.springdoc:springdoc-openapi-starter-webmvc-api`, `io.swagger.core.v3`), json-schema-validator (`com.networknt:json-schema-validator`, alle Apache-2.0), ktlint (MIT). springdoc erzeugt nur im Test `docs/api/openapi.json`; `ShippedArtefactTest` prüft, dass es nicht ausgeliefert wird.
 - Web: überwiegend MIT, dazu Apache-2.0 (TypeScript, Playwright), ISC, BSD-2/3-Clause, BlueOak-1.0.0 (`lru-cache`, `minimatch`), MPL-2.0 (`lightningcss`), CC-BY-4.0 (`caniuse-lite`, Daten).
 
 ## Nicht verwendet

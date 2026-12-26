@@ -65,6 +65,36 @@ class SearchSlotsTest {
         slots.whileHeld(anna, anna, anna) {}
     }
 
+    /** Alle Tokens eines Kontos teilen sich zwei Plätze; die drei der Oberfläche bleiben davon frei, und umgekehrt (Spec S1-7 4.4). */
+    @Test
+    fun `the tokens of an account share two places of their own`() {
+        val slots = slots(perServer = 10)
+
+        fun refusesTokens(account: UUID) =
+            assertThat(catchThrowableOfType(QueryException::class.java) { slots.use(account, byToken = true) { error("ran") } }.key)
+                .isEqualTo("query.tooMany")
+        slots.use(anna, byToken = true) {
+            slots.use(anna, byToken = true) {
+                refusesTokens(anna)
+                assertThat(slots.use(ben, byToken = true) { "ok" }).isEqualTo("ok")
+                slots.whileHeld(anna, anna, anna) {
+                    slots.refuses(anna)
+                    refusesTokens(anna)
+                }
+            }
+            assertThat(slots.use(anna, byToken = true) { "ok" }).isEqualTo("ok")
+        }
+        assertThat(slots.knownAccounts).isZero()
+    }
+
+    @Test
+    fun `tokens count towards the places of the server`() {
+        val slots = slots(perServer = 2)
+        slots.use(anna, byToken = true) {
+            slots.use(ben) { slots.refuses(UUID.randomUUID()) }
+        }
+    }
+
     @Test
     fun `the server runs at most its number of queries, whoever asks`() {
         val slots = slots(perServer = 2)

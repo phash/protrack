@@ -5,6 +5,7 @@ import { apiFetch } from '../api/client';
 import { useErrorText } from '../api/errorText';
 import { useAdminAction } from './admin/adminShared';
 import { FieldManager } from './fields/FieldManager';
+import { ProjectTokens } from './tokens/ProjectTokens';
 import { WorkflowManager } from './workflows/WorkflowManager';
 import { TypeManager } from './workItemTypes/TypeManager';
 import { AGENT_LIMIT_MODES, AGENT_SELECTABLE_ACTIONS, type AgentLimitMode } from './agentLimit';
@@ -363,6 +364,7 @@ function ProjectSettings(props: { projectKey: string }): JSX.Element {
               })
             }
           />
+          <ProjectTokens projectKey={key} />
           <section>
             <h3>{t('workitem:types.title')}</h3>
             <TypeManager

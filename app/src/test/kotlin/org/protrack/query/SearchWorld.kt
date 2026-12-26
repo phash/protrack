@@ -86,7 +86,7 @@ class SearchWorld(
     val fields: List<WorldField>
     val types: List<UUID>
     val statuses: List<Pair<UUID, StatusCategory>>
-    val tokens = List(2) { UUID.randomUUID() }
+    val tokens: List<UUID>
     val tickets = mutableListOf<WorldTicket>()
 
     /** Nutzer -> Projekt -> höchster sichtbarer Rang. */
@@ -121,6 +121,7 @@ class SearchWorld(
                 user(0 to 0, 0 to 2, 2 to 0),
                 user(),
             )
+        tokens = List(2) { data.token(users[0]) }
         types = listOf(data.type("$tag-a"), data.type("$tag-b"), data.type("$tag-c", projectId = projects[1].id))
         val global =
             FieldType.entries.map { type ->

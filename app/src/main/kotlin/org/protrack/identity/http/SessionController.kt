@@ -2,12 +2,17 @@ package org.protrack.identity.http
 
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.identity.Account
+import org.protrack.identity.AccountPrincipal
 import org.protrack.identity.Accounts
 import org.protrack.identity.CurrentAccount
 import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.AuthenticationManager
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.Authentication
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy
 import org.springframework.security.web.context.SecurityContextRepository
@@ -23,11 +28,6 @@ import java.util.UUID
 data class LoginRequest(
     val login: String,
     val password: String,
-)
-
-data class ChangePasswordRequest(
-    val oldPassword: String,
-    val newPassword: String,
 )
 
 data class SessionAccount(
@@ -54,6 +54,8 @@ class SessionController(
     private val accounts: Accounts,
     private val currentAccount: CurrentAccount,
 ) {
+    @ApiDoc("Anmelden")
+    @ApiErrors("auth.invalid")
     @PostMapping
     fun login(
         @RequestBody body: LoginRequest,
@@ -64,25 +66,52 @@ class SessionController(
             authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(body.login, body.password))
         // Neue Sitzungs-ID (Schutz vor Fixierung) und neues CSRF-Token, dann den Kontext in der Sitzung speichern.
         sessionStrategy.onAuthentication(authentication, request, response)
+        save(authentication, request, response)
+        return SessionAccount.of(currentAccount.require())
+    }
+
+    @ApiDoc("Angemeldetes Konto")
+    @ApiErrors()
+    @GetMapping
+    fun get(): SessionAccount = SessionAccount.of(currentAccount.require())
+
+    /** Unbekannte Felder sind 400; ein Schreibfehler in `revokeTokens` ließe die Tokens sonst unbemerkt gültig. */
+    @ApiDoc("Eigenes Passwort ändern", description = "Beendet alle anderen Sitzungen des Kontos.")
+    @ApiErrors("password.wrongOld", "password.tooShort", "password.tooLong")
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun changePassword(
+        @RequestBody unread: UnreadBody<ChangePasswordBody>,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
+        val account = currentAccount.require()
+        val body = unread.read(ChangePasswordBody)
+        val version =
+            accounts.changePassword(
+                account.id,
+                body[ChangePasswordBody.oldPassword],
+                body[ChangePasswordBody.newPassword],
+                body[ChangePasswordBody.revokeTokens],
+            )
+        val session = request.getSession(false) ?: return
+        // Wer das Passwort gerade gesetzt hat, bleibt angemeldet, mit dem neuen Stand der Anmeldedaten. Die Sitzung ist eine neue und nicht die
+        // alte mit neuer ID: Gleichzeitige Anfragen speichern oder löschen am Ende noch die alte und dürfen diese nicht treffen.
+        session.invalidate()
+        val principal = AccountPrincipal(account.id, passwordHash = "", isActive = true, version)
+        val authorities = SecurityContextHolder.getContext().authentication!!.authorities
+        save(UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities), request, response)
+    }
+
+    private fun save(
+        authentication: Authentication,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
         val holder = SecurityContextHolder.getContextHolderStrategy()
         val context = holder.createEmptyContext()
         context.authentication = authentication
         holder.context = context
         contextRepository.saveContext(context, request, response)
-        return SessionAccount.of(currentAccount.require())
-    }
-
-    @GetMapping
-    fun get(): SessionAccount = SessionAccount.of(currentAccount.require())
-
-    @PutMapping("/password")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun changePassword(
-        @RequestBody body: ChangePasswordRequest,
-        request: HttpServletRequest,
-    ) {
-        val account = currentAccount.require()
-        accounts.changePassword(account.id, body.oldPassword, body.newPassword)
-        request.getSession(false)?.let { request.changeSessionId() }
     }
 }

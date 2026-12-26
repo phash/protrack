@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.protrack.common.Actor
 import org.protrack.testsupport.PostgresTestBase
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
@@ -27,7 +28,7 @@ class WorkItemQueriesPagingIT : PostgresTestBase() {
     private fun page(
         page: KeysetPage,
         sort: WorkItemSort = WorkItemSort.NUMBER_ASC,
-    ) = queries.list(high, inPt, sort, page)
+    ) = queries.list(Actor.human(high), inPt, sort, page)
 
     @Test
     fun `walking all pages of size 7 yields every row once in order`() {

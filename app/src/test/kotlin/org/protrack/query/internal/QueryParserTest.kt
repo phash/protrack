@@ -418,6 +418,37 @@ class QueryParserTest {
         }
     }
 
+    /** Die Beschreibung der Schnittstelle nennt genau die Felder, die der Leser kennt: Er nimmt jedes, liest es auch und kennt kein weiteres. */
+    @Test
+    fun `the parser reads every field of the schemas and no other`() {
+        val everywhere = { body: String -> body }
+        val inWhere = { node: String -> """{"where":$node}""" }
+        val changed = { value: String -> """{"where":{"field":"changed","op":"matches","value":$value}}""" }
+        val inSort = { value: String -> """{"sort":[$value]}""" }
+        val bodies =
+            listOf(
+                Triple(SearchBody, """{"where":$LEAF,"sort":[],"limit":5,"after":"x","count":true}""", everywhere),
+                Triple(ConditionBody, LEAF, inWhere),
+                Triple(AndBody, """{"and":[$LEAF]}""", inWhere),
+                Triple(OrBody, """{"or":[$LEAF]}""", inWhere),
+                Triple(NotBody, """{"not":$LEAF}""", inWhere),
+                Triple(TodayBody, """{"today":3}""") { value -> """{"where":{"field":"custom:$ID","op":"eq","value":$value}}""" },
+                Triple(SortBody, """{"field":"title","direction":"desc"}""", inSort),
+                Triple(
+                    ChangeBody,
+                    """{"by":"agent","principal":"me","token":"$ID","from":"2026-01-01T00:00:00Z","to":"2026-01-02T00:00:00Z"}""",
+                    changed,
+                ),
+            )
+        for ((schema, valid, wrap) in bodies) {
+            val node = json.readTree(valid) as ObjectNode
+            assertThat(node.propertyNames()).describedAs(schema.schemaName).containsExactlyInAnyOrderElementsOf(schema.fieldNames)
+            parse(wrap(valid))
+            error(wrap("${node.deepCopy().put("nope", 1)}"))
+            for (name in schema.fieldNames) error(wrap("${node.deepCopy().apply { putObject(name).put("nope", 1) }}"))
+        }
+    }
+
     private fun nested(nots: Int) = """{"not":""".repeat(nots) + LEAF + "}".repeat(nots)
 
     private fun group(

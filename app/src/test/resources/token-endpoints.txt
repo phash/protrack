@@ -1,0 +1,134 @@
+# Jeder Endpunkt und was ein Token im Auftrag dort darf: "closed" oder die Aktion aus @TokenAccess (TokenEndpointListTest).
+# Danach der Handler und seine Bedingungen, soweit es welche gibt.
+GET /api/v1/admin/fields closed AdminFieldController.list produces=application/json
+POST /api/v1/admin/fields closed AdminFieldController.create produces=application/json
+DELETE /api/v1/admin/fields/{id} closed AdminFieldController.delete produces=application/json
+GET /api/v1/admin/fields/{id} closed AdminFieldController.get produces=application/json
+PATCH /api/v1/admin/fields/{id} closed AdminFieldController.update produces=application/json
+POST /api/v1/admin/fields/{id}/migration closed FieldMigrationController.runGlobal produces=application/json
+POST /api/v1/admin/fields/{id}/migration/dry-run closed FieldMigrationController.dryRunGlobal produces=application/json
+PUT /api/v1/admin/fields/{id}/options closed AdminFieldController.setOptions produces=application/json
+GET /api/v1/admin/groups closed AdminGroupController.list
+POST /api/v1/admin/groups closed AdminGroupController.create
+DELETE /api/v1/admin/groups/{id} closed AdminGroupController.delete
+PATCH /api/v1/admin/groups/{id} closed AdminGroupController.rename
+DELETE /api/v1/admin/groups/{id}/members/{userId} closed AdminGroupController.removeMember
+PUT /api/v1/admin/groups/{id}/members/{userId} closed AdminGroupController.addMember
+GET /api/v1/admin/permission-schemes closed AdminPermissionSchemeController.list
+POST /api/v1/admin/permission-schemes closed AdminPermissionSchemeController.create
+DELETE /api/v1/admin/permission-schemes/{id} closed AdminPermissionSchemeController.delete
+PATCH /api/v1/admin/permission-schemes/{id} closed AdminPermissionSchemeController.update
+PUT /api/v1/admin/permission-schemes/{id}/grants/{roleId} closed AdminPermissionSchemeController.setGrants
+GET /api/v1/admin/projects closed AdminProjectController.list
+POST /api/v1/admin/projects closed AdminProjectController.create
+PATCH /api/v1/admin/projects/{key} closed AdminProjectController.update
+PUT /api/v1/admin/projects/{key}/permission-scheme closed AdminProjectController.assignPermissionScheme
+PUT /api/v1/admin/projects/{key}/security-scheme closed AdminProjectController.assignSecurityScheme
+GET /api/v1/admin/roles closed AdminRoleController.list
+POST /api/v1/admin/roles closed AdminRoleController.create
+DELETE /api/v1/admin/roles/{id} closed AdminRoleController.delete
+PATCH /api/v1/admin/roles/{id} closed AdminRoleController.rename
+GET /api/v1/admin/security-schemes closed AdminSecuritySchemeController.list
+POST /api/v1/admin/security-schemes closed AdminSecuritySchemeController.create
+DELETE /api/v1/admin/security-schemes/{id} closed AdminSecuritySchemeController.delete
+PATCH /api/v1/admin/security-schemes/{id} closed AdminSecuritySchemeController.rename
+PUT /api/v1/admin/security-schemes/{id}/clearances/{roleId} closed AdminSecuritySchemeController.setClearance
+POST /api/v1/admin/security-schemes/{id}/levels closed AdminSecuritySchemeController.addLevel
+DELETE /api/v1/admin/security-schemes/{id}/levels/{levelId} closed AdminSecuritySchemeController.deleteLevel
+PATCH /api/v1/admin/security-schemes/{id}/levels/{levelId} closed AdminSecuritySchemeController.renameLevel
+DELETE /api/v1/admin/tokens/{id} closed AdminAccessTokenController.revoke produces=application/json
+GET /api/v1/admin/users closed AdminUserController.list
+POST /api/v1/admin/users closed AdminUserController.create
+PATCH /api/v1/admin/users/{id} closed AdminUserController.update
+POST /api/v1/admin/users/{id}/password-links closed AdminUserController.issueLink
+GET /api/v1/admin/users/{id}/tokens closed AdminAccessTokenController.list produces=application/json
+GET /api/v1/admin/work-item-types closed AdminWorkItemTypeController.list produces=application/json
+POST /api/v1/admin/work-item-types closed AdminWorkItemTypeController.create produces=application/json
+DELETE /api/v1/admin/work-item-types/{id} closed AdminWorkItemTypeController.delete produces=application/json
+PATCH /api/v1/admin/work-item-types/{id} closed AdminWorkItemTypeController.update produces=application/json
+GET /api/v1/admin/work-item-types/{typeId}/fields closed AdminFieldController.bindings produces=application/json
+DELETE /api/v1/admin/work-item-types/{typeId}/fields/{fieldId} closed AdminFieldController.unbind produces=application/json
+PUT /api/v1/admin/work-item-types/{typeId}/fields/{fieldId} closed AdminFieldController.bind produces=application/json
+GET /api/v1/admin/workflow-bindings closed AdminWorkflowController.bindings produces=application/json
+DELETE /api/v1/admin/workflow-bindings/{typeId} closed AdminWorkflowController.unbind produces=application/json
+PUT /api/v1/admin/workflow-bindings/{typeId} closed AdminWorkflowController.bind produces=application/json
+GET /api/v1/admin/workflow-statuses closed AdminWorkflowController.statuses produces=application/json
+GET /api/v1/admin/workflow-templates closed AdminWorkflowController.templates produces=application/json
+GET /api/v1/admin/workflows closed AdminWorkflowController.list produces=application/json
+POST /api/v1/admin/workflows closed AdminWorkflowController.create produces=application/json
+DELETE /api/v1/admin/workflows/{id} closed AdminWorkflowController.delete produces=application/json
+GET /api/v1/admin/workflows/{id} closed AdminWorkflowController.get produces=application/json
+PUT /api/v1/admin/workflows/{id} closed AdminWorkflowController.save produces=application/json
+GET /api/v1/me view MeController.me produces=application/json
+GET /api/v1/openapi.json view OpenApiController.document produces=application/json
+GET /api/v1/password-links/{token} closed PasswordLinkController.inspect
+POST /api/v1/password-links/{token} closed PasswordLinkController.redeem
+GET /api/v1/projects view ProjectController.list
+GET /api/v1/projects/{key} view ProjectController.get
+GET /api/v1/projects/{key}/agent-limit closed ProjectController.agentLimit
+PUT /api/v1/projects/{key}/agent-limit closed ProjectController.setAgentLimit
+PUT /api/v1/projects/{key}/default-level closed ProjectController.setDefaultLevel
+GET /api/v1/projects/{key}/fields view ProjectFieldController.list produces=application/json
+POST /api/v1/projects/{key}/fields closed ProjectFieldController.create produces=application/json
+DELETE /api/v1/projects/{key}/fields/{id} closed ProjectFieldController.delete produces=application/json
+GET /api/v1/projects/{key}/fields/{id} closed ProjectFieldController.get produces=application/json
+PATCH /api/v1/projects/{key}/fields/{id} closed ProjectFieldController.update produces=application/json
+POST /api/v1/projects/{key}/fields/{id}/migration closed FieldMigrationController.runInProject produces=application/json
+POST /api/v1/projects/{key}/fields/{id}/migration/dry-run closed FieldMigrationController.dryRunInProject produces=application/json
+PUT /api/v1/projects/{key}/fields/{id}/options closed ProjectFieldController.setOptions produces=application/json
+GET /api/v1/projects/{key}/groups closed ProjectController.groups
+DELETE /api/v1/projects/{key}/members closed ProjectController.removeMember
+GET /api/v1/projects/{key}/members closed ProjectController.members
+POST /api/v1/projects/{key}/members closed ProjectController.addMember
+GET /api/v1/projects/{key}/roles closed ProjectController.roles
+GET /api/v1/projects/{key}/security-levels view ProjectController.securityLevels
+GET /api/v1/projects/{key}/tokens closed ProjectTokenController.list produces=application/json
+DELETE /api/v1/projects/{key}/tokens/{id}/block closed ProjectTokenController.unblock produces=application/json
+PUT /api/v1/projects/{key}/tokens/{id}/block closed ProjectTokenController.block produces=application/json
+GET /api/v1/projects/{key}/work-item-types view ProjectWorkItemTypeController.list produces=application/json
+POST /api/v1/projects/{key}/work-item-types closed ProjectWorkItemTypeController.create produces=application/json
+DELETE /api/v1/projects/{key}/work-item-types/{id} closed ProjectWorkItemTypeController.delete produces=application/json
+PATCH /api/v1/projects/{key}/work-item-types/{id} closed ProjectWorkItemTypeController.update produces=application/json
+GET /api/v1/projects/{key}/work-item-types/{typeId}/fields view ProjectFieldController.bindings produces=application/json
+DELETE /api/v1/projects/{key}/work-item-types/{typeId}/fields/{fieldId} closed ProjectFieldController.unbind produces=application/json
+PUT /api/v1/projects/{key}/work-item-types/{typeId}/fields/{fieldId} closed ProjectFieldController.bind produces=application/json
+GET /api/v1/projects/{key}/work-items view WorkItemController.roots produces=application/json
+POST /api/v1/projects/{key}/work-items create WorkItemController.create produces=application/json
+POST /api/v1/projects/{key}/work-items/query view WorkItemSearchController.query produces=application/json
+GET /api/v1/projects/{key}/work-items/query-fields view WorkItemSearchController.fields produces=application/json
+GET /api/v1/projects/{key}/work-items/query-people view WorkItemSearchController.people produces=application/json
+GET /api/v1/projects/{key}/work-items/{number} view WorkItemController.get produces=application/json
+PATCH /api/v1/projects/{key}/work-items/{number} edit WorkItemController.update produces=application/json
+GET /api/v1/projects/{key}/work-items/{number}/activity view WorkItemController.activity produces=application/json
+GET /api/v1/projects/{key}/work-items/{number}/children view WorkItemController.children produces=application/json
+GET /api/v1/projects/{key}/work-items/{number}/comments view CommentController.list produces=application/json
+POST /api/v1/projects/{key}/work-items/{number}/comments edit CommentController.add produces=application/json
+DELETE /api/v1/projects/{key}/work-items/{number}/comments/{id} edit CommentController.delete produces=application/json
+PATCH /api/v1/projects/{key}/work-items/{number}/comments/{id} edit CommentController.edit produces=application/json
+PUT /api/v1/projects/{key}/work-items/{number}/parent edit WorkItemController.move produces=application/json
+PUT /api/v1/projects/{key}/work-items/{number}/security-level closed WorkItemController.setSecurityLevel produces=application/json
+GET /api/v1/projects/{key}/work-items/{number}/workflow view TicketWorkflowController.state produces=application/json
+POST /api/v1/projects/{key}/work-items/{number}/workflow/reopen transition TicketWorkflowController.reopen produces=application/json
+POST /api/v1/projects/{key}/work-items/{number}/workflow/transitions transition TicketWorkflowController.fire produces=application/json
+GET /api/v1/projects/{key}/workflow-bindings closed ProjectWorkflowController.bindings produces=application/json
+DELETE /api/v1/projects/{key}/workflow-bindings/{typeId} closed ProjectWorkflowController.unbind produces=application/json
+PUT /api/v1/projects/{key}/workflow-bindings/{typeId} closed ProjectWorkflowController.bind produces=application/json
+GET /api/v1/projects/{key}/workflow-roles closed ProjectWorkflowController.roles produces=application/json
+GET /api/v1/projects/{key}/workflow-statuses view ProjectWorkflowController.statuses produces=application/json
+GET /api/v1/projects/{key}/workflow-templates closed ProjectWorkflowController.templates produces=application/json
+GET /api/v1/projects/{key}/workflows closed ProjectWorkflowController.list produces=application/json
+POST /api/v1/projects/{key}/workflows closed ProjectWorkflowController.create produces=application/json
+DELETE /api/v1/projects/{key}/workflows/{id} closed ProjectWorkflowController.delete produces=application/json
+GET /api/v1/projects/{key}/workflows/{id} closed ProjectWorkflowController.get produces=application/json
+PUT /api/v1/projects/{key}/workflows/{id} closed ProjectWorkflowController.save produces=application/json
+GET /api/v1/session closed SessionController.get
+POST /api/v1/session closed SessionController.login
+PUT /api/v1/session/password closed SessionController.changePassword
+GET /api/v1/tokens closed AccessTokenController.list produces=application/json
+POST /api/v1/tokens closed AccessTokenController.create produces=application/json
+DELETE /api/v1/tokens/{id} closed AccessTokenController.revoke produces=application/json
+POST /api/v1/work-items/query view WorkItemSearchController.query produces=application/json
+GET /api/v1/work-items/query-fields view WorkItemSearchController.fields produces=application/json
+GET /api/v1/work-items/query-people view WorkItemSearchController.people produces=application/json
+ANY /error closed BasicErrorController.error
+ANY /error closed BasicErrorController.errorHtml produces=text/html

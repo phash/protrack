@@ -41,7 +41,7 @@ class ActivitySchemaIT : PostgresTestBase() {
 
     @Test
     fun `actor columns accept exactly the allowed combinations`() {
-        val token = UuidV7.generate()
+        val token = data.token(user)
         val allowed = setOf(Triple("human", true, false), Triple("agent", true, true), Triple("system", false, false))
         for (kind in listOf("human", "agent", "system", "robot")) {
             for (withPrincipal in listOf(true, false)) {

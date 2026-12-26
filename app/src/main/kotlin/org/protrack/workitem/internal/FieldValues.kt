@@ -1,6 +1,9 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.dateOf
+import org.protrack.common.http.BodyField
+import org.protrack.common.http.BodySchema
+import org.protrack.common.http.BodyType
 import org.protrack.common.idOf
 import org.protrack.common.isEmptyText
 import org.protrack.common.isStorable
@@ -17,6 +20,25 @@ import java.util.UUID
 
 private const val MAX_TEXT = 2_000
 private val NODES = JsonNodeFactory.instance
+
+/** Zahl, wie sie im JSON steht; ihre Stellen prüft [FieldValues]. */
+private val NUMBER = BodyType.JSON.map(mapOf("type" to "number")) { it }
+private val DAY = BodyType.TEXT.map(mapOf("format" to "date")) { it }
+
+/** Aufbau der Prüfungen je Datentyp. Gelesen werden sie hier und nicht mit `JsonBody`, weil jeder Fehler `field.validationInvalid` ist. */
+object TextValidation : BodySchema("TextValidation") {
+    val maxLength = optional("maxLength", BodyType.INT.map(mapOf("minimum" to 1, "maximum" to MAX_TEXT)) { it })
+}
+
+object NumberValidation : BodySchema("NumberValidation") {
+    val min = optional("min", NUMBER)
+    val max = optional("max", NUMBER)
+}
+
+object DateValidation : BodySchema("DateValidation") {
+    val earliest = optional("earliest", DAY)
+    val latest = optional("latest", DAY)
+}
 
 /** Reihenfolge der Auswahlwerte; die ID entscheidet bei gleicher Position, damit derselbe Wert immer gleich aussieht. */
 internal val OPTION_ORDER = compareBy<OptionRef>({ it.position }, { "${it.id}" })
@@ -96,26 +118,26 @@ object FieldValues {
         val node = if (json == null || json.isNull || json.isMissingNode) NODES.objectNode() else json
         val names =
             when (type) {
-                FieldType.TEXT -> setOf("maxLength")
-                FieldType.NUMBER -> setOf("min", "max")
-                FieldType.DATE -> setOf("earliest", "latest")
+                FieldType.TEXT -> TextValidation.fieldNames
+                FieldType.NUMBER -> NumberValidation.fieldNames
+                FieldType.DATE -> DateValidation.fieldNames
                 else -> emptySet()
             }
         if (!node.isObject || !names.containsAll(node.propertyNames())) throw validationInvalid()
         return when (type) {
             FieldType.TEXT -> {
-                FieldValidation.Text(limit(node, "maxLength", ::lengthOf))
+                FieldValidation.Text(limit(node, TextValidation.maxLength, ::lengthOf))
             }
 
             FieldType.NUMBER -> {
                 FieldValidation
-                    .Number(limit(node, "min", ::numberOf), limit(node, "max", ::numberOf))
+                    .Number(limit(node, NumberValidation.min, ::numberOf), limit(node, NumberValidation.max, ::numberOf))
                     .also { checkRange(it.min, it.max) }
             }
 
             FieldType.DATE -> {
                 FieldValidation
-                    .Date(limit(node, "earliest", ::dateOf), limit(node, "latest", ::dateOf))
+                    .Date(limit(node, DateValidation.earliest, ::dateOf), limit(node, DateValidation.latest, ::dateOf))
                     .also { checkRange(it.earliest, it.latest) }
             }
 
@@ -130,17 +152,17 @@ object FieldValues {
         val node = NODES.objectNode()
         when (validation) {
             is FieldValidation.Text -> {
-                validation.maxLength?.let { node.put("maxLength", it) }
+                validation.maxLength?.let { node.put(TextValidation.maxLength.name, it) }
             }
 
             is FieldValidation.Number -> {
-                validation.min?.let { node.set("min", numberNode(it)) }
-                validation.max?.let { node.set("max", numberNode(it)) }
+                validation.min?.let { node.set(NumberValidation.min.name, numberNode(it)) }
+                validation.max?.let { node.set(NumberValidation.max.name, numberNode(it)) }
             }
 
             is FieldValidation.Date -> {
-                validation.earliest?.let { node.put("earliest", "$it") }
-                validation.latest?.let { node.put("latest", "$it") }
+                validation.earliest?.let { node.put(DateValidation.earliest.name, "$it") }
+                validation.latest?.let { node.put(DateValidation.latest.name, "$it") }
             }
 
             FieldValidation.None -> {}
@@ -197,9 +219,9 @@ object FieldValues {
 
     private fun <T : Any> limit(
         node: JsonNode,
-        name: String,
+        field: BodyField<*>,
         read: (JsonNode) -> T?,
-    ): T? = node.get(name)?.takeUnless { it.isNull }?.let { read(it) ?: throw validationInvalid() }
+    ): T? = node.get(field.name)?.takeUnless { it.isNull }?.let { read(it) ?: throw validationInvalid() }
 
     private fun lengthOf(node: JsonNode): Int? =
         node.takeIf { it.isIntegralNumber && it.canConvertToInt() }?.intValue()?.takeIf { it in 1..MAX_TEXT }

@@ -4,10 +4,12 @@ import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.common.isEmptyText
+import org.protrack.project.AccessTokens
 import org.protrack.project.PermissionAction
 import org.protrack.project.Project
 import org.protrack.project.ProjectAccess
 import org.protrack.project.Projects
+import org.protrack.query.AgentToken
 import org.protrack.query.Person
 import org.protrack.query.QueryException
 import org.protrack.query.QueryField.Fixed
@@ -44,6 +46,7 @@ class JdbcWorkItemSearch(
     private val access: ProjectAccess,
     private val projects: Projects,
     private val fields: Fields,
+    private val tokens: AccessTokens,
     private val clock: Clock,
     private val limits: SearchLimits,
     private val slots: SearchSlots,
@@ -59,13 +62,14 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         query: WorkItemQuery,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): SearchPage {
         val userId = userOf(actor)
-        return reading(userId, projectId) { time ->
+        return reading(actor, userId, projectId, onScope) { time ->
             val checked = QueryRules.check(query, fixedFields() + customFields(projectId, time))
-            val scope by lazy { scope(userId, projectId, time) }
+            val scope by lazy { scope(actor, projectId, time, onScope) }
             val visible = if (projectId == null) scope.map { it.id } else null
-            val sql = QuerySql(userId, projectId, visible, today(projectId) { scope }, fewHits(time))
+            val sql = QuerySql(actor, projectId, visible, today(projectId) { scope }, fewHits(time))
             refuseEmptyTexts(sql, checked, time)
             val columns = sql.columns(checked)
             val found = time.read(sql.page(checked)) { rs -> row(rs) to columns.indices.map { rs.getString("s$it") } }
@@ -81,10 +85,11 @@ class JdbcWorkItemSearch(
     override fun fields(
         actor: Actor,
         projectId: UUID?,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<QueryFieldInfo> {
         val userId = userOf(actor)
-        return reading(userId, projectId) { time ->
-            val scope = scope(userId, projectId, time)
+        return reading(actor, userId, projectId, onScope) { time ->
+            val scope = scope(actor, projectId, time, onScope)
             val options =
                 mapOf(
                     Fixed.PROJECT to scope.map { QueryOption(it.id, it.name) },
@@ -99,10 +104,11 @@ class JdbcWorkItemSearch(
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<Person> {
         val userId = userOf(actor)
-        val part = checkedText(text.orEmpty(), "text").let { if (isEmptyText(it)) "" else it.trim() }
-        return reading(userId, projectId) { time ->
+        val part = part(text)
+        return reading(actor, userId, projectId, onScope) { time ->
             val sql =
                 """
                 SELECT u.id, u.display_name
@@ -117,41 +123,74 @@ class JdbcWorkItemSearch(
                  ORDER BY lower(u.display_name), u.id
                  LIMIT $MAX_PEOPLE
                 """.trimIndent()
-            val scope = scope(userId, projectId, time).map { it.id }
+            val scope = scope(actor, projectId, time, onScope).map { it.id }
             val params = mapOf("action" to PermissionAction.VIEW.key, "projects" to SqlArray("uuid", scope), "text" to part)
             time.read(SqlFragment(sql, params)) { Person(it.getObject("id", UUID::class.java), it.getString("display_name")) }
         }
     }
 
-    /** Tokens haben eigene Grenzen, die [org.protrack.query.AccessPredicate] nicht kennt; bis S1-7 suchen nur Menschen. */
-    private fun userOf(actor: Actor): UUID =
-        actor.principalId?.takeIf { actor.kind == ActorKind.HUMAN } ?: throw QueryException("auth.forbidden", 403)
+    override fun agents(
+        actor: Actor,
+        projectId: UUID?,
+        text: String?,
+        onScope: ((Set<UUID>) -> Unit)?,
+    ): List<AgentToken> {
+        val userId = userOf(actor)
+        val part = part(text)
+        return reading(actor, userId, projectId, onScope) { time ->
+            val visible = if (projectId == null) scope(actor, null, time, onScope).map { it.id } else null
+            time.read(QuerySql(actor, projectId, visible, { emptyList() }, { _, _ -> null }).agents(part, MAX_PEOPLE)) {
+                AgentToken(it.getObject("id", UUID::class.java), it.getString("name"), it.getString("display_name"))
+            }
+        }
+    }
+
+    /** Teil eines Namens, geprüft; leer = jeder Name. */
+    private fun part(text: String?) = checkedText(text.orEmpty(), "text").let { if (isEmptyText(it)) "" else it.trim() }
+
+    /** Das Konto, dessen Plätze die Suche belegt; bei einem Agenten das seines Auftraggebers. Das System hat keines und keine Rechte. */
+    private fun userOf(actor: Actor): UUID = actor.principalId ?: throw QueryException("auth.forbidden", 403)
 
     /**
      * Liest mit einem Platz in einer eigenen Transaktion mit einem Stand und einer Zeitgrenze für alles zusammen. In einer fremden
      * Transaktion bliebe die Zeitgrenze stehen, und der Platz käme zu spät.
      */
     private fun <T : Any> reading(
+        actor: Actor,
         userId: UUID,
         projectId: UUID?,
+        onScope: ((Set<UUID>) -> Unit)?,
         block: (Time) -> T,
     ): T {
+        require(projectId != null || onScope != null || actor.kind != ActorKind.AGENT) { "An agent needs a project or onScope" }
         check(!TransactionSynchronizationManager.isActualTransactionActive()) { "WorkItemSearch needs its own transaction" }
-        return slots.use(userId) {
+        return slots.use(userId, byToken = actor.kind == ActorKind.AGENT) {
             val time = Time()
             try {
                 snapshot.execute {
                     time.limit()
-                    if (projectId != null && !access.can(userId, projectId, PermissionAction.VIEW)) {
-                        throw QueryException("project.notFound", 404)
+                    if (projectId != null && !access.can(actor, projectId, PermissionAction.VIEW)) {
+                        throw access.refusal(actor, projectId, PermissionAction.VIEW) ?: QueryException("project.notFound", 404)
                     }
-                    block(time)
+                    block(time).also { if (actor.kind == ActorKind.AGENT) refuseEnded(actor, time) }
                 }
             } catch (e: Exception) {
                 if (generateSequence<Throwable>(e) { it.cause }.any { it is SQLException && it.sqlState == QUERY_CANCELED }) throw tooSlow()
                 throw e
             }
         }
+    }
+
+    /**
+     * Widerruf, Sperre und Grenze gelten beim Lesen, wie sie zu Beginn standen, der Ablauf aber nach der Uhr. Lief der Token dazwischen ab,
+     * fehlen womöglich Treffer; der Agent hielte die Antwort für vollständig.
+     */
+    private fun refuseEnded(
+        actor: Actor,
+        time: Time,
+    ) {
+        time.limit()
+        tokens.current(actor)
     }
 
     /** Restzeit einer Anfrage. PostgreSQL misst je Anweisung, darum bekommt jede nur noch den Rest. */
@@ -189,13 +228,14 @@ class JdbcWorkItemSearch(
 
     /** Das Projekt der Abfrage oder alle sichtbaren, gelesen mit demselben Stand wie die Tickets. */
     private fun scope(
-        userId: UUID,
+        actor: Actor,
         projectId: UUID?,
         time: Time,
+        onScope: ((Set<UUID>) -> Unit)?,
     ): List<Project> {
         if (projectId == null) {
             time.limit()
-            return access.visibleProjects(userId)
+            return access.visibleProjects(actor).also { onScope?.invoke(it.map(Project::id).toSet()) }
         }
         // Eine Anweisung prüft, ob es das Projekt gibt, eine liest es.
         time.limit(statements = 2)

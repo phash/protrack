@@ -5,6 +5,7 @@ import org.protrack.common.UuidV7
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
+import java.sql.Connection
 
 /**
  * Eigene leere Datenbank im selben Container, für Startdaten und Abbruchregeln von Migrationen: `cleanDatabase()` leert in der
@@ -14,6 +15,9 @@ class FreshDatabase private constructor(
     private val dataSource: DriverManagerDataSource,
 ) {
     val jdbc: JdbcClient = JdbcClient.create(dataSource)
+
+    /** Eigene Verbindung für einen Test mit einer offenen Transaktion; der Aufrufer schließt sie. */
+    fun connect(): Connection = dataSource.connection
 
     /** Wendet die Migrationen bis einschließlich [target] an; ohne Angabe alle. */
     fun migrate(target: String = "latest") {

@@ -69,7 +69,7 @@ class WorkItemSearchAccessIT : SearchTestBase() {
                 .param("id", ticket.id)
                 .update()
             data.comment(ticket.id, low, "alpha alpha alpha hotel")
-            data.activity(ticket.id, low, UUID.randomUUID())
+            data.activity(ticket.id, low, data.token(low))
         }
         val version = jdbc.sql("SELECT DISTINCT definition_version_id FROM work_item_workflow").query(UUID::class.java).single()!!
         repeat(30) { world.addTicket(version, rank = 2) }
@@ -186,12 +186,12 @@ class WorkItemSearchAccessIT : SearchTestBase() {
     ) : ProjectAccess by access {
         var reads = 0
 
-        override fun visibleProjects(userId: UUID): List<Project> {
+        override fun visibleProjects(actor: Actor): List<Project> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue()
             assertThat(TransactionSynchronizationManager.getCurrentTransactionIsolationLevel())
                 .isEqualTo(TransactionDefinition.ISOLATION_REPEATABLE_READ)
             reads++
-            return change(access.visibleProjects(userId))
+            return change(access.visibleProjects(actor))
         }
     }
 

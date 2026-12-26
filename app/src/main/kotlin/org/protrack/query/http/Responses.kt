@@ -1,5 +1,8 @@
 package org.protrack.query.http
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import org.protrack.common.http.Described
+import org.protrack.query.AgentToken
 import org.protrack.query.Person
 import org.protrack.query.QueryFieldInfo
 import org.protrack.query.QueryOption
@@ -11,7 +14,9 @@ import java.util.UUID
 /** Seite der Trefferliste; [next] null = letzte Seite, [count] null = nicht verlangt. */
 data class SearchPageResponse(
     val rows: List<SearchRowResponse>,
+    @Described("Für `after` der nächsten Seite; `null` auf der letzten.")
     val next: String?,
+    @Described("`null`, wenn nicht verlangt.")
     val count: SearchCount?,
 ) {
     companion object {
@@ -58,11 +63,17 @@ data class SearchRowResponse(
     }
 }
 
+/** Konto oder, in der Auswahl der Tokens, ein Token; nur dort steht [principalName], der Mensch, in dessen Auftrag er handelt. */
 data class PersonResponse(
     val id: UUID,
     val displayName: String,
+    @Described("Nur bei Tokens: der Mensch, in dessen Auftrag er handelt.")
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val principalName: String? = null,
 ) {
     companion object {
+        fun of(a: AgentToken) = PersonResponse(a.id, a.name, a.principalName)
+
         fun of(p: Person) = PersonResponse(p.id, p.displayName)
     }
 }
@@ -72,6 +83,7 @@ data class PersonResponse(
  * nur freie Felder.
  */
 data class QueryFieldResponse(
+    @Described("Steht so in einer Bedingung.")
     val field: String,
     val name: String?,
     val dataType: String,

@@ -19,6 +19,8 @@ import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { SearchPage } from './pages/search/SearchPage';
 import { SetPasswordPage } from './pages/SetPasswordPage';
+import { TokensPage } from './pages/tokens/TokensPage';
+import { UserTokensPage } from './pages/tokens/UserTokensPage';
 
 /** Rahmen der Seiten mit Sitzung; die Gantt-Spike-Seite unter `/` kommt ohne ihn und ohne API-Aufruf aus. */
 function SessionLayout(): JSX.Element {
@@ -47,12 +49,14 @@ export function AppRoutes(): JSX.Element {
         <Route path="/passwort-setzen/:token" element={<SetPasswordPage />} />
         <Route element={<RequireSession />}>
           <Route path="/konto" element={<AccountPage />} />
+          <Route path="/konto/tokens" element={<TokensPage />} />
           <Route path="/projekte" element={<ProjectsPage />} />
           <Route path="/projekte/:key/suche" element={<SearchPage />} />
           <Route path="/suche" element={<SearchPage />} />
           <Route path="/projekte/:key/einstellungen" element={<ProjectSettingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="/verwaltung/konten" element={<UsersPage />} />
+            <Route path="/verwaltung/konten/:id/tokens" element={<UserTokensPage />} />
             <Route path="/verwaltung/gruppen" element={<GroupsPage />} />
             <Route path="/verwaltung/rollen" element={<RolesPage />} />
             <Route path="/verwaltung/rechteschemata" element={<PermissionSchemesPage />} />

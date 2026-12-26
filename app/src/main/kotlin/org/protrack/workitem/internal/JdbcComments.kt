@@ -1,9 +1,12 @@
 package org.protrack.workitem.internal
 
 import org.protrack.common.Actor
+import org.protrack.common.ActorKind
 import org.protrack.common.UuidV7
 import org.protrack.common.isEmptyText
 import org.protrack.project.PermissionAction
+import org.protrack.project.RefusalCause
+import org.protrack.project.TokenForbiddenException
 import org.protrack.workitem.Comment
 import org.protrack.workitem.Comments
 import org.protrack.workitem.WorkItemException
@@ -31,7 +34,10 @@ class JdbcComments(
         actor: Actor,
         projectId: UUID,
         number: Long,
+        after: UUID?,
+        limit: Int,
     ): List<Comment> {
+        checkPage(limit)
         val visible = tickets.visibleLevels(actor, projectId)
         val ticket = tickets.visibleItem(projectId, number, visible)
         // Die Stufe zählt noch einmal in derselben Anweisung wie der Text, damit ein Stufenwechsel nicht dazwischenkommt.
@@ -40,12 +46,43 @@ class JdbcComments(
                 """
                 $SELECT
                  WHERE work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                   AND (CAST(:after AS uuid) IS NULL
+                        OR (created_at, id) > (SELECT a.created_at, a.id FROM work_item_comment a
+                                                WHERE a.id = CAST(:after AS uuid) AND a.work_item_id = :workItemId))
                  ORDER BY created_at, id
+                 LIMIT :limit
                 """.trimIndent(),
             ).param("workItemId", ticket.id)
             .param("visible", visible)
+            .param("after", after)
+            .param("limit", limit)
             .query { rs, _ -> comment(rs) }
             .list()
+    }
+
+    @Transactional(readOnly = true)
+    override fun find(
+        actor: Actor,
+        projectId: UUID,
+        number: Long,
+        id: UUID,
+    ): Comment {
+        val visible = tickets.visibleLevels(actor, projectId)
+        val ticket = tickets.visibleItem(projectId, number, visible)
+        // Die Stufe zählt noch einmal wie in `list`.
+        return jdbc
+            .sql(
+                """
+                $SELECT
+                 WHERE id = :id AND deleted_at IS NULL
+                   AND work_item_id = (SELECT w.id FROM work_item w WHERE w.id = :workItemId AND w.security_level_id IN (:visible))
+                """.trimIndent(),
+            ).param("id", id)
+            .param("workItemId", ticket.id)
+            .param("visible", visible)
+            .query { rs, _ -> comment(rs) }
+            .optional()
+            .orElseThrow { notFound() }
     }
 
     override fun add(
@@ -169,17 +206,31 @@ class JdbcComments(
         id: UUID,
     ): Comment {
         val comment = existing(tickets.editableItem(actor, projectId, number).id, id)
-        if (!isAuthor(actor, comment)) throw forbidden()
+        if (!isAuthor(actor, comment)) {
+            if (actor.kind != ActorKind.AGENT) throw forbidden()
+            // Den Kommentar seines Menschen oder eines anderen Tokens dürfte der Mensch bearbeiten, einen fremden auch er nicht.
+            val reason = if (actor.principalId == comment.principalId) RefusalCause.TOKEN else RefusalCause.USER
+            throw TokenForbiddenException(PermissionAction.EDIT, reason)
+        }
         return comment
     }
 
-    /** Der Kommentar, wenn der Handelnde ihn löschen darf. */
+    /**
+     * Der Kommentar, wenn der Handelnde ihn löschen darf. Ein Agent braucht dasselbe wie zum Bearbeiten; einen fremden löschte nur, wer das
+     * Projekt verwaltet, und das ist Agenten verwehrt, gleich was ihr Mensch darf.
+     */
     private fun deletableComment(
         actor: Actor,
         projectId: UUID,
         number: Long,
         id: UUID,
     ): Comment {
+        if (actor.kind == ActorKind.AGENT) {
+            val comment = existing(tickets.editableItem(actor, projectId, number).id, id)
+            if (comment.principalId != actor.principalId) throw tickets.refused(actor, projectId, PermissionAction.ADMINISTER)
+            if (!isAuthor(actor, comment)) throw TokenForbiddenException(PermissionAction.EDIT, RefusalCause.TOKEN)
+            return comment
+        }
         val ticket = tickets.visibleItem(projectId, number, tickets.visibleLevels(actor, projectId))
         val comment = existing(ticket.id, id)
         val own = isAuthor(actor, comment) && ticket.securityLevelId in tickets.clearedLevels(actor, projectId, PermissionAction.EDIT)
@@ -187,10 +238,12 @@ class JdbcComments(
         return comment
     }
 
+    /** Der Mensch ist auch Autor dessen, was seine Agenten schreiben, ein Agent nur dessen, was derselbe Token schrieb (Spec S1-7 4.3). */
     private fun isAuthor(
         actor: Actor,
         comment: Comment,
-    ) = actor.principalId != null && actor.principalId == comment.principalId
+    ) = actor.principalId != null && actor.principalId == comment.principalId &&
+        (actor.kind != ActorKind.AGENT || actor.tokenId == comment.tokenId)
 
     /** Ein Kommentar eines anderen Tickets oder ein gelöschter antwortet wie ein fehlender. */
     private fun existing(
@@ -203,7 +256,9 @@ class JdbcComments(
             .param("workItemId", ticketId)
             .query { rs, _ -> comment(rs) }
             .optional()
-            .orElseThrow { WorkItemException("comment.notFound", 404) }
+            .orElseThrow { notFound() }
+
+    private fun notFound() = WorkItemException("comment.notFound", 404)
 
     private fun checkRevision(
         current: Comment,

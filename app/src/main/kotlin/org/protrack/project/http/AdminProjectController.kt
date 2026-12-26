@@ -1,5 +1,8 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.UnreadBody
 import org.protrack.project.Membership
 import org.protrack.project.NewProject
 import org.protrack.project.Project
@@ -17,22 +20,6 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
-/** [lead] optional; seine Rolle muss im Rechteschema „verwalten“ haben. */
-data class CreateProjectRequest(
-    val key: String,
-    val name: String,
-    val timeZone: String,
-    val permissionSchemeId: UUID,
-    val securitySchemeId: UUID,
-    val lead: Membership? = null,
-)
-
-/** Fehlende Felder bleiben unverändert; der Schlüssel ist unveränderlich. */
-data class UpdateProjectRequest(
-    val name: String? = null,
-    val timeZone: String? = null,
-)
-
 data class AssignPermissionSchemeRequest(
     val schemeId: UUID,
 )
@@ -49,34 +36,63 @@ data class AssignSecuritySchemeRequest(
 class AdminProjectController(
     private val projects: Projects,
 ) {
+    @ApiDoc("Alle Projekte")
+    @ApiErrors()
     @GetMapping
     fun list(): List<Project> = projects.list()
 
+    @ApiDoc("Projekt anlegen")
+    @ApiErrors(
+        "project.keyInvalid",
+        "project.keyTaken",
+        "project.timeZoneInvalid",
+        "project.leadRoleNotAdmin",
+        "scheme.notFound",
+        "group.notFound",
+    )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
-        @RequestBody body: CreateProjectRequest,
-    ): Project =
-        projects.create(
-            NewProject(body.key, requireText(body.name), body.timeZone, body.permissionSchemeId, body.securitySchemeId, body.lead),
+        @RequestBody unread: UnreadBody<NewProjectBody>,
+    ): Project {
+        val body = unread.read(NewProjectBody)
+        val lead = body[NewProjectBody.lead]?.let { Membership(it[ProjectLeadBody.roleId], it[ProjectLeadBody.groupId]) }
+        return projects.create(
+            NewProject(
+                body[NewProjectBody.key],
+                requireText(body[NewProjectBody.name]),
+                body[NewProjectBody.timeZone],
+                body[NewProjectBody.permissionSchemeId],
+                body[NewProjectBody.securitySchemeId],
+                lead,
+            ),
         )
+    }
 
+    @ApiDoc("Name und Zeitzone eines Projekts ändern", description = "Ein fehlendes Feld und `null` ändern nichts.")
+    @ApiErrors("project.timeZoneInvalid")
     @PatchMapping("/{key}")
     fun update(
         @PathVariable key: String,
-        @RequestBody body: UpdateProjectRequest,
+        @RequestBody unread: UnreadBody<ProjectChangeBody>,
     ): Project {
-        val name = body.name?.let(::requireText)
+        val body = unread.read(ProjectChangeBody)
+        val name = body[ProjectChangeBody.name]?.let(::requireText)
+        val timeZone = body[ProjectChangeBody.timeZone]
         val project = find(key)
-        return projects.update(project.id, name ?: project.name, body.timeZone ?: project.timeZone)
+        return projects.update(project.id, name ?: project.name, timeZone ?: project.timeZone)
     }
 
+    @ApiDoc("Rechteschema zuweisen")
+    @ApiErrors("scheme.notFound")
     @PutMapping("/{key}/permission-scheme")
     fun assignPermissionScheme(
         @PathVariable key: String,
         @RequestBody body: AssignPermissionSchemeRequest,
     ): Project = projects.assignPermissionScheme(find(key).id, body.schemeId)
 
+    @ApiDoc("Sichtbarkeitsschema zuweisen")
+    @ApiErrors("scheme.notFound", "project.hasWorkItems", "project.levelNotInScheme")
     @PutMapping("/{key}/security-scheme")
     fun assignSecurityScheme(
         @PathVariable key: String,

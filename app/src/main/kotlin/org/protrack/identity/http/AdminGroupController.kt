@@ -1,5 +1,7 @@
 package org.protrack.identity.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.identity.Group
 import org.protrack.identity.Groups
 import org.springframework.http.HttpStatus
@@ -30,9 +32,13 @@ data class RenameGroupRequest(
 class AdminGroupController(
     private val groups: Groups,
 ) {
+    @ApiDoc("Gruppen mit ihren Mitgliedern")
+    @ApiErrors()
     @GetMapping
     fun list(): List<Group> = groups.list()
 
+    @ApiDoc("Gruppe anlegen")
+    @ApiErrors("group.keyInvalid", "group.keyTaken")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
@@ -42,6 +48,8 @@ class AdminGroupController(
         return groups.create(body.key, body.name.trim())
     }
 
+    @ApiDoc("Gruppe umbenennen")
+    @ApiErrors("group.notFound")
     @PatchMapping("/{id}")
     fun rename(
         @PathVariable id: UUID,
@@ -51,12 +59,16 @@ class AdminGroupController(
         return groups.rename(id, body.name.trim())
     }
 
+    @ApiDoc("Gruppe löschen")
+    @ApiErrors("group.notFound")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
         @PathVariable id: UUID,
     ) = groups.delete(id)
 
+    @ApiDoc("Konto in eine Gruppe aufnehmen")
+    @ApiErrors("group.notFound", "user.notFound")
     @PutMapping("/{id}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun addMember(
@@ -64,6 +76,8 @@ class AdminGroupController(
         @PathVariable userId: UUID,
     ) = groups.addMember(id, userId)
 
+    @ApiDoc("Konto aus einer Gruppe nehmen")
+    @ApiErrors("group.notFound")
     @DeleteMapping("/{id}/members/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun removeMember(

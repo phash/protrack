@@ -6,6 +6,15 @@ plugins {
 
 val archFixture by sourceSets.creating
 
+// Erzeugt docs/api/openapi.json und vergleicht es mit dem Code (Spec S1-7 4.7). Eigener Quellbereich, damit springdoc in keinem anderen Test
+// auf dem Klassenpfad steht: Es bringt Konverter mit, die der ausgelieferte Server nicht hat.
+val openApi by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output + sourceSets.test.get().output
+    runtimeClasspath += output + compileClasspath
+}
+configurations["openApiImplementation"].extendsFrom(configurations.testImplementation.get())
+configurations["openApiRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
+
 dependencies {
     "archFixtureImplementation"(platform(libs.spring.modulith.bom))
     "archFixtureImplementation"(libs.spring.modulith.api)
@@ -46,5 +55,34 @@ dependencies {
     testImplementation(platform(libs.spring.modulith.bom))
     testImplementation(libs.spring.modulith.starter.test)
     testImplementation(libs.archunit)
+    testImplementation(libs.json.schema.validator) {
+        // Nur für Schemata in YAML; auf dem Klassenpfad meldete Spring MVC sonst auch einen Konverter dafür an.
+        exclude(group = "tools.jackson.dataformat", module = "jackson-dataformat-yaml")
+    }
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    "openApiImplementation"(libs.springdoc.webmvc.api) {
+        exclude(group = "org.springframework.boot", module = "spring-boot-validation")
+    }
+}
+
+tasks.processResources {
+    from(rootProject.file("docs/api/openapi.json")) { into("api") }
+}
+
+val openApiTest =
+    tasks.register<Test>("openApiTest") {
+        group = "verification"
+        description = "Compares docs/api/openapi.json with the code and writes the current description to app/build/openapi.json."
+        testClassesDirs = openApi.output.classesDirs
+        classpath = openApi.runtimeClasspath
+        useJUnitPlatform()
+    }
+tasks.check { dependsOn(openApiTest) }
+
+// ShippedArtefactTest öffnet die Datei, die ausgeliefert wird.
+tasks.test {
+    val jar = tasks.bootJar.flatMap { it.archiveFile }
+    inputs.file(jar)
+    doFirst { systemProperty("protrack.bootJar", jar.get().asFile.absolutePath) }
 }

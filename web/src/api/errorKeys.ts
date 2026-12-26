@@ -2,7 +2,9 @@
  * Alle Fehlerschlüssel, die der Server in `problem+json` liefert: jede `IdentityException("…")` unter
  * `org.protrack.identity`, jede `ProjectException("…")` unter `org.protrack.project`, jede `WorkItemException("…")` unter
  * `org.protrack.workitem`, jede `WorkflowException("…")` unter `org.protrack.workflow`, jede `QueryException("…")` unter
- * `org.protrack.query`, jede `RequestException("…")` unter `org.protrack.common.http` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`).
+ * `org.protrack.query`, jede `RequestException("…")` unter `org.protrack.common.http` und
+ * `org.protrack.platform` plus die Schlüssel aus `web/Problems.kt` (`auth.*`, `request.invalid`,
+ * `server.error`, `token.forbidden`, `token.invalid`).
  * `errorKeys.test.ts` prüft, dass jeder Schlüssel einen Text in `errors.json` hat.
  */
 export const API_ERROR_KEYS = [
@@ -34,6 +36,7 @@ export const API_ERROR_KEYS = [
   'fieldMigration.reportOutdated',
   'fieldMigration.tooLarge',
   'fieldMigration.tooManyOptions',
+  'fieldMigration.tooSlow',
   'group.keyInvalid',
   'group.keyTaken',
   'group.notFound',
@@ -60,8 +63,12 @@ export const API_ERROR_KEYS = [
   'query.textEmpty',
   'query.tooMany',
   'query.tooSlow',
+  'request.idempotencyKeyInProgress',
+  'request.idempotencyKeyRequired',
+  'request.idempotencyKeyReused',
   'request.ifMatchMissing',
   'request.invalid',
+  'request.tooLarge',
   'role.inUse',
   'role.keyInvalid',
   'role.keyTaken',
@@ -70,6 +77,16 @@ export const API_ERROR_KEYS = [
   'scheme.keyInvalid',
   'scheme.keyTaken',
   'scheme.notFound',
+  'server.error',
+  'token.actionBlocked',
+  'token.forbidden',
+  'token.invalid',
+  'token.limitReached',
+  'token.loginOutdated',
+  'token.nameInvalid',
+  'token.notFound',
+  'token.projectsInvalid',
+  'token.validityInvalid',
   'type.capabilitiesConflict',
   'type.fixed',
   'type.iconUnknown',
@@ -116,5 +133,11 @@ export const API_ERROR_KEYS = [
   'workflow.transitionUnknown',
 ] as const;
 
-/** Schlüssel, den nur die Oberfläche erzeugt (Netzfehler, Antwort ohne `problem+json`). */
+/** Netzfehler oder Antwort ohne `problem+json`. */
 export const UNKNOWN_ERROR_KEY = 'client.unknown';
+
+/** Der Server hat ein Schreiben mit 401 abgelehnt, aber die Sitzung lebt weiter; ein neuer Versuch gelingt. */
+export const NOT_SAVED_KEY = 'client.notSaved';
+
+/** Schlüssel, die nur die Oberfläche erzeugt. */
+export const CLIENT_ERROR_KEYS = [UNKNOWN_ERROR_KEY, NOT_SAVED_KEY] as const;

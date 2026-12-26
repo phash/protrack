@@ -10,19 +10,26 @@ internal object Problems {
     const val AUTH_FORBIDDEN = "auth.forbidden"
     const val AUTH_INVALID = "auth.invalid"
     const val REQUEST_INVALID = "request.invalid"
+    const val REQUEST_TOO_LARGE = "request.tooLarge"
+    const val SERVER_ERROR = "server.error"
+    const val TOKEN_FORBIDDEN = "token.forbidden"
+    const val TOKEN_INVALID = "token.invalid"
 
-    private val KEY = Regex("[a-zA-Z.]+")
+    private val KEY = Regex("[a-zA-Z._]+")
 
     fun write(
         response: HttpServletResponse,
         status: HttpStatus,
         key: String,
+        cause: String? = null,
+        action: String? = null,
     ) {
-        require(KEY.matches(key)) { "unexpected problem key" }
+        require(listOfNotNull(key, cause, action).all(KEY::matches)) { "unexpected problem key" }
+        val more = cause?.let { ""","cause":"$it"""" }.orEmpty() + action?.let { ""","action":"$it"""" }.orEmpty()
         response.status = status.value()
         response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
         response.writer.write(
-            """{"type":"about:blank","title":"${status.reasonPhrase}","status":${status.value()},"key":"$key"}""",
+            """{"type":"about:blank","title":"${status.reasonPhrase}","status":${status.value()},"key":"$key"$more}""",
         )
     }
 }

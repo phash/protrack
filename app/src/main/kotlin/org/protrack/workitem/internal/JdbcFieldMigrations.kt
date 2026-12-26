@@ -16,12 +16,17 @@ import org.protrack.workitem.OnImpossible
 import org.protrack.workitem.OptionRef
 import org.protrack.workitem.WorkItemException
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.datasource.ConnectionHolder
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.TransactionTimedOutException
 import org.springframework.transaction.annotation.Isolation
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import java.sql.SQLException
 import java.util.UUID
+import javax.sql.DataSource
 
 /**
  * Wechsel des Datentyps (Spec S1-2b 7.5). Der Lauf sperrt nach Spec 7.1:
@@ -48,6 +53,7 @@ import java.util.UUID
 @Transactional
 class JdbcFieldMigrations(
     private val jdbc: JdbcClient,
+    private val dataSource: DataSource,
     private val json: JsonMapper,
     private val access: ProjectAccess,
     private val projects: Projects,
@@ -91,7 +97,37 @@ class JdbcFieldMigrations(
         return count(actor, fieldId, valuesOf(fieldId), Conversion(source.type, request.target, options(fieldId)), request).report()
     }
 
+    /**
+     * Spring gibt jeder Anweisung den Rest der Zeit mit; danach bricht PostgreSQL sie ab, auch beim Warten auf eine Sperre. Beginnt nach
+     * Ablauf noch eine, wirft Spring selbst. In beiden Fällen macht die Transaktion alles rückgängig.
+     */
+    @Transactional(timeoutString = "\${protrack.field-migration-seconds}")
     override fun run(
+        actor: Actor,
+        projectId: UUID?,
+        fieldId: UUID,
+        expectedRevision: Long,
+        request: MigrationRequest,
+        onImpossible: OnImpossible,
+        expectedImpossible: Long,
+        expectedClearedDefaults: Int,
+    ): MigrationReport =
+        try {
+            migrate(actor, projectId, fieldId, expectedRevision, request, onImpossible, expectedImpossible, expectedClearedDefaults)
+        } catch (e: Exception) {
+            if (!isOutOfTime(e)) throw e
+            throw WorkItemException("fieldMigration.tooSlow", 422)
+        }
+
+    /** PostgreSQL meldet jeden Abbruch gleich, auch den durch die Verwaltung der Datenbank; am Ablauf liegt er erst nach der Frist. */
+    private fun isOutOfTime(e: Throwable): Boolean {
+        val causes = generateSequence(e) { it.cause }
+        if (causes.any { it is TransactionTimedOutException }) return true
+        val deadline = (TransactionSynchronizationManager.getResource(dataSource) as? ConnectionHolder)?.deadline ?: return false
+        return causes.any { (it as? SQLException)?.sqlState == QUERY_CANCELED } && deadline.time <= System.currentTimeMillis()
+    }
+
+    private fun migrate(
         actor: Actor,
         projectId: UUID?,
         fieldId: UUID,
@@ -236,7 +272,7 @@ class JdbcFieldMigrations(
         private fun isVisible(ticket: Ticket): Boolean =
             ticket.levelId in
                 visibleLevels.getOrPut(ticket.projectId) {
-                    actor.principalId?.let { access.clearedLevels(it, ticket.projectId, PermissionAction.VIEW) }.orEmpty()
+                    access.clearedLevels(actor, ticket.projectId, PermissionAction.VIEW)
                 }
 
         fun report(): MigrationReport {
@@ -271,17 +307,15 @@ class JdbcFieldMigrations(
         actor: Actor,
         projectId: UUID?,
     ) {
-        val principalId = actor.principalId
-        val isAdmin = principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
-        val isBlockedAgent = actor.kind == ActorKind.AGENT && PermissionAction.START_MIGRATION.agentBlocked
+        // Vor der Sicht auf das Projekt, wie ein geschlossener Endpunkt (Spec S1-7 4.4): Jeder Agent bekommt dieselbe Antwort.
+        if (actor.kind == ActorKind.AGENT) throw forbidden()
+        val isAdmin = actor.principalId?.let(accounts::find)?.let { it.isAdmin && it.status == AccountStatus.ACTIVE } == true
         if (projectId == null) {
-            if (!isAdmin || isBlockedAgent) throw forbidden()
+            if (!isAdmin) throw forbidden()
             return
         }
-
-        fun can(action: PermissionAction) = principalId != null && access.can(principalId, projectId, action)
-        if (!isAdmin && !can(PermissionAction.VIEW)) throw WorkItemException("project.notFound", 404)
-        if (isBlockedAgent || !can(PermissionAction.START_MIGRATION)) throw forbidden()
+        if (!isAdmin && !access.can(actor, projectId, PermissionAction.VIEW)) throw WorkItemException("project.notFound", 404)
+        if (!access.can(actor, projectId, PermissionAction.START_MIGRATION)) throw forbidden()
     }
 
     private fun checkAllowed(
@@ -442,6 +476,9 @@ class JdbcFieldMigrations(
 
     companion object {
         private const val BLOCK = 1_000
+
+        /** SQLSTATE `query_canceled`: Der Treiber hat die Anweisung nach Ablauf der Zeit abgebrochen. */
+        private const val QUERY_CANCELED = "57014"
         private const val MAX_TICKETS = 100_000
         private const val MAX_EXAMPLES = 20
         private const val MAX_OPTIONS = 200

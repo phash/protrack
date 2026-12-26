@@ -1,6 +1,8 @@
 package org.protrack.query.internal
 
 import org.protrack.common.ActorKind
+import org.protrack.common.http.BodyField
+import org.protrack.common.http.BodySchema
 import org.protrack.common.idOf
 import org.protrack.common.isStorable
 import org.protrack.query.QueryException
@@ -20,11 +22,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
-private val BODY = setOf("where", "sort", "limit", "after", "count")
-private val GROUPS = setOf("and", "or", "not")
-private val CONDITION = setOf("field", "op", "value")
-private val CHANGE = setOf("by", "principal", "token", "from", "to")
-private val SORT = setOf("field", "direction")
+private val GROUPS = setOf(AndBody.and.name, OrBody.or.name, NotBody.not.name)
 private val ACTOR_KINDS = ActorKind.entries.associateBy { it.key }
 
 /**
@@ -38,13 +36,13 @@ private val ACTOR_KINDS = ActorKind.entries.associateBy { it.key }
 object QueryParser {
     /** [QueryException] `query.invalid` mit Pfad und Art oder `query.fieldUnknown` mit Pfad, beide 400. */
     fun parse(body: JsonNode): WorkItemQuery {
-        checkObject(body, BODY, "")
+        checkObject(body, SearchBody, "")
         return WorkItemQuery(
-            where = body.given("where")?.let { TreeReader().node(it, "where", 1) },
-            sort = body.given("sort")?.let(::sorts).orEmpty(),
-            limit = body.given("limit")?.let { int(it, "limit") } ?: QueryLimits.DEFAULT_PAGE,
-            after = body.given("after")?.let { string(it, "after") },
-            count = body.given("count")?.let { boolean(it, "count") } ?: false,
+            where = body.given(SearchBody.where)?.let { TreeReader().node(it, "where", 1) },
+            sort = body.given(SearchBody.sort)?.let(::sorts).orEmpty(),
+            limit = body.given(SearchBody.limit)?.let { int(it, "limit") } ?: QueryLimits.DEFAULT_PAGE,
+            after = body.given(SearchBody.after)?.let { string(it, "after") },
+            count = body.given(SearchBody.count)?.let { boolean(it, "count") } ?: false,
         )
     }
 
@@ -57,10 +55,10 @@ object QueryParser {
         node: JsonNode,
         path: String,
     ): QuerySort {
-        checkObject(node, SORT, path)
-        val name = string(node.given("field") ?: throw invalid("$path.field", QueryProblem.MISSING), "$path.field")
+        checkObject(node, SortBody, path)
+        val name = string(node.given(SortBody.field) ?: throw invalid("$path.field", QueryProblem.MISSING), "$path.field")
         val field = QuerySortField.fromKey(name) ?: throw invalid("$path.field", QueryProblem.UNKNOWN_SORT)
-        val direction = node.given("direction") ?: return QuerySort(field)
+        val direction = node.given(SortBody.direction) ?: return QuerySort(field)
         return when (string(direction, "$path.direction")) {
             "asc" -> QuerySort(field, descending = false)
             "desc" -> QuerySort(field, descending = true)
@@ -105,12 +103,12 @@ private class TreeReader {
     ): QueryNode {
         bounds.checkDepth(depth, path)
         if (!json.isObject) throw invalid(path, QueryProblem.WRONG_TYPE)
-        if (json.has("field")) return condition(json, path)
+        if (json.has(ConditionBody.field.name)) return condition(json, path)
         val kind = json.propertyNames().singleOrNull()?.takeIf { it in GROUPS } ?: throw invalid(path, QueryProblem.NOT_A_NODE)
         val content = json.get(kind)
         return when (kind) {
-            "and" -> QueryNode.And(children(content, "$path.and", depth))
-            "or" -> QueryNode.Or(children(content, "$path.or", depth))
+            AndBody.and.name -> QueryNode.And(children(content, "$path.and", depth))
+            OrBody.or.name -> QueryNode.Or(children(content, "$path.or", depth))
             else -> QueryNode.Not(node(content, "$path.not", depth + 1))
         }
     }
@@ -131,13 +129,13 @@ private class TreeReader {
         path: String,
     ): QueryNode.Condition {
         bounds.countCondition(path)
-        checkObject(json, CONDITION, path)
-        val name = string(json.given("field") ?: throw invalid("$path.field", QueryProblem.MISSING), "$path.field")
+        checkObject(json, ConditionBody, path)
+        val name = string(json.given(ConditionBody.field) ?: throw invalid("$path.field", QueryProblem.MISSING), "$path.field")
         val field = QueryField.fromKey(name) ?: throw fieldUnknown("$path.field")
         bounds.countCostly(field, path)
-        val opName = string(json.given("op") ?: throw invalid("$path.op", QueryProblem.MISSING), "$path.op")
+        val opName = string(json.given(ConditionBody.op) ?: throw invalid("$path.op", QueryProblem.MISSING), "$path.op")
         val op = QueryOp.fromKey(opName) ?: throw invalid("$path.op", QueryProblem.UNKNOWN_OPERATOR)
-        val value = json.given("value") ?: return QueryNode.Condition(field, op)
+        val value = json.given(ConditionBody.value) ?: return QueryNode.Condition(field, op)
         val valuePath = "$path.value"
         return QueryNode.Condition(
             field,
@@ -173,8 +171,8 @@ private class TreeReader {
         json: JsonNode,
         path: String,
     ): QueryValue {
-        if (json.propertyNames().singleOrNull() != "today") throw invalid(path, QueryProblem.UNKNOWN_PROPERTY)
-        val days = json.given("today") ?: throw invalid("$path.today", QueryProblem.MISSING)
+        if (json.propertyNames().singleOrNull() != TodayBody.today.name) throw invalid(path, QueryProblem.UNKNOWN_PROPERTY)
+        val days = json.given(TodayBody.today) ?: throw invalid("$path.today", QueryProblem.MISSING)
         return QueryValue.Today(int(days, "$path.today"))
     }
 
@@ -182,21 +180,21 @@ private class TreeReader {
         json: JsonNode,
         path: String,
     ): QueryValue {
-        checkObject(json, CHANGE, path)
+        checkObject(json, ChangeBody, path)
 
         fun <T : Any> part(
-            name: String,
+            field: BodyField<*>,
             read: (String) -> T?,
         ): T? =
-            json.given(name)?.let {
-                read(text(it, "$path.$name")) ?: throw invalid("$path.$name", QueryProblem.INVALID_VALUE)
+            json.given(field)?.let {
+                read(text(it, "$path.${field.name}")) ?: throw invalid("$path.${field.name}", QueryProblem.INVALID_VALUE)
             }
         return QueryValue.Change(
-            by = part("by", ACTOR_KINDS::get),
-            principal = part("principal", QueryPerson::parse),
-            token = part("token", ::idOf),
-            from = part("from", ::instantOf),
-            to = part("to", ::instantOf),
+            by = part(ChangeBody.by, ACTOR_KINDS::get),
+            principal = part(ChangeBody.principal, QueryPerson::parse),
+            token = part(ChangeBody.token, ::idOf),
+            from = part(ChangeBody.from, ::instantOf),
+            to = part(ChangeBody.to, ::instantOf),
         )
     }
 }
@@ -224,15 +222,15 @@ private fun storable(
 ): String = if (isStorable(text)) text else throw invalid(path, QueryProblem.INVALID_CHARACTERS)
 
 /** `null` gilt als nicht angegeben. */
-private fun JsonNode.given(name: String): JsonNode? = get(name)?.takeUnless { it.isNull }
+private fun JsonNode.given(field: BodyField<*>): JsonNode? = get(field.name)?.takeUnless { it.isNull }
 
 private fun checkObject(
     json: JsonNode,
-    names: Set<String>,
+    schema: BodySchema,
     path: String,
 ) {
     if (!json.isObject) throw invalid(path, QueryProblem.WRONG_TYPE)
-    if (!names.containsAll(json.propertyNames())) throw invalid(path, QueryProblem.UNKNOWN_PROPERTY)
+    if (!schema.fieldNames.containsAll(json.propertyNames())) throw invalid(path, QueryProblem.UNKNOWN_PROPERTY)
 }
 
 private fun checkArray(

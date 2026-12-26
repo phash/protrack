@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { mockFetch, type MockReply } from '../../test/mockFetch';
+import { onSessionRequired } from '../../api/client';
+import { mockFetch, problem, type MockReply } from '../../test/mockFetch';
 import { MAX_RUNNING, queryApi } from './queryApi';
 
 beforeEach(() => {
@@ -76,4 +77,14 @@ test('ein Text, der sich nicht in eine Adresse schreiben lässt, belegt keinen P
   }
   await expect(api.people('a', never)).resolves.toEqual([]);
   expect(calls).toHaveLength(1);
+});
+
+test('nach einem 401 bei lebender Sitzung sucht die Abfrage einmal neu', async () => {
+  const unsubscribe = onSessionRequired(() => Promise.resolve(true));
+  const page = { rows: [], next: null, count: null };
+  let asked = 0;
+  mockFetch(() => (++asked === 1 ? problem(401, 'auth.required') : { json: page }));
+  await expect(queryApi('PT').search({}, {}, never)).resolves.toEqual(page);
+  expect(asked).toBe(2);
+  unsubscribe();
 });

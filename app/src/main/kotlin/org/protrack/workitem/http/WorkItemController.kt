@@ -1,18 +1,27 @@
 package org.protrack.workitem.http
 
-import org.protrack.common.http.JsonBody
+import com.fasterxml.jackson.annotation.JsonInclude
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
+import org.protrack.common.http.Described
 import org.protrack.common.http.PageLimit
 import org.protrack.common.http.PlainId
 import org.protrack.common.http.PlainNumber
+import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.etag
 import org.protrack.common.http.expectedRevision
+import org.protrack.platform.Idempotency
+import org.protrack.platform.PostRequest
 import org.protrack.project.Projects
 import org.protrack.workitem.ActivityEntry
 import org.protrack.workitem.NewWorkItem
 import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemChange
+import org.protrack.workitem.WorkItemSummary
 import org.protrack.workitem.WorkItems
 import org.protrack.workitem.internal.ActivityField
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -29,8 +38,6 @@ import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.JsonNode
 import java.time.Instant
 import java.util.UUID
-
-internal const val DEFAULT_LIMIT = "50"
 
 /**
  * Ticket in der API. [levelId] ist die Stufe des Sichtbarkeitsschemas, also dieselbe ID wie in `GET …/security-levels` und wie
@@ -51,8 +58,10 @@ data class WorkItemResponse(
     val ownerId: UUID?,
     val reporterId: UUID?,
     val priority: Int?,
+    @Described("Stufe wie in `GET /api/v1/projects/{key}/security-levels`.")
     val levelId: UUID?,
     val revision: Long,
+    @Described("Werte freier Felder nach Feld-ID; leere fehlen.")
     val fields: Map<UUID, JsonNode>,
 ) {
     companion object {
@@ -79,9 +88,50 @@ data class WorkItemResponse(
     }
 }
 
+/** Ticket in einer Liste: [WorkItemResponse] ohne die Felder der Beschreibung (Spec S1-7 4.6). Den ganzen Stand liefert `GET …/{number}`. */
+data class WorkItemSummaryResponse(
+    val id: UUID,
+    val number: Long,
+    val typeId: UUID,
+    val title: String,
+    val parentId: UUID?,
+    val parentNumber: Long?,
+    val path: String,
+    val ownerId: UUID?,
+    val reporterId: UUID?,
+    val priority: Int?,
+    @Described("Stufe wie in `GET /api/v1/projects/{key}/security-levels`.")
+    val levelId: UUID?,
+    val revision: Long,
+    @Described("Werte freier Felder nach Feld-ID; leere fehlen.")
+    val fields: Map<UUID, JsonNode>,
+) {
+    companion object {
+        fun of(
+            w: WorkItemSummary,
+            schemeLevelIds: Map<UUID, UUID>,
+        ) = WorkItemSummaryResponse(
+            w.id,
+            w.number,
+            w.typeId,
+            w.title,
+            w.parentId,
+            w.parentNumber,
+            w.path,
+            w.ownerId,
+            w.reporterId,
+            w.priority,
+            schemeLevelIds[w.securityLevelId],
+            w.revision,
+            w.fields,
+        )
+    }
+}
+
 /**
  * Eintrag der Historie in der API. Beim Feld `security_level` sind die Werte Stufen des Schemas wie [WorkItemResponse.levelId];
- * null steht dort für eine inzwischen gelöschte Stufe.
+ * null steht dort für eine inzwischen gelöschte Stufe. Bei einem Agenten nennt [agent] die Namen. [truncated] sagt, dass mindestens einer
+ * der beiden Werte ein Text über 1 000 Zeichen ist und hier nur mit den ersten 1 000 steht.
  */
 data class ActivityResponse(
     val id: UUID,
@@ -95,11 +145,16 @@ data class ActivityResponse(
     val causeKind: String,
     val causeWorkItemId: UUID?,
     val commentId: UUID?,
+    @Described("`oldValue` oder `newValue` ist ein Text über 1 000 Zeichen; hier stehen nur die ersten 1 000.")
+    val truncated: Boolean,
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    val agent: AgentResponse?,
 ) {
     companion object {
         fun of(
             e: ActivityEntry,
             schemeLevelIds: Map<UUID, UUID>,
+            agents: Map<UUID, AgentResponse>,
         ): ActivityResponse {
             fun value(raw: Any?) = if (e.field == ActivityField.SECURITY_LEVEL.key) schemeLevelIds[UUID.fromString(raw as String)] else raw
             return ActivityResponse(
@@ -114,6 +169,8 @@ data class ActivityResponse(
                 e.causeKind,
                 e.causeWorkItemId,
                 e.commentId,
+                e.truncated,
+                e.tokenId?.let(agents::get),
             )
         }
     }
@@ -130,36 +187,74 @@ class WorkItemController(
     private val scope: ProjectScope,
     private val items: WorkItems,
     private val projects: Projects,
+    private val agents: AgentNames,
+    private val idempotency: Idempotency,
 ) {
     /** Oberste Tickets nach Nummer; die nächste Seite beginnt nach [afterNumber]. */
+    @ApiDoc("Oberste Tickets nach Nummer, ohne Beschreibung")
+    @ApiErrors()
+    @TokenAccess("view")
     @GetMapping
     fun roots(
         @PathVariable key: String,
+        @Described("Nummer des letzten Tickets der vorigen Seite.")
         @RequestParam(required = false) afterNumber: PlainNumber?,
-        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
-    ): List<WorkItemResponse> =
-        scope.tickets(key) { actor, projectId -> responses(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
+        @RequestParam(defaultValue = PageLimit.DEFAULT) limit: PageLimit,
+    ): List<WorkItemSummaryResponse> =
+        scope.tickets(key) { actor, projectId -> summaries(projectId, items.roots(actor, projectId, afterNumber?.value, limit.value)) }
 
+    /** Wiederholbar mit `Idempotency-Key`, für Tokens Pflicht ([Idempotency]). */
+    @ApiDoc("Ticket anlegen", status = 201, etag = true, repeatable = true)
+    @ApiErrors(
+        "auth.forbidden",
+        "type.notFound",
+        "workItem.notFound",
+        "workItem.typeNotRoot",
+        "workItem.typeNotAllowedHere",
+        "workItem.levelNotVisible",
+        "workItem.tooDeep",
+        "workItem.titleInvalid",
+        "workItem.descriptionTooLong",
+        "workItem.priorityInvalid",
+        "workItem.ownerCannotSee",
+        "field.unknown",
+        "field.valueInvalid",
+        "field.required",
+    )
+    @TokenAccess("create")
     @PostMapping
     fun create(
         @PathVariable key: String,
-        @RequestBody node: JsonNode,
+        @RequestHeader headers: HttpHeaders,
+        @RequestBody body: UnreadBody<NewWorkItemBody>,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
-            val body = JsonBody(node, setOf("typeId", "title", "description", "parentNumber", "ownerId", "priority", "fields"))
-            val new =
-                NewWorkItem(
-                    typeId = body.uuid("typeId"),
-                    title = body.text("title"),
-                    description = body.optionalText("description"),
-                    parentNumber = body.optionalLong("parentNumber"),
-                    ownerId = body.optionalUuid("ownerId"),
-                    priority = body.optionalInt("priority"),
-                    fields = body.values("fields"),
-                )
-            answer(items.create(actor, projectId, new), HttpStatus.CREATED)
+            idempotency
+                .post(
+                    PostRequest(actor, projectId, "/work-items", headers, body.node),
+                    HttpStatus.CREATED,
+                    perform = { items.create(actor, projectId, newItem(body)) },
+                    reference = { "${it.number}" },
+                    reread = { items.find(actor, projectId, it.toLong()) },
+                ).answer(::answer)
         }
 
+    private fun newItem(unread: UnreadBody<NewWorkItemBody>): NewWorkItem {
+        val body = unread.read(NewWorkItemBody)
+        return NewWorkItem(
+            typeId = body[NewWorkItemBody.typeId],
+            title = body[NewWorkItemBody.title],
+            description = body[NewWorkItemBody.description],
+            parentNumber = body[NewWorkItemBody.parentNumber],
+            ownerId = body[NewWorkItemBody.ownerId],
+            priority = body[NewWorkItemBody.priority],
+            fields = body[NewWorkItemBody.fields],
+        )
+    }
+
+    @ApiDoc("Ein Ticket", etag = true)
+    @ApiErrors()
+    @TokenAccess("view")
     @GetMapping("/{number}")
     fun get(
         @PathVariable key: String,
@@ -170,88 +265,135 @@ class WorkItemController(
      * Ein fehlendes Feld bleibt, `null` leert es; der Titel lässt sich nicht leeren. Für jedes freie Feld in `fields` gilt
      * dasselbe, `fields` selbst darf fehlen, aber nicht `null` sein.
      */
+    @ApiDoc("Ticket ändern", description = "Ein fehlendes Feld bleibt, `null` leert es.", etag = true)
+    @ApiErrors(
+        "auth.forbidden",
+        "workItem.revisionConflict",
+        "workItem.titleInvalid",
+        "workItem.descriptionTooLong",
+        "workItem.priorityInvalid",
+        "workItem.ownerCannotSee",
+        "field.unknown",
+        "field.valueInvalid",
+        "field.required",
+    )
+    @TokenAccess("edit")
     @PatchMapping("/{number}")
     fun update(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-        @RequestBody node: JsonNode,
+        @RequestBody unread: UnreadBody<WorkItemChangeBody>,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
-            val body = JsonBody(node, setOf("title", "description", "ownerId", "priority", "fields"))
+            val body = unread.read(WorkItemChangeBody)
             val change =
                 WorkItemChange(
-                    title = body.change("title", body::text),
-                    description = body.change("description", body::optionalText),
-                    ownerId = body.change("ownerId", body::optionalUuid),
-                    priority = body.change("priority", body::optionalInt),
-                    fields = body.values("fields"),
+                    title = body.change(WorkItemChangeBody.title),
+                    description = body.change(WorkItemChangeBody.description),
+                    ownerId = body.change(WorkItemChangeBody.ownerId),
+                    priority = body.change(WorkItemChangeBody.priority),
+                    fields = body[WorkItemChangeBody.fields],
                 )
             answer(items.update(actor, projectId, number.value, revision, change))
         }
 
+    /** Direkte Kinder, in Seiten wie [roots]. */
+    @ApiDoc("Direkte Kinder nach Nummer, ohne Beschreibung")
+    @ApiErrors()
+    @TokenAccess("view")
     @GetMapping("/{number}/children")
     fun children(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
-    ): List<WorkItemResponse> =
-        scope.tickets(key) { actor, projectId -> responses(projectId, items.children(actor, projectId, number.value)) }
+        @Described("Nummer des letzten Tickets der vorigen Seite.")
+        @RequestParam(required = false) afterNumber: PlainNumber?,
+        @RequestParam(defaultValue = PageLimit.DEFAULT) limit: PageLimit,
+    ): List<WorkItemSummaryResponse> =
+        scope.tickets(key) { actor, projectId ->
+            summaries(projectId, items.children(actor, projectId, number.value, afterNumber?.value, limit.value))
+        }
 
     /** `{"parentNumber": 12}` hängt unter Ticket 12, `{"parentNumber": null}` nach oben. */
+    @ApiDoc(
+        "Ticket mit seinem Teilbaum umhängen",
+        description = "Ändert sich dadurch die Stufe, braucht es „verwalten“; Tokens ist das verwehrt.",
+        etag = true,
+    )
+    @ApiErrors(
+        "auth.forbidden",
+        "workItem.revisionConflict",
+        "workItem.moveIntoSubtree",
+        "workItem.typeNotRoot",
+        "workItem.typeNotAllowedHere",
+        "workItem.tooDeep",
+    )
+    @TokenAccess("edit")
     @PutMapping("/{number}/parent")
     fun move(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<MoveBody>,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
-            val body = JsonBody(node, setOf("parentNumber"))
-            answer(items.move(actor, projectId, number.value, revision, body.present("parentNumber", body::optionalLong)))
+            answer(items.move(actor, projectId, number.value, revision, body.read(MoveBody)[MoveBody.parentNumber]))
         }
 
     /** `{"levelId": …}` nennt eine Stufe des Sichtbarkeitsschemas des Projekts. */
+    @ApiDoc("Stufe eines obersten Containers setzen", etag = true)
+    @ApiErrors(
+        "auth.forbidden",
+        "workItem.revisionConflict",
+        "workItem.levelNotRootContainer",
+        "workItem.levelUnknown",
+        "workItem.levelNotVisible",
+    )
     @PutMapping("/{number}/security-level")
     fun setSecurityLevel(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<LevelBody>,
     ): ResponseEntity<WorkItemResponse> =
         scope.tickets(key) { actor, projectId ->
             val revision = expectedRevision(ifMatch)
-            val levelId = JsonBody(node, setOf("levelId")).uuid("levelId")
-            answer(items.setSecurityLevel(actor, projectId, number.value, revision, levelId))
+            answer(items.setSecurityLevel(actor, projectId, number.value, revision, body.read(LevelBody)[LevelBody.levelId]))
         }
 
     /** Historie, neueste zuerst; [before] ist die ID des letzten Eintrags der vorigen Seite. */
+    @ApiDoc("Historie eines Tickets, neueste zuerst")
+    @ApiErrors()
+    @TokenAccess("view")
     @GetMapping("/{number}/activity")
     fun activity(
         @PathVariable key: String,
         @PathVariable number: PlainNumber,
+        @Described("ID des letzten Eintrags der vorigen Seite.")
         @RequestParam(required = false) before: PlainId?,
-        @RequestParam(defaultValue = DEFAULT_LIMIT) limit: PageLimit,
+        @RequestParam(defaultValue = PageLimit.DEFAULT) limit: PageLimit,
     ): List<ActivityResponse> =
         scope.tickets(key) { actor, projectId ->
             val entries = items.activity(actor, projectId, number.value, before?.value, limit.value)
             val levels = projects.schemeLevelIds(projectId)
-            entries.map { ActivityResponse.of(it, levels) }
+            val names = agents.of(entries.map { it.tokenId to it.principalId })
+            entries.map { ActivityResponse.of(it, levels, names) }
         }
 
-    /** Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */
-    private fun responses(
+    /** Hier wie in [answer] die Stufen erst nach den Tickets lesen: So fehlt keine, die gerade erst entstanden ist. */
+    private fun summaries(
         projectId: UUID,
-        found: List<WorkItem>,
-    ): List<WorkItemResponse> {
+        found: List<WorkItemSummary>,
+    ): List<WorkItemSummaryResponse> {
         val levels = projects.schemeLevelIds(projectId)
-        return found.map { WorkItemResponse.of(it, levels) }
+        return found.map { WorkItemSummaryResponse.of(it, levels) }
     }
 
     private fun answer(
         item: WorkItem,
         status: HttpStatus = HttpStatus.OK,
     ): ResponseEntity<WorkItemResponse> =
-        ResponseEntity.status(status).eTag(etag(item.revision)).body(responses(item.projectId, listOf(item)).single())
+        ResponseEntity.status(status).eTag(etag(item.revision)).body(WorkItemResponse.of(item, projects.schemeLevelIds(item.projectId)))
 }

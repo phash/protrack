@@ -10,7 +10,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import javax.sql.DataSource
 
 @SpringBootTest
-@Import(PostgresContainerConfig::class)
+@Import(PostgresContainerConfig::class, ApiContractConfig::class)
 @Tag("integration")
 abstract class PostgresTestBase {
     @Autowired protected lateinit var jdbc: JdbcClient

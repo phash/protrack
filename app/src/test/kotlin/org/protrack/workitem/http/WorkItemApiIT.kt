@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ObjectNode
 import java.net.URI
 import java.util.UUID
 
@@ -152,6 +153,7 @@ class WorkItemApiIT : WorkItemApiTestBase() {
                 "causeKind",
                 "causeWorkItemId",
                 "commentId",
+                "truncated",
             )
         assertThat(level["oldValue"].stringValue()).isEqualTo("${s.security.levelIds[0]}")
         assertThat(level["newValue"].stringValue()).isEqualTo("$internal")
@@ -351,6 +353,70 @@ class WorkItemApiIT : WorkItemApiTestBase() {
         assertThat(newest["newValue"].stringValue()).isEqualTo("b")
         val older = get("$ITEMS/1/activity?before=${newest["id"].stringValue()}", s.mia).tree.single()
         assertThat(older["newValue"].stringValue()).isEqualTo("a")
+    }
+
+    @Test
+    fun `children and comments come in pages of 50, at most 100`() {
+        val s = Setup()
+        val parent = s.ticket()
+        val parentId = UUID.fromString(get("$ITEMS/$parent", s.lea).field("id"))
+        repeat(101) { data.workItem(s.project.id, s.story, s.project.securityLevelIds[0], parentId) }
+        repeat(101) { data.comment(parentId, s.miaId, "K$it") }
+
+        for ((path, next, id) in listOf(Triple("children", "afterNumber", "number"), Triple("comments", "after", "id"))) {
+            fun page(query: String) =
+                get("$ITEMS/$parent/$path$query", s.mia).also { assertThat(it.status).`as`(it.json).isEqualTo(200) }.tree.values().map {
+                    it[id].asString()
+                }
+            val first = page("")
+            assertThat(first).`as`(path).hasSize(50)
+            val all = page("?limit=100")
+            assertThat(all).`as`(path).hasSize(100).startsWith(*first.toTypedArray())
+            assertThat(page("?$next=${first.last()}")).`as`(path).isEqualTo(all.drop(50))
+            assertThat(page("?$next=${all.last()}&limit=100")).`as`(path).hasSize(1).doesNotContainAnyElementsOf(all)
+            assertThat(page("?$next=&limit=")).`as`(path).isEqualTo(first)
+            for (bad in listOf("limit=0", "limit=101", "limit=x", "limit=-1", "$next=x", "$next=%00")) {
+                val answer = get("$ITEMS/$parent/$path?$bad", s.mia)
+                assertThat(answer.status to answer.key).`as`("$path $bad").isEqualTo(400 to "request.invalid")
+            }
+        }
+    }
+
+    /** „Weggelassen“ sieht anders aus als „leer“: Die Felder fehlen ganz. */
+    @Test
+    fun `lists of tickets leave the description out`() {
+        val s = Setup()
+        val field = data.field("own", "text", s.project.id)
+        data.binding(s.story, field, s.project.id)
+        val parent = s.ticket()
+        val body =
+            """{"typeId":"${s.story}","title":"K","description":"**x**","parentNumber":$parent,"ownerId":"${s.miaId}","priority":2,""" +
+                """"fields":{"$field":"Wert"}}"""
+        val child = call(POST, ITEMS, s.lea, body).also { assertThat(it.status).`as`(it.json).isEqualTo(201) }.tree as ObjectNode
+
+        val listed = get("$ITEMS/$parent/children", s.mia).tree.single()
+        assertThat(listed).isEqualTo(child.deepCopy().without("description", "descriptionHtml"))
+        val root = get("$ITEMS/$parent", s.lea).tree as ObjectNode
+        assertThat(get(ITEMS, s.mia).tree.single()).isEqualTo(root.without("description", "descriptionHtml"))
+    }
+
+    private fun ObjectNode.without(vararg names: String): ObjectNode {
+        names.forEach { assertThat(remove(it)).`as`(it).isNotNull() }
+        return this
+    }
+
+    @Test
+    fun `history says when a text is cut`() {
+        val s = Setup()
+        val number = s.ticket()
+        call(PATCH, "$ITEMS/$number", s.mia, """{"description":"${"x".repeat(1_500)}"}""", ifMatch = REV1)
+        call(PATCH, "$ITEMS/$number", s.mia, """{"description":"kurz"}""", ifMatch = "\"2\"")
+        call(PATCH, "$ITEMS/$number", s.mia, """{"title":"neu"}""", ifMatch = "\"3\"")
+
+        val history = get("$ITEMS/$number/activity", s.mia).tree.toList()
+        assertThat(history.map { it["truncated"].booleanValue() }).containsExactly(false, true, true, false)
+        assertThat(history[1]["oldValue"].stringValue()).isEqualTo("x".repeat(1_000))
+        assertThat(history[1]["newValue"].stringValue()).isEqualTo("kurz")
     }
 
     @Test

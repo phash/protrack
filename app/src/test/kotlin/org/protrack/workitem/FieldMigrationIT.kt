@@ -412,8 +412,8 @@ class FieldMigrationIT : FieldMigrationTestBase() {
         assertThat(both(global, lead, project.id)).isEqualTo("field.notFound" to 404)
         assertThat(both(own, admin, null)).isEqualTo("field.notFound" to 404)
         // Die harte Sperre der Agentengrenze gilt auch im Auftrag eines Berechtigten.
-        assertThat(both(own, Actor.agent(lead.id, UUID(7, 7)))).isEqualTo("auth.forbidden" to 403)
-        assertThat(both(global, Actor.agent(admin.id, UUID(7, 7)))).isEqualTo("auth.forbidden" to 403)
+        assertThat(both(own, lead.agent())).isEqualTo("auth.forbidden" to 403)
+        assertThat(both(global, admin.agent())).isEqualTo("auth.forbidden" to 403)
         assertThat(failure { dryRun(own, NUMBER, actor = deputy) }).isNull()
         assertThat(failure { dryRun(global, NUMBER) }).isNull()
     }

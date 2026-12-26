@@ -58,6 +58,7 @@ async function mockApi(page: Page): Promise<Body[]> {
         json: { id: 'u', login: 'ada', displayName: 'Ada', isAdmin: false },
       });
     }
+    if (path === '/tokens') return route.fulfill({ json: [] });
     if (path.endsWith('/query-fields')) return route.fulfill({ json: FIELDS });
     if (path.endsWith('/query-people')) return route.fulfill({ json: [] });
     const body = route.request().postDataJSON() as Body;

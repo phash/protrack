@@ -117,20 +117,19 @@ class WorkItemSearchIT : SearchTestBase() {
     }
 
     @Test
-    fun `agents and the system are refused, a project without view is missing`() {
+    fun `the system is refused, a project without view is missing`() {
         val calls =
             listOf<(Actor, UUID?) -> Any>(
                 { actor, project -> search.search(actor, project, WorkItemQuery()) },
                 { actor, project -> search.fields(actor, project) },
                 { actor, project -> search.people(actor, project, null) },
+                { actor, project -> search.agents(actor, project, null) },
             )
         val nobody = Actor.human(data.user("nobody"))
         for (call in calls) {
-            listOf(Actor.SYSTEM, Actor.agent(anna, UUID.randomUUID())).forEach { actor ->
-                listOf(null, pt.id).forEach { project ->
-                    val e = failure { call(actor, project) }
-                    assertThat(e.key to e.status).isEqualTo("auth.forbidden" to 403)
-                }
+            listOf(null, pt.id).forEach { project ->
+                val e = failure { call(Actor.SYSTEM, project) }
+                assertThat(e.key to e.status).isEqualTo("auth.forbidden" to 403)
             }
             listOf(pt.id, UUID.randomUUID()).forEach { project ->
                 val e = failure { call(nobody, project) }
@@ -654,6 +653,7 @@ class WorkItemSearchIT : SearchTestBase() {
                 "search" to { target, project -> target.run(anna, project, null) },
                 "fields" to { target, project -> target.fields(actor, project) },
                 "people" to { target, project -> target.people(actor, project, null) },
+                "agents" to { target, project -> target.agents(actor, project, null) },
             )
         Executors.newVirtualThreadPerTaskExecutor().use { threads ->
             for ((name, call) in calls) {
@@ -722,12 +722,12 @@ class WorkItemSearchIT : SearchTestBase() {
         val watchedAccess =
             object : ProjectAccess by access {
                 override fun can(
-                    userId: UUID,
+                    actor: Actor,
                     projectId: UUID,
                     action: PermissionAction,
-                ) = note("can").let { access.can(userId, projectId, action) }
+                ) = note("can").let { access.can(actor, projectId, action) }
 
-                override fun visibleProjects(userId: UUID) = note("visible").let { access.visibleProjects(userId) }
+                override fun visibleProjects(actor: Actor) = note("visible").let { access.visibleProjects(actor) }
             }
         val watchedFields =
             object : Fields by fields {

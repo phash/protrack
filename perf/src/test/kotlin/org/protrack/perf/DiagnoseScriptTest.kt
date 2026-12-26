@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.protrack.common.Actor
 import org.protrack.perf.data.CopyDataGenerator
 import org.protrack.perf.data.DatasetProfile
 import org.protrack.perf.testsupport.PerfPostgres
@@ -90,7 +91,7 @@ class DiagnoseScriptTest {
                 .substringBefore("-- END access predicate")
                 .substringAfter("\$acc\$")
                 .substringBefore("\$acc\$")
-        assertThat(template.replace("\$itemAlias", "w")).isEqualTo(AccessPredicate.workItem("w", UUID.randomUUID()).sql)
+        assertThat(template.replace("\$itemAlias", "w")).isEqualTo(AccessPredicate.workItem("w", Actor.human(UUID.randomUUID())).sql)
     }
 
     @Test

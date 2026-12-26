@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.cfg.JsonNodeFeature
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
@@ -229,6 +230,28 @@ class FieldValuesTest {
         ).forEach { (type, text, validation) ->
             assertThat(FieldValues.readValidation(type, json.readTree(text))).isEqualTo(validation)
             assertThat(json.writeValueAsString(FieldValues.writeValidation(validation))).isEqualTo(text)
+        }
+    }
+
+    /** Die Beschreibung der Schnittstelle nennt genau die Felder, die der Leser nimmt: Jedes wirkt, und ein weiteres gibt es nicht. */
+    @Test
+    fun `every field of the schemas is read and no other`() {
+        val bodies =
+            listOf(
+                Triple(FieldType.TEXT, TextValidation, """{"maxLength":5}"""),
+                Triple(FieldType.NUMBER, NumberValidation, """{"min":1,"max":3}"""),
+                Triple(FieldType.DATE, DateValidation, """{"earliest":"2026-01-01","latest":"2026-01-02"}"""),
+            )
+        for ((type, schema, text) in bodies) {
+            val all = json.readTree(text) as ObjectNode
+            assertThat(all.propertyNames()).describedAs("$type").containsExactlyInAnyOrderElementsOf(schema.fieldNames)
+            val full = FieldValues.readValidation(type, all)
+            for (name in schema.fieldNames) {
+                val without = all.deepCopy().apply { remove(name) }
+                assertThat(FieldValues.readValidation(type, without)).describedAs("$type without $name").isNotEqualTo(full)
+            }
+            val more = all.deepCopy().put("nope", 1)
+            assertThat(catchThrowableOfType(WorkItemException::class.java) { FieldValues.readValidation(type, more) }).isNotNull()
         }
     }
 

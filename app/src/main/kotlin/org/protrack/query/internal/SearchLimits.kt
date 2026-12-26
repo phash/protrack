@@ -11,10 +11,14 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
 
-/** Grenzen der Ausführung (Spec S1-5 5.6). [nanoTime] misst [time]; Tests ersetzen es. */
+/**
+ * Grenzen der Ausführung (Spec S1-5 5.6); [perAccountTokens] gilt für alle Tokens eines Kontos zusammen (Spec S1-7 4.4). [nanoTime] misst
+ * [time]; Tests ersetzen es.
+ */
 class SearchLimits(
     val perServer: Int,
     val perAccount: Int = 3,
+    val perAccountTokens: Int = 2,
     val wait: Duration = Duration.ofSeconds(1),
     val time: Duration = Duration.ofSeconds(5),
     val nanoTime: () -> Long = System::nanoTime,
@@ -31,10 +35,18 @@ class SearchConfig {
     fun searchSlots(limits: SearchLimits) = SearchSlots(limits)
 }
 
-/** Plätze für Abfragen je Konto und je Server. Wer wartet, belegt noch keine Verbindung und keinen Platz des Servers. */
+/**
+ * Plätze für Abfragen je Konto und je Server; Tokens eines Kontos haben eigene, damit sie seine Oberfläche nicht aufhalten. Wer wartet,
+ * belegt noch keine Verbindung und keinen Platz des Servers.
+ */
 class SearchSlots(
     private val limits: SearchLimits,
 ) {
+    private data class Holder(
+        val accountId: UUID,
+        val byToken: Boolean,
+    )
+
     private class Account(
         val slots: Semaphore,
     ) {
@@ -43,23 +55,28 @@ class SearchSlots(
     }
 
     private val server = Semaphore(limits.perServer, true)
-    private val accounts = ConcurrentHashMap<UUID, Account>()
+    private val accounts = ConcurrentHashMap<Holder, Account>()
 
-    /** Konten, die gerade abfragen oder warten. */
+    /** Konten, die gerade abfragen oder warten; Mensch und Tokens zählen getrennt. */
     val knownAccounts get() = accounts.size
 
-    /** Führt [block] mit beiden Plätzen aus; `query.tooMany` 429, wenn sie nach [SearchLimits.wait] zusammen nicht frei sind. */
+    /**
+     * Führt [block] mit beiden Plätzen aus, [byToken] für einen Token des Kontos; `query.tooMany` 429, wenn sie nach [SearchLimits.wait]
+     * zusammen nicht frei sind.
+     */
     fun <T> use(
         accountId: UUID,
+        byToken: Boolean = false,
         block: () -> T,
     ): T {
         val deadline = System.nanoTime() + limits.wait.toNanos()
-        val account =
-            accounts.compute(accountId) { _, known -> (known ?: Account(Semaphore(limits.perAccount, true))).also { it.users++ } }!!
+        val holder = Holder(accountId, byToken)
+        val places = if (byToken) limits.perAccountTokens else limits.perAccount
+        val account = accounts.compute(holder) { _, known -> (known ?: Account(Semaphore(places, true))).also { it.users++ } }!!
         try {
             return holding(account.slots, deadline) { holding(server, deadline, block) }
         } finally {
-            accounts.computeIfPresent(accountId) { _, known -> known.takeIf { --it.users > 0 } }
+            accounts.computeIfPresent(holder) { _, known -> known.takeIf { --it.users > 0 } }
         }
     }
 

@@ -157,7 +157,7 @@ internal class JdbcTicketWorkflow(
     ): TicketState {
         val (model, definitionProjectId) = current(state)
         val status = model.status(state.status.key)!!
-        val transitionLevels = actor.principalId?.let { access.clearedLevels(it, item.projectId, PermissionAction.TRANSITION) }.orEmpty()
+        val transitionLevels = access.clearedLevels(actor, item.projectId, PermissionAction.TRANSITION)
         val mayTransition = item.securityLevelId in transitionLevels
         val onModel = onTicket.on(model, definitionProjectId)
         val transitions =

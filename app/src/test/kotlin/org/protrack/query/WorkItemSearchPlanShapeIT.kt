@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariDataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.project.PermissionAction
@@ -61,6 +62,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 .param("red", "$red")
                 .update()
         }
+        val token = data.token(user)
         listOf(
             "UPDATE work_item c SET parent_id = p.id FROM work_item p " +
                 "WHERE nlevel(c.path) = 2 AND p.project_id = c.project_id AND p.number = c.number - c.number % 1000 + 1000",
@@ -70,7 +72,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
                 "SELECT gen_random_uuid(), id, title, '', 'human', '$user' FROM work_item",
             "INSERT INTO activity (id, work_item_id, actor_kind, principal_id, token_id, field, cause_kind) " +
                 "SELECT gen_random_uuid(), id, k.kind, '$user', k.token, 'title', 'direct' FROM work_item " +
-                "JOIN (VALUES ('human', NULL), ('agent', gen_random_uuid())) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0",
+                "JOIN (VALUES ('human', NULL), ('agent', CAST('$token' AS uuid))) AS k (kind, token) ON k.kind = 'human' OR number % 1000 = 0",
             // VACUUM leert auch die Warteliste der GIN-Indizes.
             "VACUUM (ANALYZE)",
         ).forEach { jdbc.sql(it).update() }
@@ -98,7 +100,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         visible: List<UUID>,
         plans: MutableList<String>,
         options: String = "COSTS ON",
-    ) = QuerySql(userId, projectId, visible.takeIf { projectId == null }, { emptyList() }) { _, sql ->
+    ) = QuerySql(Actor.human(userId), projectId, visible.takeIf { projectId == null }, { emptyList() }) { _, sql ->
         plans += explain(sql, options)
         JdbcTemplate(dataSource).queryUnprepared(sql) { rs, _ -> rs.getObject(1, UUID::class.java) }.takeIf { it.size <= FEW_HITS }
     }
@@ -250,7 +252,7 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         val reads = mutableListOf<String>()
         val sql = translator(userId, scope, listOf(project), reads, options)
         // Die zweite Fassung liest viele Treffer in der Anweisung selbst.
-        val many = QuerySql(userId, scope, listOf(project).takeIf { scope == null }, { emptyList() }) { _, _ -> null }
+        val many = QuerySql(Actor.human(userId), scope, listOf(project).takeIf { scope == null }, { emptyList() }) { _, _ -> null }
         val ranked = query.sort.any { it.field == QuerySortField.RELEVANCE }
         val texts = if (query.where == null) 0 else 1
         val plans =

@@ -2,6 +2,7 @@ package org.protrack.identity.internal
 
 import org.protrack.common.UuidV7
 import org.protrack.identity.Account
+import org.protrack.identity.AccountSecured
 import org.protrack.identity.Accounts
 import org.protrack.identity.IdentityException
 import org.protrack.identity.IssuedLink
@@ -91,33 +92,45 @@ class JdbcPasswordLinks(
         token: String,
         newPassword: String,
     ): Account {
+        val hash = sha256Hex(token)
         val userId =
+            jdbc
+                .sql("SELECT user_id FROM password_link WHERE token_hash = :hash AND used_at IS NULL AND expires_at > :now")
+                .param("hash", hash)
+                .param("now", utc(clock.instant()))
+                .query(UUID::class.java)
+                .optional()
+                .orElseThrow { invalid() }
+        PasswordPolicy.check(newPassword)
+        // bcrypt rechnet vor der ersten Sperre. Dann erst das Konto sperren, danach den Link, wie überall, wo beide sich ändern: Andersherum
+        // entstünde mit einer Kontosperre ein Sperrkreis, den die Kontosperre verlieren kann. Was oben gelesen wurde, gilt erst unten.
+        val passwordHash = encoder.encode(newPassword)
+        accounts.hold(userId)
+        val consumed =
             jdbc
                 .sql(
                     """
                     UPDATE password_link SET used_at = :now
                     WHERE token_hash = :hash AND used_at IS NULL AND expires_at > :now
-                    RETURNING user_id
                     """.trimIndent(),
-                ).param("hash", sha256Hex(token))
+                ).param("hash", hash)
                 .param("now", utc(clock.instant()))
-                .query(UUID::class.java)
-                .optional()
-                .orElseThrow { invalid() }
-        // Fehler unten rollen die Transaktion zurück: der Link bleibt dann einlösbar.
-        PasswordPolicy.check(newPassword)
+                .update()
+        if (consumed == 0) throw invalid()
         val updated =
             jdbc
                 .sql(
                     """
                     UPDATE app_user
-                    SET password_hash = :hash, status = 'active', updated_at = now()
+                    SET password_hash = :hash, status = 'active', credential_version = credential_version + 1, updated_at = now()
                     WHERE id = :id AND status <> 'locked'
                     """.trimIndent(),
-                ).param("hash", encoder.encode(newPassword))
+                ).param("hash", passwordHash)
                 .param("id", userId)
                 .update()
+        // Rollt die Transaktion zurück: der Link bleibt unbenutzt.
         if (updated == 0) throw invalid()
+        events.publishEvent(AccountSecured(userId))
         events.publishEvent(SessionsRevoked(userId))
         return accounts.find(userId)!!
     }

@@ -15,9 +15,8 @@ import org.springframework.web.context.request.ServletRequestAttributes
  * in `spring_session` löscht.
  *
  * Einzige Ausnahme ist der eigene Passwortwechsel ([SessionsRevoked.keepCurrentSession]): Die Sitzung der laufenden
- * Anfrage bleibt, wenn sie demselben Konto gehört, und `SessionController` gibt ihr danach eine neue ID. Das Ereignis
- * kommt dort synchron nach dem Commit, also noch vor `changeSessionId()`; die Sitzung trägt hier daher noch ihre alte
- * ID, die auch in der Datenbank steht. Sperre und Linkeinlösung löschen jede Sitzung des Kontos, auch die laufende.
+ * Anfrage bleibt, wenn sie demselben Konto gehört, und `SessionController` ersetzt sie danach durch eine neue. Das
+ * Ereignis kommt dort synchron nach dem Commit, also noch vorher. Sperre und Linkeinlösung löschen jede Sitzung des Kontos, auch die laufende.
  */
 @Component
 internal class SessionRevocationListener(

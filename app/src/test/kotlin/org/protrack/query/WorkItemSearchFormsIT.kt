@@ -3,6 +3,7 @@ package org.protrack.query
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.common.SqlFragment
 import org.protrack.project.PermissionAction
 import org.protrack.query.internal.CheckedQuery.QueryRules
@@ -144,8 +145,9 @@ class WorkItemSearchFormsIT : SearchTestBase() {
             val next = searchAt().run(user, project, where, sort).next
             for (scope in listOf(project, null)) {
                 val visible = if (scope == null) listOf(project) else null
-                val list = QuerySql(user, scope, visible, { emptyList() }) { _, sql -> read(sql).map { it["work_item_id"] as UUID } }
-                val subquery = QuerySql(user, scope, visible, { emptyList() }) { _, _ -> null }
+                val list =
+                    QuerySql(Actor.human(user), scope, visible, { emptyList() }) { _, sql -> read(sql).map { it["work_item_id"] as UUID } }
+                val subquery = QuerySql(Actor.human(user), scope, visible, { emptyList() }) { _, _ -> null }
                 for (after in listOf(null, next.takeIf { scope != null }).distinct()) {
                     val query = QueryRules.check(WorkItemQuery(where, sort, QueryLimits.PAGE, after), infos)
                     val page = read(list.page(query))

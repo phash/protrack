@@ -1,5 +1,7 @@
 package org.protrack.project.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.project.Role
 import org.protrack.project.Roles
 import org.springframework.http.HttpStatus
@@ -25,21 +27,29 @@ data class CreateRoleRequest(
 class AdminRoleController(
     private val roles: Roles,
 ) {
+    @ApiDoc("Rollen")
+    @ApiErrors()
     @GetMapping
     fun list(): List<Role> = roles.list()
 
+    @ApiDoc("Rolle anlegen")
+    @ApiErrors("role.keyInvalid", "role.keyTaken")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @RequestBody body: CreateRoleRequest,
     ): Role = roles.create(body.key, requireText(body.name))
 
+    @ApiDoc("Rolle umbenennen")
+    @ApiErrors("role.notFound")
     @PatchMapping("/{id}")
     fun rename(
         @PathVariable id: UUID,
         @RequestBody body: RenameRequest,
     ): Role = roles.rename(id, requireText(body.name))
 
+    @ApiDoc("Rolle löschen")
+    @ApiErrors("role.notFound", "role.inUse")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(

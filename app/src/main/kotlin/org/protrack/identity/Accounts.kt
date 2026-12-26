@@ -12,6 +12,19 @@ data class Account(
     val isAdmin: Boolean,
 )
 
+/** Konto und Stand seiner Anmeldedaten ([Credentials.version]) aus einer Anweisung. */
+class VersionedAccount(
+    val account: Account,
+    val credentialVersion: Long,
+)
+
+/** [version] steigt mit jedem Sperren, eingelösten Link und eigenen Passwortwechsel und sinkt nie. */
+class Credentials(
+    val status: AccountStatus,
+    val passwordHash: String?,
+    val version: Long,
+)
+
 data class Group(
     val id: UUID,
     val key: String,
@@ -28,6 +41,12 @@ interface Accounts {
 
     fun find(id: UUID): Account?
 
+    /** Wie [find], mit dem Stand der Anmeldedaten. */
+    fun findVersioned(id: UUID): VersionedAccount?
+
+    /** Angezeigte Namen dieser Konten; unbekannte fehlen. */
+    fun displayNames(ids: Set<UUID>): Map<UUID, String>
+
     /** Ohne Rücksicht auf Groß-/Kleinschreibung. */
     fun findByLogin(login: String): Account?
 
@@ -42,22 +61,43 @@ interface Accounts {
         isAdmin: Boolean?,
     ): Account
 
-    fun passwordHash(id: UUID): String?
+    /** Alles, was die Anmeldung prüft, aus einer Anweisung: Der Stand gehört sicher zu diesem Passwort und diesem Status. */
+    fun credentials(id: UUID): Credentials?
+
+    /**
+     * Sperrt die Kontozeile bis zum Ende der laufenden Transaktion, ohne die es nicht geht. Änderungen an Konten halten dieselbe Sperre, auch
+     * bei [AccountSecured]. Ein unbekanntes Konto ist kein Fehler.
+     */
+    fun hold(id: UUID)
+
+    /**
+     * Wie [hold], und sagt, ob eine Sitzung mit dem Stand [credentialVersion] noch für das Konto handeln darf: nur wenn es `ACTIVE` ist und
+     * seine Anmeldedaten seither dieselben sind ([Credentials.version]). null (Sitzung von vor V0031) heißt nein.
+     */
+    fun holdActive(
+        id: UUID,
+        credentialVersion: Long?,
+    ): Boolean
 
     /**
      * Veröffentlicht [SessionsRevoked] mit `keepCurrentSession = true`: andere Sitzungen des Kontos enden, die der
-     * laufenden Anfrage bleibt, und der Aufrufer erneuert danach ihre ID (`changeSessionId()`).
+     * laufenden Anfrage bleibt, und der Aufrufer ersetzt sie danach durch eine neue mit dem neuen Stand.
      *
-     * Die Ausnahme setzt voraus, dass der Listener im Modul `web` nach dem Commit dieser Methode und noch vor
-     * `changeSessionId()` läuft, solange die Sitzung ihre alte, in der Datenbank stehende ID trägt. Deshalb nicht in eine
-     * äußere Transaktion einbetten: sonst käme das Ereignis erst nach dem ID-Wechsel und die laufende Sitzung würde mit
-     * gelöscht.
+     * Der Listener im Modul `web` läuft nach dem Commit dieser Methode. Deshalb nicht in eine äußere Transaktion einbetten: sonst käme das
+     * Ereignis erst, wenn die neue Sitzung schon da ist.
+     *
+     * Tokens im Auftrag bleiben gültig, außer mit [revokeTokens]: Dann enden sie in derselben Transaktion ([AccountSecured]).
+     * Ist das Konto nicht mehr `ACTIVE`, `auth.required` (401).
+     *
+     * Ergebnis ist der neue Stand der Anmeldedaten für die Sitzung, die bleibt. Ihn später nachzulesen wäre falsch: Dazwischen kann das
+     * Konto gesperrt oder ein Link eingelöst worden sein.
      */
     fun changePassword(
         id: UUID,
         oldPassword: String,
         newPassword: String,
-    )
+        revokeTokens: Boolean = false,
+    ): Long
 }
 
 interface Groups {

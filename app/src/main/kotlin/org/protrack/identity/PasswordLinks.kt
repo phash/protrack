@@ -26,7 +26,7 @@ interface PasswordLinks {
     /** Unbekannt, abgelaufen, benutzt oder Konto gesperrt: `link.invalid` (410). */
     fun inspect(token: String): LinkInfo
 
-    /** Setzt das Passwort, aktiviert `INVITED`-Konten und veröffentlicht [SessionsRevoked]. */
+    /** Setzt das Passwort, aktiviert `INVITED`-Konten und veröffentlicht [AccountSecured] und [SessionsRevoked]. */
     fun redeem(
         token: String,
         newPassword: String,

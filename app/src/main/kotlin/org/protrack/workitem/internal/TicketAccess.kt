@@ -5,6 +5,7 @@ import org.protrack.project.PermissionAction
 import org.protrack.project.ProjectAccess
 import org.protrack.workitem.WorkItem
 import org.protrack.workitem.WorkItemException
+import org.protrack.workitem.WorkItemSummary
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Propagation
@@ -25,26 +26,32 @@ class TicketAccess(
     private val access: ProjectAccess,
     private val json: JsonMapper,
 ) {
-    /** Stufen, die der Auftraggeber sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. */
+    /**
+     * Stufen, die der Handelnde sieht, nie leer; ohne „ansehen“ antwortet das Projekt wie ein fehlendes. Hier und unten erfährt ein Agent
+     * stattdessen, woran es liegt ([ProjectAccess.refusal]).
+     */
     fun visibleLevels(
         actor: Actor,
         projectId: UUID,
-    ): Set<UUID> = clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty { throw WorkItemException("project.notFound", 404) }
+    ): Set<UUID> =
+        clearedLevels(actor, projectId, PermissionAction.VIEW).ifEmpty {
+            throw access.refusal(actor, projectId, PermissionAction.VIEW) ?: WorkItemException("project.notFound", 404)
+        }
 
     fun clearedLevels(
         actor: Actor,
         projectId: UUID,
         action: PermissionAction,
-    ): Set<UUID> = actor.principalId?.let { access.clearedLevels(it, projectId, action) }.orEmpty()
+    ): Set<UUID> = access.clearedLevels(actor, projectId, action)
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und bearbeiten darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und bearbeiten darf (sonst 403). */
     fun editableItem(
         actor: Actor,
         projectId: UUID,
         number: Long,
     ): WorkItem = permittedItem(actor, projectId, number, PermissionAction.EDIT)
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und an ihm [action] darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und an ihm [action] darf (sonst 403). */
     fun permittedItem(
         actor: Actor,
         projectId: UUID,
@@ -52,11 +59,13 @@ class TicketAccess(
         action: PermissionAction,
     ): WorkItem {
         val item = visibleItem(projectId, number, visibleLevels(actor, projectId))
-        if (item.securityLevelId !in clearedLevels(actor, projectId, action)) throw forbidden()
+        if (item.securityLevelId !in clearedLevels(actor, projectId, action)) {
+            throw refused(actor, projectId, action, item.securityLevelId)
+        }
         return item
     }
 
-    /** Das Ticket, wenn der Auftraggeber es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
+    /** Das Ticket, wenn der Handelnde es sieht (sonst 404) und das Projekt verwalten darf (sonst 403). */
     fun administeredItem(
         actor: Actor,
         projectId: UUID,
@@ -71,13 +80,21 @@ class TicketAccess(
         actor: Actor,
         projectId: UUID,
     ) {
-        if (!administers(actor, projectId)) throw forbidden()
+        if (!administers(actor, projectId)) throw refused(actor, projectId, PermissionAction.ADMINISTER)
     }
+
+    /** Dem Handelnden fehlt [action], an der Stufe [levelId] oder an jeder: `auth.forbidden` 403, für Agenten mit Ursache. */
+    fun refused(
+        actor: Actor,
+        projectId: UUID,
+        action: PermissionAction,
+        levelId: UUID? = null,
+    ): RuntimeException = access.refusal(actor, projectId, action, levelId) ?: forbidden()
 
     fun administers(
         actor: Actor,
         projectId: UUID,
-    ): Boolean = actor.principalId?.let { access.can(it, projectId, PermissionAction.ADMINISTER) } == true
+    ): Boolean = access.can(actor, projectId, PermissionAction.ADMINISTER)
 
     /** Ein Ticket mit einer Stufe außerhalb von [visible] antwortet wie ein fehlendes. */
     fun visibleItem(
@@ -96,14 +113,35 @@ class TicketAccess(
 
     /** Ticket aus einer Zeile von [SELECT]. */
     fun workItem(rs: ResultSet) =
-        WorkItem(
+        with(summary(rs)) {
+            WorkItem(
+                id = id,
+                projectId = projectId,
+                number = number,
+                typeId = typeId,
+                title = title,
+                description = rs.getString("description"),
+                descriptionHtml = rs.getString("description_html"),
+                parentId = parentId,
+                parentNumber = parentNumber,
+                path = path,
+                ownerId = ownerId,
+                reporterId = reporterId,
+                priority = priority,
+                securityLevelId = securityLevelId,
+                revision = revision,
+                fields = fields,
+            )
+        }
+
+    /** Ticket aus einer Zeile von [SELECT_SUMMARY]. */
+    fun summary(rs: ResultSet) =
+        WorkItemSummary(
             id = rs.getObject("id", UUID::class.java),
             projectId = rs.getObject("project_id", UUID::class.java),
             number = rs.getLong("number"),
             typeId = rs.getObject("type_id", UUID::class.java),
             title = rs.getString("title"),
-            description = rs.getString("description"),
-            descriptionHtml = rs.getString("description_html"),
             parentId = rs.getObject("parent_id", UUID::class.java),
             parentNumber = rs.getObject("parent_number", Long::class.javaObjectType),
             path = rs.getString("path"),
@@ -119,12 +157,9 @@ class TicketAccess(
         json.readTree(raw).properties().associate { (id, value) -> UUID.fromString(id) to value }
 
     companion object {
-        /** `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
-        const val SELECT =
+        /** Was beide Abfragen gemeinsam haben; `fields` enthält nur Werte von Feldern, die am Typ im Projekt gebunden sind (Spec S1-2b 6.2). */
+        private const val FIELDS_AND_TABLES =
             """
-            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
-                   p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
-                   w.security_level_id, w.revision,
                    (SELECT jsonb_object_agg(v.key, v.value)
                       FROM jsonb_each(w.custom) v
                       JOIN field_binding b ON b.type_id = w.type_id AND b.field_id::text = v.key
@@ -132,5 +167,16 @@ class TicketAccess(
               FROM work_item w
               LEFT JOIN work_item p ON p.id = w.parent_id
             """
+
+        const val SELECT_SUMMARY =
+            """
+            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.parent_id, p.number AS parent_number, w.path::text AS path,
+                   w.owner_id, w.reporter_id, w.priority, w.security_level_id, w.revision,$FIELDS_AND_TABLES"""
+
+        const val SELECT =
+            """
+            SELECT w.id, w.project_id, w.number, w.type_id, w.title, w.description, w.description_html, w.parent_id,
+                   p.number AS parent_number, w.path::text AS path, w.owner_id, w.reporter_id, w.priority,
+                   w.security_level_id, w.revision,$FIELDS_AND_TABLES"""
     }
 }

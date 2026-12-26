@@ -105,19 +105,19 @@ export function useManagedList<T, D extends object>(path: string): ManagedList<T
 }
 
 /**
- * Verschwindet mit der nach einer Änderung neu geladenen Liste die Zeile mit dem Fokus, geht er auf den zurückgegebenen Knopf
- * statt verloren. Bei offenem Formular bleibt er dort; der Knopf liegt dann hinter dem Dialog.
+ * Verschwindet mit der nach einer Änderung neu geladenen Liste die Zeile mit dem Fokus, geht er auf das zurückgegebene Element,
+ * meist den Knopf zum Anlegen, statt verloren. Bei offenem Formular bleibt er dort; das Element liegt dann hinter dem Dialog.
  */
-export function useRescuedFocus(
+export function useRescuedFocus<E extends HTMLElement = HTMLButtonElement>(
   reloads: number,
   formOpen: boolean,
-): RefObject<HTMLButtonElement | null> {
-  const button = useRef<HTMLButtonElement>(null);
+): RefObject<E | null> {
+  const target = useRef<E>(null);
   const rescue = useEffectEvent(() => {
-    if (!formOpen && document.activeElement === document.body) button.current?.focus();
+    if (!formOpen && document.activeElement === document.body) target.current?.focus();
   });
   useEffect(() => {
     if (reloads > 0) rescue();
   }, [reloads]);
-  return button;
+  return target;
 }

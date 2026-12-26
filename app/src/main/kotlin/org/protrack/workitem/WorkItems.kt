@@ -31,6 +31,27 @@ data class WorkItem(
 )
 
 /**
+ * Ticket in einer Liste. Eigener Typ ohne Beschreibung, denn mit leerer sähe „weggelassen“ aus wie „hat keine“ (Spec S1-7 4.6); sonst wie
+ * [WorkItem].
+ */
+data class WorkItemSummary(
+    val id: UUID,
+    val projectId: UUID,
+    val number: Long,
+    val typeId: UUID,
+    val title: String,
+    val parentId: UUID?,
+    val parentNumber: Long?,
+    val path: String,
+    val ownerId: UUID?,
+    val reporterId: UUID?,
+    val priority: Int?,
+    val securityLevelId: UUID,
+    val revision: Long,
+    val fields: Map<UUID, JsonNode> = emptyMap(),
+)
+
+/**
  * [fields] bildet die ID eines freien Felds auf seinen Wert ab. Ein fehlendes Feld bekommt den Standardwert der Bindung, ein leerer
  * Wert (JSON-`null`, leerer Text, leere Liste) lässt das Feld leer.
  */
@@ -73,6 +94,8 @@ data class WorkItemChange(
  * Tickets, die der Lesende nicht sieht, fehlen ohne Hinweis, weil schon der Hinweis sie verriete. Beim Feld `parent` ist null
  * deshalb mehrdeutig: Das Ticket stand oben oder unter einem Elternteil, das der Lesende nicht sieht. Ebenso kann
  * [causeWorkItemId] bei `container_level` und `move` null sein.
+ *
+ * Ein Text über 1 000 Zeichen steht hier nur mit seinen ersten 1 000; dann ist [truncated] true. Gespeichert bleibt er ganz.
  */
 data class ActivityEntry(
     val id: UUID,
@@ -86,6 +109,7 @@ data class ActivityEntry(
     val causeKind: String,
     val causeWorkItemId: UUID?,
     val commentId: UUID?,
+    val truncated: Boolean,
 )
 
 /**
@@ -133,14 +157,16 @@ interface WorkItems {
         projectId: UUID,
         afterNumber: Long?,
         limit: Int,
-    ): List<WorkItem>
+    ): List<WorkItemSummary>
 
-    /** Sichtbare direkte Kinder, nach Nummer aufsteigend. */
+    /** Sichtbare direkte Kinder mit einer Nummer über [afterNumber], aufsteigend; [limit] wie bei [roots]. */
     fun children(
         actor: Actor,
         projectId: UUID,
         number: Long,
-    ): List<WorkItem>
+        afterNumber: Long?,
+        limit: Int,
+    ): List<WorkItemSummary>
 
     /**
      * Ändert Felder; braucht „bearbeiten“. Passt [expectedRevision] nicht: `workItem.revisionConflict` 412. Werte, die gleich

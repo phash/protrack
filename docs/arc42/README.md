@@ -121,6 +121,7 @@ flowchart TB
       NOT[notification]
       PLG[plugin-host]
       FILE[attachment]
+      PLT[platform]
     end
     BUS[Outbox + Worker]
     CHILD[Kindprozesse: Importer, MIME-Parser]
@@ -139,9 +140,10 @@ flowchart TB
 
 | Modul | Verantwortung | Eigene Tabellen (Auszug) | Stand |
 |---|---|---|---|
-| `identity` | Konten, Gruppen, Anmeldung, Tokens im Auftrag | `app_user`, `user_group`, `group_member`, `password_link`, `spring_session` | Konten, Gruppen, Einladungs- und Rücksetzlinks, erster Administrator, REST-Controller unter `identity.http` (S1-1a) |
-| `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`); nutzt nur die öffentliche API von `identity` | keine | S1-1a |
-| `project` | Projekte, globale Rollen, Rechteschemata, Sichtbarkeitsschemata, Projektmitglieder, Agentengrenze | `role`, `permission_scheme`, `permission_scheme_grant`, `security_scheme`, `security_scheme_level`, `security_scheme_clearance`, `security_level`, `project_member`, `project_agent_limit` | Tabellen, versionierte Leseviews, Aktionskatalog (`PermissionAction`); Dienste, Prüfung `ProjectAccess` und REST-Controller unter `project.http` (S1-1b) |
+| `identity` | Konten, Gruppen, Anmeldung | `app_user`, `user_group`, `group_member`, `password_link`, `spring_session` | Konten, Gruppen, Einladungs- und Rücksetzlinks, erster Administrator, REST-Controller unter `identity.http` (S1-1a) |
+| `web` | Spring Security, Spring Session JDBC, CSRF, Fehler als `problem+json`, Ende von Sitzungen (`SessionRevocationListener`), eigene Filterkette für Tokens, Tor vor jedem Endpunkt, Körpergrenze, OpenAPI; nutzt nur die öffentlichen APIs von `identity` und `project` | keine | S1-1a, S1-7 Teil 1 |
+| `platform` | Technik für alle Fachmodule, kennt nur `common`: Idempotenzschlüssel | `idempotency_key` | S1-7 Teil 1; Outbox mit Teil 2 |
+| `project` | Projekte, globale Rollen, Rechteschemata, Sichtbarkeitsschemata, Projektmitglieder, Agentengrenze, Tokens im Auftrag | `role`, `permission_scheme`, `permission_scheme_grant`, `security_scheme`, `security_scheme_level`, `security_scheme_clearance`, `security_level`, `project_member`, `project_agent_limit`, `access_token`, `access_token_project`, `access_token_action`, `project_token_block`, `project_token_use` | Tabellen, versionierte Leseviews, Aktionskatalog (`PermissionAction`); Dienste, Prüfung `ProjectAccess` und REST-Controller unter `project.http` (S1-1b); Tokens (S1-7 Teil 1) |
 | `workitem` | Identität, Typ, Titel, freie Felder, Hierarchie, Sichtbarkeit, Kommentare, Historie | `work_item`, `work_item_type`, `work_item_type_parent`, `field_definition`, `field_option`, `field_binding`, `work_item_comment`, `activity`, `work_item_search`, `work_item_comment_search` | Dienste für Typen, Tickets, Kommentare und Historie, Markdown mit bereinigtem HTML, REST-Controller unter `workitem.http` (S1-2a); freie Felder mit Bindung an Typen, geprüften Werten und Wechsel des Datentyps mit Probelauf (S1-2b) |
 | `workflow` | Definitionen mit Versionen, Zuordnung zu Typen, Status, Transitionen, Ausdrucksprüfer, `StatusProjector`, Migration von Workflows | `workflow_definition`, `workflow_definition_version`, `workflow_status`, `workflow_binding`, `work_item_workflow` | Laufzeit A und B, Projektor, Ausdrucksprüfer (Stufe 0); Verwaltung, Vorlagen, Ablauf und Wiedereröffnen am Ticket, REST-Controller unter `workflow.http` (S1-3) |
 | `planning` | Plan-, Ist-, Aufwandsfelder, Abhängigkeiten, Kalender, Rechenkern | `work_item_schedule` | Rechenkern als reine Funktion |
@@ -276,7 +278,9 @@ nicht die Projektliste unter `GET /api/v1/projects`, die nur Projekte mit „ans
 darf, bekommt dieselbe Antwort wie bei einem nicht vorhandenen Projekt (404 `project.notFound`), damit sich der
 Schlüssel nicht erraten lässt. Wer es sehen darf, aber eine Änderung ohne „verwalten“ versucht, bekommt 403.
 Die Agentengrenze (`off`, `read`, `read_write` mit wählbaren Aktionen; harte Sperre für `approve`, `publish_release`,
-`deploy_workflow`, `start_migration`, `approve_plugin` und `administer`) wird in S1-7 bei Tokens ausgewertet.
+`deploy_workflow`, `start_migration`, `approve_plugin` und `administer`) wertet der View `v_project_token_grant_v1` zusammen mit
+Zuschnitt, Projektsperre, Widerruf und Ablauf aus. Für Agenten hängt `AccessPredicate` diese Bedingung an dieselbe SQL-Anweisung;
+für Menschen bleibt der Wortlaut gleich.
 
 ### Board laden
 
@@ -289,8 +293,13 @@ SQL-Abfrage.
 Der Agent ruft über den MCP-Server oder direkt `/api/v1` auf. Die API prüft: Rechte des Entwicklers ∩
 Zuschnitt des Tokens ∩ Agentengrenze des Projekts, abzüglich der harten Sperre (zustimmen, ablehnen,
 Release veröffentlichen, Workflow deployen, Migration starten, Plugin freigeben, verwalten, Tokens
-verwalten). Der Verlauf zeigt „Agent X im Auftrag von Y“. Entwurf:
-`docs/superpowers/specs/2026-12-15-agenten-api-design.md`.
+verwalten). Der Verlauf zeigt „Agent X im Auftrag von Y“. Entwürfe:
+`docs/superpowers/specs/2026-12-15-agenten-api-design.md` und
+`docs/superpowers/specs/2026-12-26-s1-7-api-tokens-ereignisse-design.md`.
+
+Reihenfolge je Aufruf: Token gültig (sonst 401), Endpunkt mit `@TokenAccess` gekennzeichnet (sonst 403), Projekt sichtbar (sonst 404),
+Vermerk der Nutzung, Idempotenzschlüssel, Ticket sichtbar, Aktion erlaubt. Schlüssel und Wirkung stehen in einer Transaktion. Die Nutzung wird
+nach der Antwort geschrieben, höchstens einmal je Minute, Token und Projekt; Suchen über alle Projekte zählen in jedem lesbaren Projekt.
 
 ### Hintergrundarbeit
 
@@ -316,9 +325,12 @@ lokale CI `tb-ci` über `./ci.sh`; Lastmessungen für G3 auf eigenem Messrechner
 - **Rechte und Sichtbarkeit:** Benutzer → Gruppen → Projektrollen → Berechtigungen; `security_level_id`
   an jedem Ticket, strikte Vererbung (Kind nie restriktiver als Container), Prüfung in SQL (`AccessPredicate`).
 - **Tokens im Auftrag:** jeder Zugang außer Sitzung, OAuth2 und Plugins ist auf Projekte und Aktionen
-  zugeschnitten, läuft höchstens 90 Tage, ist widerrufbar; Agentengrenze je Projekt, Voreinstellung „aus“.
+  zugeschnitten, läuft höchstens 90 Tage, ist widerrufbar; Agentengrenze je Projekt, Voreinstellung „aus“. Gespeichert wird nur
+  der SHA-256-Wert. Jeder Endpunkt ist für Tokens geschlossen, bis er gekennzeichnet ist; `token-endpoints.txt` hält die Liste fest.
 - **Nebenläufigkeit:** `If-Match` mit Revision je Teilressource (Inhalt, Plan, Ablauf, Rang), `412` bei
-  Konflikt; Idempotenzschlüssel; Webhooks mindestens einmal.
+  Konflikt; Idempotenzschlüssel für Ticket, Kommentar, Übergang und Wiedereröffnen (`platform`); Webhooks mindestens einmal.
+- **Vertrag der Schnittstelle:** `docs/api/openapi.json` entsteht im Test aus dem Code (`:app:openApiTest`); Leser und Beschreibung
+  nutzen dasselbe Schema, und die Tests über MockMvc prüfen jede Antwort dagegen.
 - **Tabellenbesitz:** Kein Modul schreibt fremde Tabellen; einzige Ausnahme die synchrone Kopie von
   `status_key` in `work_item_agile` (ADR 0008, Ablauf mit S1-6b).
 - **Ereignisse:** Outbox in derselben Transaktion; SSE trägt nur Invalidierungen, keine Daten.

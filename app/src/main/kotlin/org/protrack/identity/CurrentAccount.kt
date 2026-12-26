@@ -24,5 +24,16 @@ class CurrentAccount(
         return account
     }
 
+    /** Stand der Anmeldedaten, mit denen die Sitzung entstand; null ohne Anmeldung und bei Sitzungen von vor V0031. */
+    fun credentialVersion(): Long? = (principal() as? AccountPrincipal)?.credentialVersion
+
+    /** Prinzipal der laufenden Anfrage, null ohne Anmeldung. Andere Module erkennen daran eigene Arten der Anmeldung, die kein Konto sind. */
+    fun principal(): Any? =
+        SecurityContextHolder
+            .getContext()
+            .authentication
+            ?.takeIf { it.isAuthenticated }
+            ?.principal
+
     private fun required() = IdentityException("auth.required", 401)
 }

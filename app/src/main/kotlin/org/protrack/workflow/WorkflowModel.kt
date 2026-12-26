@@ -3,7 +3,7 @@ package org.protrack.workflow
 import java.time.Duration
 import java.util.UUID
 
-private val KEY_PATTERN = Regex("^[a-z][a-z0-9_]{0,39}$")
+internal val KEY_PATTERN = Regex("^[a-z][a-z0-9_]{0,39}$")
 
 @JvmInline
 value class StatusKey(

@@ -10,6 +10,13 @@ data class Person(
     val displayName: String,
 )
 
+/** Token in einer Auswahl; [principalName] ist der angezeigte Name des Menschen, in dessen Auftrag er handelt. */
+data class AgentToken(
+    val id: UUID,
+    val name: String,
+    val principalName: String,
+)
+
 /** Zeile einer Trefferliste (Spec S1-5 6.4); [parent] null = kein Elternteil oder ein unsichtbares. */
 data class SearchRow(
     val id: UUID,
@@ -59,9 +66,16 @@ data class SearchPage(
  * und keine Reihenfolge. Auf die Dauer, und damit auf `query.tooSlow`, kann es wirken: Tickets zu hoher Stufe in einem sichtbaren
  * Projekt liest PostgreSQL mit, und häufige Wörter fremder Projekte vergrößern den Index des Volltexts.
  *
- * Fehler sind [QueryException]: `auth.forbidden` 403 für Agenten und das System (bis S1-7), `project.notFound` 404 ohne „ansehen“,
- * `query.tooSlow` 422 nach 5 Sekunden und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird. Kein Aufruf darf in einer
- * Transaktion stehen.
+ * Ein Agent findet, was sein Mensch sieht, nur in Projekten, in denen sein Token „ansehen“ darf (Spec S1-7 4.2); `me` meint den Menschen.
+ * Alle Tokens eines Kontos teilen sich zwei Plätze neben den drei der Oberfläche. Fehlt ihm das Projekt, nennt
+ * `project.ProjectAccess.refusal` die Ursache; läuft er während des Lesens ab, ist die Antwort `project.TokenInvalidException`.
+ *
+ * `onScope` bekommt bei einer Abfrage ohne Projekt alle Projekte, die der Handelnde lesen darf, sobald sie feststehen und bevor etwas aus
+ * ihnen gelesen ist. Wer für einen Agenten fragt, hält darüber die Nutzung fest (`project.CurrentActor.entered`, Spec S1-7 4.9); sonst
+ * könnte das Projekt den Token nicht sperren. Ohne Projekt und ohne `onScope` ist ein Agent deshalb eine `IllegalArgumentException`.
+ *
+ * Fehler sind [QueryException]: `auth.forbidden` 403 für das System, `project.notFound` 404 ohne „ansehen“, `query.tooSlow` 422 nach 5
+ * Sekunden und `query.tooMany` 429, wenn eine Sekunde lang kein Platz frei wird. Kein Aufruf darf in einer Transaktion stehen.
  */
 interface WorkItemSearch {
     /** Eine Seite der Treffer. Dazu `query.invalid`, `query.fieldUnknown`, `query.textEmpty` und `query.cursorInvalid`, je 400 mit Pfad. */
@@ -69,6 +83,7 @@ interface WorkItemSearch {
         actor: Actor,
         projectId: UUID?,
         query: WorkItemQuery,
+        onScope: ((Set<UUID>) -> Unit)? = null,
     ): SearchPage
 
     /**
@@ -78,6 +93,7 @@ interface WorkItemSearch {
     fun fields(
         actor: Actor,
         projectId: UUID?,
+        onScope: ((Set<UUID>) -> Unit)? = null,
     ): List<QueryFieldInfo>
 
     /**
@@ -88,5 +104,17 @@ interface WorkItemSearch {
         actor: Actor,
         projectId: UUID?,
         text: String?,
+        onScope: ((Set<UUID>) -> Unit)? = null,
     ): List<Person>
+
+    /**
+     * Höchstens 50 Tokens, die in der Historie eines Tickets stehen, das der Handelnde sieht, auch widerrufene; nach Name. Sie sind die
+     * Auswahl zu `changed.token`. [text] wie bei [people], hier im Namen des Tokens.
+     */
+    fun agents(
+        actor: Actor,
+        projectId: UUID?,
+        text: String?,
+        onScope: ((Set<UUID>) -> Unit)? = null,
+    ): List<AgentToken>
 }

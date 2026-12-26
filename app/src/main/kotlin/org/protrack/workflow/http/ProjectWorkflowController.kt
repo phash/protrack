@@ -1,6 +1,10 @@
 package org.protrack.workflow.http
 
+import org.protrack.common.http.ApiDoc
+import org.protrack.common.http.ApiErrors
 import org.protrack.common.http.PlainId
+import org.protrack.common.http.TokenAccess
+import org.protrack.common.http.UnreadBody
 import org.protrack.common.http.expectedRevision
 import org.protrack.workflow.WorkflowTemplates
 import org.protrack.workflow.Workflows
@@ -17,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.databind.JsonNode
 
 /**
  * Workflows eines Projekts und ihre Bindung an Typen (Spec S1-3 6.6, 7.4): lesen mit „ansehen“, einschließlich der globalen; ändern mit
@@ -33,6 +36,8 @@ class ProjectWorkflowController(
     private val scope: WorkflowScope,
     private val workflows: Workflows,
 ) {
+    @ApiDoc("Workflows im Projekt, auch die globalen")
+    @ApiErrors()
     @GetMapping("/workflows")
     fun list(
         @PathVariable key: String,
@@ -41,15 +46,19 @@ class ProjectWorkflowController(
         return workflows.usableIn(project.projectId, withUsage = scope.canDeploy(project)).map(WorkflowResponse::of)
     }
 
+    @ApiDoc("Workflow des Projekts anlegen", status = 201, etag = true)
+    @ApiErrors("auth.forbidden", "workflow.keyTaken", "workflow.keyInvalid", "workflow.nameInvalid", "workflow.modelInvalid")
     @PostMapping("/workflows")
     fun create(
         @PathVariable key: String,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<NewWorkflowBody>,
     ): ResponseEntity<WorkflowResponse> {
         val (actor, projectId) = scope.deployable(key)
-        return workflowAnswer(workflows.create(actor, projectId, newWorkflow(node)), HttpStatus.CREATED)
+        return workflowAnswer(workflows.create(actor, projectId, newWorkflow(body)), HttpStatus.CREATED)
     }
 
+    @ApiDoc("Ein im Projekt nutzbarer Workflow", etag = true)
+    @ApiErrors("workflow.notFound")
     @GetMapping("/workflows/{id}")
     fun get(
         @PathVariable key: String,
@@ -59,17 +68,29 @@ class ProjectWorkflowController(
         return workflowAnswer(workflows.find(project.projectId, id.value, withUsage = scope.canDeploy(project)))
     }
 
+    @ApiDoc("Neue Version eines Projektworkflows speichern", etag = true)
+    @ApiErrors(
+        "auth.forbidden",
+        "workflow.notFound",
+        "workflow.revisionConflict",
+        "workflow.endStatusChanged",
+        "workflow.keyInvalid",
+        "workflow.nameInvalid",
+        "workflow.modelInvalid",
+    )
     @PutMapping("/workflows/{id}")
     fun save(
         @PathVariable key: String,
         @PathVariable id: PlainId,
         @RequestHeader("If-Match", required = false) ifMatch: String?,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<WorkflowChangeBody>,
     ): ResponseEntity<WorkflowResponse> {
         val (actor, projectId) = scope.deployable(key)
-        return workflowAnswer(workflows.save(actor, projectId, id.value, expectedRevision(ifMatch), workflowDraft(node)))
+        return workflowAnswer(workflows.save(actor, projectId, id.value, expectedRevision(ifMatch), workflowDraft(body)))
     }
 
+    @ApiDoc("Workflow des Projekts löschen")
+    @ApiErrors("auth.forbidden", "workflow.notFound", "workflow.fixed", "workflow.inUse")
     @DeleteMapping("/workflows/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(
@@ -80,6 +101,8 @@ class ProjectWorkflowController(
         workflows.delete(actor, projectId, id.value)
     }
 
+    @ApiDoc("Vorlagen für Workflows")
+    @ApiErrors()
     @GetMapping("/workflow-templates")
     fun templates(
         @PathVariable key: String,
@@ -89,6 +112,8 @@ class ProjectWorkflowController(
     }
 
     /** Was für jeden im Projekt nutzbaren Typ gilt, auch ohne eigene Bindung. */
+    @ApiDoc("Welcher Workflow für welchen Typ im Projekt gilt")
+    @ApiErrors()
     @GetMapping("/workflow-bindings")
     fun bindings(
         @PathVariable key: String,
@@ -97,17 +122,21 @@ class ProjectWorkflowController(
         return workflows.bindings(project.projectId, withUsage = scope.canDeploy(project)).map(WorkflowBindingResponse::of)
     }
 
+    @ApiDoc("Typ im Projekt an einen Workflow binden")
+    @ApiErrors("auth.forbidden", "type.notFound", "workflow.notFound", "workflow.modelInvalid")
     @PutMapping("/workflow-bindings/{typeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun bind(
         @PathVariable key: String,
         @PathVariable typeId: PlainId,
-        @RequestBody node: JsonNode,
+        @RequestBody body: UnreadBody<WorkflowBindingBody>,
     ) {
         val (actor, projectId) = scope.deployable(key)
-        workflows.bind(actor, projectId, typeId.value, boundDefinition(node))
+        workflows.bind(actor, projectId, typeId.value, boundDefinition(body))
     }
 
+    @ApiDoc("Bindung eines Typs im Projekt lösen")
+    @ApiErrors("auth.forbidden", "type.notFound", "workflow.notFound")
     @DeleteMapping("/workflow-bindings/{typeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun unbind(
@@ -119,6 +148,9 @@ class ProjectWorkflowController(
     }
 
     /** Alle Status aller im Projekt nutzbaren Workflows, auch frühere; Grundlage für Filter, Board und Anzeige. */
+    @ApiDoc("Status aller im Projekt nutzbaren Workflows, auch frühere")
+    @ApiErrors()
+    @TokenAccess("view")
     @GetMapping("/workflow-statuses")
     fun statuses(
         @PathVariable key: String,
@@ -128,6 +160,8 @@ class ProjectWorkflowController(
     }
 
     /** Auswahl für `hasRole`; `GET …/roles` nennt nur Rollen mit Rechten im Schema des Projekts, Bedingungen kennen alle. */
+    @ApiDoc("Rollen, die Bedingungen nennen dürfen")
+    @ApiErrors()
     @GetMapping("/workflow-roles")
     fun roles(
         @PathVariable key: String,

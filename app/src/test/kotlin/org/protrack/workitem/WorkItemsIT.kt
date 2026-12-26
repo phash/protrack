@@ -6,7 +6,6 @@ import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.protrack.common.Actor
-import org.protrack.common.UuidV7
 import org.protrack.project.PermissionAction.CREATE
 import org.protrack.project.PermissionAction.EDIT
 import org.protrack.project.PermissionAction.VIEW
@@ -115,6 +114,12 @@ class WorkItemsIT : PostgresTestBase() {
         data.groupMember(group, user)
         roles.forEach { data.member(project.id, it, group) }
         return user
+    }
+
+    /** Agent im Auftrag von `member` mit einem Token für alles, was Tokens dürfen. */
+    private fun agent(): Actor {
+        data.agentLimit(project.id)
+        return Actor.agent(memberId, data.token(memberId))
     }
 
     private fun level(rank: Int) = project.securityLevelIds[rank]
@@ -238,8 +243,8 @@ class WorkItemsIT : PostgresTestBase() {
 
     @Test
     fun `an agent is recorded with its principal and token`() {
-        val token = UuidV7.generate()
-        val agent = Actor.agent(memberId, token)
+        val agent = agent()
+        val token = agent.tokenId
 
         val item = create(actor = agent)
         update(item, WorkItemChange(priority = Change.Set(1)), agent)
@@ -371,7 +376,7 @@ class WorkItemsIT : PostgresTestBase() {
 
         assertThat(failure { items.find(actor, project.id, item.number) }).isEqualTo("project.notFound" to 404)
         assertThat(failure { items.roots(actor, project.id, null, 10) }).isEqualTo("project.notFound" to 404)
-        assertThat(failure { items.children(actor, project.id, item.number) }).isEqualTo("project.notFound" to 404)
+        assertThat(failure { items.children(actor, project.id, item.number, null, 10) }).isEqualTo("project.notFound" to 404)
         assertThat(failure { create(actor = actor) }).isEqualTo("project.notFound" to 404)
         assertThat(failure { update(item, WorkItemChange(title = Change.Set("x")), actor) }).isEqualTo("project.notFound" to 404)
     }
@@ -386,9 +391,9 @@ class WorkItemsIT : PostgresTestBase() {
         val other = data.projectWithLevels("QQ")
         data.workItem(other.id, story, other.securityLevelIds[0])
 
-        assertThat(items.roots(member, project.id, null, 100)).containsExactly(a, b, c)
-        assertThat(items.roots(member, project.id, null, 2)).containsExactly(a, b)
-        assertThat(items.roots(member, project.id, b.number, 2)).containsExactly(c)
+        assertThat(items.roots(member, project.id, null, 100)).containsExactly(a.summary(), b.summary(), c.summary())
+        assertThat(items.roots(member, project.id, null, 2)).containsExactly(a.summary(), b.summary())
+        assertThat(items.roots(member, project.id, b.number, 2)).containsExactly(c.summary())
         assertThat(items.roots(member, project.id, c.number, 1)).isEmpty()
         listOf(0, 101).forEach { limit ->
             assertThat(failure { items.roots(member, project.id, null, limit) }).isEqualTo("request.invalid" to 400)
@@ -404,11 +409,69 @@ class WorkItemsIT : PostgresTestBase() {
         val b = create(parentNumber = root.number)
         val secret = rawItem(2, typeId = epic)
 
-        assertThat(items.children(reader, project.id, root.number)).containsExactly(a, b)
-        assertThat(items.children(reader, project.id, b.number)).isEmpty()
-        assertThat(failure { items.children(reader, project.id, secret) }).isEqualTo("workItem.notFound" to 404)
-        assertThat(failure { items.children(reader, project.id, 999) }).isEqualTo("workItem.notFound" to 404)
+        assertThat(items.children(reader, project.id, root.number, null, 100)).containsExactly(a.summary(), b.summary())
+        assertThat(items.children(reader, project.id, b.number, null, 100)).isEmpty()
+        assertThat(failure { items.children(reader, project.id, secret, null, 100) }).isEqualTo("workItem.notFound" to 404)
+        assertThat(failure { items.children(reader, project.id, 999, null, 100) }).isEqualTo("workItem.notFound" to 404)
     }
+
+    /** Kinder einer anderen Stufe gibt es nur an den Diensten vorbei; hier zeigen sie, dass die Seite erst nach den Rechten zugeschnitten wird. */
+    @Test
+    fun `children are paged by number, and a full page never shows that something is hidden`() {
+        val root = create(epic)
+        val seen = mutableListOf<WorkItem>()
+        repeat(4) {
+            seen += create(parentNumber = root.number)
+            hideChild(create(parentNumber = root.number))
+        }
+        create(subtask, parentNumber = seen[0].number)
+
+        fun page(
+            after: Long?,
+            limit: Int,
+        ) = items.children(member, project.id, root.number, after, limit)
+        val all = seen.map { it.summary() }
+        assertThat(page(null, 100)).isEqualTo(all)
+        for (limit in 1..5) {
+            val pages = generateSequence(page(null, limit)) { p -> page(p.last().number, limit).ifEmpty { null } }.take(20).toList()
+            assertThat(pages.dropLast(1)).describedAs("$limit").allMatch { it.size == limit }
+            assertThat(pages.flatten()).describedAs("$limit").isEqualTo(all)
+        }
+        // Eine verborgene Nummer als Anfang verhält sich wie eine, die es nicht gibt.
+        assertThat(page(seen[0].number + 1, 2)).isEqualTo(all.subList(1, 3))
+        assertThat(page(9_999, 2)).isEmpty()
+        listOf(0, 101).forEach { assertThat(failure { page(null, it) }).isEqualTo("request.invalid" to 400) }
+    }
+
+    /** Ein Trigger verbietet ein Kind, das strenger ist als sein Elternteil; für diese Transaktion gilt er nicht. */
+    private fun hideChild(item: WorkItem) {
+        TransactionTemplate(transactions).executeWithoutResult {
+            jdbc.sql("SET LOCAL session_replication_role = replica").update()
+            jdbc
+                .sql("UPDATE work_item SET security_level_id = :level WHERE id = :id")
+                .param("level", project.securityLevelIds[2])
+                .param("id", item.id)
+                .update()
+        }
+    }
+
+    private fun WorkItem.summary() =
+        WorkItemSummary(
+            id,
+            projectId,
+            number,
+            typeId,
+            title,
+            parentId,
+            parentNumber,
+            path,
+            ownerId,
+            reporterId,
+            priority,
+            securityLevelId,
+            revision,
+            fields,
+        )
 
     @Test
     fun `update writes one entry per changed field`() {
@@ -512,6 +575,18 @@ class WorkItemsIT : PostgresTestBase() {
         assertThat(failure { create(ownerId = low) }).isEqualTo("workItem.ownerCannotSee" to 409)
     }
 
+    /** Der Aufrufer dürfte alles hier sehen; gefragt ist aber das Konto, das verantwortlich werden soll. */
+    @Test
+    fun `an agent cannot make somebody the owner who does not see the ticket`() {
+        val low = userWith("low", jdbc.sql("SELECT id FROM role WHERE key = 'writer'").query(UUID::class.java).single())
+        val agent = agent()
+        assertThat(create(ownerId = low, actor = agent).ownerId).isEqualTo(low)
+        defaultLevel(1)
+
+        assertThat(failure { create(ownerId = low, actor = agent) }).isEqualTo("workItem.ownerCannotSee" to 409)
+        assertThat(create(ownerId = reader.principalId, actor = agent).ownerId).isEqualTo(reader.principalId)
+    }
+
     @Test
     fun `without history there is no change`() {
         val item = create()
@@ -523,7 +598,7 @@ class WorkItemsIT : PostgresTestBase() {
         } finally {
             jdbc.sql("ALTER TABLE activity DROP CONSTRAINT test_refuse").update()
         }
-        assertThat(items.roots(member, project.id, null, 10)).containsExactly(item)
+        assertThat(items.roots(member, project.id, null, 10)).containsExactly(item.summary())
         assertThat(history(item)).hasSize(1)
         assertThat(create().number).isEqualTo(item.number + 1)
     }

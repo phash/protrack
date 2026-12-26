@@ -3,6 +3,7 @@ package org.protrack.query.internal
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.protrack.common.Actor
 import org.protrack.common.ActorKind
 import org.protrack.common.SqlFragment
 import org.protrack.query.AccessPredicate
@@ -90,7 +91,7 @@ class QuerySqlTest {
         projectId: UUID? = UUID.randomUUID(),
         fewHits: (String, SqlFragment) -> List<UUID>? = { _, _ -> null },
     ) = QuerySql(
-        caller,
+        Actor.human(caller),
         projectId,
         if (projectId == null) visible else null,
         { listOf(LocalToday(today, if (projectId == null) listOf(UUID.randomUUID()) else null)) },
@@ -101,7 +102,7 @@ class QuerySqlTest {
     fun `across projects the visible ones stand once as a parameter, and the access condition stays outside`() {
         val values = Values(1)
         val open = QueryNode.Condition(Fixed.STATUS_CATEGORY, QueryOp.EQ, QueryValue.Text("open"))
-        val access = AccessPredicate.workItem("w", caller)
+        val access = AccessPredicate.workItem("w", Actor.human(caller))
         for (where in listOf(null, open, QueryNode.Not(QueryNode.Or(listOf(open, open))))) {
             val query = values.check(where)
             val across = sql(null)
@@ -123,7 +124,7 @@ class QuerySqlTest {
         val values = Values(1)
         val text = QueryNode.Condition(Fixed.TEXT, QueryOp.MATCHES, QueryValue.Text("PT-12"))
         val open = QueryNode.Condition(Fixed.STATUS_CATEGORY, QueryOp.EQ, QueryValue.Text("open"))
-        val access = AccessPredicate.workItem("w", caller).sql
+        val access = AccessPredicate.workItem("w", Actor.human(caller)).sql
         for (where in listOf(text, QueryNode.And(listOf(open, text)))) {
             for (scope in listOf(UUID.randomUUID(), null)) {
                 val ranked = values.check(where, listOf(QuerySort(QuerySortField.RELEVANCE)))
@@ -174,11 +175,11 @@ class QuerySqlTest {
 
     @Test
     fun `a statement across projects cannot forget the visible ones`() {
-        assertThatThrownBy { QuerySql(caller, null, null, { emptyList() }) { _, _ -> null } }
+        assertThatThrownBy { QuerySql(Actor.human(caller), null, null, { emptyList() }) { _, _ -> null } }
             .isInstanceOf(IllegalArgumentException::class.java)
         assertThatThrownBy {
             QuerySql(
-                caller,
+                Actor.human(caller),
                 UUID.randomUUID(),
                 visible,
                 { emptyList() },
@@ -219,7 +220,7 @@ class QuerySqlTest {
     fun `the access condition stands outside of the whole tree`() {
         val values = Values(1)
         val open = QueryNode.Condition(Fixed.STATUS_CATEGORY, QueryOp.EQ, QueryValue.Text("open"))
-        val access = AccessPredicate.workItem("w", caller)
+        val access = AccessPredicate.workItem("w", Actor.human(caller))
         val both = QueryNode.Or(listOf(open, open))
         listOf(null, open, both, QueryNode.Not(open), QueryNode.Not(both)).forEach { where ->
             val condition = sql().condition(values.check(where))

@@ -130,6 +130,30 @@ class ProjectApiIT : ApiTestBase() {
         assertThat(unknownAction.key).isEqualTo("request.invalid")
     }
 
+    /** Ein Schreibfehler in `actions` ließe sonst still jede Aktion zu. */
+    @Test
+    fun `a misspelt or repeated field in the agent limit changes nothing`() {
+        val s = Setup()
+        val mia = loggedIn("mia")
+        val before = AgentLimit(AgentLimitMode.READ_WRITE, setOf(VIEW))
+        projects.setAgentLimit(s.project.id, before)
+
+        for (body in listOf(
+            """{"mode":"read_write","action":["view"]}""",
+            """{"mode":"read_write","actions":["view"],"Actions":null}""",
+            """{"mode":"off","mode":"read_write"}""",
+            """{"mode":"read_write","actions":["view"],"actions":null}""",
+            """{"actions":["view"]}""",
+            """{"mode":"read_write","actions":"view"}""",
+        )) {
+            val answer = call(PUT, "/api/v1/projects/PT/agent-limit", mia, body)
+            assertThat(answer.status to answer.key).describedAs(body).isEqualTo(400 to "request.invalid")
+            assertThat(projects.agentLimit(s.project.id)).describedAs(body).isEqualTo(before)
+        }
+        val without = call(PUT, "/api/v1/projects/PT/agent-limit", mia, """{"mode":"read_write"}""")
+        assertThat(without.json).isEqualTo("""{"mode":"read_write","actions":null}""")
+    }
+
     @Test
     fun `project list and detail carry canAdminister`() {
         Setup()

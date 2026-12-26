@@ -15,11 +15,11 @@ import org.springframework.modulith.core.Violations
 
 class ModuleBoundaryTest {
     @Test
-    fun `application consists of the open module common, the seven stage 0 modules and web`() {
+    fun `application consists of the open module common, platform, the seven stage 0 modules and web`() {
         val identifiers = ApplicationModules.of(ProTrackApplication::class.java).map { it.identifier.toString() }
+        val modules = listOf("identity", "project", "workitem", "workflow", "planning", "agile", "query")
 
-        assertThat(identifiers)
-            .containsExactlyInAnyOrder("common", "identity", "project", "workitem", "workflow", "planning", "agile", "query", "web")
+        assertThat(identifiers).containsExactlyInAnyOrderElementsOf(modules + listOf("common", "platform", "web"))
     }
 
     @Test

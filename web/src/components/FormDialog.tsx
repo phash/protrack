@@ -12,6 +12,8 @@ export function FormDialog(props: {
   submit: string;
   busy: boolean;
   error: string | null;
+  /** Steht direkt unter der Fehlerzeile, zum Beispiel ein Knopf, der den Fehler behebt. */
+  errorAction?: ReactNode;
   /** Gesetzt, wenn jemand anderes den Stand geändert hat: bietet an, ihn neu zu laden. */
   onReload?: (() => void) | undefined;
   /** Gesetzt, solange Schließen Eingaben verwürfe: Dann fragt der Dialog vorher nach. */
@@ -74,6 +76,7 @@ export function FormDialog(props: {
         >
           {props.children}
           {error !== null && <p role="alert">{error}</p>}
+          {props.errorAction}
           {onReload !== undefined && (
             <p>
               {t('project:common.reloadHint')}{' '}
