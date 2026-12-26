@@ -196,21 +196,24 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
     }
 
     private fun commonSearches(): List<CheckedQuery> {
-        val texts = listOf("drucker", "drucker fehler", "drucker fehler der", "\"drucker fehler\"").map(::matching)
+        val texts = listOf("drucker", "drucker fehler", "drucker fehler der", "\"drucker fehler\"", "wort77").map(::matching)
         val ranked = listOf(QuerySort(QuerySortField.RELEVANCE))
         return (texts.map { WorkItemQuery(it) } + texts.map { WorkItemQuery(it, ranked) }).map { QueryRules.check(it, infos) }
     }
 
     /** Die Statistik kennt das kleine Projekt nicht, PostgreSQL erwartet darin eine Zeile; ein quadratischer Plan läse Millionen. */
     @Test
-    fun `a project unknown to the statistics is read once, not once per ticket`() {
-        jdbc.sql("UPDATE work_item SET description = ${words("number")}").update()
-        jdbc.sql("VACUUM (ANALYZE)").update()
-        val (small, ben) = smallProject(2_000, analyzed = false)
-        for (query in commonSearches() + QueryRules.check(WorkItemQuery(), infos)) {
-            for (scope in listOf(small, null)) assertReadsAtMost(50_000, ben, small, scope, query)
+    fun `a project unknown to the statistics is read once, not once per ticket`() =
+        withoutAutovacuum {
+            jdbc.sql("UPDATE work_item SET description = ${words("number")}").update()
+            jdbc.sql("VACUUM (ANALYZE)").update()
+            val (small, ben) = smallProject(2_000, analyzed = false)
+            assertUnknownToStatistics(small)
+            for (query in commonSearches() + QueryRules.check(WorkItemQuery(), infos)) {
+                for (scope in listOf(small, null)) assertReadsAtMost(50_000, ben, small, scope, query)
+            }
+            assertUnknownToStatistics(small)
         }
-    }
 
     /**
      * 500 sichtbare neben 9 500 Tickets zu hoher Stufe im selben Projekt: Die Suche liest auch die verborgenen, denn die Eingrenzung kennt nur
@@ -233,8 +236,8 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
 
     /**
      * Kein Knoten eines Plans liest oder verwirft in allen Durchläufen zusammen mehr als [rows] Zeilen, und jede Anweisung liest jede Quelle
-     * des Volltexts höchstens einmal: Seite, Zahl und das Lesen weniger Treffer. [query] hat keine oder genau eine Bedingung `text`. Ein Bitmap Index Scan liest nur Einträge des Index,
-     * keine Tickets und keinen Volltext.
+     * des Volltexts höchstens einmal: Seite, Zahl und das Lesen weniger Treffer. [query] hat keine oder genau eine Bedingung `text`. Ein
+     * Bitmap Index Scan liest nur Einträge des Index, keine Tickets und keinen Volltext.
      */
     private fun assertReadsAtMost(
         rows: Int,
@@ -265,16 +268,32 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
         )
         for ((plan, readsOfText) in plans) {
             val lines = plan.lines().filterNot { "Bitmap Index Scan" in it }
-            val read = lines.mapNotNull { ROWS.find(it)?.destructured }.map { (rows, loops) -> rows.toDouble() * loops.toLong() }
-            val removed = lines.mapNotNull { REMOVED.find(it) }.map { it.groupValues[1].toDouble() }
-            assertThat(read).hasSizeGreaterThan(3)
-            assertThat(read + removed).describedAs("${query.where} ${query.sort} $scope\n$plan").allMatch { it <= rows }
+            assertThat(lines.count { ROWS.containsMatchIn(it) }).isGreaterThan(3)
+            assertThat(rowsOfAllLoops(lines)).describedAs("${query.where} ${query.sort} $scope\n$plan").allMatch { it <= rows }
             listOf("work_item_search", "work_item_comment_search").forEach { table ->
                 assertThat(Regex(" on $table( |$)").findAll(lines.joinToString("\n")).count())
                     .describedAs("$table\n$plan")
                     .isEqualTo(readsOfText)
             }
         }
+    }
+
+    /** Gelesene und verworfene Zeilen je Knoten. PostgreSQL nennt beide als Mittel eines Durchlaufs, die Durchläufe nur beim Knoten selbst. */
+    private fun rowsOfAllLoops(plan: List<String>): List<Double> {
+        var loops = 0L
+        return plan.mapNotNull { line ->
+            val node = ROWS.find(line)
+            if (node != null) loops = node.groupValues[2].toLong()
+            (node ?: REMOVED.find(line))?.let { it.groupValues[1].toDouble() * loops }
+        }
+    }
+
+    @Test
+    fun `rows removed in every loop count as often as they are read`() {
+        val inner = "SELECT b FROM generate_series(1, 100) b WHERE a + b < 0 OFFSET 0"
+        val statement = SqlFragment("SELECT * FROM generate_series(1, 100) a CROSS JOIN LATERAL ($inner) c", emptyMap())
+        val plan = explain(statement, "ANALYZE, COSTS OFF, TIMING OFF, BUFFERS OFF")
+        assertThat(rowsOfAllLoops(plan.lines()).max()).describedAs(plan).isEqualTo(10_000.0)
     }
 
     /** Häufige Wörter in wechselnder Zusammenstellung, abhängig von der Nummer [n]. */
@@ -351,6 +370,6 @@ class WorkItemSearchPlanShapeIT : SearchTestBase() {
 
     private companion object {
         val ROWS = Regex("actual rows=([0-9.]+) loops=([0-9]+)")
-        val REMOVED = Regex("Rows Removed by .*: ([0-9]+)")
+        val REMOVED = Regex("Rows Removed by .*: ([0-9.]+)")
     }
 }

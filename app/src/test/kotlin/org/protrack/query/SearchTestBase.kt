@@ -36,9 +36,10 @@ abstract class SearchTestBase : PostgresTestBase() {
         fields: Fields = this.fields,
         access: ProjectAccess = this.access,
         projects: Projects = this.projects,
+        template: JdbcTemplate = JdbcTemplate(dataSource),
     ): WorkItemSearch =
         JdbcWorkItemSearch(
-            JdbcTemplate(dataSource),
+            template,
             access,
             projects,
             fields,
@@ -80,6 +81,33 @@ abstract class SearchTestBase : PostgresTestBase() {
         return rows
     }
 
+    /**
+     * Schaltet Autovacuum für die Tabellen der Suche ab, solange [block] läuft, und nur in der Datenbank dieses Tests. Sonst erneuert
+     * PostgreSQL die Statistik womöglich mittendrin, und der Test prüft still den harmlosen Fall.
+     */
+    protected fun withoutAutovacuum(block: () -> Unit) {
+        try {
+            SEARCHED_TABLES.forEach { jdbc.sql("ALTER TABLE $it SET (autovacuum_enabled = false)").update() }
+            block()
+        } finally {
+            SEARCHED_TABLES.forEach { jdbc.sql("ALTER TABLE $it RESET (autovacuum_enabled)").update() }
+        }
+    }
+
+    /** Vor und nach den Prüfungen aufzurufen: Keine Statistik nennt [project], obwohl es Tickets hat. */
+    protected fun assertUnknownToStatistics(project: UUID) {
+        val known =
+            jdbc
+                .sql(
+                    "SELECT tablename FROM pg_stats WHERE tablename IN (:tables) AND attname = 'project_id' " +
+                        "AND strpos(CAST(most_common_vals AS text), :project) > 0",
+                ).param("tables", SEARCHED_TABLES)
+                .param("project", "$project")
+                .query(String::class.java)
+                .list()
+        assertThat(known).describedAs("Tabellen, deren Statistik das Projekt schon kennt").isEmpty()
+    }
+
     protected fun failure(block: () -> Unit): QueryException =
         catchThrowableOfType(QueryException::class.java, block).also {
             assertThat(it).isNotNull()
@@ -98,4 +126,9 @@ abstract class SearchTestBase : PostgresTestBase() {
     protected fun many(vararg values: Any) = QueryValue.Many(values.map(::text))
 
     protected fun matching(value: String) = condition(QueryField.Fixed.TEXT, QueryOp.MATCHES, text(value))
+
+    private companion object {
+        val SEARCHED_TABLES =
+            listOf("work_item", "work_item_workflow", "work_item_search", "work_item_comment_search", "work_item_comment")
+    }
 }
